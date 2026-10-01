@@ -2,59 +2,119 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\QueriesRows;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 
+/**
+ * Supporting configuration for the Legacy Cases module.
+ *
+ * Digitized/historical cases are stored in the existing `complaints` table
+ * (flagged case_source = 'Legacy' and dated by original_case_date), so this
+ * class provides shared config and permission helpers plus thin wrappers over
+ * CaseRecord. It does not maintain a duplicate case table.
+ */
 class LegacyCase extends Model
 {
+    use QueriesRows;
+
+    protected $table = 'complaints';
+    protected $primaryKey = 'complaint_id';
+    protected $guarded = [];
+
     public const SOURCE_ONLINE = 'Online Submission';
     public const SOURCE_LEGACY = 'Legacy';
+
+    // Roles that may VIEW the Legacy Cases module.
     public const VIEW_ROLES = ['sdr-staff', 'sdru-staff', 'admin', 'head-of-sdru', 'coordinator', 'reformation-coordinator'];
+
+    // Only SDRU staff encode and revise migrated records. Heads review them.
     public const EDIT_ROLES = ['sdr-staff', 'sdru-staff'];
+
+    // Roles that may ADD / DIGITIZE new legacy cases (staff only).
     public const ADD_ROLES = ['sdr-staff', 'sdru-staff'];
-    public const APPROVE_ROLES = ['head-of-sdru', 'sdru-head'];
+
     public const REVIEW_PENDING = 'Pending Review';
     public const REVIEW_RETURNED = 'Returned for Revision';
     public const REVIEW_APPROVED = 'Approved';
     public const PENDING_APPROVAL = self::REVIEW_PENDING;
+
+    // Roles that may approve a digitized case before it becomes active.
+    public const APPROVE_ROLES = ['head-of-sdru', 'sdru-head'];
+
     public const CREATE_ACTION = 'legacy_case_create';
 
-    protected $table = 'complaints';
-    protected $primaryKey = 'complaint_id';
-
-    public static function statuses(): array { return ['Under Investigation', 'Resolved', 'Escalated', 'Archived']; }
-    public static function selectableStatuses(): array { return self::statuses(); }
-    public static function canView(array $user): bool { return in_array(self::roleKey($user['role'] ?? ''), self::VIEW_ROLES, true); }
-    public static function canEdit(array $user): bool { return in_array(self::roleKey($user['role'] ?? ''), self::EDIT_ROLES, true); }
-    public static function canAdd(array $user): bool { return in_array(self::roleKey($user['role'] ?? ''), self::ADD_ROLES, true); }
-    public static function canApprove(array $user): bool { return in_array(self::roleKey($user['role'] ?? ''), self::APPROVE_ROLES, true); }
-    public static function roleKey($role): string { return strtolower(str_replace(['_', ' '], '-', (string) $role)); }
-
-    public static function listCases(array $filters = [])
+    protected static function booted(): void
     {
-        return CaseRecord::query()->where('case_source', self::SOURCE_LEGACY)
-            ->when($filters['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
-            ->when($filters['classification'] ?? null, fn ($q, $v) => $q->where('case_classification', $v))
-            ->when($filters['case_number'] ?? null, fn ($q, $v) => $q->where('case_number', 'like', '%' . $v . '%'))
-            ->when($filters['year'] ?? null, fn ($q, $v) => $q->whereYear(DB::raw('COALESCE(original_case_date, submitted_at)'), $v))
-            ->orderByDesc(DB::raw('COALESCE(original_case_date, submitted_at)'))->get();
+        static::addGlobalScope('legacy', fn (Builder $query) => $query->where('case_source', self::SOURCE_LEGACY));
     }
 
-    public static function find($complaintId, $columns = ['*'])
+    public static function statuses(): array
     {
-        return CaseRecord::query()->whereKey($complaintId)->where('case_source', self::SOURCE_LEGACY)->first($columns);
+        return ['Under Investigation', 'Resolved', 'Escalated', 'Archived'];
+    }
+
+    /** Statuses a staff member may pick; the approval state is system-managed. */
+    public static function selectableStatuses(): array
+    {
+        return self::statuses();
+    }
+
+    public static function canView($user): bool
+    {
+        return in_array(self::roleKey(self::roleOf($user)), self::VIEW_ROLES, true);
+    }
+
+    public static function canEdit($user): bool
+    {
+        return in_array(self::roleKey(self::roleOf($user)), self::EDIT_ROLES, true);
+    }
+
+    public static function canAdd($user): bool
+    {
+        return in_array(self::roleKey(self::roleOf($user)), self::ADD_ROLES, true);
+    }
+
+    public static function canApprove($user): bool
+    {
+        return in_array(self::roleKey(self::roleOf($user)), self::APPROVE_ROLES, true);
+    }
+
+    public static function roleKey($role): string
+    {
+        return strtolower(str_replace(['_', ' '], '-', (string) $role));
+    }
+
+    private static function roleOf($user): string
+    {
+        return (string) (is_array($user) ? ($user['role'] ?? '') : ($user->role ?? ''));
+    }
+
+    public static function listCases(array $filters): array
+    {
+        return CaseRecord::listLegacyCases($filters);
+    }
+
+    public static function findCase($complaintId): ?array
+    {
+        return CaseRecord::findLegacyCase((int) $complaintId);
     }
 
     public static function classifications(): array
     {
-        return DB::table('complaints')->where('case_source', self::SOURCE_LEGACY)->whereNotNull('case_classification')
-            ->distinct()->orderBy('case_classification')->pluck('case_classification')->all();
+        return CaseRecord::legacyClassifications();
     }
 
     public static function statusCounts(array $filters = []): array
     {
-        return DB::table('complaints')->where('case_source', self::SOURCE_LEGACY)
-            ->when($filters['year'] ?? null, fn ($q, $v) => $q->whereYear(DB::raw('COALESCE(original_case_date, submitted_at)'), $v))
-            ->select('status')->selectRaw('COUNT(*) AS total')->groupBy('status')->get()->all();
+        $sql = "SELECT status, COUNT(*) AS total FROM complaints WHERE case_source = 'Legacy'";
+        $params = [];
+        if (!empty($filters['year'])) {
+            $sql .= ' AND YEAR(COALESCE(original_case_date, submitted_at)) = ?';
+            $params[] = (int) $filters['year'];
+        }
+        $sql .= ' GROUP BY status';
+
+        return static::selectRows($sql, $params);
     }
 }

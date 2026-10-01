@@ -3,112 +3,228 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ProfileCompletion;
-use App\Helpers\Security;
 use App\Models\AuditLog;
+use App\Models\CaseRecord;
 use App\Models\Complaint;
 use App\Models\CounterStatement;
 use App\Models\Hearing;
 use App\Models\Notification;
 use App\Models\Report;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Http\Response;
 use Illuminate\View\View;
 
+/**
+ * Role-specific dashboard: student (complainant + forwarded respondent cases),
+ * respondent, SDRU staff / Head (office analytics), Discipline Coordinator and
+ * Reformation Coordinator (their assigned cases). ?ajax=dashboard returns the
+ * analytics as JSON for the filter bar.
+ */
 class DashboardController extends Controller
 {
-    public function index(Request $request): Response|View
+    private const ANALYTICS_ROLES = ['admin', 'sdr-staff', 'sdru-staff', 'coordinator', 'reformation-coordinator', 'head-of-sdru', 'sdru-head'];
+    private const HEARING_ROLES = ['admin', 'sdr-staff', 'sdru-staff', 'coordinator', 'head-of-sdru', 'sdru-head'];
+
+    public function index(Request $request): View|JsonResponse
     {
-        $user = Auth::user();
-        abort_unless($user && $user->status === 'active', 403);
-        $account = $user->toArray();
-        $account['password_hash'] = $user->getAuthPassword();
-        $accountId = (int) $user->account_id;
-        $role = strtolower(str_replace(['_', ' '], '-', (string) $user->role));
-        $student = $role === 'student';
-        $respondent = $role === 'respondent';
-        $coordinator = in_array($role, ['coordinator', 'reformation-coordinator'], true);
-        $analytics = in_array($role, ['admin', 'sdr-staff', 'sdru-staff', 'coordinator', 'reformation-coordinator', 'head-of-sdru', 'sdru-head'], true);
-        $canViewHearings = in_array($role, ['admin', 'sdr-staff', 'sdru-staff', 'coordinator', 'head-of-sdru', 'sdru-head'], true);
+        $user = $request->user()->getAttributes();
+        $request->session()->put('role', $user['role']);
+        $accountId = (int) $user['account_id'];
 
-        $studentCases = $student ? Complaint::forStudent($accountId, 5)->all() : [];
-        $studentSummary = $student ? Complaint::summaryForStudent($accountId) : [];
-        $studentForwardedCases = $student ? DB::table('complaint_respondents as r')->join('complaints as c', 'c.complaint_id', '=', 'r.complaint_id')
-            ->where('r.account_id', $accountId)->whereNotNull('c.respondent_released_at')
-            ->where(fn ($q) => $q->whereNull('c.case_source')->orWhere('c.case_source', '<>', 'Legacy'))
-            ->select('c.complaint_id', 'c.case_number', 'c.case_classification', 'c.status', 'c.updated_at')
-            ->orderByDesc('c.updated_at')->limit(5)->get()->all() : [];
-        $respondentCases = $respondent ? DB::table('complaint_respondents as r')
-            ->join('complaints as c', 'c.complaint_id', '=', 'r.complaint_id')
-            ->where('r.account_id', $accountId)->whereNotNull('c.respondent_released_at')
-            ->where(fn ($q) => $q->whereNull('c.case_source')->orWhere('c.case_source', '<>', 'Legacy'))
-            ->select('c.complaint_id', 'c.case_number', 'c.case_classification', 'c.status', 'c.respondent_released_at', 'c.updated_at', 'r.respondent_id')
-            ->orderByDesc('c.updated_at')->limit(10)->get()->all() : [];
+        $fullName = trim($user['first_name'] . ' ' . $user['last_name']);
+        $displayName = $fullName ?: $user['email'];
+        $role = $user['role'];
+        $roleKey = role_key($role);
+        $isDisciplineCoordinator = $roleKey === 'coordinator';
+        $isReformationCoordinator = $roleKey === 'reformation-coordinator';
+        $isCoordinator = $isDisciplineCoordinator || $isReformationCoordinator;
+        $isStudent = $roleKey === 'student';
+        $isRespondent = $roleKey === 'respondent';
+        $profileIncomplete = $isStudent && !ProfileCompletion::isComplete($user);
+        $profileMissingFields = $isStudent ? ProfileCompletion::missingFields($user) : [];
+        $roleLabel = ucwords(str_replace(['-', '_'], ' ', $role));
+        $initials = trim(strtoupper(substr($user['first_name'] ?? $user['email'], 0, 1) . substr($user['last_name'] ?? '', 0, 1))) ?: 'U';
+
+        $canViewAnalytics = in_array($roleKey, self::ANALYTICS_ROLES, true);
+        $canViewHearings = in_array($roleKey, self::HEARING_ROLES, true);
+        $studentCases = $isStudent ? Complaint::forStudent($accountId, 3) : [];
+        $studentForwardedCases = $isStudent
+            ? array_values(array_filter(CaseRecord::casesForRespondent($accountId), fn ($case) => !empty($case['respondent_released_at'])))
+            : [];
+
+        // Respondent summary.
+        $respondentCases = $isRespondent ? CaseRecord::casesForRespondent($accountId) : [];
         $respondentRequiredAction = [];
-        foreach ($respondentCases as $case) {
-            if (!in_array($case->status, ['Under Investigation', 'Returned for Revision'], true)) continue;
-            $statement = CounterStatement::forRespondentCase((int) $case->complaint_id, (int) $case->respondent_id);
-            if (!$statement || $statement->status !== 'Submitted') $respondentRequiredAction[] = $case;
+        $pending = $active = $resolved = 0;
+        foreach ($respondentCases as $respondentCase) {
+            if (empty($respondentCase['respondent_released_at'])) {
+                continue;
+            }
+            $status = $respondentCase['status'] ?? '';
+            $statement = (int) ($respondentCase['counter_updated_at'] ?? 0) > 0
+                ? CounterStatement::forRespondentCase((int) $respondentCase['complaint_id'], (int) $respondentCase['respondent_id'])
+                : null;
+            if (in_array($status, ['Under Investigation', 'Returned for Revision'], true)) {
+                $active++;
+                if (!$statement || $statement['status'] !== 'Submitted') {
+                    $pending++;
+                    $respondentRequiredAction[] = $respondentCase;
+                }
+            }
+            if (in_array($status, ['Resolved', 'Reformation Completed', 'Archived'], true)) {
+                $resolved++;
+            }
         }
+        $respondentSummary = ['total' => count($respondentCases), 'active' => $active, 'pending' => $pending, 'resolved' => $resolved];
+        $respondentUpcomingHearings = $isRespondent ? Hearing::getUpcomingForRespondent($accountId, 3) : [];
 
-        $filters = Report::normalizeFilters($request->query());
-        if ($role === 'reformation-coordinator') {
+        // Office analytics (respecting the filter bar).
+        $query = $request->query();
+        $filters = Report::normalizeFilters($query);
+        if ($isReformationCoordinator) {
+            $filters['report_scope'] = 'reformation';
             $filters['reformation_coordinator'] = $accountId;
         }
-        if ($role === 'coordinator') {
-            $filters['coordinator'] = $accountId;
+        $filterErrors = Report::validateFilters($query, $filters);
+        $filterError = $filterErrors ? implode(' ', $filterErrors) : '';
+        if ($filterError !== '') {
+            $filters['date_from'] = '';
+            $filters['date_to'] = '';
         }
-        $summary = $student ? $studentSummary : [
-            'total_cases' => 0, 'pending_cases' => 0, 'ongoing_cases' => 0,
-            'resolved_cases' => 0, 'scheduled_hearings' => 0, 'total_students' => 0,
+        $reportData = $canViewAnalytics ? Report::getDashboardData($filters) : [
+            'summary' => [], 'casesByMonth' => [], 'casesByClassification' => [], 'casesByStatus' => [],
+            'casesByCollege' => [], 'hearingsByMonth' => [], 'casesBySex' => [], 'respondentsBySex' => [], 'rows' => [],
+            'options' => ['statuses' => [], 'classifications' => [], 'colleges' => [], 'coordinators' => [], 'sexes' => [], 'year_levels' => [], 'departments' => []],
         ];
-        $monthly = $statusRows = $caseRows = [];
-        if ($analytics) {
-            $summary = array_merge($summary, Report::summaryCards($filters));
-            $monthly = Report::casesByMonth($filters);
-            $statusRows = Report::groupedCases($filters, 'status');
-            $caseRows = Report::reportRows($filters);
-            $summary['ongoing_cases'] = collect($statusRows)->whereIn('label', ['Under Investigation', 'Reformation in Progress'])->sum('total');
-            $hearingQuery = DB::table('hearings as h')->join('complaints as c', 'c.complaint_id', '=', 'h.complaint_id')
-                ->where('h.status', 'Scheduled')->where('h.hearing_datetime', '>=', now())
-                ->when($role === 'coordinator', fn ($q) => $q->where('c.assigned_coordinator_account_id', $accountId))
-                ->when($role === 'reformation-coordinator', fn ($q) => $q->where('c.assigned_reformation_coordinator_account_id', $accountId));
-            $summary['scheduled_hearings'] = (clone $hearingQuery)->count();
-            $summary['total_students'] = DB::table('accounts')->where('role', 'student')->where('status', 'active')->count();
-        }
 
-        $hearings = match (true) {
-            $student => Complaint::hearingsForStudent($accountId, 5)->all(),
-            $respondent => Hearing::getUpcomingForRespondent($accountId, 5),
-            $canViewHearings => array_slice(Hearing::listHearings($account), 0, 8),
-            default => [],
-        };
-        $notifications = Notification::recentForUser($accountId, 5);
-        $activities = $analytics ? AuditLog::listLogs(['page' => 1, 'account_id' => $coordinator ? $accountId : 0], 8) : [];
-        $assignedCases = $role === 'coordinator'
+        $summary = array_merge([
+            'total_cases' => 0, 'under_investigation_cases' => 0, 'pending_cases' => 0, 'ongoing_cases' => 0,
+            'resolved_cases' => 0, 'reformation_in_progress_cases' => 0, 'reformation_completed_cases' => 0,
+            'archived_cases' => 0, 'scheduled_hearings' => 0, 'total_students' => 0,
+        ], $reportData['summary']);
+
+        $chartData = [
+            'casesByMonth' => $this->chartPayload($reportData['casesByMonth']),
+            'casesByStatus' => $this->chartPayload(array_values(array_filter($reportData['casesByStatus'],
+                fn ($row) => !in_array($row['label'], ['Reformation in Progress', 'Reformation Completed'], true)))),
+            'casesByClassification' => $this->chartPayload($reportData['casesByClassification']),
+            'casesByCollege' => $this->chartPayload($reportData['casesByCollege']),
+            'hearingsByMonth' => $this->chartPayload($reportData['hearingsByMonth']),
+            'casesBySex' => $this->chartPayload($reportData['casesBySex']),
+            'respondentsBySex' => $this->chartPayload($reportData['respondentsBySex']),
+        ];
+
+        $rows = $reportData['rows'];
+        $options = $reportData['options'];
+        $today = now()->format('Y-m-d');
+        $newComplaintsToday = count(array_filter($rows, fn ($row) => substr((string) ($row['submitted_at'] ?? ''), 0, 10) === $today));
+
+        $coordinatorAssignedCases = $isDisciplineCoordinator
             ? Report::assignedCasesForCoordinator($accountId)
-            : ($role === 'reformation-coordinator' ? Report::assignedReformationCasesForCoordinator($accountId) : []);
-        $respondentSummary = [
-            'total' => count($respondentCases),
-            'active' => count(array_filter($respondentCases, fn ($case) => in_array($case->status, ['Under Investigation', 'Returned for Revision'], true))),
-            'resolved' => count(array_filter($respondentCases, fn ($case) => in_array($case->status, ['Resolved', 'Reformation Completed', 'Archived'], true))),
+            : ($isReformationCoordinator ? Report::assignedReformationCasesForCoordinator($accountId) : []);
+        $coordinatorAssignedCount = count($coordinatorAssignedCases);
+
+        $upcomingHearings = [];
+        $todaysHearings = 0;
+        if ($canViewHearings) {
+            if ($isDisciplineCoordinator) {
+                $coordinatorHearings = Hearing::listHearings($user);
+                $todaysHearings = count(array_filter($coordinatorHearings, fn ($h) => $h['status'] === 'Scheduled' && substr($h['hearing_datetime'], 0, 10) === $today));
+                $upcomingHearings = array_values(array_filter($coordinatorHearings, fn ($h) => $h['status'] === 'Scheduled' && strtotime($h['hearing_datetime']) >= time()));
+                usort($upcomingHearings, fn ($left, $right) => strcmp($left['hearing_datetime'], $right['hearing_datetime']));
+                $upcomingHearings = array_slice($upcomingHearings, 0, 3);
+            } else {
+                $upcomingHearings = Hearing::getUpcoming(6);
+            }
+        }
+        if (!$isCoordinator) {
+            foreach ($upcomingHearings as $hearing) {
+                if (substr((string) ($hearing['hearing_datetime'] ?? ''), 0, 10) === $today) $todaysHearings++;
+            }
+        }
+
+        $unreadNotificationCount = Notification::unreadCount($accountId);
+        $recentNotifications = Notification::recentForUser($accountId, 5);
+        $recentActivities = $canViewAnalytics
+            ? AuditLog::listLogs(['page' => 1, 'account_id' => $isCoordinator ? $accountId : 0], $isCoordinator ? 8 : 6)
+            : [];
+
+        $quickActions = [
+            ['label' => 'Submit Complaint', 'href' => route('complaints.create'), 'icon' => 'bi-send-plus', 'roles' => ['student']],
+            ['label' => 'My Cases', 'href' => route('complaints.my_cases'), 'icon' => 'bi-folder-check', 'roles' => ['student']],
+            ['label' => 'Create User', 'href' => route('accounts.index'), 'icon' => 'bi-person-plus', 'roles' => ['head-of-sdru', 'sdru-head']],
+            ['label' => 'Assign to Discipline Coordinator', 'href' => route('cases.index'), 'icon' => 'bi-person-check', 'roles' => ['admin', 'head-of-sdru', 'sdru-head']],
+            ['label' => 'View Cases', 'href' => route('cases.index'), 'icon' => 'bi-folder2-open', 'roles' => ['sdr-staff', 'sdru-staff']],
+            ['label' => 'Add Migrated Case', 'href' => route('legacy_cases.create'), 'icon' => 'bi-file-earmark-plus', 'roles' => ['sdr-staff', 'sdru-staff']],
+            ['label' => 'Generate Report', 'href' => route('reports.index'), 'icon' => 'bi-file-earmark-bar-graph', 'roles' => ['admin', 'head-of-sdru', 'sdru-head']],
+            ['label' => 'Generate Reports', 'href' => route('reports.index'), 'icon' => 'bi-file-earmark-bar-graph', 'roles' => ['sdr-staff', 'sdru-staff']],
+            ['label' => 'Schedule Hearing', 'href' => route('hearings.index'), 'icon' => 'bi-calendar-plus', 'roles' => ['admin', 'sdr-staff', 'sdru-staff', 'coordinator', 'head-of-sdru', 'sdru-head']],
+            ['label' => 'View Assigned Cases', 'href' => route('cases.index'), 'icon' => 'bi-folder-check', 'roles' => ['coordinator', 'reformation-coordinator']],
+            ['label' => 'Chat', 'href' => route('messages.index'), 'icon' => 'bi-chat-dots', 'roles' => ['sdr-staff', 'sdru-staff', 'coordinator', 'reformation-coordinator']],
+            ['label' => 'Notifications', 'href' => route('notifications.index'), 'icon' => 'bi-bell', 'roles' => ['coordinator', 'reformation-coordinator']],
+            ['label' => 'My Complaint Cases', 'href' => route('respondent.cases'), 'icon' => 'bi-folder-check', 'roles' => ['respondent']],
         ];
 
-        $view = response()->view('dashboard.index', [
-            'user' => $user, 'roleKey' => $role, 'roleLabel' => ucwords(str_replace('-', ' ', $role)),
-            'displayName' => trim($user->first_name . ' ' . $user->last_name) ?: $user->email,
-            'initials' => strtoupper(substr($user->first_name ?: $user->email, 0, 1) . substr($user->last_name ?? '', 0, 1)),
-            'isStudent' => $student, 'isRespondent' => $respondent, 'isCoordinator' => $coordinator,
-            'canViewAnalytics' => $analytics, 'profileMissingFields' => $student ? ProfileCompletion::missingFields($account) : [],
-            'studentCases' => $studentCases, 'studentSummary' => $studentSummary,
-            'studentForwardedCases' => $studentForwardedCases,
-            'respondentCases' => $respondentCases, 'respondentRequiredAction' => $respondentRequiredAction, 'respondentSummary' => $respondentSummary,
-            'assignedCases' => $assignedCases,
-            'filters' => $filters, 'summary' => $summary, 'monthly' => $monthly, 'statusRows' => $statusRows,
-            'caseRows' => $caseRows, 'hearings' => $hearings, 'notifications' => $notifications,
-            'activities' => $activities, 'unreadCount' => Notification::unreadCount($accountId),
-        ]);
-        return Security::noStoreHeaders($view);
+        $statCards = $isCoordinator ? [
+            ['key' => 'total_cases', 'label' => 'Total Assigned Cases', 'value' => $coordinatorAssignedCount, 'icon' => 'bi-folder-check', 'accent' => 'green', 'trend' => 'Assigned to you'],
+            ['key' => 'under_investigation_cases', 'label' => 'Under Investigation', 'value' => $summary['under_investigation_cases'] ?? 0, 'icon' => 'bi-search', 'accent' => 'blue', 'trend' => 'Cases awaiting action'],
+            ['key' => 'returned_for_revision_cases', 'label' => 'Returned for Revision', 'value' => $summary['returned_for_revision_cases'] ?? 0, 'icon' => 'bi-pencil-square', 'accent' => 'amber', 'trend' => 'Awaiting student revision'],
+            ['key' => 'resolved_cases', 'label' => 'Resolved Cases', 'value' => $summary['resolved_cases'], 'icon' => 'bi-check2-circle', 'accent' => 'teal', 'trend' => 'Completed cases'],
+            ['key' => 'scheduled_hearings', 'label' => 'Scheduled Hearings', 'value' => $summary['scheduled_hearings'], 'icon' => 'bi-calendar-week', 'accent' => 'indigo', 'trend' => $todaysHearings . ' scheduled today'],
+        ] : [
+            ['key' => 'total_cases', 'label' => 'Total Cases', 'value' => $summary['total_cases'], 'icon' => 'bi-briefcase', 'accent' => 'green', 'trend' => 'All recorded cases'],
+            ['key' => 'ongoing_cases', 'label' => 'Active Cases', 'value' => $summary['ongoing_cases'], 'icon' => 'bi-activity', 'accent' => 'blue', 'trend' => 'Under investigation or assigned'],
+            ['key' => 'pending_cases', 'label' => 'Pending Reviews', 'value' => $summary['pending_cases'], 'icon' => 'bi-hourglass-split', 'accent' => 'amber', 'trend' => 'Needs SDRU action'],
+            ['key' => 'resolved_cases', 'label' => 'Resolved Cases', 'value' => $summary['resolved_cases'], 'icon' => 'bi-check2-circle', 'accent' => 'teal', 'trend' => 'Completed case work'],
+            ['key' => 'scheduled_hearings', 'label' => 'Scheduled Hearings', 'value' => $summary['scheduled_hearings'], 'icon' => 'bi-calendar-week', 'accent' => 'indigo', 'trend' => 'Upcoming schedule'],
+            ['key' => 'todays_hearings', 'label' => "Today's Hearings", 'value' => $todaysHearings, 'icon' => 'bi-calendar-day', 'accent' => 'violet', 'trend' => 'Remaining today'],
+            ['key' => 'new_complaints_today', 'label' => 'New Complaints Today', 'value' => $newComplaintsToday, 'icon' => 'bi-inbox', 'accent' => 'rose', 'trend' => 'Based on report results'],
+            ['key' => 'total_students', 'label' => 'Registered Students', 'value' => $summary['total_students'], 'icon' => 'bi-mortarboard', 'accent' => 'green', 'trend' => 'Student accounts'],
+        ];
+
+        if ($isReformationCoordinator) {
+            $inProgressCount = count(array_filter($coordinatorAssignedCases, fn ($case) => ($case['status'] ?? '') === 'Reformation in Progress'));
+            $completedCount = count(array_filter($coordinatorAssignedCases, fn ($case) => ($case['status'] ?? '') === 'Reformation Completed'));
+            $statCards = [
+                ['key' => 'total_cases', 'label' => 'Assigned Reformation Cases', 'value' => $coordinatorAssignedCount, 'icon' => 'bi-folder-check', 'accent' => 'green', 'trend' => 'Forwarded to you for reformation'],
+                ['key' => 'reformation_in_progress_cases', 'label' => 'Reformation in Progress', 'value' => $inProgressCount, 'icon' => 'bi-arrow-repeat', 'accent' => 'blue', 'trend' => 'Active reformation work'],
+                ['key' => 'reformation_completed_cases', 'label' => 'Reformation Completed', 'value' => $completedCount, 'icon' => 'bi-patch-check', 'accent' => 'teal', 'trend' => 'Completed reformation cases'],
+            ];
+        }
+
+        if ($request->query('ajax') === 'dashboard') {
+            if (!$canViewAnalytics) {
+                return response()->json(['success' => false, 'message' => 'Dashboard analytics access denied.'], 403);
+            }
+
+            return response()->json([
+                'success' => true,
+                'stats' => array_column($statCards, 'value', 'key'),
+                'charts' => $chartData,
+                'rows' => $rows,
+                'assignedCases' => $coordinatorAssignedCases,
+                'filters' => $filters,
+                'filterError' => $filterError,
+            ], 200, [], JSON_UNESCAPED_SLASHES);
+        }
+
+        return view('dashboard.index', compact(
+            'user', 'fullName', 'displayName', 'role', 'roleKey', 'roleLabel', 'initials',
+            'isDisciplineCoordinator', 'isReformationCoordinator', 'isCoordinator', 'isStudent', 'isRespondent',
+            'profileIncomplete', 'profileMissingFields', 'canViewAnalytics', 'canViewHearings',
+            'studentCases', 'studentForwardedCases', 'respondentCases', 'respondentRequiredAction',
+            'respondentSummary', 'respondentUpcomingHearings', 'filters', 'filterErrors', 'filterError',
+            'reportData', 'summary', 'chartData', 'rows', 'options', 'today', 'newComplaintsToday',
+            'coordinatorAssignedCases', 'coordinatorAssignedCount', 'upcomingHearings', 'todaysHearings',
+            'unreadNotificationCount', 'recentNotifications', 'recentActivities', 'quickActions', 'statCards'
+        ));
+    }
+
+    private function chartPayload(array $rows): array
+    {
+        return [
+            'labels' => array_map(fn ($row) => $row['label'], $rows),
+            'values' => array_map(fn ($row) => (int) $row['total'], $rows),
+        ];
     }
 }

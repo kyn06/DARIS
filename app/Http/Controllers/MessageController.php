@@ -7,75 +7,216 @@ use App\Models\CaseRecord;
 use App\Models\Message;
 use App\Models\Notification;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\Response;
+use Illuminate\View\View;
 
+/**
+ * Chat & messaging (every role). One thread per account pair; staff may start
+ * conversations with students, respondents and other staff (coordinators only
+ * with people on their assigned cases); students/respondents reply to staff.
+ * The page polls ?ajax=poll for new messages.
+ */
 class MessageController extends Controller
 {
-    private function user(): array { return Auth::user()->toArray(); }
+    private const EMPTY_CONVERSATION = [
+        'recipient' => null,
+        'messages' => [],
+        'cases' => [],
+        'caseGroups' => ['complaints' => [], 'involving_me' => []],
+        'isStaffPeer' => false,
+    ];
 
-    public function index(): JsonResponse
+    public function index(Request $request): View|JsonResponse
     {
-        $user = $this->user();
-        return response()->json(['success' => true, 'conversations' => Message::threadsForUser($user), 'candidates' => Message::newConversationCandidates($user), 'currentUserId' => (int) $user['account_id']]);
-    }
+        $user = $request->user()->getAttributes();
 
-    public function conversation(Request $request, int $conversationId): JsonResponse
-    {
-        $user = $this->user();
-        abort_unless(Message::isValidMessagingPeer($user, $conversationId) !== null, 403);
-        Message::markPairMessagesRead((int) $user['account_id'], $conversationId);
-        return response()->json(['success' => true, 'recipient' => Message::counterpartAccount($conversationId), 'messages' => Message::forPair((int) $user['account_id'], $conversationId)]);
-    }
-
-    public function poll(Request $request): JsonResponse
-    {
-        $user = $this->user();
-        $payload = ['success' => true, 'conversations' => Message::threadsForUser($user), 'candidates' => Message::newConversationCandidates($user), 'currentUserId' => (int) $user['account_id']];
-        if ($id = (int) $request->query('conversation_id', 0)) {
-            abort_unless(Message::isValidMessagingPeer($user, $id) !== null, 403);
-            $payload['conversation'] = ['recipient' => Message::counterpartAccount($id), 'messages' => Message::forPair((int) $user['account_id'], $id)];
+        if ($request->query('ajax') === 'conversation') {
+            return $this->conversationJson($user, (int) $request->query('conversation_id', 0));
         }
+        if ($request->query('ajax') === 'poll') {
+            return $this->poll($user, (int) $request->query('conversation_id', 0));
+        }
+
+        $conversations = Message::threadsForUser($user);
+        $counterpartId = (int) $request->query('conversation_id', 0);
+        if ($counterpartId <= 0 && !empty($conversations)) {
+            $counterpartId = (int) $conversations[0]['counterpart_account_id'];
+        }
+        $conversation = $counterpartId > 0 ? $this->conversationData($user, $counterpartId, true) : self::EMPTY_CONVERSATION;
+
+        return view('messages.index', [
+            'user' => $user,
+            'conversations' => $conversations,
+            'candidates' => Message::newConversationCandidates($user),
+            'selectedConversationId' => $conversation['recipient'] ? (string) $counterpartId : '',
+            'recipient' => $conversation['recipient'],
+            'messages' => $conversation['messages'],
+            'cases' => $conversation['cases'],
+            'caseGroups' => $conversation['caseGroups'] ?? ['complaints' => [], 'involving_me' => []],
+            'isStaffPeer' => $conversation['isStaffPeer'],
+            'canStartConversation' => Message::canStartConversations($user),
+        ]);
+    }
+
+    public function send(Request $request): JsonResponse|RedirectResponse|Response
+    {
+        $user = $request->user()->getAttributes();
+        $complaintId = (int) $request->input('complaint_id', 0);
+        $receiverId = (int) $request->input('receiver_account_id', 0);
+        $message = trim((string) $request->input('message', ''));
+        $isAjax = $this->isAjax($request);
+
+        if ($complaintId > 0) {
+            $case = CaseRecord::findCase($complaintId);
+            if (!$case || !Message::canAccessCaseMessages($case, $user)) {
+                return $isAjax ? response()->json(['success' => false, 'message' => 'Access denied.'], 403) : response('Access denied.', 403);
+            }
+        }
+
+        $peer = Message::isValidMessagingPeer($user, $receiverId);
+        if ($message === '' || $receiverId <= 0 || !$peer) {
+            if ($isAjax) {
+                return response()->json(['success' => false, 'message' => 'Please select a valid recipient and enter a message.'], 422);
+            }
+
+            return redirect()->to($complaintId > 0 ? route('cases.show') . '?id=' . $complaintId : route('messages.index'))
+                ->with('case_errors', ['Please select a valid recipient and enter a message.']);
+        }
+
+        $createdMessage = Message::createMessage((int) $user['account_id'], $receiverId, $message);
+
+        Notification::notifyNewMessage($receiverId, trim($user['first_name'] . ' ' . $user['last_name']),
+            'messages/index.php?conversation_id=' . (int) $user['account_id']);
+
+        AuditLog::record($user, 'Messages Sent',
+            'Sent a direct message to ' . Message::accountName($receiverId) . ($complaintId > 0 ? ' for case #' . $complaintId : '') . '.');
+
+        if ($isAjax) {
+            return response()->json([
+                'success' => true,
+                'message' => $createdMessage,
+                'messages' => Message::forPair((int) $user['account_id'], $receiverId),
+                'conversations' => Message::threadsForUser($user),
+            ]);
+        }
+
+        return redirect()->to(route('cases.show') . '?id=' . $complaintId)->with('case_message', 'Message sent.');
+    }
+
+    public function start(Request $request): JsonResponse|RedirectResponse|Response
+    {
+        $user = $request->user()->getAttributes();
+        $counterpartId = (int) $request->input('counterpart_account_id', 0);
+        $isAjax = $this->isAjax($request);
+
+        $peer = Message::isValidMessagingPeer($user, $counterpartId);
+        $canStart = $counterpartId > 0 && Message::canStartThread($user, $counterpartId);
+        if (!$canStart || !$peer) {
+            return $isAjax
+                ? response()->json(['success' => false, 'message' => 'This recipient is not available for a new conversation.'], 422)
+                : response('Invalid recipient.', 422);
+        }
+
+        Message::startThread((int) $user['account_id'], $counterpartId);
+        AuditLog::record($user, 'Conversations Started', 'Started a conversation with ' . Message::accountName($counterpartId) . '.');
+
+        if ($isAjax) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Conversation started.',
+                'conversations' => Message::threadsForUser($user),
+                'candidates' => Message::newConversationCandidates($user),
+            ]);
+        }
+
+        return redirect()->to(route('messages.index') . '?conversation_id=' . $counterpartId)->with('case_message', 'Conversation started.');
+    }
+
+    public function delete(Request $request): JsonResponse|RedirectResponse|Response
+    {
+        $user = $request->user()->getAttributes();
+        $counterpartId = (int) $request->input('counterpart_account_id', 0);
+        $isAjax = $this->isAjax($request);
+
+        if ($counterpartId <= 0 || !Message::accountThreadExists((int) $user['account_id'], $counterpartId)) {
+            return $isAjax
+                ? response()->json(['success' => false, 'message' => 'Conversation not found or access denied.'], 403)
+                : response('Access denied.', 403);
+        }
+
+        Message::hidePair((int) $user['account_id'], $counterpartId);
+        AuditLog::record($user, 'Messages Deleted', 'Deleted their copy of the conversation with ' . Message::accountName($counterpartId) . '.');
+
+        if ($isAjax) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Conversation deleted.',
+                'conversations' => Message::threadsForUser($user),
+                'candidates' => Message::newConversationCandidates($user),
+            ]);
+        }
+
+        return redirect()->route('messages.index')->with('case_message', 'Conversation deleted.');
+    }
+
+    private function conversationJson(array $user, int $conversationId): JsonResponse
+    {
+        $conversation = $this->conversationData($user, $conversationId, true);
+        if (!$conversation['recipient']) {
+            return response()->json(['success' => false, 'message' => 'Conversation not found or access denied.'], 403);
+        }
+
+        return response()->json([
+            'success' => true,
+            'conversation' => $conversation,
+            'conversations' => Message::threadsForUser($user),
+            'currentUserId' => (int) $user['account_id'],
+        ]);
+    }
+
+    private function poll(array $user, int $counterpartId): JsonResponse
+    {
+        $payload = [
+            'success' => true,
+            'conversations' => Message::threadsForUser($user),
+            'candidates' => Message::newConversationCandidates($user),
+            'currentUserId' => (int) $user['account_id'],
+        ];
+        if ($counterpartId > 0) {
+            $payload['conversation'] = $this->conversationData($user, $counterpartId, false);
+        }
+
         return response()->json($payload);
     }
 
-    public function conversationJson(Request $request, int $conversationId): JsonResponse { return $this->conversation($request, $conversationId); }
-
-    public function send(Request $request): JsonResponse
+    private function conversationData(array $user, int $counterpartId, bool $markRead): array
     {
-        $data = $request->validate(['receiver_account_id' => ['required', 'integer', 'min:1'], 'message' => ['required', 'string', 'max:10000'], 'complaint_id' => ['nullable', 'integer', 'min:1']]);
-        $user = $this->user();
-        $receiverId = (int) $data['receiver_account_id'];
-        abort_unless(Message::isValidMessagingPeer($user, $receiverId) !== null, 422, 'Recipient is unavailable.');
-        if (!empty($data['complaint_id'])) {
-            $case = CaseRecord::findCase($data['complaint_id']);
-            abort_unless($case && Message::canAccessCaseMessages($case->toArray(), $user), 403);
+        $counterpart = Message::counterpartAccount($counterpartId);
+        if (!$counterpart || Message::isValidMessagingPeer($user, $counterpartId) === null) {
+            return self::EMPTY_CONVERSATION;
         }
-        $created = Message::createMessage((int) $user['account_id'], $receiverId, trim($data['message']));
-        Notification::notifyNewMessage($receiverId, trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')), 'messages/index.php?conversation_id=' . (int) $user['account_id']);
-        AuditLog::record($user, 'Messages Sent', 'Sent a direct message to ' . Message::accountName($receiverId) . '.');
-        return response()->json(['success' => true, 'message' => $created, 'messages' => Message::forPair((int) $user['account_id'], $receiverId), 'conversations' => Message::threadsForUser($user)]);
+
+        $counterpartId = (int) $counterpart['account_id'];
+        if ($markRead) {
+            Message::markPairMessagesRead((int) $user['account_id'], $counterpartId);
+        }
+
+        $isStaffPeer = Message::isStaffRole($counterpart['role']);
+        $caseGroups = $isStaffPeer ? ['complaints' => [], 'involving_me' => []] : Message::caseGroupsForPeer($counterpartId);
+
+        return [
+            'recipient' => $counterpart,
+            'messages' => Message::forPair((int) $user['account_id'], $counterpartId),
+            'cases' => array_merge($caseGroups['complaints'], $caseGroups['involving_me']),
+            'caseGroups' => $caseGroups,
+            'isStaffPeer' => $isStaffPeer,
+        ];
     }
 
-    public function start(Request $request): JsonResponse
+    private function isAjax(Request $request): bool
     {
-        $data = $request->validate(['counterpart_account_id' => ['required', 'integer', 'min:1']]);
-        $user = $this->user();
-        $peer = (int) $data['counterpart_account_id'];
-        abort_unless(Message::canStartThread($user, $peer) && Message::isValidMessagingPeer($user, $peer) !== null, 422, 'Recipient is unavailable.');
-        Message::startThread((int) $user['account_id'], $peer);
-        AuditLog::record($user, 'Conversations Started', 'Started a conversation with ' . Message::accountName($peer) . '.');
-        return response()->json(['success' => true, 'conversations' => Message::threadsForUser($user), 'candidates' => Message::newConversationCandidates($user)]);
-    }
-
-    public function delete(Request $request): JsonResponse
-    {
-        $data = $request->validate(['counterpart_account_id' => ['required', 'integer', 'min:1']]);
-        $user = $this->user();
-        $peer = (int) $data['counterpart_account_id'];
-        abort_unless(Message::accountThreadExists((int) $user['account_id'], $peer), 404);
-        Message::hidePair((int) $user['account_id'], $peer);
-        AuditLog::record($user, 'Messages Deleted', 'Deleted their copy of the conversation with ' . Message::accountName($peer) . '.');
-        return response()->json(['success' => true, 'conversations' => Message::threadsForUser($user), 'candidates' => Message::newConversationCandidates($user)]);
+        return $request->input('ajax') === '1' || $request->query('ajax') === '1' || $request->ajax();
     }
 }

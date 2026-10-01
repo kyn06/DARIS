@@ -2,39 +2,50 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\QueriesRows;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
+/** One in-progress "digitize legacy case" form per staff member. */
 class LegacyCaseDraft extends Model
 {
+    use QueriesRows;
+
     protected $table = 'legacy_case_drafts';
     protected $primaryKey = 'draft_id';
     protected $guarded = [];
-    protected $casts = ['payload' => 'array', 'version' => 'integer'];
 
     public static function forAccount(int $accountId): ?array
     {
-        $row = static::query()->where('account_id', $accountId)->first(['draft_id', 'payload', 'version', 'updated_at']);
+        $row = static::selectRow('SELECT draft_id, payload, version, updated_at FROM legacy_case_drafts WHERE account_id = ? LIMIT 1', [$accountId]);
         if (!$row) return null;
-        $result = $row->toArray();
-        $result['data'] = $result['payload'] ?? [];
-        return $result;
+        $row['data'] = json_decode((string) $row['payload'], true) ?: [];
+        return $row;
     }
 
-    public static function saveVersioned(int $accountId, array $payload, int $expectedVersion): array
+    public static function saveDraft(int $accountId, array $payload, int $expectedVersion): array
     {
-        return DB::transaction(function () use ($accountId, $payload, $expectedVersion) {
-            $draft = static::query()->where('account_id', $accountId)->lockForUpdate()->first();
-            if (!$draft && $expectedVersion !== 0) return ['status' => 'conflict', 'draft' => null];
-            if ($draft && (int) $draft->version !== $expectedVersion) return ['status' => 'conflict', 'draft' => static::forAccount($accountId)];
-            if (!$draft) static::query()->create(['account_id' => $accountId, 'payload' => $payload, 'version' => 1]);
-            else { $draft->payload = $payload; $draft->version++; $draft->save(); }
-            return ['status' => 'saved', 'draft' => static::forAccount($accountId)];
-        });
+        $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $existing = self::forAccount($accountId);
+        if (!$existing) {
+            if ($expectedVersion !== 0) return ['status' => 'conflict', 'draft' => null];
+            try {
+                DB::table('legacy_case_drafts')->insert(['account_id' => $accountId, 'payload' => $json, 'version' => 1]);
+            } catch (Throwable) {
+                return ['status' => 'error'];
+            }
+        } else {
+            $affected = DB::update('UPDATE legacy_case_drafts SET payload = ?, version = version + 1, updated_at = NOW() WHERE account_id = ? AND version = ?',
+                [$json, $accountId, $expectedVersion]);
+            if ($affected !== 1) return ['status' => 'conflict', 'draft' => self::forAccount($accountId)];
+        }
+
+        return ['status' => 'saved', 'draft' => self::forAccount($accountId)];
     }
 
     public static function deleteForAccount(int $accountId): void
     {
-        static::query()->where('account_id', $accountId)->delete();
+        DB::table('legacy_case_drafts')->where('account_id', $accountId)->delete();
     }
 }

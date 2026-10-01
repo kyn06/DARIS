@@ -2,15 +2,24 @@
 
 return [
 
+    // Google OAuth: "Sign in with Google" plus the per-user Calendar / Gmail /
+    // Drive connection used for hearings, outbound mail and evidence storage.
     'google' => [
-        'client_id' => env('GOOGLE_CLIENT_ID', '90868996166-po0cbi7a7n4mkckasot8vk1geg1r5vcs.apps.googleusercontent.com'),
+        'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        // Leave empty to derive from the current request URL.
         'redirect' => env('GOOGLE_REDIRECT_URI'),
         'redirect_uri' => env('GOOGLE_REDIRECT_URI'),
+        'hosted_domain' => '',
         'hosted_domains' => ['clsu2.edu.ph', 'clsu.edu.ph'],
+        // Non-Google domains kept for local testing and manual account provisioning.
         'local_domains' => ['daris.local'],
-        'testing_google_domains' => [],
-        'verify_ssl' => true,
+        // Local-only Google account testing (e.g. "gmail.com"); never set in production.
+        'testing_google_domains' => array_values(array_filter(array_map('trim', explode(',', (string) env('GOOGLE_TESTING_DOMAINS', ''))))),
+        'verify_ssl' => (bool) env('GOOGLE_VERIFY_SSL', true),
+        'calendar_scopes' => 'openid email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/drive.file',
+        'calendar_redirect_uri' => env('GOOGLE_CALENDAR_REDIRECT_URI', ''),
+        'event_duration_minutes' => 60,
     ],
 
     /*

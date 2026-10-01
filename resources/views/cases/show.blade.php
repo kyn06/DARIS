@@ -1,28 +1,4007 @@
-@extends('layouts.app')
-@section('title', $caseRecord->case_number . ' | Case')
-@section('page-title', $caseRecord->case_number)
-@section('content')
-<div class="dashboard-content">
-    <div class="panel-heading"><a class="text-button" href="{{ route('cases.index') }}"><i class="bi bi-arrow-left"></i> Back to cases</a><span class="status-badge">{{ $caseRecord->status }}</span></div>
-    <section class="dashboard-grid">
-        <article class="panel"><h2 class="section-title">Case information</h2><dl class="case-details"><dt>Title</dt><dd>{{ $caseRecord->complaint_title ?: '—' }}</dd><dt>Classification</dt><dd>{{ $caseRecord->case_classification ?: 'Unclassified' }}</dd><dt>Complainant</dt><dd>{{ $caseRecord->complainant_name }}</dd><dt>Incident</dt><dd>{{ $caseRecord->incident_datetime ?: '—' }} · {{ $caseRecord->incident_location ?: 'Location not recorded' }}</dd><dt>Submitted</dt><dd>{{ $caseRecord->submitted_at?->format('M d, Y h:i A') ?? '—' }}</dd><dt>Details</dt><dd>{{ $caseRecord->complaint_details ?: 'No complaint details recorded.' }}</dd></dl></article>
-        <article class="panel"><h2 class="section-title">Respondents</h2>@forelse ($respondents as $person)<div class="dashboard-list-row"><div><strong>{{ $person->full_name }}</strong><div class="student-case-meta">{{ $person->department ?? '' }} {{ $person->position ?? '' }}</div></div></div>@empty<div class="empty-state">No respondents recorded.</div>@endforelse</article>
-        <article class="panel"><h2 class="section-title">Witnesses</h2>@forelse ($witnesses as $person)<div class="dashboard-list-row"><strong>{{ $person->full_name ?? 'Witness' }}</strong><span>{{ $person->contact_number ?? '' }}</span></div>@empty<div class="empty-state">No witnesses recorded.</div>@endforelse</article>
-        <article class="panel"><h2 class="section-title">Case history</h2>@forelse ($history as $item)<div class="dashboard-list-row"><div><strong>{{ $item->action ?? $item->status ?? 'Case update' }}</strong><div class="student-case-meta">{{ $item->details ?? $item->remarks ?? '' }}</div></div><small>{{ $item->created_at }}</small></div>@empty<div class="empty-state">No history recorded.</div>@endforelse</article>
-        <article class="panel dashboard-wide"><h2 class="section-title">Evidence and attachments</h2>@forelse ($evidence as $file)<div class="dashboard-list-row"><div><strong>{{ $file->original_filename }}</strong><div class="student-case-meta">{{ $file->uploaded_at }}</div></div><a class="text-button" href="{{ asset($file->file_path) }}" target="_blank" rel="noopener">Open file</a></div>@empty<div class="empty-state">No evidence has been attached.</div>@endforelse</article>
-        <article class="panel"><h2 class="section-title">Hearings</h2>@forelse ($hearings as $hearing)<div class="dashboard-list-row"><div><strong>{{ \Illuminate\Support\Carbon::parse($hearing->hearing_datetime)->format('M d, Y h:i A') }}</strong><div class="student-case-meta">{{ $hearing->venue ?? '' }} · {{ $hearing->status }}</div></div></div>@empty<div class="empty-state">No hearings recorded.</div>@endforelse</article>
-        <article class="panel"><div class="panel-heading"><h2 class="section-title">Reformation sessions</h2>@if ($roleKey === 'reformation-coordinator')<a class="text-button" href="{{ route('cases.reformation-record', $caseRecord->complaint_id) }}">Complete history</a>@endif</div>@forelse ($reformationRecords as $session)<div class="dashboard-list-row"><div><strong>{{ $session->activity }}</strong><div class="student-case-meta">{{ $session->progress_date }} · {{ $session->progress_status }}</div></div></div>@empty<div class="empty-state">No reformation sessions recorded.</div>@endforelse
-            @if ($roleKey === 'reformation-coordinator' && $caseRecord->status === 'Reformation in Progress')<form method="post" action="{{ route('cases.reformation-sessions.store', $caseRecord->complaint_id) }}" enctype="multipart/form-data" class="dashboard-filters" style="margin-top:16px">@csrf<label>Activity<input name="activity_name" maxlength="120" required></label><label>Date<input type="date" name="progress_date" value="{{ now()->toDateString() }}" required></label><label>Attendance<select name="attendance"><option>Attended</option><option>Partially Attended</option><option>Absent</option></select></label><label>Progress<select name="progress_status"><option>Ongoing</option><option>Completed</option><option>Needs Follow-up</option></select></label><label>Next session<input type="date" name="next_session_date"></label><label>Notes<textarea name="remarks" required rows="2"></textarea></label><label>Attachment<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.docx"></label><button class="btn btn-primary" type="submit">Record session</button></form>@endif
-        </article>
-        <article class="panel"><div class="panel-heading"><h2 class="section-title">Reformation reports</h2>@if (in_array($roleKey, ['reformation-coordinator','admin','head-of-sdru','sdru-head'], true))<a class="text-button" href="{{ route('cases.reformation-report', $caseRecord->complaint_id) }}">Progress report</a>@endif</div>@forelse ($reformationReports as $report)<div class="dashboard-list-row"><div><strong>{{ $report->report_title }}</strong><div class="student-case-meta">{{ $report->created_at }}</div></div><a class="text-button" href="{{ asset($report->file_path) }}" target="_blank" rel="noopener">Open report</a></div>@empty<div class="empty-state">No reports recorded.</div>@endforelse
-            @if ($roleKey === 'reformation-coordinator' && $caseRecord->status === 'Reformation in Progress')<form method="post" action="{{ route('cases.reformation-reports.store', $caseRecord->complaint_id) }}" enctype="multipart/form-data" class="dashboard-filters" style="margin-top:16px">@csrf<label>Title<input name="report_title" value="Reformation Report" maxlength="120" required></label><label>Report file<input type="file" name="report_file" accept=".pdf,.jpg,.jpeg,.png,.docx" required></label><button class="btn btn-primary" type="submit">Upload report</button></form>@endif
-        </article>
-        <article class="panel dashboard-wide"><h2 class="section-title">Updates</h2>@forelse ($updates as $update)<div class="dashboard-list-row"><div><strong>{{ $update->update_type }}</strong><div class="student-case-meta">{{ $update->details }}</div></div><small>{{ $update->created_at }}</small></div>@empty<div class="empty-state">No updates recorded.</div>@endforelse</article>
-        <article class="panel"><h2 class="section-title">Counter-statements</h2>@forelse ($counterStatements as $statement)<div class="dashboard-list-row"><div><strong>{{ $statement->respondent_full_name }} · {{ $statement->status }}</strong><div class="student-case-meta">{{ $statement->submitted_at ?? '' }} {{ $statement->content ?? '' }}</div></div></div>@empty<div class="empty-state">No counter-statements recorded.</div>@endforelse</article>
-        <article class="panel"><h2 class="section-title">Approval history</h2>@forelse ($approvals as $approval)<div class="dashboard-list-row"><div><strong>{{ $approval->action_label ?: $approval->action_type }}</strong><div class="student-case-meta">{{ $approval->status }} · {{ $approval->review_remarks }}</div></div><small>{{ $approval->created_at }}</small></div>@empty<div class="empty-state">No approval requests recorded.</div>@endforelse</article>
-        @if ($canEdit && in_array($caseRecord->status, ['Under Investigation','Escalated','Resolved','Archived'], true))
-        <article class="panel dashboard-wide"><h2 class="section-title">Update case</h2><form method="post" action="{{ route('cases.update', $caseRecord->complaint_id) }}" class="dashboard-filters">@csrf @method('patch')<label>Classification<input name="case_classification" maxlength="120" value="{{ $caseRecord->case_classification }}"></label><label>Status<select name="status" required>@php($editableStatuses = match ($caseRecord->status) {'Under Investigation' => ['Under Investigation','Resolved','Escalated'], 'Escalated' => ['Escalated','Under Investigation','Archived'], 'Resolved' => ['Resolved','Under Investigation','Archived'], 'Archived' => ['Archived','Under Investigation'], default => [$caseRecord->status]})@foreach ($editableStatuses as $status)<option value="{{ $status }}" @selected($caseRecord->status === $status)>{{ $status }}</option>@endforeach</select></label><label>Outcome<textarea name="outcome" rows="2" placeholder="Required when resolving">{{ $caseRecord->outcome }}</textarea></label><label>Remarks<textarea name="remarks" rows="2" placeholder="Required when escalating"></textarea></label><button class="btn btn-primary" type="submit">Save case</button></form></article>
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Case Details | DARIS</title>
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+    body {
+        align-items: stretch;
+        justify-content: flex-start;
+        background: var(--bg-page, #f5f7f4);
+        color: var(--text-primary, #172017);
+        padding: 0;
+    }
+
+    .case-page {
+        min-height: 100vh;
+        width: 100%;
+    }
+
+    .case-header {
+        background: var(--bg-sidebar, #123c1b);
+        color: #fff;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        padding: 22px 30px;
+    }
+
+    .case-header h1 {
+        font-size: 24px;
+        margin-bottom: 4px;
+    }
+
+    .case-header p {
+        color: rgba(255,255,255,0.8);
+        font-size: 13px;
+    }
+
+    .case-header a {
+        background: var(--surface-primary, #fff);
+        border-radius: 8px;
+        color: var(--text-secondary, #123c1b);
+        font-size: 14px;
+        padding: 10px 14px;
+        text-decoration: none;
+    }
+
+    .revision-banner {
+        align-items: center;
+        background: #fffbeb;
+        border: 1px solid #f5d78e;
+        border-left: 4px solid #d9a406;
+        border-radius: 8px;
+        color: #7a5c00;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 12px;
+        margin-bottom: 18px;
+        padding: 12px 16px;
+    }
+
+    .revision-banner strong {
+        font-size: 14px;
+    }
+
+    .revision-banner .revised-parts {
+        font-size: 13px;
+    }
+
+    .revision-banner .revised-parts .chip {
+        background: #fff3cd;
+        border: 1px solid #eed08a;
+        border-radius: 20px;
+        display: inline-block;
+        font-size: 12px;
+        margin: 0 4px 2px 0;
+        padding: 2px 10px;
+    }
+
+    .case-wrap {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 24px;
+    }
+
+    .case-section-nav { display:flex; gap:8px; overflow-x:auto; padding:10px 0 18px; position:sticky; top:0; z-index:5; background: var(--bg-page, #f5f7f4); }
+    .case-section-nav a { white-space:nowrap; padding:7px 10px; border:1px solid var(--border-primary, #dce5da); border-radius:999px; color: var(--text-secondary, #123c1b); background: var(--surface-primary, #fff); text-decoration:none; font-size:12px; }
+    .case-section-nav a:hover { background: rgba(26, 157, 0, 0.08); }
+    .case-content-section { scroll-margin-top:66px; }
+    .case-summary-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0 0 18px; }
+    .case-summary-item { background: var(--surface-primary, #fff); border:1px solid var(--border-primary, #dce5da); border-radius:10px; padding:12px 14px; }
+    .case-summary-item .label { color: var(--text-muted, #637162); font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+    .case-summary-item .value { color: var(--text-secondary, #123c1b); font-weight:700; margin-top:4px; overflow-wrap:anywhere; }
+    .people-summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .people-summary details { background: var(--surface-secondary, #f9fcf8); border:1px solid var(--border-primary, #dce5da); border-radius:8px; padding:10px 12px; }
+    .people-summary summary { cursor:pointer; color: var(--text-secondary, #123c1b); font-weight:700; }
+    .respondent-record { background: var(--surface-primary, #fff); border:1px solid var(--border-primary, #dce5da); border-radius:10px; margin-bottom:10px; }
+    .respondent-record > summary { cursor:pointer; color: var(--text-secondary, #123c1b); font-weight:700; list-style:none; padding:13px 14px; }
+    .respondent-record > summary::-webkit-details-marker { display:none; }
+    .respondent-record > summary::after { content:'View details'; color:#637162; float:right; font-size:12px; font-weight:400; }
+    .respondent-record[open] > summary::after { content:'Hide details'; }
+    .respondent-record-body { border-top:1px solid #e7eee5; padding:12px 14px; }
+    .long-case-text { max-height:15rem; overflow:auto; line-height:1.65; white-space:normal; }
+    @media (max-width:720px) { .case-summary-grid,.people-summary { grid-template-columns:1fr; } .case-section-nav { top:0; } }
+
+    .status-banner {
+        --status-color: #5b6b5c;
+        --status-bg: #edf4eb;
+        align-items: center;
+        background: linear-gradient(180deg, #ffffff, #f9fcf8);
+        border: 1px solid #dce5da;
+        border-left: 5px solid var(--status-color);
+        border-radius: 10px;
+        box-shadow: 0 1px 3px rgba(18, 60, 27, 0.07);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 16px;
+        justify-content: space-between;
+        margin-bottom: 18px;
+        padding: 14px 18px;
+        transition: border-color 0.3s ease, box-shadow 0.4s ease;
+    }
+
+    .status-banner[data-status="under-investigation"] {
+        --status-color: #1c6dd0;
+        --status-bg: #eaf3fd;
+    }
+
+    .status-banner[data-status="returned"] {
+        --status-color: #936d00;
+        --status-bg: #fbf3dd;
+    }
+
+    .status-banner[data-status="rejected"] {
+        --status-color: #b42318;
+        --status-bg: #fdeceb;
+    }
+
+    .status-banner[data-status="resolved"] {
+        --status-color: #157000;
+        --status-bg: #e6f5e0;
+    }
+
+    .status-banner[data-status="reformation-in-progress"] {
+        --status-color: #8a5a00;
+        --status-bg: #fff4d6;
+    }
+
+    .status-banner[data-status="reformation-completed"] {
+        --status-color: #087f5b;
+        --status-bg: #e1f6ef;
+    }
+
+    .status-banner[data-status="escalated"] {
+        --status-color: #c2410c;
+        --status-bg: #fdeee3;
+    }
+
+    .status-banner[data-status="archived"] {
+        --status-color: #59635a;
+        --status-bg: #eef1ee;
+    }
+
+    .status-banner-main {
+        align-items: center;
+        display: flex;
+        gap: 13px;
+        min-width: 0;
+    }
+
+    .status-banner-badge {
+        align-items: center;
+        background: var(--status-bg);
+        border-radius: 50%;
+        color: var(--status-color);
+        display: flex;
+        flex: 0 0 44px;
+        font-size: 20px;
+        height: 44px;
+        justify-content: center;
+        width: 44px;
+    }
+
+    .status-banner-label {
+        color: #536052;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        margin-bottom: 3px;
+        text-transform: uppercase;
+    }
+
+    .status-pill {
+        align-items: center;
+        background: var(--status-bg);
+        border-radius: 999px;
+        color: var(--status-color);
+        display: inline-flex;
+        font-size: 14px;
+        font-weight: 700;
+        gap: 6px;
+        padding: 5px 14px;
+    }
+
+    .status-banner-title {
+        font-size: 14px;
+    }
+
+    .status-banner-side {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+    }
+
+    .status-banner-updated {
+        color: #6b7969;
+        font-size: 12.5px;
+    }
+
+    .status-banner.flash {
+        animation: sicmsStatusFlash 0.8s ease;
+    }
+
+    @keyframes sicmsStatusFlash {
+        0% {
+            box-shadow: 0 0 0 0 var(--status-color);
+        }
+        100% {
+            box-shadow: 0 0 0 16px rgba(18, 60, 27, 0);
+        }
+    }
+
+    .grid {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 18px;
+    }
+
+    .case-slot {
+        display: contents;
+    }
+
+    .panel {
+        background: #fff;
+        border: 1px solid #dce5da;
+        border-radius: 8px;
+        padding: 18px;
+        margin-bottom: 18px;
+    }
+
+    .panel h2 {
+        color: #172017;
+        font-size: 18px;
+        margin-bottom: 14px;
+    }
+
+    .details-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .detail {
+        border-bottom: 1px solid #edf4eb;
+        padding-bottom: 10px;
+    }
+
+    .detail.full {
+        grid-column: 1 / -1;
+    }
+
+    .respondent-details-list {
+        display: grid;
+        gap: 14px;
+    }
+
+    .respondent-details-card {
+        padding: 0;
+    }
+
+    .label {
+        color: #536052;
+        font-size: 12px;
+        margin-bottom: 4px;
+    }
+
+    .value {
+        color: #172017;
+        font-size: 14px;
+        line-height: 1.5;
+    }
+
+    .status {
+        background: #edf4eb;
+        border-radius: 999px;
+        color: #123c1b;
+        display: inline-block;
+        font-size: 12px;
+        padding: 5px 10px;
+    }
+
+    .alert {
+        border-radius: 8px;
+        font-size: 14px;
+        margin-bottom: 18px;
+        padding: 12px 14px;
+    }
+
+    .alert-success {
+        background: #f0fdf0;
+        border: 1px solid #1A9D00;
+        color: #137500;
+    }
+
+    .alert-error {
+        background: #fff5f5;
+        border: 1px solid #dc3545;
+        color: #b42318;
+    }
+
+    .action-form {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-bottom: 14px;
+    }
+
+    .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .form-group label {
+        color: #5c6a59;
+        font-size: 12px;
+    }
+
+    .revision-form {
+        border-top: 1px solid #dce7d9;
+        margin-top: 16px;
+        padding-top: 16px;
+    }
+
+    .revision-form h3 {
+        color: #123c1b;
+        font-size: 14px;
+        margin: 0;
+    }
+
+    .revision-form p {
+        color: #62705f;
+        font-size: 12px;
+        margin: 4px 0 10px;
+    }
+
+    .revision-fields {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .revision-field {
+        align-items: center;
+        background: #f8fbf7;
+        border: 1px solid #dce7d9;
+        border-radius: 8px;
+        display: flex;
+        font-size: 12px;
+        gap: 8px;
+        padding: 9px;
+    }
+
+    .revision-field input {
+        height: 16px;
+        margin: 0;
+        width: 16px;
+    }
+
+    select,
+    textarea,
+    input {
+        border: 1px solid #b9c7b7;
+        border-radius: 8px;
+        font-family: inherit;
+        font-size: 14px;
+        padding: 10px 12px;
+        width: 100%;
+    }
+
+    input[type="checkbox"] {
+        width: 15px;
+        height: 15px;
+        min-width: 15px;
+        margin: 0;
+        padding: 0;
+        accent-color: #1c6dd0;
+        flex-shrink: 0;
+    }
+
+    textarea {
+        min-height: 78px;
+        resize: vertical;
+    }
+
+    .button-row {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .button-row.two {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .case-update-respondent-grid {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin: 8px 0 12px;
+    }
+
+    .case-update-respondent-grid input,
+    .case-update-respondent-grid select {
+        min-width: 0;
+    }
+
+    .student-number-row {
+        display: flex;
+        gap: 8px;
+        width: 100%;
+    }
+
+    .student-number-row input {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .btn-find-student {
+        flex: 0 0 auto;
+        padding: 8px 14px;
+        white-space: nowrap;
+    }
+
+    .student-account-results {
+        grid-column: 1 / -1;
+        margin-top: 8px;
+        width: 100%;
+    }
+
+    .student-account-results .find-hint {
+        color: #6b7a68;
+        font-size: 12px;
+        padding: 4px 0;
+    }
+
+    .find-student-card {
+        align-items: center;
+        background: #f4f7f2;
+        border: 1px solid #ccd9c8;
+        border-radius: 8px;
+        display: flex;
+        gap: 12px;
+        justify-content: space-between;
+        margin-top: 6px;
+        padding: 10px 12px;
+    }
+
+    .find-student-card .find-student-meta {
+        min-width: 0;
+    }
+
+    .find-student-card .find-student-meta strong {
+        display: block;
+        font-size: 13px;
+    }
+
+    .find-student-card .find-student-meta span {
+        color: #6b7a68;
+        font-size: 12px;
+    }
+
+    .btn {
+        border: 0;
+        border-radius: 8px;
+        color: #fff;
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 13px;
+        padding: 10px;
+    }
+
+    .case-action-group > .btn {
+        width: 100%;
+    }
+
+    .case-action-group > .btn + .btn {
+        margin-top: 14px;
+    }
+
+    .btn-return {
+        background: #b57600;
+    }
+
+    .btn-return:hover {
+        background: #936d00;
+    }
+
+    .btn-reject {
+        background: #c62828;
+    }
+
+    .btn-reject:hover {
+        background: #a01818;
+    }
+
+    .btn-assign {
+        background: #1c6dd0;
+    }
+
+    .btn-assign:hover {
+        background: #15549e;
+    }
+
+    .btn-resolve {
+        background: #157000;
+    }
+
+    .btn-resolve:hover {
+        background: #0f5a00;
+    }
+
+    .approval-panel {
+        background: linear-gradient(135deg, #fffdf5 0%, #ffffff 72%);
+        border: 1px solid #ead9a5;
+        border-left: 5px solid #b57600;
+        box-shadow: 0 5px 18px rgba(104, 77, 14, .08);
+        margin: 0 0 16px;
+        padding: 14px 16px 16px;
+    }
+
+    .approval-heading {
+        align-items: flex-start;
+        display: flex;
+        gap: 12px;
+        margin-bottom: 4px;
+    }
+
+    .approval-heading-icon {
+        align-items: center;
+        background: #fff1c7;
+        border-radius: 10px;
+        color: #966500;
+        display: inline-flex;
+        flex: 0 0 38px;
+        font-size: 18px;
+        height: 38px;
+        justify-content: center;
+    }
+
+    .approval-heading h2 {
+        margin: 0;
+    }
+
+    .approval-intro {
+        color: #6a614c;
+        font-size: 13px;
+        line-height: 1.55;
+        margin: 0 0 9px 50px;
+    }
+
+    .approval-summary {
+        background: rgba(255, 255, 255, .78);
+        border: 1px solid #eadfbd;
+        border-radius: 8px;
+        color: #283126;
+        font-size: 13px;
+        line-height: 1.55;
+        margin: 0 0 10px 50px;
+        padding: 9px 12px;
+    }
+
+    .approval-form {
+        gap: 8px;
+        margin: 0 0 0 50px;
+    }
+
+    .approval-form textarea {
+        background: #fff;
+        min-height: 52px;
+    }
+
+    .approval-actions {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    }
+
+    .approval-actions .btn {
+        align-items: center;
+        display: inline-flex;
+        gap: 7px;
+        justify-content: center;
+        min-height: 42px;
+    }
+
+    .btn-escalate {
+        background: #c2410c;
+    }
+
+    .btn-escalate:hover {
+        background: #9a3307;
+    }
+
+    .btn-archive {
+        background: #59635a;
+    }
+
+    .btn-archive:hover {
+        background: #454d45;
+    }
+
+    .btn-reopen {
+        background: #1c6dd0;
+    }
+
+    .btn-secondary {
+        background: #eef1ee;
+        color: #3f4c3e;
+    }
+
+    .btn-secondary:hover {
+        background: #e2e7df;
+    }
+
+    .badge-status {
+        border-radius: 20px;
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: .3px;
+        padding: 3px 10px;
+        text-transform: uppercase;
+    }
+
+    .badge-status.active {
+        background: #e2f5dc;
+        color: #0d5c00;
+    }
+
+    .badge-status.inactive {
+        background: #ffe9e2;
+        color: #a02b00;
+    }
+
+    .staff-actions-extra .btn {
+        text-align: center;
+        width: 100%;
+    }
+
+    .btn:disabled,
+    .revision-fieldset:disabled .btn {
+        cursor: not-allowed;
+        filter: grayscale(0.5);
+        opacity: 0.45;
+    }
+
+    .case-outcome-panel {
+        background: #fbfdf9;
+        border: 1px solid #cfe6ca;
+        border-left: 4px solid #1a9d00;
+        border-radius: 8px;
+        padding: 16px 18px;
+        margin-top: 8px;
+    }
+
+    .case-outcome-panel h2 {
+        align-items: center;
+        color: #145c00;
+        display: flex;
+        font-size: 15px;
+        gap: 8px;
+        margin: 0 0 10px;
+    }
+
+    .case-outcome-meta {
+        color: #5c6a59;
+        font-size: 12px;
+        margin-bottom: 8px;
+    }
+
+    .case-outcome-text {
+        color: #172017;
+        font-size: 14px;
+        line-height: 1.6;
+        white-space: pre-wrap;
+    }
+
+    .outcome-field {
+        margin-bottom: 12px;
+    }
+
+    .outcome-field label {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        margin-bottom: 5px;
+    }
+
+    .outcome-field textarea {
+        border: 1px solid #b9c7b7;
+        border-radius: 8px;
+        font-family: inherit;
+        font-size: 14px;
+        min-height: 70px;
+        padding: 10px 12px;
+        width: 100%;
+        resize: vertical;
+    }
+
+    .case-action-group {
+        margin-top: 16px;
+        padding-top: 14px;
+        border-top: 1px solid #eef1ed;
+    }
+
+    .case-action-group:first-of-type {
+        border-top: 0;
+        margin-top: 0;
+        padding-top: 0;
+    }
+
+    .case-action-label {
+        color: #5c6a59;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        margin: 0 0 8px;
+        text-transform: uppercase;
+    }
+
+    /* Reformation coordinator workspace */
+    .reformation-action-panel {
+        overflow: hidden;
+        padding: 0;
+    }
+
+    .reformation-action-header {
+        align-items: center;
+        background: #f4faf2;
+        border-bottom: 1px solid #dcebde;
+        color: #172017;
+        display: flex;
+        gap: 12px;
+        justify-content: space-between;
+        padding: 16px 18px;
+    }
+
+    .reformation-action-header h2 {
+        color: #123c1b;
+        font-size: 16px;
+        margin: 0;
+    }
+
+    .reformation-action-header p {
+        color: #5f6f5c;
+        font-size: 12.5px;
+        margin: 4px 0 0;
+    }
+
+    .reformation-action-body { padding: 16px; }
+
+    /* Case Actions panel shares the same header band treatment. */
+    .case-detail-view .panel.case-action-panel,
+    .case-detail-view .panel.reformation-action-panel {
+        overflow: hidden;
+        padding: 0 !important;
+    }
+
+    .case-action-header {
+        align-items: center;
+        background: #f4faf2;
+        border-bottom: 1px solid #dcebde;
+        color: #172017;
+        display: flex;
+        gap: 12px;
+        justify-content: space-between;
+        padding: 16px 18px;
+    }
+
+    /* The shared .case-detail-view .panel h2 rule is !important, so the header
+       headings need !important too or they keep the panel divider and margin. */
+    .case-action-header h2,
+    .reformation-action-header h2 {
+        border-bottom: 0 !important;
+        color: #123c1b !important;
+        font-size: 16px !important;
+        line-height: 1.3;
+        margin: 0 !important;
+        padding-bottom: 0;
+    }
+
+    .case-action-header p {
+        color: #5f6f5c;
+        font-size: 12.5px;
+        margin: 4px 0 0;
+    }
+
+    .case-action-body { padding: 16px; }
+    .reformation-progress { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 16px; }
+    .reformation-step { color: #788376; font-size: 9px; font-weight: 700; padding-top: 22px; position: relative; text-align: center; text-transform: uppercase; }
+    .reformation-step::before { background: #dfe7dd; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #ccd8ca; content: ''; height: 13px; left: calc(50% - 6px); position: absolute; top: 0; width: 13px; z-index: 2; }
+    .reformation-step:not(:last-child)::after { background: #dfe7dd; content: ''; height: 2px; left: 50%; position: absolute; top: 6px; width: 100%; }
+    .reformation-step.done, .reformation-step.active { color: #155e24; }
+    .reformation-step.done::before, .reformation-step.done::after { background: #4d9b50; }
+    .reformation-step.active::before { background: #fff; box-shadow: 0 0 0 3px #1a7d2d; }
+    .recommended-action { background: #f4faf2; border: 1px solid #cfe1cb; border-radius: 10px; margin-bottom: 14px; padding: 12px; }
+    .recommended-action-label { color: #557052; font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .recommended-action strong { display: block; font-size: 14px; margin-top: 3px; }
+    .recommended-action p { color: #657363; font-size: 11px; line-height: 1.45; margin: 3px 0 0; }
+    .party-chat-actions { display: grid; gap: 8px; grid-template-columns: 1fr; margin-top: 10px; }
+    .party-chat-actions .btn { align-items: center; display: inline-flex; gap: 6px; justify-content: center; min-height:44px; text-decoration: none; width:100%; }
+    .reformation-action-state {
+        align-items: center;
+        background: #f5faf4;
+        border: 1px solid #dce8d9;
+        border-radius: 9px;
+        display: flex;
+        gap: 10px;
+        margin-bottom: 14px;
+        padding: 10px 12px;
+    }
+
+    .reformation-action-state i { color: #157000; font-size: 18px; }
+    .reformation-action-state strong { display: block; font-size: 13px; }
+    .reformation-action-state span { color: #637162; display: block; font-size: 11px; margin-top: 2px; }
+
+    .reformation-quick-actions { display: grid; gap: 9px; }
+    .reformation-quick-action {
+        align-items: center;
+        background: #ffffff;
+        border: 1px solid #d9e4d7;
+        border-radius: 10px;
+        color: #123c1b;
+        display: grid;
+        gap: 11px;
+        grid-template-columns: 38px minmax(0, 1fr) auto;
+        min-height: 62px;
+        padding: 10px 11px;
+        text-align: left;
+        width: 100%;
+    }
+
+    button.reformation-quick-action { background: #157000; border-color: #157000; color: #fff; min-height: 52px; }
+    button.reformation-quick-action:hover:not(:disabled) { background: #0f5a00; border-color: #0f5a00; transform: translateY(-1px); }
+    button.reformation-quick-action:disabled { background: #eef2ec; border-color: #dde5da; color: #46564a; cursor: not-allowed; }
+    button.reformation-quick-action:disabled:hover { transform: none; }
+    .reformation-quick-action .action-icon {
+        align-items: center;
+        background: #eaf5e7;
+        border-radius: 8px;
+        color: #157000;
+        display: flex;
+        flex-shrink: 0;
+        font-size: 17px;
+        height: 38px;
+        justify-content: center;
+        width: 38px;
+    }
+
+    .reformation-quick-action .action-copy strong { color: inherit; display: block; font-size: 13px; }
+    .reformation-quick-action .action-copy small { color: #56684f; display: block; font-size: 11px; line-height: 1.35; margin-top: 2px; }
+    .reformation-quick-action > .bi-chevron-right { color: #76876f; }
+
+    /* Only the solid-green variants flip to white text. Anything else (neutral
+       button, disabled state) keeps the readable palette declared above so the
+       label can never render white-on-white. */
+    button.reformation-quick-action:not(:disabled) .action-icon,
+    .reformation-submit-form .reformation-quick-action .action-icon { background: rgba(255, 255, 255, 0.16); color: #fff; }
+    button.reformation-quick-action:not(:disabled) .action-copy small,
+    button.reformation-quick-action:not(:disabled) > .bi-chevron-right,
+    .reformation-submit-form .reformation-quick-action .action-copy small,
+    .reformation-submit-form .reformation-quick-action > .bi-chevron-right { color: rgba(255, 255, 255, 0.84); }
+    button.reformation-quick-action:disabled .action-icon { background: #dee6da; color: #75876f; }
+    button.reformation-quick-action:disabled .action-copy small,
+    button.reformation-quick-action:disabled > .bi-chevron-right { color: #62735c; }
+    .reformation-session-helper{background:#f4faf2;border:1px solid #cfe1cb;border-radius:9px;color:#526451;font-size:12px;line-height:1.5;margin:0 0 10px;padding:10px 12px}.reformation-session-helper i{color:#157000;margin-right:5px}
+    .reformation-submit-form { margin: 9px 0 0; }
+    .reformation-submit-form .reformation-quick-action { background: #157000; border-color: #157000; color: #fff; }
+    .reformation-submit-form .reformation-quick-action:hover:not(:disabled) { background: #0f5a00; border-color: #0f5a00; }
+
+    .reformation-reports { border-top: 1px solid #e3ebe1; margin-top: 16px; padding-top: 15px; }
+    .reformation-reports-title { align-items: center; display: flex; justify-content: space-between; margin-bottom: 9px; }
+    .reformation-reports-title h3 { color: #384638; font-size: 12px; letter-spacing: .05em; margin: 0; text-transform: uppercase; }
+    .reformation-reports-title span { background: #edf4eb; border-radius: 999px; color: #3d563e; font-size: 11px; padding: 3px 8px; }
+    .reformation-report-item { align-items: center; background: #f8faf7; border: 1px solid #e3e9e1; border-radius: 9px; display: grid; gap: 9px; grid-template-columns: 32px minmax(0, 1fr) auto; margin-top: 8px; padding: 9px; }
+    .reformation-report-item > i { color: #b42318; font-size: 22px; }
+    .reformation-report-name { min-width: 0; }
+    .reformation-report-name strong, .reformation-report-name span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .reformation-report-name strong { font-size: 12px; }
+    .reformation-report-name span { color: #6a7768; font-size: 10px; margin-top: 2px; }
+    .reformation-report-links { display: flex; gap: 5px; }
+    .reformation-report-links .btn { align-items: center; display: inline-flex; padding: 7px 8px; }
+    .reformation-overview-head { align-items: flex-start; display: flex; justify-content: space-between; margin-bottom: 14px; }
+    .reformation-overview-head h2 { margin: 0 0 4px; }
+    .reformation-overview-head p { color: #697667; font-size: 12px; margin: 0; }
+    .reformation-metrics { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .reformation-metric { background: #f8fbf7; border: 1px solid #e0e9de; border-radius: 9px; padding: 11px 12px; }
+    .reformation-metric span { color: #667363; display: block; font-size: 10px; letter-spacing: .04em; margin-bottom: 4px; text-transform: uppercase; }
+    .reformation-metric strong { color: #203020; display: block; font-size: 13px; overflow-wrap: anywhere; }
+    .reformation-attendance { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+    .attendance-chip { background: #edf4eb; border-radius: 999px; color: #40523f; font-size: 11px; font-weight: 700; padding: 5px 9px; }
+    .attendance-chip.attended { background: #dff4e4; color: #11602e; }
+    .attendance-chip.absent { background: #fce8e6; color: #962a21; }
+    .attendance-chip.excused { background: #fff1c9; color: #805800; }
+    .attendance-chip.rescheduled { background: #e5f2fb; color: #185d85; }
+    html[data-theme="dark"] .reformation-overview-head h2 { color: var(--text-primary) !important; }
+    html[data-theme="dark"] .reformation-overview-head p { color: var(--text-muted) !important; }
+    html[data-theme="dark"] .reformation-step { color: var(--text-muted) !important; }
+    html[data-theme="dark"] .reformation-step::before { background: var(--surface-secondary) !important; border-color: var(--surface-primary) !important; box-shadow: 0 0 0 1px var(--border-primary) !important; }
+    html[data-theme="dark"] .reformation-step:not(:last-child)::after { background: var(--border-primary) !important; }
+    html[data-theme="dark"] .reformation-step.done, html[data-theme="dark"] .reformation-step.active { color: #4ade80 !important; }
+    html[data-theme="dark"] .reformation-step.done::before, html[data-theme="dark"] .reformation-step.done::after { background: #22c55e !important; }
+    html[data-theme="dark"] .reformation-step.active::before { background: var(--surface-primary) !important; box-shadow: 0 0 0 3px #22c55e !important; }
+    html[data-theme="dark"] .attendance-chip { background: rgba(255, 255, 255, 0.08) !important; color: var(--text-primary) !important; }
+    html[data-theme="dark"] .attendance-chip.attended { background: rgba(34, 197, 94, 0.18) !important; color: #4ade80 !important; }
+    html[data-theme="dark"] .attendance-chip.absent { background: rgba(239, 68, 68, 0.18) !important; color: #f87171 !important; }
+    html[data-theme="dark"] .attendance-chip.excused { background: rgba(234, 179, 8, 0.18) !important; color: #facc15 !important; }
+    html[data-theme="dark"] .attendance-chip.rescheduled { background: rgba(59, 130, 246, 0.18) !important; color: #60a5fa !important; }
+    html[data-theme="dark"] .reformation-reports-title h3 { color: var(--text-primary) !important; }
+    html[data-theme="dark"] .reformation-reports-title span { background: rgba(255, 255, 255, 0.08) !important; color: var(--text-muted) !important; }
+    html[data-theme="dark"] .reformation-reports { border-color: var(--border-primary) !important; }
+    html[data-theme="dark"] .reformation-action-header {
+        background: linear-gradient(135deg, #123c1b 0%, #1b5a29 100%) !important;
+        border-bottom-color: var(--border-primary) !important;
+        color: #fff !important;
+    }
+    html[data-theme="dark"] .reformation-action-header h2 {
+        color: #fff !important;
+    }
+    html[data-theme="dark"] .reformation-action-header p {
+        color: rgba(255, 255, 255, .8) !important;
+    }
+    html[data-theme="dark"] .reformation-action-header .btn-secondary {
+        background: rgba(255, 255, 255, 0.18) !important;
+        border-color: rgba(255, 255, 255, 0.35) !important;
+        color: #fff !important;
+    }
+    html[data-theme="dark"] .case-action-header {
+        background: linear-gradient(135deg, #123c1b 0%, #1b5a29 100%) !important;
+        border-bottom-color: var(--border-primary) !important;
+        color: #fff !important;
+    }
+    html[data-theme="dark"] .case-action-header h2 { color: #fff !important; }
+    html[data-theme="dark"] .case-action-header p { color: rgba(255, 255, 255, .8) !important; }
+    html[data-theme="dark"] .reformation-action-body,
+    html[data-theme="dark"] button.reformation-quick-action,
+    html[data-theme="dark"] .reformation-report-item,
+    html[data-theme="dark"] .reformation-metric { background: var(--surface-primary) !important; border-color: var(--border-primary) !important; color: var(--text-primary) !important; }
+    html[data-theme="dark"] .recommended-action,
+    html[data-theme="dark"] .reformation-action-state { background: var(--surface-secondary) !important; border-color: var(--border-primary) !important; }
+    html[data-theme="dark"] .reformation-quick-action .action-copy strong,
+    html[data-theme="dark"] .reformation-metric strong,
+    html[data-theme="dark"] .recommended-action strong,
+    html[data-theme="dark"] .reformation-action-state strong,
+    html[data-theme="dark"] .reformation-report-name strong { color: var(--text-primary) !important; }
+    html[data-theme="dark"] .reformation-quick-action .action-copy small,
+    html[data-theme="dark"] .recommended-action p,
+    html[data-theme="dark"] .reformation-action-state span,
+    html[data-theme="dark"] .reformation-report-name span { color: var(--text-muted) !important; }
+    html[data-theme="dark"] button.reformation-quick-action { background:#1f7f32!important;border-color:#2e9442!important;color:#fff!important; }
+    html[data-theme="dark"] button.reformation-quick-action:hover:not(:disabled) { background:#27983e!important;border-color:#39aa50!important; }
+    html[data-theme="dark"] button.reformation-quick-action:disabled { background:var(--surface-secondary)!important;border-color:var(--border-primary)!important;color:var(--text-muted)!important; }
+    html[data-theme="dark"] button.reformation-quick-action:not(:disabled) .action-icon { background: rgba(255,255,255,0.18) !important; color: #fff !important; }
+    html[data-theme="dark"] button.reformation-quick-action:not(:disabled) .action-copy small,
+    html[data-theme="dark"] button.reformation-quick-action:not(:disabled) > .bi-chevron-right { color: rgba(255,255,255,0.82) !important; }
+    html[data-theme="dark"] button.reformation-quick-action:disabled .action-icon { background: rgba(255,255,255,0.08) !important; color: var(--text-muted) !important; }
+    html[data-theme="dark"] button.reformation-quick-action:disabled .action-copy small,
+    html[data-theme="dark"] button.reformation-quick-action:disabled > .bi-chevron-right { color: var(--text-muted) !important; }
+    html[data-theme="dark"] .reformation-quick-action .action-copy strong { color: inherit !important; }
+    html[data-theme="dark"] .reformation-session-helper{background:var(--surface-secondary);border-color:var(--border-primary);color:var(--text-muted)}
+
+    .case-modal-overlay {
+        -webkit-backdrop-filter: blur(2px);
+        align-items: center;
+        backdrop-filter: blur(2px);
+        background: rgba(15, 24, 16, 0.55);
+        display: none;
+        inset: 0;
+        justify-content: center;
+        padding: 20px;
+        position: fixed;
+        z-index: 3000;
+    }
+
+    .swal2-container {
+        z-index: 4000 !important;
+    }
+
+    .case-modal-overlay.open {
+        display: flex;
+    }
+
+    .case-modal {
+        animation: sicmsModalIn 0.18s ease;
+        background: #fff;
+        border-radius: 10px;
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+        max-height: calc(100vh - 40px);
+        overflow: auto;
+        padding: 22px;
+        width: min(520px, 100%);
+    }
+
+    @keyframes sicmsModalIn {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+    }
+
+    .case-modal-header {
+        align-items: flex-start;
+        display: flex;
+        gap: 12px;
+        justify-content: space-between;
+        margin-bottom: 14px;
+    }
+
+    .case-modal-header h3 {
+        color: #123c1b;
+        font-size: 17px;
+        margin: 0 0 3px;
+    }
+
+    .case-modal-header h3 .bi {
+        color: #1a9d00;
+    }
+
+    html[data-theme="dark"] .case-modal-header h3 {
+        color: var(--sicms-text, #edf6ee);
+    }
+
+    html[data-theme="dark"] .case-modal-close {
+        background: var(--surface-secondary, #1f2924);
+        color: var(--sicms-text, #edf6ee);
+    }
+
+    .case-modal-header p {
+        color: #5c6a59;
+        font-size: 12.5px;
+        margin: 0;
+    }
+
+    .respondent-account-panel {
+        align-items: center;
+        border-top: 1px solid var(--divider, #e6ece4);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 14px;
+        justify-content: space-between;
+        margin-top: 12px;
+        padding-top: 12px;
+    }
+
+    .respondent-account-copy {
+        color: var(--text-muted, #637060);
+        display: flex;
+        flex: 1 1 260px;
+        flex-direction: column;
+        font-size: 13px;
+        gap: 6px;
+    }
+
+    .respondent-account-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .respondent-account-badge {
+        align-items: center;
+        align-self: flex-start;
+        border-radius: 999px;
+        display: inline-flex;
+        font-size: 11.5px;
+        font-weight: 800;
+        gap: 6px;
+        padding: 4px 10px;
+    }
+
+    .respondent-account-badge.is-none { background: var(--status-muted-bg, #edf0ed); color: var(--status-muted-text, #59635a); }
+    .respondent-account-badge.is-pending { background: var(--status-warning-bg, #fff5d8); color: var(--status-warning-text, #825e00); }
+    .respondent-account-badge.is-expired { background: var(--status-danger-bg, #fff0ef); color: var(--status-danger-text, #a92c23); }
+    .respondent-account-badge.is-active { background: var(--status-success-bg, #e5f6e3); color: var(--status-success-text, #157000); }
+
+    .create-account-note {
+        background: var(--surface-secondary, #f7faf6);
+        border: 1px solid var(--divider, #e6ece4);
+        border-radius: 8px;
+        color: var(--text-muted, #637060);
+        font-size: 12.5px;
+        line-height: 1.5;
+        margin-top: 4px;
+        padding: 10px 12px;
+    }
+
+    .case-modal-close {
+        background: #eef1ee;
+        border: none;
+        border-radius: 8px;
+        color: #435241;
+        cursor: pointer;
+        flex: 0 0 30px;
+        font-size: 15px;
+        height: 30px;
+        line-height: 1;
+    }
+
+    .case-modal-body {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .case-modal-body textarea,
+    .case-modal-body select {
+        border: 1px solid #b9c7b7;
+        border-radius: 8px;
+        font-family: inherit;
+        font-size: 14px;
+        padding: 10px 12px;
+        width: 100%;
+        resize: vertical;
+    }
+
+    .case-modal-body textarea {
+        min-height: 80px;
+    }
+
+    .forward-modal {
+        width: min(640px, 100%);
+    }
+
+    .forward-intro {
+        color: #536052;
+        font-size: 13px;
+        line-height: 1.55;
+        margin: 0;
+    }
+
+    .forward-intro strong {
+        color: #263d2b;
+    }
+
+    .forward-section {
+        border-top: 1px solid #e5ece3;
+        margin-top: 18px;
+        padding-top: 16px;
+    }
+
+    .forward-section-title {
+        color: #123c1b;
+        font-size: 13px;
+        margin: 0 0 4px;
+    }
+
+    .forward-section-copy {
+        color: #637162;
+        font-size: 12px;
+        line-height: 1.45;
+        margin: 0 0 10px;
+    }
+
+    .forward-respondent-list,
+    .forward-permission-list {
+        display: grid;
+        gap: 8px;
+    }
+
+    .forward-respondent-card,
+    .forward-permission-card,
+    .forward-always-card {
+        align-items: flex-start;
+        background: #f8fbf7;
+        border: 1px solid #dce7d9;
+        border-radius: 8px;
+        display: flex;
+        gap: 10px;
+        padding: 10px 12px;
+    }
+
+    .forward-respondent-card input,
+    .forward-permission-card input {
+        flex: 0 0 auto;
+        margin-top: 3px;
+        width: 15px;
+    }
+
+    .forward-respondent-card strong,
+    .forward-permission-card strong,
+    .forward-always-card strong {
+        color: #263d2b;
+        display: block;
+        font-size: 13px;
+    }
+
+    .forward-respondent-meta,
+    .forward-permission-copy,
+    .forward-always-copy {
+        color: #637162;
+        display: block;
+        font-size: 12px;
+        line-height: 1.45;
+        margin-top: 2px;
+    }
+
+    .forward-respondent-meta a {
+        color: #1c6dd0;
+    }
+
+    .forward-note {
+        color: #637162;
+        font-size: 11.5px;
+        line-height: 1.45;
+        margin: 8px 0 0;
+    }
+
+    .forward-notice {
+        background: #fffdf5;
+        border: 1px solid #ead9a5;
+        border-left: 4px solid #b57600;
+        border-radius: 8px;
+        color: #6a614c;
+        font-size: 12px;
+        line-height: 1.5;
+        margin-top: 12px;
+        padding: 11px 12px;
+    }
+
+    .forward-notice strong {
+        color: #4f452e;
+    }
+
+    .case-modal-label {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        margin-bottom: 2px;
+    }
+
+    .case-modal-actions {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        margin-top: 16px;
+    }
+
+    .btn-resolve:disabled,
+    .btn-archive:disabled {
+        cursor: not-allowed;
+        opacity: .45;
+    }
+
+    .update-list { display: flex; flex-direction: column; gap: 12px; }
+    .update-item { border: 1px solid #e8efe6; border-left-width: 4px; border-radius: 10px; padding: 12px 14px; }
+    .update-item.original { border-left-color: #1A9D00; }
+    .update-item.closed-stage { border-left-color: #cfd8cc; }
+    .update-item.case-stage { border-left-color: #2f6dbc; }
+    .update-stage { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; border-radius: 999px; padding: 4px 9px; margin-bottom: 8px; }
+    .update-stage-original { background: #eaf5e8; color: #176f22; }
+    .update-stage-closed { background: #eef1ed; color: #4c5a4f; }
+    .update-stage-case { background: #e8f0fb; color: #234a86; }
+    .update-body strong { display: block; font-size: 14px; }
+    .update-meta { align-items: center; display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 6px; }
+    .update-type { background: #f4f7f3; border: 1px solid #e0e8de; border-radius: 999px; color: #3c5241; font-size: 12px; font-weight: 700; padding: 3px 9px; }
+    .update-attachments { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .update-attachments .btn { font-size: 12px; padding: 4px 9px; }
+
+    .list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .list-item {
+        border: 1px solid #edf4eb;
+        border-radius: 8px;
+        padding: 12px;
+    }
+
+    .timeline-item {
+        border-left: 3px solid #1A9D00;
+        padding: 0 0 16px 12px;
+    }
+
+    .timeline-item:last-child {
+        padding-bottom: 0;
+    }
+
+    .timeline-scroll {
+        max-height: 1019px;
+        overflow-y: auto;
+    }
+
+    .muted {
+        color: #536052;
+        font-size: 13px;
+    }
+
+    @media (max-width: 900px) {
+        .case-header {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+
+        .details-grid,
+        .button-row {
+            grid-template-columns: 1fr;
+        }
+
+        /* Keep Case Actions / Timeline in the side column; only narrow it. */
+        .grid {
+            grid-template-columns: minmax(0, 1.9fr) minmax(210px, 1fr);
+            gap: 12px;
+        }
+
+        .approval-intro,
+        .approval-summary,
+        .approval-form {
+            margin-left: 0;
+        }
+
+        .approval-actions {
+            grid-template-columns: 1fr;
+        }
+
+        .case-update-respondent-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 700px) {
+        .grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (min-width: 701px) {
+        .case-detail-view .grid > aside { align-self: start; }
+    }
+
+    /* Discipline coordinator workspace: a calmer, compact presentation that
+       leaves every existing form, action hook and workflow condition intact. */
+    .discipline-workspace .case-section-nav {
+        gap: 4px;
+        padding: 8px 0 14px;
+        scrollbar-width: thin;
+    }
+
+    .discipline-workspace .case-section-nav a {
+        border-color: transparent;
+        border-radius: 7px;
+        color: var(--text-muted, #536052);
+        font-weight: 600;
+        padding: 7px 9px;
+    }
+
+    .discipline-workspace .case-section-nav a:hover,
+    .discipline-workspace .case-section-nav a.active {
+        background: rgba(26, 157, 0, .1);
+        border-color: rgba(26, 157, 0, .22);
+        color: var(--accent, #157000);
+    }
+
+    .discipline-workspace .grid {
+        grid-template-columns: minmax(0, 1.85fr) minmax(280px, .85fr);
+        gap: 16px;
+    }
+
+    .discipline-workspace .panel {
+        border-radius: 10px;
+        box-shadow: 0 1px 3px rgba(18, 60, 27, .04);
+        margin-bottom: 14px;
+        padding: 16px;
+    }
+
+    .discipline-workspace .panel > h2 {
+        align-items: center;
+        border-bottom: 1px solid var(--border-primary, #e6ece4);
+        display: flex;
+        font-size: 16px;
+        margin: 0 0 14px;
+        padding-bottom: 10px;
+    }
+
+    .discipline-workspace .case-summary-grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 8px;
+        margin: 0;
+    }
+
+    .discipline-workspace .case-summary-item {
+        background: var(--surface-secondary, #f7faf6);
+        border: 0;
+        border-radius: 8px;
+        min-width: 0;
+        padding: 10px 11px;
+    }
+
+    .discipline-workspace .case-summary-item .value { font-size: 13px; }
+    .discipline-workspace .details-grid { gap: 9px 14px; }
+    .discipline-workspace .detail { padding-bottom: 8px; }
+    .discipline-workspace .long-case-text { max-height: 12rem; }
+
+    .discipline-workspace .case-action-body { padding: 14px; }
+    .discipline-workspace .case-action-group { margin-top: 12px; padding-top: 12px; }
+    .discipline-workspace .case-action-group > .btn + .btn { margin-top: 8px; }
+    .discipline-workspace .action-form { gap: 8px; }
+    .discipline-workspace .action-form textarea { min-height: 64px; }
+    .discipline-workspace .case-action-label { margin-bottom: 7px; }
+    .discipline-workspace .button-row.two { gap: 7px; }
+
+    .case-chat-action {
+        align-items: center;
+        background: #157000;
+        border: 1px solid #157000;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(21, 112, 0, .18);
+        display: inline-flex;
+        flex: 0 0 auto;
+        font-weight: 700;
+        gap: 7px;
+        justify-content: center;
+        min-height: 36px;
+        padding: 8px 12px;
+        text-decoration: none;
+        transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+        width: auto;
+    }
+
+    .case-action-heading {
+        align-items: center;
+        display: flex;
+        gap: 10px;
+    }
+
+    .case-action-heading-icon {
+        align-items: center;
+        background: #e4f3e0;
+        border: 1px solid #cce4c7;
+        border-radius: 9px;
+        color: #157000;
+        display: inline-flex;
+        flex: 0 0 36px;
+        font-size: 16px;
+        height: 36px;
+        justify-content: center;
+    }
+
+    .case-action-panel .case-action-header {
+        background: linear-gradient(135deg, #f4faf2 0%, #eef7ec 100%);
+        min-height: 66px;
+        padding: 14px 16px;
+    }
+
+    .case-action-heading h2 {
+        align-items: center;
+        display: flex;
+        height: 36px;
+        letter-spacing: -.01em;
+        line-height: 1 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        transform: translateY(4px);
+    }
+
+    .case-chat-action:hover {
+        background: #0f5a00;
+        border-color: #0f5a00;
+        box-shadow: 0 4px 10px rgba(21, 112, 0, .22);
+        transform: translateY(-1px);
+    }
+
+    .case-chat-action:focus-visible { outline: 3px solid rgba(21, 112, 0, .22); outline-offset: 2px; }
+    .case-action-header > div { min-width: 0; }
+    .discipline-workspace .timeline-scroll { max-height: 520px; padding-right: 5px; }
+    .discipline-workspace .timeline-item { padding-bottom: 13px; }
+    .discipline-workspace .update-item { padding: 11px 12px; }
+
+    html[data-theme="dark"] .discipline-workspace .case-section-nav a.active,
+    html[data-theme="dark"] .discipline-workspace .case-section-nav a:hover {
+        background: rgba(74, 222, 128, .12);
+        border-color: rgba(74, 222, 128, .24);
+        color: #4ade80;
+    }
+
+    html[data-theme="dark"] .discipline-workspace .case-summary-item {
+        background: var(--surface-secondary) !important;
+    }
+
+    html[data-theme="dark"] .case-chat-action {
+        background: #1f7f32;
+        border-color: #2e9442;
+        color: #fff;
+    }
+
+    html[data-theme="dark"] .case-chat-action:hover { background: #27983e; border-color: #39aa50; }
+
+    html[data-theme="dark"] .case-action-heading-icon {
+        background: rgba(74, 222, 128, .12);
+        border-color: rgba(74, 222, 128, .24);
+        color: #4ade80;
+    }
+
+    html[data-theme="dark"] .case-action-panel .case-action-header {
+        background: linear-gradient(135deg, #174521 0%, #12371b 100%) !important;
+    }
+
+    @media (max-width: 1050px) {
+        .discipline-workspace .case-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 700px) {
+        .discipline-workspace .grid { grid-template-columns: 1fr; }
+        .discipline-workspace .case-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .discipline-workspace .case-section-nav { margin-inline: -4px; padding-inline: 4px; }
+    }
+
+    @media (max-width: 480px) {
+        .discipline-workspace .case-summary-grid { grid-template-columns: 1fr; }
+        .reformation-quick-action { grid-template-columns: 34px minmax(0, 1fr) auto; }
+        .reformation-report-item { grid-template-columns: 28px minmax(0, 1fr); }
+        .reformation-report-links { grid-column: 1 / -1; }
+        .reformation-report-links .btn { flex: 1; justify-content: center; }
+        .reformation-metrics { grid-template-columns: 1fr 1fr; }
+        .recent-sessions-head { align-items: stretch; flex-direction: column; }
+        .recent-sessions-head .btn { justify-content: center; }
+        .party-chat-actions { grid-template-columns: 1fr; }
+    }
+    </style>
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
+</head>
+
+<body>
+    <div class="dashboard-shell">
+        @include('layouts.sidebar')
+        <div class="case-page app-content">
+            @include('layouts.topbar', ['pageTitle' => $case['case_number']])
+
+            <main class="case-wrap case-detail-view {!! $viewerRoleKey === 'coordinator' ? 'discipline-workspace' : '' !!}">
+                <nav class="case-section-nav" aria-label="Case details sections">
+                    @if ($viewerRoleKey === 'coordinator')
+                    <a href="#case-overview">Overview</a>
+                    <a href="#complaint-details">Complaint</a>
+                    @if ($hasRespondents)<a href="#respondents">Respondents</a>@endif
+                    @if ($hasCounterStatements)<a href="#counter-statements">Statements</a>@endif
+                    <a href="#case-updates">Investigation</a>
+                    @if ($hasTimeline)<a href="#case-timeline">Timeline</a>@endif
+                    @else
+                    <a href="#case-overview">Overview</a>
+
+                    @if ($isReformationCoordinator)
+                        <a href="#case-actions">Reformation Actions</a>
+                    @endif
+
+                    <a href="#complaint-details">Complaint</a>
+
+                    @if (!$isReformationCoordinator && $hasCounterStatements)
+                        <a href="#counter-statements">Statements</a>
+                    @endif
+
+                    @if ($hasEvidence)
+                        <a href="#case-evidence">Evidence</a>
+                    @endif
+
+                    @if (!$isReformationCoordinator && $hasHearings)
+                        <a href="#hearings">Hearings</a>
+                    @endif
+
+                    @if (!$isReformationCoordinator)
+                        <a href="#case-updates">Updates</a>
+                        <a href="#case-actions">Actions</a>
+                    @endif
+
+                    @if ($hasTimeline)
+                        <a href="#case-timeline">Timeline</a>
+                    @endif
+                    @endif
+                </nav>
+                <div style="margin-bottom:14px"><a class="btn btn-secondary"
+                        href="{{ route('cases.index') }}"><i class="bi bi-arrow-left"></i> Back to Case
+                        Management</a></div>
+
+                <div class="status-banner" id="caseStatusBanner" data-status="{{ $caseStatusSlug }}"
+                    data-status-endpoint="{{ route('api.case_status') }}"
+                    data-case-id="{!! (int) $case['complaint_id'] !!}">
+                    <div class="status-banner-main">
+                        <span class="status-banner-badge"><i class="bi {{ $caseStatusIcon }}"></i></span>
+                        <div>
+                            <div class="status-banner-label">Current Status</div>
+                            <div class="status-banner-title"><span class="status-pill"
+                                    id="caseStatusPill">{{ $caseStatus }}</span></div>
+                        </div>
+                    </div>
+                    <div class="status-banner-side">
+                        <span class="status-banner-updated" id="caseStatusUpdated">Updated
+                            {!! $caseUpdatedAt ? h(date('M d, Y h:i A', strtotime($caseUpdatedAt))) : '—' !!}</span>
+                    </div>
+                </div>
+
+                <div id="case-approval-slot">
+                    @if ($pendingApprovalActionable)
+                    <section class="panel approval-panel" id="case-approval-panel">
+                        <div class="approval-heading">
+                            <span class="approval-heading-icon"><i class="bi bi-shield-check"></i></span>
+                            <h2>Approve This Action?</h2>
+                        </div>
+                        <p class="approval-intro">A coordinator requested <strong>{{ $pendingApproval['action_label'] }}</strong>. Review the submitted details before deciding.</p>
+                        <div class="approval-summary">{{ \App\Models\CaseApproval::description($pendingApproval) }}</div>
+                        <form class="action-form approval-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
+                            @darisCsrf
+                            <textarea name="review_remarks" placeholder="Optional review note"></textarea>
+                            <div class="approval-actions">
+                                <input type="hidden" name="approval_id" value="{!! (int) $pendingApproval['approval_id'] !!}">
+                                <input type="hidden" name="case_action" value="approval_decision">
+                                <button class="btn btn-resolve" type="submit" name="approval_decision" value="approve" data-swal-action="approval_decision" data-swal-confirm="Approve this coordinator action? It will be applied to the case now."><i class="bi bi-check-lg"></i> Approve Action</button>
+                                <button class="btn btn-reject" type="submit" name="approval_decision" value="reject" data-swal-action="approval_decision" data-swal-confirm="Reject this coordinator action? It will not be applied to the case."><i class="bi bi-x-lg"></i> Reject Action</button>
+                            </div>
+                        </form>
+                    </section>
+                    @elseif ($pendingApprovalBlocked)
+                    <section class="panel approval-panel approval-panel-blocked" id="case-approval-panel">
+                        <div class="approval-heading">
+                            <span class="approval-heading-icon"><i class="bi bi-slash-circle"></i></span>
+                            <h2>Review No Longer Actionable</h2>
+                        </div>
+                        <p class="approval-intro">A coordinator requested <strong>{{ $pendingApproval['action_label'] }}</strong>. This request can no longer be approved or rejected.</p>
+                        <div class="alert alert-warning approval-block-reason">
+                            <i class="bi bi-exclamation-triangle"></i>
+                            <div>{{ $pendingApprovalState['reason']['message'] }}</div>
+                        </div>
+                        <div class="approval-summary">{{ \App\Models\CaseApproval::description($pendingApproval) }}</div>
+                        <p class="muted approval-block-note">Status: <strong>{{ $pendingApprovalState['label'] ?? '' }}</strong> &middot; No case action was executed.</p>
+                    </section>
+                    @elseif ($requesterApprovalBlocked)
+                    <section class="panel approval-panel approval-panel-blocked" id="case-approval-pending">
+                        <div class="approval-heading">
+                            <span class="approval-heading-icon"><i class="bi bi-slash-circle"></i></span>
+                            <h2>Request No Longer Actionable</h2>
+                        </div>
+                        <p class="approval-intro">Your <strong>{{ $pendingApprovalForRequester['action_label'] }}</strong> request is no longer waiting for review.</p>
+                        <div class="alert alert-warning approval-block-reason">
+                            <i class="bi bi-exclamation-triangle"></i>
+                            <div>{{ $requesterApprovalReason }}</div>
+                        </div>
+                        <div class="approval-summary">{{ \App\Models\CaseApproval::description($pendingApprovalForRequester) }}</div>
+                        <p class="muted approval-block-note">Status: <strong>{{ $requesterApprovalState['label'] ?? '' }}</strong> &middot; No case action was executed. Submit a new request if the action is still needed.</p>
+                    </section>
+                    @elseif ($pendingApprovalForRequester)
+                    <section class="panel approval-panel" id="case-approval-pending">
+                        <div class="approval-heading">
+                            <span class="approval-heading-icon"><i class="bi bi-hourglass-split"></i></span>
+                            <h2>Approval Pending</h2>
+                        </div>
+                        <p class="approval-intro">Your <strong>{{ $pendingApprovalForRequester['action_label'] }}</strong> request is waiting for the SDRU head's review.</p>
+                        <div class="approval-summary">{{ \App\Models\CaseApproval::description($pendingApprovalForRequester) }}</div>
+                    </section>
+                    @endif
+                </div>
+
+
+                @if ($message)
+                <div class="alert alert-success">{{ $message }}</div>
+                @endif
+
+                @if (!empty($errors))
+                <div class="alert alert-error">
+                    @foreach ($errors as $error)
+                    <div>{{ $error }}</div>
+                    @endforeach
+                </div>
+                @endif
+
+                @if (!empty($resubmission) && !empty($resubmission['revision_fields']))
+                <div class="revision-banner">
+                    <strong><i class="bi bi-arrow-repeat"></i> Resubmitted after revision</strong>
+                    <div class="revised-parts">
+                        {{ date('M d, Y h:i A', strtotime($resubmission['created_at'])) }}                        &middot; Revised:
+                        @foreach ($resubmission['revision_fields'] as $revisedField)
+                        <span class="chip">{{ $revisionFieldLabels[$revisedField] ?? ucwords(str_replace('_', ' ', $revisedField)) }}</span>
+                        @endforeach
+                    </div>
+                </div>
+                @endif
+
+                <div class="grid">
+                    <div>
+                        <section class="panel case-content-section" id="case-overview">
+                            <h2>Case Overview</h2>
+                            <div class="case-summary-grid">
+                                @if ($viewerRoleKey === 'coordinator')
+                                <div class="case-summary-item"><div class="label">Case Number</div><div class="value">{{ $case['case_number'] }}</div></div>
+                                <div class="case-summary-item"><div class="label">Current Status</div><div class="value"><span class="status-pill">{{ $caseStatus }}</span></div></div>
+                                @endif
+                                <div class="case-summary-item"><div class="label">Classification</div><div class="value">{{ $case['case_classification'] ?: 'Unclassified' }}</div></div>
+                                <div class="case-summary-item"><div class="label">{!! $isReformationCoordinator || !empty($case['assigned_reformation_coordinator_account_id']) ? 'Reformation Coordinator' : 'Discipline Coordinator' !!}</div><div class="value">{{ $isReformationCoordinator || !empty($case['assigned_reformation_coordinator_account_id']) ? person_name($case['reformation_coordinator_first_name'], $case['reformation_coordinator_last_name']) : person_name($case['coordinator_first_name'], $case['coordinator_last_name']) }}</div></div>
+                                <div class="case-summary-item"><div class="label">Submitted</div><div class="value">{{ date('M d, Y', strtotime($case['submitted_at'])) }}</div></div>
+                            </div>
+                        </section>
+
+                        <section class="panel case-content-section" id="complaint-details">
+                            <h2>Complaint Details</h2>
+                            <div class="details-grid">
+                                <div class="detail">
+                                    <div class="label">Complainant</div>
+                                    <div class="value">{{ $case['complainant_name'] }}</div>
+                                </div>
+                                <div class="detail">
+                                    <div class="label">Gender</div>
+                                    <div class="value">{{ $case['complainant_gender'] ?: 'Not provided' }}</div>
+                                </div>
+                                <div class="detail">
+                                    <div class="label">Age</div>
+                                    <div class="value">{{ $case['complainant_age'] ?? 'Not provided' }}</div>
+                                </div>
+                                <div class="detail">
+                                    <div class="label">Complainant Type</div>
+                                    <div class="value">{{ $case['complainant_type'] ?? 'Student' }}</div>
+                                </div>
+                                <div class="detail">
+                                    <div class="label">Case Classification</div>
+                                    <div class="value">{{ $case['case_classification'] ?: 'Unclassified' }}</div>
+                                </div>
+                                <div class="detail">
+                                    <div class="label">Email</div>
+                                    <div class="value">{{ $case['complainant_email'] }}</div>
+                                </div>
+                                <div class="detail">
+                                    <div class="label">Contact</div>
+                                    <div class="value">{{ $case['complainant_contact'] }}</div>
+                                </div>
+                                @if (($case['complainant_type'] ?? 'Student') === 'Student')
+                                <div class="detail">
+                                    <div class="label">Student Number</div>
+                                    <div class="value">{{ $case['complainant_student_no'] }}</div>
+                                </div>
+                                <div class="detail">
+                                    <div class="label">College</div>
+                                    <div class="value">{{ $case['complainant_college'] }}</div>
+                                </div>
+                                <div class="detail">
+                                    <div class="label">Course and Section</div>
+                                    <div class="value">
+                                        {{ trim(($case['complainant_course'] ?? '') . ' ' . (($case['complainant_year_level'] ?? '') ?: \App\Helpers\Courses::yearLevel($case['complainant_section'] ?? '')) . ' ' . ($case['complainant_section'] ?? '')) ?: $case['complainant_course_year'] }}                                    </div>
+                                </div>
+                                @elseif (($case['complainant_type'] ?? '') === 'Employee')
+                                <div class="detail">
+                                    <div class="label">Employee Number</div>
+                                    <div class="value">{{ $case['complainant_employee_no'] }}</div>
+                                </div>
+                                <div class="detail">
+                                    <div class="label">College / Office / Department</div>
+                                    <div class="value">{{ $case['complainant_department'] }}</div>
+                                </div>
+                                <div class="detail">
+                                    <div class="label">Position</div>
+                                    <div class="value">{{ $case['complainant_position'] }}</div>
+                                </div>
+                                @elseif (($case['complainant_type'] ?? '') === 'Private Individual' && !empty($case['complainant_relationship']))
+                                <div class="detail">
+                                    <div class="label">Relationship to CLSU</div>
+                                    <div class="value">{{ $case['complainant_relationship'] }}</div>
+                                </div>
+                                @elseif (($case['complainant_type'] ?? '') === 'Others')
+                                @if (!empty($case['complainant_affiliation']))<div class="detail">
+                                    <div class="label">Affiliation / Organization</div>
+                                    <div class="value">{{ $case['complainant_affiliation'] }}</div>
+                                </div>@endif
+                                @if (!empty($case['complainant_purpose']))<div class="detail">
+                                    <div class="label">Relationship or Purpose</div>
+                                    <div class="value">{{ $case['complainant_purpose'] }}</div>
+                                </div>@endif
+                                @endif
+                                <div class="detail">
+                                    <div class="label">Incident Date</div>
+                                    <div class="value">
+                                        {{ date('M d, Y h:i A', strtotime($case['incident_datetime'])) }}</div>
+                                </div>
+                                <div class="detail">
+                                    <div class="label">Location</div>
+                                    <div class="value">{{ $case['incident_location'] }}</div>
+                                </div>
+                                <div class="detail">
+                                    <div class="label">Date Submitted</div>
+                                    <div class="value">{{ date('M d, Y h:i A', strtotime($case['submitted_at'])) }}                                    </div>
+                                </div>
+                                <div class="detail">
+                                    <div class="label">Coordinator</div>
+                                    <div class="value">
+                                        {{ person_name($case['coordinator_first_name'], $case['coordinator_last_name']) }}                                    </div>
+                                </div>
+                                <div class="detail">
+                                    <div class="label">Reformation Coordinator</div>
+                                    <div class="value">
+                                        {{ person_name($case['reformation_coordinator_first_name'], $case['reformation_coordinator_last_name']) }}                                    </div>
+                                </div>
+                                <div class="detail">
+                                    <div class="label">Reformation Status</div>
+                                    <div class="value">
+                                        @if (!empty($case['reformation_completed_at']))
+                                            <span class="reformation-completed-badge"><i class="bi bi-patch-check"></i> Completed &middot; {{ date('M d, Y', strtotime($case['reformation_completed_at'])) }}</span>
+                                        @else
+                                            Not yet completed
+                                        @endif
+                                    </div>
+                                </div>
+                                <details class="respondent-record" style="grid-column:1 / -1">
+                                    <summary>Details</summary>
+                                    <div class="respondent-record-body">
+                                        <div class="value long-case-text">{!! nl2br(h($case['complaint_details'])) !!}</div>
+                                    </div>
+                                </details>
+                            </div>
+                        </section>
+
+                        <section class="panel case-content-section" id="respondents" {!! $hasRespondents ? '' : 'hidden' !!}>
+                            <h2>Respondents</h2>
+                            <div class="respondent-details-list">
+                                @php $respondentAccountById = array_column($respondentAccounts, null, 'respondent_id'); @endphp
+                                @foreach ($respondents as $respondent)
+                                @php $rtype = $respondent['respondent_type'] ?? 'Student'; @endphp
+                                <details class="respondent-record">
+                                    <summary>{{ $respondent['full_name'] }} · {{ $rtype }}</summary>
+                                    <div class="respondent-record-body">
+                                    <div class="details-grid">
+                                    <div class="detail">
+                                        <div class="label">Full Name</div>
+                                        <div class="value"><strong>{{ $respondent['full_name'] }}</strong></div>
+                                    </div>
+                                    <div class="detail">
+                                        <div class="label">Respondent Type</div>
+                                        <div class="value">{{ $rtype }}</div>
+                                    </div>
+                                    @if (!empty($respondent['gender']))
+                                    <div class="detail"><div class="label">Gender</div><div class="value">{{ $respondent['gender'] }}</div></div>
+                                    @endif
+                                    @if (!empty($respondent['age']))
+                                    <div class="detail"><div class="label">Age</div><div class="value">{{ $respondent['age'] }}</div></div>
+                                    @endif
+                                    @if (!empty($respondent['birthday']))
+                                    <div class="detail"><div class="label">Birthday</div><div class="value">{{ $respondent['birthday'] }}</div></div>
+                                    @endif
+                                    @if ($rtype === 'Student')
+                                        @if (!empty($respondent['student_no']))
+                                        <div class="detail"><div class="label">Student Number</div><div class="value">{{ $respondent['student_no'] }}</div></div>
+                                        @endif
+                                        @if (!empty($respondent['college']))
+                                        <div class="detail"><div class="label">College</div><div class="value">{{ $respondent['college'] }}</div></div>
+                                        @endif
+                                        @if (!empty($respondent['course_year']))
+                                        <div class="detail"><div class="label">Course and Section</div><div class="value">{{ $respondent['course_year'] }}</div></div>
+                                        @endif
+                                    @elseif ($rtype === 'Employee')
+                                        @if (!empty($respondent['employee_no']))
+                                        <div class="detail"><div class="label">Employee Number</div><div class="value">{{ $respondent['employee_no'] }}</div></div>
+                                        @endif
+                                        @if (!empty($respondent['position']))
+                                        <div class="detail"><div class="label">Position</div><div class="value">{{ $respondent['position'] }}</div></div>
+                                        @endif
+                                        @if (!empty($respondent['office_department']))
+                                        <div class="detail"><div class="label">College / Office / Department</div><div class="value">{{ $respondent['office_department'] }}</div></div>
+                                        @endif
+                                    @elseif ($rtype === 'Other')
+                                        @if (!empty($respondent['affiliation']))
+                                        <div class="detail"><div class="label">Affiliation / Organization</div><div class="value">{{ $respondent['affiliation'] }}</div></div>
+                                        @endif
+                                    @endif
+                                    @if (!empty($respondent['contact_info']))
+                                    <div class="detail"><div class="label">Contact Number</div><div class="value">{{ $respondent['contact_info'] }}</div></div>
+                                    @endif
+                                    @if (!empty($respondent['email']))
+                                    <div class="detail"><div class="label">Email</div><div class="value">{{ $respondent['email'] }}</div></div>
+                                    @endif
+                                    @if (!empty($respondent['address']))
+                                    <div class="detail"><div class="label">Address</div><div class="value">{{ $respondent['address'] }}</div></div>
+                                    @endif
+                                    @if (!empty($respondent['details']))
+                                    <div class="detail full"><div class="label">Details</div><div class="value">{!! nl2br(h($respondent['details'])) !!}</div></div>
+                                    @endif
+                                    </div>
+                                    @php
+                                        $inviteAccount = $respondentAccountById[$respondent['respondent_id']] ?? null;
+                                        $canInviteRespondent = $canManageRespondentAccounts && !$isReformationCoordinator && $caseStatus !== 'Rejected';
+                                    @endphp
+                                    @if ($canInviteRespondent && $inviteAccount)
+                                    <div class="respondent-account-panel">
+                                        @if (empty($inviteAccount['linked_account_id']))
+                                        @php $accountMatch = $respondentAccountMatches[(int) $respondent['respondent_id']] ?? null; @endphp
+                                        <div class="respondent-account-copy">
+                                            <span class="respondent-account-badge is-none"><i class="bi bi-person-dash"></i> No linked DARIS account</span>
+                                            @if ($accountMatch)
+                                                <span>An existing account uses this respondent's email: <strong>{{ $accountMatch['name'] }}</strong> ({{ $accountMatch['email'] }} · {{ $accountMatch['role'] }}{{ $accountMatch['active'] ? '' : ' · inactive' }}).
+                                                    {{ !$accountMatch['eligible'] ? 'Only student or respondent accounts can be linked as respondents.'
+                                                        : (!$accountMatch['active'] ? 'This account is inactive, so it cannot be linked until it is activated.' : 'Link it instead of creating a new account.') }}</span>
+                                            @else
+                                                <span>Link an existing student or respondent account, or create a respondent account to email an activation invitation{{ !empty($respondent['email']) ? ' to ' . $respondent['email'] : '' }}.</span>
+                                            @endif
+                                        </div>
+                                        <div class="respondent-account-actions">
+                                            <button class="btn {{ $accountMatch && $accountMatch['eligible'] && $accountMatch['active'] ? 'btn-primary' : 'btn-secondary' }}" type="button" data-link-respondent-account
+                                                data-respondent-id="{!! (int) $respondent['respondent_id'] !!}"
+                                                data-full-name="{{ $respondent['full_name'] }}"
+                                                data-email="{{ $respondent['email'] ?? '' }}">
+                                                <i class="bi bi-link-45deg"></i> Link Existing Account
+                                            </button>
+                                            @unless ($accountMatch)
+                                            <button class="btn btn-primary" type="button" data-create-respondent-account
+                                                data-respondent-id="{!! (int) $respondent['respondent_id'] !!}"
+                                                data-full-name="{{ $respondent['full_name'] }}"
+                                                data-email="{{ $respondent['email'] ?? '' }}">
+                                                <i class="bi bi-person-plus"></i> Create Respondent Account
+                                            </button>
+                                            @endunless
+                                        </div>
+                                        @elseif (!empty($inviteAccount['account_pending_activation']) && ($inviteAccount['account_status'] ?? '') !== 'active')
+                                        @php
+                                            $invitedTs = !empty($inviteAccount['invited_at']) ? strtotime((string) $inviteAccount['invited_at']) : false;
+                                            $inviteExpiresTs = $invitedTs !== false ? $invitedTs + \App\Models\CaseRecord::INVITATION_VALID_HOURS * 3600 : false;
+                                            $inviteExpired = $invitedTs === false || empty($inviteAccount['invitation_token'])
+                                                || \App\Models\CaseRecord::invitationIsExpired((string) $inviteAccount['invited_at']);
+                                        @endphp
+                                        <div class="respondent-account-copy">
+                                            @if ($invitedTs === false || empty($inviteAccount['invitation_token']))
+                                                <span class="respondent-account-badge is-expired"><i class="bi bi-envelope-x"></i> Not activated</span>
+                                                <span>No valid activation link has been sent to {{ $inviteAccount['account_email'] }}.</span>
+                                            @elseif ($inviteExpired)
+                                                <span class="respondent-account-badge is-expired"><i class="bi bi-clock-history"></i> Invitation expired</span>
+                                                <span>The link sent to {{ $inviteAccount['account_email'] }} expired on {{ date('M d, Y h:i A', $inviteExpiresTs) }}. The respondent has not activated their account.</span>
+                                            @else
+                                                <span class="respondent-account-badge is-pending"><i class="bi bi-hourglass-split"></i> Pending activation</span>
+                                                <span>The link sent to {{ $inviteAccount['account_email'] }} expires {{ date('M d, Y h:i A', $inviteExpiresTs) }}.</span>
+                                            @endif
+                                        </div>
+                                        <form method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}">
+                                            @darisCsrf
+                                            <input type="hidden" name="case_action" value="resend_respondent_invite">
+                                            <input type="hidden" name="respondent_id" value="{!! (int) $respondent['respondent_id'] !!}">
+                                            <button class="btn btn-secondary" type="submit" data-swal-confirm="A new activation link will be emailed to {{ $inviteAccount['account_email'] }}. Any earlier link will stop working.">
+                                                <i class="bi bi-envelope-arrow-up"></i> Resend Invitation
+                                            </button>
+                                        </form>
+                                        @else
+                                        <div class="respondent-account-copy">
+                                            @if (($inviteAccount['account_status'] ?? '') === 'active')
+                                            <span class="respondent-account-badge is-active"><i class="bi bi-person-check"></i> Account active</span>
+                                            @else
+                                            <span class="respondent-account-badge is-none"><i class="bi bi-person-slash"></i> Account disabled</span>
+                                            @endif
+                                            <span>Linked DARIS account: {{ $inviteAccount['account_email'] }}.
+                                                @if (!empty($inviteAccount['released_at']))
+                                                    Case information forwarded on {{ date('M d, Y h:i A', strtotime((string) $inviteAccount['released_at'])) }}.
+                                                @else
+                                                    The case has not been forwarded to this respondent yet, so they cannot view it.
+                                                @endif
+                                            </span>
+                                        </div>
+                                        @endif
+                                    </div>
+                                    @endif
+                                    </div>
+                                </details>
+                                @endforeach
+                            </div>
+                        </section>
+
+                        <section class="panel case-content-section" id="witnesses" {!! $hasWitnesses ? '' : 'hidden' !!}>
+                            <h2>Witnesses</h2>
+                            <div class="list">
+                                @foreach ($witnesses as $witness)
+                                @php $wtype = $witness['person_type'] ?? 'Private Individual'; @endphp
+                                <div class="list-item">
+                                    <strong>{{ $witness['full_name'] }}                                        <span class="muted">({{ $wtype }})</span></strong>
+                                    @if (!empty($witness['gender']))
+                                        <div class="muted">Gender: {{ $witness['gender'] }}</div>
+                                    @endif
+                                    @if (!empty($witness['age']))
+                                        <div class="muted">Age: {{ $witness['age'] }}</div>
+                                    @endif
+                                    @if (!empty($witness['birthday']))
+                                        <div class="muted">Birthday: {{ $witness['birthday'] }}</div>
+                                    @endif
+                                    @if (($witness['student_no'] ?? '') !== '')
+                                        <div class="muted">Student Number: {{ $witness['student_no'] }}</div>
+                                    @endif
+                                    @if (($witness['employee_no'] ?? '') !== '')
+                                        <div class="muted">Employee Number: {{ $witness['employee_no'] }}</div>
+                                    @endif
+                                    @if (($witness['college'] ?? '') !== '' || ($witness['course_year'] ?? '') !== '')
+                                        <div class="muted">{{ trim(($witness['college'] ?? '') . ' | ' . ($witness['course_year'] ?? ''), ' |') }}</div>
+                                    @endif
+                                    @if (($witness['position'] ?? '') !== '')
+                                        <div class="muted">Position: {{ $witness['position'] }}</div>
+                                    @endif
+                                    @if (($witness['office_department'] ?? '') !== '')
+                                        <div class="muted">College/Office or Department: {{ $witness['office_department'] }}</div>
+                                    @endif
+                                    @if (($witness['affiliation'] ?? '') !== '')
+                                        <div class="muted">Affiliation/Organization: {{ $witness['affiliation'] }}</div>
+                                    @endif
+                                    @if (($witness['contact_info'] ?? '') !== '')
+                                        <div class="muted">Contact Number: {{ $witness['contact_info'] }}</div>
+                                    @endif
+                                    @if (($witness['email'] ?? '') !== '')
+                                        <div class="muted">Email: {{ $witness['email'] }}</div>
+                                    @endif
+                                    @if (($witness['address'] ?? '') !== '')
+                                        <div class="muted">Address: {{ $witness['address'] }}</div>
+                                    @endif
+                                    @if (($witness['statement'] ?? '') !== '')
+                                        <details class="respondent-record">
+                                            <summary>Statement</summary>
+                                            <div class="respondent-record-body">
+                                                <div class="value">{{ $witness['statement'] }}</div>
+                                            </div>
+                                        </details>
+                                    @endif
+                                </div>
+                                @endforeach
+                            </div>
+                        </section>
+
+                        <section class="panel case-content-section" id="case-evidence" {!! $hasEvidence ? '' : 'hidden' !!}>
+                            <h2>Evidence Attachments</h2>
+                            <div class="list">
+                                @foreach ($evidence as $file)
+                                <div class="list-item">
+                                    <strong>{{ $file['original_filename'] }}</strong>
+                                    <div class="muted">{{ $file['mime_type'] }} |
+                                        {{ number_format($file['file_size'] / 1024, 1) }} KB |
+                                        {{ date('M d, Y', strtotime($file['uploaded_at'])) }}</div>
+                                    <div class="button-row"><a class="btn btn-secondary" target="_blank"
+                                            href="{{ $attachmentUrl }}?id={!! (int) $file['evidence_id'] !!}&amp;mode=view">View</a><a
+                                            class="btn btn-secondary"
+                                            href="{{ $attachmentUrl }}?id={!! (int) $file['evidence_id'] !!}&amp;mode=download">Download</a>
+                                    </div>
+                                </div>
+                                @endforeach
+                            </div>
+                        </section>
+
+                        @if (!$isReformationCoordinator)
+                        <section class="panel case-content-section" id="counter-statements" {!! $hasCounterStatements ? '' : 'hidden' !!}>
+                            <h2>Statement Exchange</h2>
+                            @foreach ($counterStatements as $statement)
+                                @php
+$statementAttachments = \App\Models\CounterStatement::attachments((int) $statement['counter_statement_id']);
+                                $statementStatus = $statement['status'] ?? 'Draft';
+@endphp
+                                <div class="respondent-details-card" style="margin-bottom:12px">
+                                    <div class="details-grid">
+                                    <div class="detail">
+                                        <div class="label">Respondent</div>
+                                        <div class="value"><strong>{{ $statement['respondent_full_name'] }}</strong></div>
+                                    </div>
+                                    <div class="detail">
+                                        <div class="label">Status</div>
+                                        <div class="value">
+                                            <span class="badge-status {!! $statementStatus === 'Submitted' ? 'active' : 'inactive' !!}">{{ $statementStatus }}</span>
+                                            @if (!empty($statement['submitted_at']))
+                                                &middot; submitted {{ date('M d, Y h:i A', strtotime($statement['submitted_at'])) }}                                            @endif
+                                        </div>
+                                    </div>
+                                    @if (!empty($statement['account_first_name']))
+                                    <div class="detail">
+                                        <div class="label">Submitted by</div>
+                                        <div class="value">{{ trim($statement['account_first_name'] . ' ' . $statement['account_last_name']) }} ({{ $statement['respondent_account_id'] ?? '-' }})</div>
+                                    </div>
+                                    @endif
+                                    <details class="respondent-record" style="grid-column:1 / -1">
+                                        <summary>Statement Content</summary>
+                                        <div class="respondent-record-body">
+                                            <div class="value long-case-text" style="white-space:pre-wrap">{!! nl2br(h($statement['content'] ?? '')) !!}</div>
+                                        </div>
+                                    </details>
+                                    @if (!empty($statementAttachments))
+                                    <div class="detail full">
+                                        <div class="label">Evidence Attachments</div>
+                                        <div class="button-row" style="margin-top:6px">
+                                            @foreach ($statementAttachments as $attachment)
+                                                <a class="btn btn-secondary" target="_blank" href="{{ $attachmentUrl }}?id={!! (int) $attachment['evidence_id'] !!}&amp;mode=view"><i class="bi bi-paperclip"></i> View</a>
+                                                <a class="btn btn-secondary" href="{{ $attachmentUrl }}?id={!! (int) $attachment['evidence_id'] !!}&amp;mode=download"><i class="bi bi-download"></i> Download</a>
+                                                <span class="muted" style="display:inline-block;margin-left:4px">{{ $attachment['original_filename'] }} ({{ number_format($attachment['file_size'] / 1024, 1) }} KB)</span>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                    @endif
+                                    </div>
+                                    @if ($statementStatus === 'Submitted' && !in_array($viewerRoleKey, ['sdr-staff', 'sdru-staff'], true))
+                                    <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets . ',#counter-statements' }}"
+                                        style="margin-top:10px">
+                                        @darisCsrf
+                                        <input type="hidden" name="case_action" value="request_counter_revision">
+                                        <input type="hidden" name="counter_statement_id" value="{!! (int) $statement['counter_statement_id'] !!}">
+                                        <button class="btn btn-archive" type="submit" data-swal-confirm="Return this counter-statement to the respondent for revision?"><i class="bi bi-arrow-counterclockwise"></i> Request Revision</button>
+                                    </form>
+                                    @endif
+
+                                    @if ($statementStatus === 'Submitted')
+                                    @if (!empty($statement['coordinator_action']))
+                                    <div class="details-grid" style="margin-top:12px">
+                                        <div class="detail">
+                                            <div class="label">Coordinator Decision</div>
+                                            <div class="value">
+                                                {!! $statement['coordinator_action'] === 'proceed_to_investigation'
+                                                    ? 'Proceeded to Investigation'
+                                                    : 'Forwarded to Complainant' !!}                                                @if (!empty($statement['coordinator_action_at']))
+                                                    &middot; {{ date('M d, Y h:i A', strtotime($statement['coordinator_action_at'])) }}                                                @endif
+                                            </div>
+                                        </div>
+                                        @if (trim((string) ($statement['complaint_response_content'] ?? '')) !== '')
+                                        <details class="respondent-record" style="grid-column:1 / -1">
+                                            <summary>Complainant Response
+                                                @if (!empty($statement['complaint_response_submitted_at']))
+                                                    <span class="badge-status active">Submitted {{ date('M d, Y h:i A', strtotime($statement['complaint_response_submitted_at'])) }}</span>
+                                                @else
+                                                    <span class="badge-status inactive">Draft</span>
+                                                @endif
+                                            </summary>
+                                            <div class="respondent-record-body">
+                                                <div class="value long-case-text" style="white-space:pre-wrap">{!! nl2br(h($statement['complaint_response_content'])) !!}</div>
+                                            </div>
+                                        </details>
+                                        @endif
+                                    </div>
+                                    @if ($statement['coordinator_action'] === 'forwarded_to_complainant' && $canDecideCounterStatement)
+                                        @if (!empty($statement['complaint_response_submitted_at']))
+                                        <div style="margin-top:12px">
+                                            <div class="label">Next Action</div>
+                                            <div class="value" style="margin:6px 0 10px">The complainant has submitted a response. You may now advance the case to the investigation stage.</div>
+                                            <div class="button-row">
+                                    <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets . ',#counter-statements' }}">
+                                        @darisCsrf
+                                                    <input type="hidden" name="case_action" value="proceed_counter_statement">
+                                                    <input type="hidden" name="counter_statement_id" value="{!! (int) $statement['counter_statement_id'] !!}">
+                                                    <button class="btn btn-assign" type="submit" {!! $caseLocked ? 'disabled title="This case is already resolved."' : 'data-swal-confirm="Proceed to investigation? The submitted counter-statement will be accepted and the case workflow will continue."' !!}><i class="bi bi-search"></i> Proceed to Investigation</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                        @else
+                                        <div style="margin-top:12px">
+                                            <div class="value" style="margin:6px 0 10px">The complainant has not yet responded to the forwarded counter-statement.</div>
+                                        </div>
+                                        @endif
+                                    @endif
+                                    @elseif ($canDecideCounterStatement)
+                                    <div style="margin-top:12px">
+                                        <div class="label">Next Action</div>
+                                        <div class="value" style="margin:6px 0 10px">What would you like to do with the Respondent&rsquo;s Counter-Statement?</div>
+                                        <div class="button-row">
+                                            <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets . ',#counter-statements' }}">
+                                                @darisCsrf
+                                                <input type="hidden" name="case_action" value="proceed_counter_statement">
+                                                <input type="hidden" name="counter_statement_id" value="{!! (int) $statement['counter_statement_id'] !!}">
+                                                <button class="btn btn-assign" type="submit" {!! $caseLocked ? 'disabled title="This case is already resolved."' : 'data-swal-confirm="Proceed to investigation? The case workflow will continue using the submitted counter-statement."' !!}><i class="bi bi-search"></i> Proceed to Investigation</button>
+                                            </form>
+                                            <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets . ',#counter-statements' }}">
+                                                @darisCsrf
+                                                <input type="hidden" name="case_action" value="forward_counter_statement">
+                                                <input type="hidden" name="counter_statement_id" value="{!! (int) $statement['counter_statement_id'] !!}">
+                                                <button class="btn btn-archive" type="submit" data-swal-confirm="Are you sure you want to forward the permitted Respondent Counter-Statement information to the Complainant?"><i class="bi bi-send"></i> Forward to Complainant</button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                    @endif
+                                    @endif
+                                </div>
+                                @endforeach
+                        </section>
+                        @endif
+
+                        @if (!$isReformationCoordinator)
+                        <section class="panel case-content-section" id="hearings" {!! $hasHearings ? '' : 'hidden' !!}>
+                            <h2>Hearing Schedule</h2>
+                            @php
+$scheduledHearings = array_values(array_filter($caseHearings, fn($h) => ($h['status'] ?? '') === 'Scheduled'));
+                            $pastHearings = array_values(array_filter($caseHearings, fn($h) => in_array(($h['status'] ?? ''), ['Completed', 'Cancelled'], true)));
+@endphp
+                            <div class="list">
+                                @foreach ($scheduledHearings as $hearing)
+                                    <div class="list-item" style="border-left: 4px solid #1A9D00">
+                                        <strong><i class="bi bi-calendar-event"></i> {{ date('M d, Y - h:i A', strtotime($hearing['hearing_datetime'])) }}</strong>
+                                        <div class="value"><span class="label">Venue</span><br>{{ $hearing['venue'] }}</div>
+                                        @if (!empty($hearing['google_meet_link']))
+                                            <div class="value"><a href="{{ $hearing['google_meet_link'] }}" target="_blank" rel="noopener"><i class="bi bi-camera-video"></i> Join Google Meet</a></div>
+                                        @endif
+                                        @if (!empty($hearing['remarks']))
+                                            <div class="muted">{!! nl2br(h($hearing['remarks'])) !!}</div>
+                                        @endif
+                                    </div>
+                                @endforeach
+                                @if (!empty($pastHearings))
+                                    <div class="label" style="margin-top:6px">Previous Hearings</div>
+                                    @foreach ($pastHearings as $hearing)
+                                        <div class="list-item">
+                                            <strong>{{ date('M d, Y - h:i A', strtotime($hearing['hearing_datetime'])) }}</strong>
+                                            <div class="muted">{{ $hearing['status'] }} · {{ $hearing['venue'] }}</div>
+                                        </div>
+                                    @endforeach
+                                @endif
+                            </div>
+                        </section>
+                        @endif
+
+                        @if (!$isReformationCoordinator)
+                        <section class="panel case-content-section" id="case-updates">
+                            <h2><i class="bi bi-journal-plus"></i> {!! $viewerRoleKey === 'coordinator' ? 'Investigation Updates' : 'Case Updates' !!}</h2>
+                            <p class="muted" style="margin:-8px 0 14px"><i class="bi bi-shield-lock"></i> Internal SDRU
+                                records added by staff, coordinators, or the SDRU head. They are not shown to the
+                                complainant and never change the case status.</p>
+                            <div class="update-list">
+                                <div class="update-item original">
+                                    <div class="update-stage update-stage-original">Original Complaint</div>
+                                    <div class="update-body">
+                                        <strong>{{ $case['complaint_title'] ?? $case['case_classification'] }}</strong>
+                                        <div class="muted">Submitted by {{ $case['complainant_name'] }} &middot; {{ date('M d, Y h:i A', strtotime($case['submitted_at'])) }}</div>
+                                        @if (!empty($evidence))
+                                        <div class="update-attachments">
+                                            @foreach ($evidence as $file)
+                                            <a class="btn btn-secondary" target="_blank" href="{{ $attachmentUrl }}?id={!! (int) $file['evidence_id'] !!}&amp;mode=view"><i class="bi bi-paperclip"></i> {{ $file['original_filename'] }}</a>
+                                            @endforeach
+                                        </div>
+                                        @endif
+                                    </div>
+                                </div>
+                                @if (empty($updates))
+                                <div class="muted">No case updates yet. Use "+ Add Case Update" to record additional
+                                    internal information, evidence, or remarks.</div>
+                                @endif
+                                @foreach ($updates as $update)
+                                @php $updateStageLabel = \App\Models\CaseUpdate::stageLabel($update['case_status_snapshot'] ?? $caseStatus); @endphp
+                                <div class="update-item {!! $updateStageLabel === 'Case Update' ? 'case-stage' : 'closed-stage' !!}">
+                                    <div class="update-stage {!! $updateStageLabel === 'Case Update' ? 'update-stage-case' : 'update-stage-closed' !!}">{{ $updateStageLabel }}</div>
+                                    <div class="update-body">
+                                        <div class="update-meta">
+                                            <span class="update-type"><i class="bi bi-tag"></i> {{ $updateTypes[$update['update_type']] ?? $update['update_type'] }}</span>
+                                            <span class="muted">{{ person_name($update['author_first_name'], $update['author_last_name']) }}                                                ({{ $update['author_role'] }}) &middot; {{ date('M d, Y h:i A', strtotime($update['created_at'])) }}</span>
+                                        </div>
+                                        <div class="value">{!! nl2br(h($update['details'])) !!}</div>
+                                        @if (!empty($caseUpdateAttachments[(int) $update['update_id']]))
+                                        <div class="update-attachments">
+                                            @foreach ($caseUpdateAttachments[(int) $update['update_id']] as $attachment)
+                                            <a class="btn btn-secondary" target="_blank" href="{{ $attachmentUrl }}?id={!! (int) $attachment['evidence_id'] !!}&amp;mode=view"><i class="bi bi-paperclip"></i> {{ $attachment['original_filename'] }}</a>
+                                            @endforeach
+                                        </div>
+                                        @endif
+                                    </div>
+                                </div>
+                                @endforeach
+                            </div>
+                        </section>
+                        @endif
+
+                        @php
+$outcomeText = trim((string) ($case['outcome'] ?? ''));
+                        $resolutionMeta = null;
+                        if ($outcomeText !== '' && in_array($caseStatus, ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Archived'], true)) {
+                            foreach ($history as $historyItem) {
+                                if (($historyItem['new_status'] ?? '') === 'Resolved') {
+                                    $resolutionMeta = $historyItem;
+                                    break;
+                                }
+                            }
+                        }
+@endphp
+                        <div class="case-slot" id="case-outcome-slot">
+                            @if ($outcomeText !== '' && in_array($caseStatus, ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Archived'], true))
+                            <section class="panel case-outcome-panel">
+                                <h2><i class="bi bi-check2-circle"></i> Outcome / Resolution</h2>
+                                @if ($resolutionMeta)
+                                    <div class="case-outcome-meta">
+                                        Resolved by
+                                        {{ person_name($resolutionMeta['actor_first_name'], $resolutionMeta['actor_last_name']) }}                                        &middot; {{ date('M d, Y h:i A', strtotime($resolutionMeta['created_at'])) }}                                    </div>
+                                @endif
+                                <div class="case-outcome-text">{!! nl2br(h($outcomeText)) !!}</div>
+                            </section>
+                            @endif
+                        </div>
+
+                        <div class="case-slot" id="reformation-records-slot">
+                            @if (!empty($latestRejectedReformationApproval))
+                            <div class="alert alert-warning" style="margin-bottom:14px">
+                                <strong><i class="bi bi-exclamation-triangle"></i> Returned for Revision by SDRU Head:</strong>
+                                <div>{!! nl2br(h($latestRejectedReformationApproval['review_remarks'])) !!}</div>
+                                <div class="muted" style="margin-top:4px">Please review the remarks, add or update reformation sessions / reports, and resubmit for approval.</div>
+                            </div>
+                            @endif
+
+                            @php
+$totalSessions = count($reformationRecords);
+                            $attendedCount = count(array_filter($reformationRecords, fn($r) => ($r['attendance'] ?? '') === 'Attended'));
+                            $absentCount = count(array_filter($reformationRecords, fn($r) => ($r['attendance'] ?? '') === 'Absent'));
+                            $excusedCount = count(array_filter($reformationRecords, fn($r) => ($r['attendance'] ?? '') === 'Excused'));
+                            $rescheduledCount = count(array_filter($reformationRecords, fn($r) => ($r['attendance'] ?? '') === 'Rescheduled'));
+                            $reformationStartDate = !empty($reformationRecords) ? min(array_column($reformationRecords, 'progress_date')) : ($case['updated_at'] ?? $case['submitted_at'] ?? 'N/A');
+                            $assignedReformationCoordName = trim((string)($case['reformation_coordinator_first_name'] ?? '')) !== '' 
+                                ? person_name($case['reformation_coordinator_first_name'], $case['reformation_coordinator_last_name']) 
+                                : 'Not Assigned';
+                            $caseApprovalsList = \App\Models\CaseApproval::forCase($complaintId);
+                            $latestApproval = $caseApprovalsList[0] ?? null;
+@endphp
+
+                            @php $hasReformationCoordinator = (int) ($case['assigned_reformation_coordinator_account_id'] ?? 0) > 0; @endphp
+
+                            <!-- Compact Reformation Overview -->
+                            @if ($hasReformationCoordinator)
+                            <section class="panel">
+                                <div class="reformation-overview-head"><div><h2><i class="bi bi-activity"></i> Reformation Overview</h2><p>At-a-glance progress for this reformation program.</p></div></div>
+                                <div class="reformation-metrics">
+                                    <div class="reformation-metric">
+                                        <span>Assigned Coordinator</span>
+                                        <strong>{{ $assignedReformationCoordName }}</strong>
+                                    </div>
+                                    <div class="reformation-metric">
+                                        <span>Start Date</span>
+                                        <strong>{{ date('M d, Y', strtotime($reformationStartDate)) }}</strong>
+                                    </div>
+                                    <div class="reformation-metric">
+                                        <span>Status</span>
+                                        <strong>{{ $caseStatus }}</strong>
+                                    </div>
+                                    <div class="reformation-metric">
+                                        <span>Total Sessions</span>
+                                        <strong>{!! (int) $totalSessions !!}</strong>
+                                    </div>
+                                    <div class="reformation-metric">
+                                        <span>Final Report</span>
+                                        <strong>{!! !empty($reformationReports) ? 'Uploaded' : 'Not Uploaded' !!}</strong>
+                                    </div>
+                                    @if ($latestApproval)
+                                    <div class="reformation-metric">
+                                        <span>Head Approval Status</span>
+                                        <strong>{{ \App\Models\CaseApproval::statusLabel($latestApproval['status']) }}</strong>
+                                    </div>
+                                    @endif
+                                </div>
+                                <div class="reformation-attendance" aria-label="Session attendance summary">
+                                    <span class="attendance-chip attended">Attended: {!! (int) $attendedCount !!}</span>
+                                    <span class="attendance-chip absent">Absent: {!! (int) $absentCount !!}</span>
+                                    <span class="attendance-chip excused">Excused: {!! (int) $excusedCount !!}</span>
+                                    <span class="attendance-chip rescheduled">Rescheduled: {!! (int) $rescheduledCount !!}</span>
+                                </div>
+                            </section>
+                            @endif
+                        </div>
+                    </div>
+
+                    <aside>
+                        @php $caseStatus = $case['status'] ?? $caseStatus; @endphp
+                        @if ($isViewOnlyStaff)
+                        <section class="panel case-content-section case-action-panel" id="case-actions">
+                            <div class="case-action-header">
+                                <div class="case-action-heading">
+                                    <span class="case-action-heading-icon" aria-hidden="true"><i class="bi bi-sliders"></i></span>
+                                    <h2>{!! $viewerRoleKey === 'coordinator' ? 'Discipline Actions' : 'Case Actions' !!}</h2>
+                                </div>
+                                <a class="btn case-chat-action" href="{{ route('messages.index') }}{!! $messageReceiver ? '?conversation_id=' . (int) ($messageReceiver['account_id'] ?? 0) : '' !!}"><i class="bi bi-chat-dots"></i> Chat</a>
+                            </div>
+                            <div class="case-action-body">
+                            <div class="case-action-group">
+                                <h3 class="case-action-label">Case Classification</h3>
+                                <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true">
+                                    @darisCsrf
+                                    <select name="classification" id="caseClassification" required {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}>
+                                        <option value="">Select classification</option>
+                                        @foreach ($classificationOptions as $classification)
+                                        <option value="{{ $classification }}" {!! ($case['case_classification'] ?? '') === $classification ? 'selected' : '' !!}>{{ $classification }}</option>
+                                        @endforeach
+                                        <option value="Others">Others (specify)</option>
+                                    </select>
+                                    <input type="text" name="classification_other" id="caseClassificationOther" placeholder="Specify the case classification" maxlength="100" hidden {!! $caseLocked ? 'disabled' : '' !!}>
+                                    <button class="btn btn-assign" type="submit" name="case_action" value="classify" {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!} data-swal-action="classify" data-sicms-processing-label="Saving Classification...">Save Classification</button>
+                                </form>
+                            </div>
+
+                            <div class="case-action-group">
+                                <h3 class="case-action-label">Case Workflow</h3>
+                                <button type="button" class="btn btn-assign" id="openUpdateModal" {!! in_array($caseStatus, ['Rejected', 'Escalated', 'Archived'], true) ? 'disabled title="This case is ' . strtolower($caseStatus) . ' and can no longer be updated."' : '' !!}><i class="bi bi-plus-circle"></i> Add Case Update</button>
+                            </div>
+
+                            <div class="case-action-group">
+                                <h3 class="case-action-label">Case Outcome</h3>
+                                <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
+                                    @darisCsrf
+                                    <div class="outcome-field"><textarea name="outcome" id="caseOutcome" placeholder="Record the final outcome/resolution of this case (required for Resolve)."></textarea></div>
+                                    <div class="button-row two">
+                                        <button class="btn btn-resolve" type="submit" name="case_action" value="{!! $caseStatus === 'Resolved' ? 'reopen' : 'resolve' !!}" {!! ($caseStatus === 'Under Investigation') ? 'data-swal-confirm="Mark this case as resolved?"' : (($caseStatus === 'Resolved') ? 'data-swal-confirm="Unresolve this case? Its status will return to Under Investigation."' : 'disabled title="Available once the case is Under Investigation."') !!}><i class="bi {!! $caseStatus === 'Resolved' ? 'bi-arrow-counterclockwise' : 'bi-check-lg' !!}"></i> {!! $caseStatus === 'Resolved' ? 'Unresolve Case' : 'Mark as Resolved' !!}</button>
+                                        @if ($caseStatus === 'Archived')
+                                            <button class="btn btn-archive" type="submit" name="case_action" value="unarchive" data-swal-confirm="Unarchive this case? Its previous status will be restored.">Unarchive Case</button>
+                                        @else
+                                            <button class="btn btn-archive" type="submit" name="case_action" value="archive" {!! in_array($caseStatus, ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true) ? 'data-swal-confirm="Archive this case? It will be moved to Archived Cases."' : 'disabled title="Available once the case is Resolved, Escalated, or Rejected."' !!}>Archive Case</button>
+                                        @endif
+                                    </div>
+                                </form>
+                                <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
+                                    @darisCsrf
+                                    <textarea name="remarks" placeholder="Reason for escalation (required to escalate)."></textarea>
+                                    <button class="btn btn-escalate" type="submit" name="case_action" value="{!! $caseStatus === 'Escalated' ? 'withdraw_escalation' : 'escalate' !!}" {!! ($caseStatus === 'Under Investigation') ? 'data-swal-confirm="Mark this case as escalated?"' : (($caseStatus === 'Escalated') ? 'data-swal-confirm="Withdraw the escalation?"' : 'disabled title="Available once the case is Under Investigation."') !!}><i class="bi {!! $caseStatus === 'Escalated' ? 'bi-arrow-counterclockwise' : 'bi-arrow-up-circle' !!}"></i> {!! $caseStatus === 'Escalated' ? 'Withdraw Escalation' : 'Mark as Escalated' !!}</button>
+                                </form>
+                            </div>
+                            </div>
+                        </section>
+                        @elseif ($isReformationCoordinator)
+                        <section class="panel case-content-section reformation-action-panel" id="case-actions">
+                            <div class="reformation-action-header">
+                                <div>
+                                    <h2>Reformation Actions</h2>
+                                </div>
+                                @if ($isReformationCoordinator)
+                                <a class="btn btn-primary" href="{{ route('cases.reformation_record') }}?id={!! (int) $complaintId !!}"><i class="bi bi-list-nested"></i> View All Sessions ({!! (int) $totalSessions !!})</a>
+                                @endif
+                            </div>
+                            <div class="reformation-action-body">
+                            @if (!$canManageCase)
+                            <div class="reformation-action-state">
+                                <i class="bi bi-lock-fill"></i>
+                                <div><strong>View only</strong><span>This case is not assigned to you for reformation.</span></div>
+                            </div>
+                            @else
+                            @php
+$latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complaintId, 'reformation_report_submit');
+                            $latestClosureReview = \App\Models\CaseApproval::findLatestForCaseAction($complaintId, 'reformation_closure');
+                            $reportReviewPending = ($latestReportReview['status'] ?? '') === 'Pending';
+                            $reportReviewed = ($latestReportReview['status'] ?? '') === 'Approved';
+                            $closurePending = ($latestClosureReview['status'] ?? '') === 'Pending';
+                            $closureReturned = ($latestClosureReview['status'] ?? '') === 'Rejected';
+                            $reformationPendingApproval = $reportReviewPending || $closurePending
+                                || (($requesterApprovalState['actionable'] ?? false)
+                                    && ($pendingApprovalForRequester['action_type'] ?? '') === 'reformation_completed');
+                            $canStartReformation = $canManageCase
+                                && $caseStatus === 'Reformation in Progress'
+                                && !in_array($caseStatus, ['Rejected', 'Archived', 'Reformation Completed'], true)
+                                && !$reformationPendingApproval;
+                            $reformationStarted = !empty($case['reformation_started_at']);
+                            $canPerformReformation = $canStartReformation && $reformationStarted && (!$reportReviewed || $closureReturned);
+                            $hasReformationActivities = !empty($reformationRecords);
+                            $hasReformationReport = !empty($reformationReports);
+                            $reformationStageIndex = !empty($case['reformation_completed_at']) ? 4
+                                : (($reportReviewed || $closurePending) ? 4
+                                : (($reportReviewPending || $hasReformationReport) ? 3
+                                : ($hasReformationActivities ? 2
+                                : ($reformationStarted ? 1 : 0))));
+                            $recommendedTitle = !$reformationStarted ? 'Start Reformation'
+                                : (!$hasReformationActivities ? 'Record the First Activity'
+                                : (!$hasReformationReport ? 'Complete the Reformation Report'
+                                : ($reportReviewPending ? 'Awaiting Head Review'
+                                : ($reportReviewed && !$closurePending && empty($case['reformation_completed_at']) ? 'Request Case Closure'
+                                : ($closurePending ? 'Awaiting Closure Decision' : 'Reformation Completed')))));
+                            $recommendedHelp = [
+                                'Review the case and formally begin the assigned reformation process.',
+                                'Continue the intervention and document attendance, progress, and next steps.',
+                                'Upload the required final report after the activities are complete.',
+                                $reportReviewPending ? 'The report is awaiting SDRU Head review. Actions are temporarily locked.' : 'Send the completed activity record and report to the SDRU Head for review.',
+                                $closurePending ? 'The closure request is awaiting the SDRU Head decision.' : ($reportReviewed && empty($case['reformation_completed_at']) ? 'The report was reviewed. Submit the final closure request.' : 'The SDRU Head approved the case closure.'),
+                            ][$reformationStageIndex];
+                            $respondentChatAccountId = 0;
+                            foreach ($respondentAccounts as $respondentAccount) {
+                                if (!empty($respondentAccount['linked_account_id']) && ($respondentAccount['account_status'] ?? '') === 'active') {
+                                    $respondentChatAccountId = (int) $respondentAccount['linked_account_id'];
+                                    break;
+                                }
+                            }
+                            $complainantChatAccountId = (int) ($case['submitted_by_account_id'] ?? 0);
+@endphp
+                            <div class="reformation-progress" aria-label="Reformation progress">
+                                @foreach (['Assigned', 'Started', 'Activities', 'Report', 'Reviewed'] as $stepIndex => $stepLabel)
+                                <div class="reformation-step {!! $stepIndex < $reformationStageIndex ? 'done' : ($stepIndex === $reformationStageIndex ? 'active' : '') !!}">{{ $stepLabel }}</div>
+                                @endforeach
+                            </div>
+                            <div class="recommended-action">
+                                <span class="recommended-action-label">Recommended Next Action</span>
+                                <strong>{{ $recommendedTitle }}</strong>
+                                <p>{{ $recommendedHelp }}</p>
+                            </div>
+                            @if ($reformationPendingApproval || !empty($case['reformation_completed_at']))
+                            <div class="reformation-action-state">
+                                <i class="bi {!! $reformationPendingApproval ? 'bi-hourglass-split' : 'bi-patch-check-fill' !!}"></i>
+                                <div>
+                                    <strong>{!! $reformationPendingApproval ? 'Awaiting SDRU Head approval' : 'Reformation completed' !!}</strong>
+                                    <span>{!! $reformationPendingApproval ? 'Actions are locked while the submission is under review.' : 'Completed on ' . h(date('M d, Y', strtotime($case['reformation_completed_at']))) !!}</span>
+                                </div>
+                            </div>
+                            @endif
+
+                            @if (!$reformationStarted && $canStartReformation)
+                            <form class="action-form reformation-submit-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
+                                @darisCsrf
+                                <button class="btn reformation-quick-action" type="submit" name="case_action" value="reformation_start" data-swal-confirm="Start reformation for this case?">
+                                    <span class="action-icon"><i class="bi bi-play-fill"></i></span>
+                                    <span class="action-copy"><strong>Start Reformation</strong><small>Confirm that you have reviewed the referral and are beginning the process.</small></span>
+                                    <i class="bi bi-chevron-right"></i>
+                                </button>
+                            </form>
+                            @else
+                            <p class="reformation-session-helper"><i class="bi bi-info-circle"></i>Use <strong>Add Reformation Session</strong> after each intervention or meeting to record the date, attendance, activity, progress, observations, and next scheduled step.</p>
+                            <div class="reformation-quick-actions">
+                                <button type="button" class="btn reformation-quick-action" id="openReformationActivityModal"
+                                    {!! $canPerformReformation ? '' : 'disabled title="' . ($reformationPendingApproval ? 'Reformation completion is pending SDRU Head approval.' : 'Reformation actions require an in-progress reformation case.') . '"' !!}>
+                                    <span class="action-icon"><i class="bi bi-journal-plus"></i></span>
+                                    <span class="action-copy"><strong>Add Reformation Session</strong><small>Record attendance, progress, notes, and the next schedule.</small></span>
+                                    <i class="bi bi-chevron-right"></i>
+                                </button>
+                                <button type="button" class="btn reformation-quick-action" id="openReformationReportModal"
+                                    {!! $canPerformReformation ? '' : 'disabled title="' . ($reformationPendingApproval ? 'Reformation completion is pending SDRU Head approval.' : 'Reformation actions require an in-progress reformation case.') . '"' !!}>
+                                    <span class="action-icon"><i class="bi bi-cloud-arrow-up"></i></span>
+                                    <span class="action-copy"><strong>Upload Reformation Report</strong><small>Add the final or supporting report to the case record.</small></span>
+                                    <i class="bi bi-chevron-right"></i>
+                                </button>
+                            </div>
+
+                            <div class="party-chat-actions" aria-label="Case communication actions">
+                                @if ($respondentChatAccountId > 0)<a class="btn btn-primary" href="{{ route('messages.index') }}?conversation_id={!! $respondentChatAccountId !!}"><i class="bi bi-chat-dots"></i> Chat with Respondent</a>@endif
+                                @if ($complainantChatAccountId > 0)<a class="btn btn-primary" href="{{ route('messages.index') }}?conversation_id={!! $complainantChatAccountId !!}"><i class="bi bi-chat-dots"></i> Chat with Complainant</a>@endif
+                            </div>
+                            @endif
+
+                            @if ($reformationStarted && $hasReformationActivities && $hasReformationReport && !$reportReviewed && !$reportReviewPending && empty($case['reformation_completed_at']))
+                            <form class="action-form reformation-submit-form" method="POST"
+                                action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
+                                @darisCsrf
+                                <button class="btn reformation-quick-action" type="submit" name="case_action" value="reformation_report_submit"
+                                    {!! $canPerformReformation ? 'data-swal-confirm="Submit the Reformation Report to the SDRU Head?"' : 'disabled title="Submission requires an active reformation case without a pending review."' !!}>
+                                    <span class="action-icon"><i class="bi bi-send-check"></i></span>
+                                    <span class="action-copy"><strong>Submit Report to SDRU Head</strong><small>Lock the current report for formal Head review.</small></span>
+                                    <i class="bi bi-chevron-right"></i>
+                                </button>
+                            </form>
+                            @endif
+
+                            @if ($reportReviewed && !$closurePending && empty($case['reformation_completed_at']))
+                            <form class="action-form reformation-submit-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
+                                @darisCsrf
+                                <input type="hidden" name="remarks" value="Reformation Report reviewed; requesting final case closure.">
+                                <button class="btn reformation-quick-action" type="submit" name="case_action" value="reformation_closure" data-swal-confirm="Request final case closure? The SDRU Head must approve this request.">
+                                    <span class="action-icon"><i class="bi bi-lock-fill"></i></span>
+                                    <span class="action-copy"><strong>Request Case Closure</strong><small>The reviewed report will be submitted for the Head's final closure decision.</small></span>
+                                    <i class="bi bi-chevron-right"></i>
+                                </button>
+                            </form>
+                            @endif
+
+                            @if (!empty($reformationReports))
+                            <div class="reformation-reports">
+                                <div class="reformation-reports-title"><h3>Uploaded Reports</h3><span>{!! count($reformationReports) !!}</span></div>
+                                @if ($isReformationCoordinator || $isHeadViewer)<a class="btn btn-secondary" style="align-items:center;display:flex;gap:6px;justify-content:center;margin-bottom:9px;width:100%;" target="_blank" rel="noopener" href="{{ route('cases.reformation_pdf') }}?id={!! (int)$complaintId !!}&amp;csrf_token={{ \App\Helpers\Security::csrfToken() }}"><i class="bi bi-file-earmark-pdf"></i> Generate Reformation PDF</a>@endif
+                                @foreach ($reformationReports as $report)
+                                <div class="reformation-report-item">
+                                    <i class="bi bi-file-earmark-text"></i>
+                                    <div class="reformation-report-name">
+                                        <strong>{{ $report['report_title'] }}</strong>
+                                        <span>{{ $report['original_filename'] }} &middot; {{ date('M d, Y', strtotime($report['created_at'])) }}</span>
+                                    </div>
+                                    <div class="reformation-report-links">
+                                        <a class="btn btn-secondary" title="View report" aria-label="View {{ $report['report_title'] }}" href="{{ route('cases.reformation_report') }}?id={!! (int) $report['report_id'] !!}&amp;mode=view"><i class="bi bi-eye"></i></a>
+                                        <a class="btn btn-secondary" title="Download report" aria-label="Download {{ $report['report_title'] }}" href="{{ route('cases.reformation_report') }}?id={!! (int) $report['report_id'] !!}&amp;mode=download"><i class="bi bi-download"></i></a>
+                                    </div>
+                                </div>
+                                @endforeach
+                            </div>
+                            @endif
+                            @endif
+                            </div>
+                        </section>
+                        @else
+                        <section class="panel case-content-section case-action-panel" id="case-actions">
+                            <div class="case-action-header">
+                                <div class="case-action-heading">
+                                    <span class="case-action-heading-icon" aria-hidden="true"><i class="bi bi-sliders"></i></span>
+                                    <h2>{!! $viewerRoleKey === 'coordinator' ? 'Discipline Actions' : 'Case Actions' !!}</h2>
+                                </div>
+                                @if ($viewerRoleKey === 'coordinator' || $isHeadViewer)
+                                <a class="btn case-chat-action" href="{{ route('messages.index') }}{!! $messageReceiver ? '?conversation_id=' . (int) ($messageReceiver['account_id'] ?? 0) : '' !!}"><i class="bi bi-chat-dots"></i> Chat</a>
+                                @endif
+                            </div>
+                            <div class="case-action-body">
+                            @if (!$canManageCase)
+                            <p class="muted" style="margin-bottom:10px"><i class="bi bi-lock-fill"></i> This case is
+                                not assigned to you, so its details and staff actions are unavailable.
+                            </p>
+                            @else
+                            @if ($caseLocked)<p class="muted" style="margin-bottom:10px"><i
+                                    class="bi bi-lock-fill"></i> This case is closed. Only archiving remains available.
+                            </p>@endif
+
+                            <div class="case-action-group">
+                                <h3 class="case-action-label">{!! $viewerRoleKey === 'coordinator' ? 'Review' : 'Staff Review' !!}</h3>
+                                <form class="action-form" method="POST"
+                                    action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
+                                    @darisCsrf
+                                    <textarea name="remarks" placeholder="Remarks / notes..."></textarea>
+                                    <button class="btn btn-reject" type="submit" name="case_action" value="reject"
+                                        {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}                                        data-swal-confirm="Reject this complaint? This action changes its workflow status.">Reject</button>
+                                </form>
+                                <button type="button" class="btn btn-return" id="openReturnModal"
+                                    {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}><i class="bi bi-arrow-return-left"></i> Return for Revision</button>
+                            </div>
+
+                            <div class="case-action-group">
+                                <h3 class="case-action-label">{!! $viewerRoleKey === 'coordinator' ? 'Classification' : 'Case Classification' !!}</h3>
+                                <form class="action-form" method="POST"
+                                    action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true">
+                                    @darisCsrf
+                                    <select name="classification" id="caseClassification" required
+                                        {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}>
+                                        <option value="">Select classification</option>
+                                        @foreach ($classificationOptions as $classification)
+                                        <option value="{{ $classification }}" {!! ($case['case_classification'] ?? '') === $classification ? 'selected' : '' !!}>{{ $classification }}</option>
+                                        @endforeach
+                                        <option value="Others">Others (specify)</option>
+                                    </select>
+                                    <input type="text" name="classification_other" id="caseClassificationOther"
+                                        placeholder="Specify the case classification" autocomplete="off"
+                                        maxlength="100" hidden {!! $caseLocked ? 'disabled' : '' !!}>
+                                    <button class="btn btn-primary" type="submit" name="case_action" value="classify"
+                                        {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}                                        data-swal-action="classify" data-sicms-processing-label="Saving Classification...">Save Classification</button>
+                                </form>
+                            </div>
+
+                            <div class="case-action-group">
+                                <h3 class="case-action-label">{!! $viewerRoleKey === 'coordinator' ? 'Investigation' : 'Case Workflow' !!}</h3>
+                                @if ($viewerRoleKey !== 'coordinator')
+                                <button type="button" class="btn btn-primary" id="openAssignModal"
+                                    {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}><i class="bi bi-person-plus"></i> Assign to Discipline Coordinator</button>
+                                @if ($isHeadViewer)
+                                @if (in_array($caseStatus, ['Resolved', 'Reformation in Progress', 'Reformation Completed'], true))
+                                <button type="button" class="btn btn-primary" id="openAssignReformationModal"><i class="bi bi-arrow-repeat"></i> Assign to Reformation Coordinator</button>
+                                @else
+                                <button type="button" class="btn btn-primary" disabled title="A case must be resolved first."><i class="bi bi-arrow-repeat"></i> Assign to Reformation Coordinator</button>
+                                @endif
+                                @endif
+                                @endif
+                                <button type="button" class="btn btn-primary" id="openUpdateModal"
+                                    {!! in_array($caseStatus, ['Rejected', 'Escalated', 'Archived'], true) ? 'disabled title="This case is ' . strtolower($caseStatus) . ' and can no longer be updated."' : '' !!}><i class="bi bi-plus-circle"></i> Add Case Update</button>
+                                <button type="button"
+                                class="btn btn-primary"
+                                id="openForwardModal"
+                                style="width:100%"
+                                {!! ($caseLocked || !$hasLinkedAccounts) ? 'disabled title="' . ($caseLocked ? 'This case is closed.' : 'Add a respondent with an email, or link a respondent account, before forwarding.') . '"' : '' !!}>
+                                <i class="bi bi-send"></i> Forward
+                            </button>
+                            </div>
+
+                            <div class="case-action-group">
+                                <h3 class="case-action-label">{!! $viewerRoleKey === 'coordinator' ? 'Decision' : 'Case Outcome' !!}</h3>
+                                <form class="action-form" method="POST"
+                                    action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
+                                    @darisCsrf
+                                    <div class="outcome-field">
+                                        <textarea name="outcome" id="caseOutcome" placeholder="Record the final outcome/resolution of this case (required for Resolve)."></textarea>
+                                    </div>
+                                    <div class="button-row two">
+                                        <button class="btn btn-resolve" type="submit" name="case_action" value="{!! $caseStatus === 'Resolved' ? 'reopen' : 'resolve' !!}"
+                                            {!! ($caseStatus === 'Under Investigation') ? 'data-swal-confirm="Mark this case as resolved?"' : (($caseStatus === 'Resolved') ? 'data-swal-confirm="Unresolve this case? Its status will return to Under Investigation."' : 'disabled title="Available once the case is Under Investigation."') !!}><i class="bi {!! $caseStatus === 'Resolved' ? 'bi-arrow-counterclockwise' : 'bi-check-lg' !!}"></i> {!! $caseStatus === 'Resolved' ? 'Unresolve Case' : 'Mark as Resolved' !!}</button>
+                                        @if ($caseStatus === 'Archived')
+                                            <button class="btn btn-archive" type="submit" name="case_action" value="unarchive"
+                                                data-swal-confirm="Unarchive this case? Its previous status will be restored.">Unarchive Case</button>
+                                        @else
+                                            <button class="btn btn-archive" type="submit" name="case_action" value="archive"
+                                                {!! in_array($caseStatus, ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true) ? 'data-swal-confirm="Archive this case? It will be moved to Archived Cases."' : 'disabled title="Available once the case is Resolved, Escalated, or Rejected."' !!}>Archive Case</button>
+                                        @endif
+                                    </div>
+                                </form>
+                                <form class="action-form" method="POST"
+                                    action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
+                                    @darisCsrf
+                                    <textarea name="remarks" placeholder="Reason for escalation (required to escalate)."></textarea>
+                                    <button class="btn btn-escalate" type="submit" name="case_action" value="{!! $caseStatus === 'Escalated' ? 'withdraw_escalation' : 'escalate' !!}"
+                                        {!! ($caseStatus === 'Under Investigation') ? 'data-swal-confirm="Mark this case as escalated? All case actions will be locked except archiving."' : (($caseStatus === 'Escalated') ? 'data-swal-confirm="Withdraw the escalation? The case will return to Under Investigation."' : 'disabled title="Available once the case is Under Investigation."') !!}><i class="bi {!! $caseStatus === 'Escalated' ? 'bi-arrow-counterclockwise' : 'bi-arrow-up-circle' !!}"></i> {!! $caseStatus === 'Escalated' ? 'Withdraw Escalation' : 'Mark as Escalated' !!}</button>
+                                </form>
+                            </div>
+                            @endif
+                            </div>
+                        </section>
+                        @endif
+
+                        <section class="panel case-content-section" id="case-timeline" {!! $hasTimeline ? '' : 'hidden' !!}>
+                            <h2>Timeline</h2>
+                            <div class="timeline-scroll">
+                            @foreach ($timelineItems as $item)
+                            <div class="timeline-item">
+                                <strong>{{ timeline_title($item['action'] ?? '') }}</strong>
+                                <div class="muted">{{ timeline_date_range($item['created_at'], $item['oldest_at'] ?? null) }}</div>
+                                @if (($item['action'] ?? '') === 'Counter-Statement Submitted')
+                                    <div class="value">{!! (int) $item['count'] !!} submission{!! (int) $item['count'] === 1 ? '' : 's' !!}@if (!empty($item['actors'])) · {{ implode(' · ', $item['actors']) }}@endif</div>
+                                @elseif (($item['action'] ?? '') === 'Assigned Reformation Coordinator')
+                                    <div class="value">{{ person_name($item['reformation_coordinator_first_name'] ?? '', $item['reformation_coordinator_last_name'] ?? '') }}</div>
+                                @elseif (in_array(($item['action'] ?? ''), ['Assigned Coordinator', 'Forwarded to Respondent'], true))
+                                    <div class="value">Coordinator: {{ person_name($item['coordinator_first_name'] ?? '', $item['coordinator_last_name'] ?? '') }} · {{ timeline_person($item) }}</div>
+                                @elseif (($item['action'] ?? '') === 'Resolved Case')
+                                    <div class="value">Outcome: {{ trim((string) ($case['outcome'] ?? '')) ?: 'Done' }} · {{ timeline_person($item) }}</div>
+                                @else
+                                    <div class="value">{{ timeline_person($item) }}</div>
+                                @endif
+                            </div>
+                            @endforeach
+                            </div>
+                        </section>
+                    </aside>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div class="case-modal-overlay" id="returnModalOverlay">
+        <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="returnModalTitle">
+            <div class="case-modal-header">
+                <div>
+                    <h3 id="returnModalTitle"><i class="bi bi-arrow-return-left"></i> Return for Revision</h3>
+                    <p>Explain the correction and select every section the student may update.</p>
+                </div>
+                <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
+            </div>
+            <form class="action-form revision-form" method="POST"
+                action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true" data-ajax-close="#returnModalOverlay">
+                @darisCsrf
+                <div class="case-modal-body">
+                    <label class="case-modal-label" for="revisionInstructions">Revision Guide / Instructions</label>
+                    <textarea id="revisionInstructions" name="remarks" placeholder="Explain what the complainant needs to correct"
+                        required></textarea>
+                    <div class="revision-fields" id="revisionAreas">
+                        @foreach ($revisionFieldLabels as $field => $label)
+                        <label class="revision-field"><input type="checkbox" name="revision_fields[]"
+                                value="{{ $field }}"> <span>{{ $label }}</span></label>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="case-modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+                    <button class="btn btn-return" type="submit" name="case_action" value="return"
+                        data-swal-confirm="Return this complaint with the selected revision requirements?">Return for Revision</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="case-modal-overlay" id="assignModalOverlay">
+        <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="assignModalTitle">
+            <div class="case-modal-header">
+                <div>
+                    <h3 id="assignModalTitle"><i class="bi bi-person-plus"></i> Assign to Discipline Coordinator</h3>
+                    <p>Assign a discipline coordinator to handle this case.</p>
+                </div>
+                <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
+            </div>
+            <form class="action-form" method="POST"
+                action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true" data-ajax-close="#assignModalOverlay">
+                @darisCsrf
+                <div class="case-modal-body">
+                    <label class="case-modal-label" for="coordinatorSelect">Discipline Coordinator</label>
+                    <select id="coordinatorSelect" name="coordinator_account_id" required>
+                        <option value="">Select discipline coordinator</option>
+                        @foreach ($coordinators as $coordinator)
+                        <option value="{!! (int) $coordinator['account_id'] !!}"
+                            {!! ((int) $case['assigned_coordinator_account_id'] === (int) $coordinator['account_id']) ? 'selected' : '' !!}>
+                            {{ trim($coordinator['first_name'] . ' ' . $coordinator['last_name']) }}                            ({{ $coordinator['role'] }})
+                        </option>
+                        @endforeach
+                    </select>
+                    <label class="case-modal-label" for="assignRemarks">Assignment remarks</label>
+                    <textarea id="assignRemarks" name="remarks" placeholder="Assignment remarks"></textarea>
+                </div>
+                <div class="case-modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+                    <button class="btn btn-assign" type="submit" name="case_action"
+                        value="assign" data-swal-confirm="Assign this discipline coordinator to the case?">Assign to Discipline Coordinator</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="case-modal-overlay" id="assignReformationModalOverlay">
+        <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="assignReformationModalTitle">
+            <div class="case-modal-header">
+                <div>
+                    <h3 id="assignReformationModalTitle"><i class="bi bi-arrow-repeat"></i> Assign to Reformation Coordinator</h3>
+                    <p>Assign this resolved case for reformation work.</p>
+                </div>
+                <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
+            </div>
+            <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true" data-ajax-close="#assignReformationModalOverlay">
+                @darisCsrf
+                <div class="case-modal-body">
+                    <label class="case-modal-label" for="reformationCoordinatorSelect">Reformation Coordinator</label>
+                    <select id="reformationCoordinatorSelect" name="reformation_coordinator_account_id" required>
+                        <option value="">Select reformation coordinator</option>
+                        @foreach ($reformationCoordinators as $coordinator)
+                        <option value="{!! (int) $coordinator['account_id'] !!}" {!! ((int) ($case['assigned_reformation_coordinator_account_id'] ?? 0) === (int) $coordinator['account_id']) ? 'selected' : '' !!}>
+                            {{ trim($coordinator['first_name'] . ' ' . $coordinator['last_name']) }}                        </option>
+                        @endforeach
+                    </select>
+                    <label class="case-modal-label" for="reformationAssignRemarks">Assignment remarks</label>
+                    <textarea id="reformationAssignRemarks" name="remarks" placeholder="Assignment remarks"></textarea>
+                </div>
+                <div class="case-modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+                    <button class="btn btn-assign" type="submit" name="case_action" value="assign_reformation" data-swal-confirm="Assign this reformation coordinator to the case?">Assign to Reformation Coordinator</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="case-modal-overlay" id="reformationActivityModalOverlay">
+        <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="reformationActivityModalTitle">
+            <div class="case-modal-header">
+                <div>
+                    <h3 id="reformationActivityModalTitle"><i class="bi bi-journal-text"></i> Add Reformation Session</h3>
+                    <p>Use this after each intervention or meeting. Record the date, attendees, activity performed, progress or observations, and the next scheduled step.</p>
+                </div>
+                <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
+            </div>
+             <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" enctype="multipart/form-data" data-sicms-validate data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true" data-ajax-close="#reformationActivityModalOverlay">
+                 @darisCsrf
+                 <div class="case-modal-body">
+                     <label class="case-modal-label" for="reformationActivityNameSelect">Activity / Intervention Type</label>
+                     <select id="reformationActivityNameSelect" class="form-control" style="margin-bottom:8px;" onchange="if(this.value==='Other'){document.getElementById('reformationActivityNameInput').hidden=false;document.getElementById('reformationActivityNameInput').required=true;document.getElementById('reformationActivityNameInput').value='';}else{document.getElementById('reformationActivityNameInput').hidden=true;document.getElementById('reformationActivityNameInput').required=false;document.getElementById('reformationActivityNameInput').value=this.value;}">
+                         <option value="">Select intervention type</option>
+                         <option value="Counseling Session">Counseling Session</option>
+                         <option value="Behavioral Check-in">Behavioral Check-in</option>
+                         <option value="Community Service">Community Service</option>
+                         <option value="Follow-up Meeting">Follow-up Meeting</option>
+                         <option value="Guidance Session">Guidance Session</option>
+                         <option value="Other">Other (specify)</option>
+                     </select>
+                     <input id="reformationActivityNameInput" type="text" name="activity_name" required placeholder="Specify activity or intervention type" maxlength="120" style="margin-bottom:8px;" hidden>
+
+                     <label class="case-modal-label" for="progressDate">Session / Activity Date</label>
+                     <input id="progressDate" type="date" name="progress_date" value="{{ date('Y-m-d') }}" required>
+
+                     <label class="case-modal-label" for="attendanceSelect">Attendance</label>
+                     <select id="attendanceSelect" name="attendance" required>
+                         <option value="Attended">Attended</option>
+                         <option value="Absent">Absent</option>
+                         <option value="Excused">Excused</option>
+                         <option value="Rescheduled">Rescheduled</option>
+                     </select>
+
+                     <label class="case-modal-label" for="progressStatus">Progress Status</label>
+                     <select id="progressStatus" name="progress_status" required>
+                         <option value="">Select progress status</option>
+                         <option value="Pending">Pending</option>
+                         <option value="Ongoing">Ongoing</option>
+                         <option value="Completed">Completed</option>
+                     </select>
+
+                     <label class="case-modal-label" for="progressRemarks">Session Notes / What Happened</label>
+                     <textarea id="progressRemarks" name="remarks" required placeholder="Document observations, respondent participation, agreements, recommendations, or next steps."></textarea>
+
+                     <label class="case-modal-label" for="nextSessionDate">Next Session Date (optional)</label>
+                     <input id="nextSessionDate" type="date" name="next_session_date">
+
+                     <label class="case-modal-label" for="progressAttachments">Supporting Attachment (optional, max 5MB: PDF, JPG, PNG, DOCX)</label>
+                     <input id="progressAttachments" type="file" name="progress_attachments[]" multiple accept=".pdf,.jpg,.jpeg,.png,.docx" data-sicms-size-mb="5" data-sicms-accept-ext="pdf,jpg,jpeg,png,docx">
+                 </div>
+                 <div class="case-modal-actions">
+                     <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+                      <button class="btn btn-assign" type="submit" name="case_action" value="reformation_activity" data-direct-case-action data-swal-confirm="Record this reformation session?" data-sicms-processing-label="Saving Reformation Session..." data-sicms-processing-modal="true">Record Session</button>
+                 </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="case-modal-overlay" id="reformationReportModalOverlay">
+        <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="reformationReportModalTitle">
+            <div class="case-modal-header">
+                <div>
+                    <h3 id="reformationReportModalTitle"><i class="bi bi-upload"></i> Upload Reformation Report</h3>
+                    <p>Attach the final reformation report for this case.</p>
+                </div>
+                <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
+            </div>
+             <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" enctype="multipart/form-data" data-sicms-validate data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true" data-ajax-close="#reformationReportModalOverlay">
+                 @darisCsrf
+                 <div class="case-modal-body">
+                     <label class="case-modal-label" for="reformationReportTitle">Report Title</label>
+                    <input id="reformationReportTitle" type="text" name="report_title" maxlength="120" value="Reformation Report" required>
+                    <label class="case-modal-label" for="reformationReportFile">Reformation Report File</label>
+                    <input id="reformationReportFile" type="file" name="reformation_report_file" accept=".pdf,.jpg,.jpeg,.png,.docx" required data-sicms-size-mb="5" data-sicms-accept-ext="pdf,jpg,jpeg,png,docx">
+                </div>
+                <div class="case-modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+                     <button class="btn btn-assign" type="submit" name="case_action" value="reformation_report_upload" data-direct-case-action data-swal-confirm="Upload this reformation report?" data-sicms-processing-label="Uploading Reformation Report..." data-sicms-processing-modal="true">Upload Report</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="case-modal-overlay" id="updateModalOverlay">
+        <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
+            <div class="case-modal-header">
+                <div>
+                    <h3 id="updateModalTitle"><i class="bi bi-plus-circle"></i> Add Case Update</h3>
+                    <p>Internal SDRU record. The original complaint and the case status will remain unchanged.</p>
+                </div>
+                <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
+            </div>
+            <form class="action-form" method="POST"
+                action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" enctype="multipart/form-data" data-sicms-validate
+                data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true" data-ajax-close="#updateModalOverlay">
+                @darisCsrf
+                <div class="case-modal-body">
+                    <label class="case-modal-label" for="caseUpdateType">Update Type</label>
+                    <select id="caseUpdateType" name="update_type" required>
+                        <option value="">Select update type</option>
+                        @foreach ($updateTypes as $value => $label)
+                        <option value="{{ $value }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <div id="caseUpdateTypeOtherWrap" hidden>
+                        <label class="case-modal-label" for="caseUpdateTypeOther">Please specify</label>
+                        <input id="caseUpdateTypeOther" name="update_type_other" type="text" maxlength="100" placeholder="Specify the update type" disabled>
+                    </div>
+                    <div id="respondentUpdateFields" hidden>
+                    @if (!empty($respondents))
+                    <label class="case-modal-label" for="respondentId">Respondent</label>
+                    <select id="respondentId" name="respondent_id">
+                        <option value="">Select respondent</option>
+                        @foreach ($respondents as $respondent)
+                        <option value="{!! (int) $respondent['respondent_id'] !!}" data-respondent="{{ json_encode([
+                            'respondent_id' => (int) $respondent['respondent_id'],
+                            'respondent_type' => (string) ($respondent['respondent_type'] ?? ''),
+                            'full_name' => (string) ($respondent['full_name'] ?? ''),
+                            'age' => (string) ($respondent['age'] ?? ''),
+                            'gender' => (string) ($respondent['gender'] ?? ''),
+                            'student_no' => (string) ($respondent['student_no'] ?? ''),
+                            'employee_no' => (string) ($respondent['employee_no'] ?? ''),
+                            'college' => (string) ($respondent['college'] ?? ''),
+                            'course_year' => (string) ($respondent['course_year'] ?? ''),
+                            'position' => (string) ($respondent['position'] ?? ''),
+                            'office_department' => (string) ($respondent['office_department'] ?? ''),
+                            'affiliation' => (string) ($respondent['affiliation'] ?? ''),
+                            'contact_info' => (string) ($respondent['contact_info'] ?? ''),
+                            'email' => (string) ($respondent['email'] ?? ''),
+                            'address' => (string) ($respondent['address'] ?? ''),
+                            'details' => (string) ($respondent['details'] ?? ''),
+                        ], $jsonEncodeFlags) }}">{{ $respondent['full_name'] }} ({{ $respondent['respondent_type'] }})</option>
+                        @endforeach
+                    </select>
+                    @endif
+                    <div class="case-update-respondent-grid">
+                        <input type="hidden" name="respondent_linked_account_id" value="">
+                        <select name="respondent_type"><option value="">Respondent Type *</option><option>Student</option><option>Employee</option><option>Private Individual</option><option>Other</option></select>
+                        <input name="respondent_name" placeholder="Full Name *">
+                        <input name="respondent_email" type="email" placeholder="CLSU Email">
+                        <div class="update-respondent-field" data-update-respondent-types="Student">
+                            <div class="student-number-row">
+                                <input name="respondent_student_no" placeholder="Student Number">
+                                <button type="button" class="btn btn-secondary btn-find-student" data-find-student>Find</button>
+                            </div>
+                        </div>
+                        <div class="student-account-results" data-update-respondent-types="Student" data-student-results></div>
+                        <div class="update-respondent-field" data-update-respondent-types="Employee">
+                            <input name="respondent_employee_no" placeholder="Employee Number *">
+                        </div>
+                        <input name="respondent_age" type="number" min="1" max="120" placeholder="Age (Optional)">
+                        <select name="respondent_gender"><option value="">Gender (Optional)</option><option>Male</option><option>Female</option></select>
+                        <div class="update-respondent-field" data-update-respondent-types="Student"><input name="respondent_college" placeholder="College (Optional)"></div>
+                        <div class="update-respondent-field" data-update-respondent-types="Student"><input name="respondent_course" placeholder="Course / Program (Optional)"></div>
+                        <div class="update-respondent-field" data-update-respondent-types="Student"><input name="respondent_section" placeholder="Section (Optional)"></div>
+                        <input name="respondent_contact" placeholder="Contact Number (Optional)">
+                        <input name="respondent_address" placeholder="Address (Optional)">
+                        <input name="respondent_details" placeholder="Other Details (Optional)">
+                    </div>
+                    </div>
+                    <div id="standardCaseUpdateFields">
+                    <label class="case-modal-label" for="caseUpdateDetails">Details / Remarks</label>
+                    <textarea id="caseUpdateDetails" name="details" required
+                        placeholder="Enter additional details, evidence notes, clarifications, investigation remarks, or administrative information for this case."></textarea>
+                    </div>
+                    <div id="caseUpdateAttachmentWrap">
+                    <label class="case-modal-label" for="caseUpdateAttachments">Attach Evidence (optional, max 5MB
+                        per file: PDF, JPG, PNG, DOCX)</label>
+                    <input id="caseUpdateAttachments" type="file" name="attachments[]" multiple
+                        accept=".pdf,.jpg,.jpeg,.png,.docx" data-sicms-size-mb="5" data-sicms-accept-ext="pdf,jpg,jpeg,png,docx">
+                    </div>
+                </div>
+                <div class="case-modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+                    <button class="btn btn-assign" type="submit" name="case_action" value="case_update" data-direct-case-action data-swal-confirm="Add this case update?" data-sicms-processing-label="Saving Case Update..." data-sicms-processing-modal="true"
+                        id="submitCaseUpdate"><i class="bi bi-plus-circle"></i> <span id="submitCaseUpdateLabel">Add Case Update</span></button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @if ($canManageRespondentAccounts && !$isReformationCoordinator && $caseStatus !== 'Rejected')
+    <div class="case-modal-overlay" id="createRespondentAccountModalOverlay" hidden>
+        <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="createRespondentAccountTitle">
+            <div class="case-modal-header">
+                <div>
+                    <h3 id="createRespondentAccountTitle"><i class="bi bi-person-plus"></i> Create Respondent Account</h3>
+                    <p>Create a DARIS respondent account for <strong data-create-account-name></strong> and email an activation invitation.</p>
+                </div>
+                <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
+            </div>
+            <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}"
+                data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true" data-ajax-close="#createRespondentAccountModalOverlay">
+                @darisCsrf
+                <input type="hidden" name="respondent_id" id="createAccountRespondentId" value="">
+                <div class="case-modal-body">
+                    <label class="case-modal-label" for="createAccountFirstName">First Name *</label>
+                    <input type="text" id="createAccountFirstName" name="account_first_name" maxlength="100" autocomplete="off" required>
+                    <label class="case-modal-label" for="createAccountLastName">Last Name *</label>
+                    <input type="text" id="createAccountLastName" name="account_last_name" maxlength="100" autocomplete="off" required>
+                    <label class="case-modal-label" for="createAccountEmail">Email Address *</label>
+                    <input type="email" id="createAccountEmail" name="account_email" maxlength="190" autocomplete="off" required placeholder="respondent@example.com">
+                    <div class="create-account-note">
+                        <i class="bi bi-info-circle"></i>
+                        The account is created with the <strong>Respondent</strong> role and stays inactive until the respondent sets a password
+                        through the emailed link, which is valid for {{ \App\Models\CaseRecord::INVITATION_VALID_HOURS }} hours. If an account already
+                        uses this email address, no new account is created.
+                    </div>
+                </div>
+                <div class="case-modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+                    <button class="btn btn-primary" type="submit" name="case_action" value="create_respondent_account"
+                        data-sicms-success-title="Respondent Account Created"
+                        data-swal-confirm="A respondent account will be created and an activation invitation emailed to the address above.">
+                        <i class="bi bi-send"></i> Create Account &amp; Send Invitation
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    @endif
+
+    @if ($canManageRespondentAccounts && !$isReformationCoordinator && $caseStatus !== 'Rejected')
+    <div class="case-modal-overlay" id="linkRespondentAccountModalOverlay" hidden>
+        <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="linkRespondentAccountTitle">
+            <div class="case-modal-header">
+                <div>
+                    <h3 id="linkRespondentAccountTitle"><i class="bi bi-link-45deg"></i> Link Existing Account</h3>
+                    <p>Link an existing DARIS account to <strong data-link-account-name></strong>.</p>
+                </div>
+                <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
+            </div>
+            <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}"
+                data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true" data-ajax-close="#linkRespondentAccountModalOverlay">
+                @darisCsrf
+                <input type="hidden" name="respondent_id" id="linkAccountRespondentId" value="">
+                <div class="case-modal-body">
+                    <label class="case-modal-label" for="linkAccountSearch">Account Email or Full Name *</label>
+                    <input type="text" id="linkAccountSearch" name="account_search" maxlength="190" autocomplete="off" required
+                        placeholder="e.g. juan.delacruz@clsu2.edu.ph">
+                    <div class="create-account-note">
+                        <i class="bi bi-info-circle"></i>
+                        Only an <strong>active student or respondent account</strong> whose email matches this respondent's recorded email
+                        (<span data-link-account-email>none recorded</span>) can be linked, and an account can be linked to only one respondent
+                        on a case. Linking does not forward the case: the respondent can view it only after you use
+                        <strong>Forward Case Information to Respondent</strong>.
+                    </div>
+                </div>
+                <div class="case-modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+                    <button class="btn btn-primary" type="submit" name="case_action" value="link_respondent_account"
+                        data-sicms-success-title="Account Linked"
+                        data-swal-confirm="The matching account will be linked to this respondent.">
+                        <i class="bi bi-link-45deg"></i> Link Account
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    @endif
+
+    @if ($canManageRespondentAccounts)
+    <div class="case-modal-overlay" id="forwardModalOverlay">
+        <div class="case-modal forward-modal" role="dialog" aria-modal="true" aria-labelledby="forwardModalTitle">
+            <div class="case-modal-header">
+                <div>
+                    <h3 id="forwardModalTitle"><i class="bi bi-send"></i> Forward Case Information to Respondent</h3>
+                    <p class="forward-intro"><strong>Respondent Access</strong><br>Respondents can only view the information selected below. <strong>Evidence, witnesses, and internal notes are never shown to respondents.</strong></p>
+                </div>
+                <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
+            </div>
+            <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true" data-ajax-close="#forwardModalOverlay">
+                @darisCsrf
+                <input type="hidden" name="case_action" value="forward_to_respondents">
+                <div class="case-modal-body">
+                    <section class="forward-section" style="border-top:0;margin-top:0;padding-top:0">
+                    <h4 class="forward-section-title">Respondent(s)</h4>
+                    <p class="forward-section-copy">Select who should receive this case. Linked accounts get portal access; others receive an email notice only.</p>
+                    <div class="forward-respondent-list">
+                    @foreach ($linkedForwardAccounts as $ra)
+                    <label class="forward-respondent-card">
+                        <input type="checkbox" name="respondent_ids[]" value="{!! (int) $ra['linked_account_id'] !!}" checked>
+                        <span>
+                            <strong>{{ strtoupper($ra['full_name']) }}</strong>
+                            <span class="forward-respondent-meta">@if (!empty($ra['student_no'])){{ $ra['student_no'] }} &middot; @endif<a href="mailto:{{ $ra['account_email'] }}">{{ $ra['account_email'] }}</a></span>
+                            <span class="forward-respondent-meta"><em>Linked &amp; Active</em></span>
+                        </span>
+                    </label>
+                    @endforeach
+                    @foreach ($emailOnlyForwardAccounts as $ra)
+                    <label class="forward-respondent-card">
+                        <input type="checkbox" name="respondent_email_ids[]" value="{!! (int) $ra['respondent_id'] !!}" checked>
+                        <span>
+                            <strong>{{ strtoupper($ra['full_name']) }}</strong>
+                            <span class="forward-respondent-meta">@if (!empty($ra['student_no'])){{ $ra['student_no'] }} &middot; @endif<a href="mailto:{{ $ra['email'] }}">{{ $ra['email'] }}</a></span>
+                            <span class="forward-respondent-meta"><em>Email only &middot; no DARIS account yet</em></span>
+                        </span>
+                    </label>
+                    @endforeach
+                    </div>
+                    @if (empty($linkedForwardAccounts) && empty($emailOnlyForwardAccounts))
+                    <p class="forward-note">No respondents with an email or linked account are on this case yet.</p>
+                    @elseif (!empty($emailOnlyForwardAccounts))
+                    <p class="forward-note">Email-only respondents receive a Gmail notice. They cannot log in or submit a counter-statement until an account is linked.</p>
+                    @else
+                    <p class="forward-note">Only selected respondent(s) will receive the case.</p>
+                    @endif
+                    </section>
+
+                    <section class="forward-section">
+                    <label class="forward-section-title" for="respondent_extra_email">Additional Respondent Email <em>(Optional)</em></label>
+                    <input type="email" id="respondent_extra_email" name="respondent_extra_email" class="form-control" placeholder="e.g. respondent@example.com" value="{{ request()->post('respondent_extra_email') ?? '' }}">
+                    <p class="forward-note">A copy of the case notification will also be sent to this email address.</p>
+                    </section>
+
+                    <section class="forward-section">
+                    <h4 class="forward-section-title">Information They Can View</h4>
+                    <div class="forward-permission-list">
+                    <label class="forward-permission-card">
+                        <input type="checkbox" name="respondent_visibility[]" value="incident" {!! !empty($visibility['incident']) ? 'checked' : '' !!}>
+                        <span><strong>Incident Details</strong><span class="forward-permission-copy">Incident date, time, and location</span></span>
+                    </label>
+                    <label class="forward-permission-card">
+                        <input type="checkbox" name="respondent_visibility[]" value="hearings" {!! !empty($visibility['hearings']) ? 'checked' : '' !!}>
+                        <span><strong>Scheduled Hearings</strong></span>
+                    </label>
+                    <label class="forward-permission-card">
+                        <input type="checkbox" name="respondent_visibility[]" value="final_information" {!! !empty($visibility['final_information']) ? 'checked' : '' !!}>
+                        <span><strong>Final Information</strong><span class="forward-permission-copy">Outcome, action taken, and remarks</span></span>
+                    </label>
+                    </div>
+                    </section>
+
+                    <section class="forward-section">
+                    <h4 class="forward-section-title">Always Included</h4>
+                    <div class="forward-always-card">
+                        <span><strong>Complaint Details (Narrative)</strong><span class="forward-always-copy">Included as the basis of the respondent&rsquo;s counter-statement.</span></span>
+                    </div>
+                    </section>
+
+                    <div class="forward-notice"><strong><i class="bi bi-send"></i> Delivery</strong><br>{!! empty($linkedForwardAccounts)
+                        ? 'The selected respondent(s) will receive a <strong>Gmail</strong> notice. Without a DARIS account they cannot open the case in the system or file a counter-statement.'
+                        : 'Linked respondent(s) will receive the case through <strong>Gmail</strong> and an <strong>in-app notification in DARIS</strong>. Email-only recipients, if selected, get a Gmail notice only.' !!}</div>
+                    @if ($released)
+                    <div class="forward-notice"><strong><i class="bi bi-arrow-repeat"></i> Re-forwarding</strong><br>Re-forwarding the case will update the respondent&rsquo;s permitted information based on the selections above.</div>
+                    @endif
+                </div>
+                <div class="case-modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+                    <button class="btn btn-assign" type="submit" data-sicms-processing-label="{!! $released ? 'Updating release...' : 'Forwarding case...' !!}" data-swal-confirm="{!! $released ? 'Update and re-forward the permitted case information to the selected respondent(s)?' : 'Forward the permitted case information to the selected respondent(s)? They will be notified by email and in-app.' !!}"><i class="bi bi-send"></i> {!! $released ? 'Re-Forward' : 'Forward to Respondent' !!}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    @endif
+
+    <script>
+    const disciplineSectionNav = document.querySelector('.discipline-workspace .case-section-nav');
+    if (disciplineSectionNav) {
+        const navLinks = Array.from(disciplineSectionNav.querySelectorAll('a[href^="#"]'));
+        const sectionLinks = navLinks.map((link) => ({
+            link,
+            section: document.querySelector(link.getAttribute('href'))
+        })).filter((item) => item.section && !item.section.hidden);
+
+        const setActiveSection = (activeLink) => {
+            navLinks.forEach((link) => {
+                const active = link === activeLink;
+                link.classList.toggle('active', active);
+                if (active) link.setAttribute('aria-current', 'location');
+                else link.removeAttribute('aria-current');
+            });
+        };
+
+        if (sectionLinks.length) setActiveSection(sectionLinks[0].link);
+
+        navLinks.forEach((link) => link.addEventListener('click', () => setActiveSection(link)));
+
+        if ('IntersectionObserver' in window) {
+            const sectionObserver = new IntersectionObserver((entries) => {
+                const visible = entries
+                    .filter((entry) => entry.isIntersecting)
+                    .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+                if (!visible) return;
+                const match = sectionLinks.find((item) => item.section === visible.target);
+                if (match) setActiveSection(match.link);
+            }, { rootMargin: '-18% 0px -65% 0px', threshold: [0, .15, .4] });
+
+            sectionLinks.forEach((item) => sectionObserver.observe(item.section));
+        }
+    }
+
+    const caseRespondents = {!! json_encode(array_values(array_map(function ($respondent) {
+        return [
+            'respondent_id' => (int) $respondent['respondent_id'],
+            'respondent_type' => (string) ($respondent['respondent_type'] ?? ''),
+            'full_name' => (string) ($respondent['full_name'] ?? ''),
+            'age' => (string) ($respondent['age'] ?? ''),
+            'gender' => (string) ($respondent['gender'] ?? ''),
+            'student_no' => (string) ($respondent['student_no'] ?? ''),
+            'employee_no' => (string) ($respondent['employee_no'] ?? ''),
+            'college' => (string) ($respondent['college'] ?? ''),
+            'course_year' => (string) ($respondent['course_year'] ?? ''),
+            'position' => (string) ($respondent['position'] ?? ''),
+            'office_department' => (string) ($respondent['office_department'] ?? ''),
+            'affiliation' => (string) ($respondent['affiliation'] ?? ''),
+            'contact_info' => (string) ($respondent['contact_info'] ?? ''),
+            'email' => (string) ($respondent['email'] ?? ''),
+            'address' => (string) ($respondent['address'] ?? ''),
+            'details' => (string) ($respondent['details'] ?? ''),
+        ];
+    }, $respondents)), $jsonEncodeFlags) !!};
+
+    (() => {
+        const archivedUrl = {!! json_encode(route('archived_cases.index'), $jsonEncodeFlags) !!};
+
+        let updateType = document.getElementById('caseUpdateType');
+        let updateTypeOtherWrap = document.getElementById('caseUpdateTypeOtherWrap');
+        let updateTypeOther = document.getElementById('caseUpdateTypeOther');
+        let respondentFields = document.getElementById('respondentUpdateFields');
+        let standardFields = document.getElementById('standardCaseUpdateFields');
+        let respondentId = document.getElementById('respondentId');
+        let respondentType = document.querySelector('[name="respondent_type"]');
+        let detailsField = document.getElementById('caseUpdateDetails');
+        const syncRespondentTypeFields = () => {
+            const selectedType = respondentType?.value || '';
+            document.querySelectorAll('[data-update-respondent-types]').forEach(field => {
+                const allowedTypes = field.dataset.updateRespondentTypes.split(',');
+                field.hidden = !allowedTypes.includes(selectedType);
+                const input = field.querySelector('input');
+                if (input && field.hidden) input.value = '';
+            });
+        };
+        respondentType?.addEventListener('change', syncRespondentTypeFields);
+        syncRespondentTypeFields();
+        const syncUpdateFields = () => {
+            const isRespondentUpdate = updateType?.value === 'additional_details';
+            const isOtherUpdate = updateType?.value === 'other';
+            if (updateTypeOtherWrap) updateTypeOtherWrap.hidden = !isOtherUpdate;
+            if (updateTypeOther) {
+                updateTypeOther.disabled = !isOtherUpdate;
+                updateTypeOther.required = isOtherUpdate;
+                if (!isOtherUpdate) updateTypeOther.value = '';
+            }
+            if (respondentFields) respondentFields.hidden = !isRespondentUpdate;
+            if (standardFields) standardFields.hidden = isRespondentUpdate;
+            if (respondentId) respondentId.required = isRespondentUpdate;
+            if (detailsField) detailsField.required = !isRespondentUpdate;
+            const submitButton = document.getElementById('submitCaseUpdate');
+            const submitLabel = document.getElementById('submitCaseUpdateLabel');
+            if (submitButton && submitLabel) {
+                submitLabel.textContent = isRespondentUpdate ? 'Submit Respondent Details' : 'Add Case Update';
+                submitButton.dataset.swalConfirm = isRespondentUpdate
+                    ? {!! json_encode(in_array($viewerRoleKey, ['head-of-sdru', 'sdru-head'], true)
+                        ? 'Update this respondent\'s details? They will be applied immediately.'
+                        : 'Submit these respondent details for head approval?', $jsonEncodeFlags) !!}                    : {!! json_encode(in_array($viewerRoleKey, ['head-of-sdru', 'sdru-head'], true)
+                        ? 'Add this case update? It will be recorded immediately.'
+                        : 'Submit this case update for head approval?', $jsonEncodeFlags) !!};
+            }
+        };
+        updateType?.addEventListener('change', syncUpdateFields);
+        syncUpdateFields();
+
+        const respondentFieldMap = {
+            respondent_name: 'full_name',
+            respondent_age: 'age',
+            respondent_gender: 'gender',
+            respondent_student_no: 'student_no',
+            respondent_employee_no: 'employee_no',
+            respondent_college: 'college',
+            respondent_position: 'position',
+            respondent_department: 'office_department',
+            respondent_affiliation: 'affiliation',
+            respondent_contact: 'contact_info',
+            respondent_email: 'email',
+            respondent_address: 'address',
+            respondent_details: 'details'
+        };
+        const setRespondentField = (name, value) => {
+            const field = document.querySelector('[name="' + name + '"]');
+            if (field) field.value = value ?? '';
+        };
+        const splitCourseYear = value => {
+            const parts = String(value || '').split('|').map(part => part.trim());
+            return { course: parts[0] || '', section: parts[1] || '' };
+        };
+        const clearRespondentFields = () => {
+            if (respondentType) respondentType.value = '';
+            syncRespondentTypeFields();
+            Object.keys(respondentFieldMap).forEach(name => setRespondentField(name, ''));
+            setRespondentField('respondent_course', '');
+            setRespondentField('respondent_section', '');
+        let linkedAccountField = document.querySelector('[name="respondent_linked_account_id"]');
+            if (linkedAccountField) linkedAccountField.value = '';
+            const studentResults = document.querySelector('[data-student-results]');
+            if (studentResults) studentResults.innerHTML = '';
+        };
+        const fillRespondentFields = () => {
+            const selectedId = respondentId ? parseInt(respondentId.value, 10) : 0;
+            const selectedOption = respondentId?.selectedOptions?.[0];
+            let data = selectedId ? caseRespondents.find(r => r.respondent_id === selectedId) : null;
+            if (!data && selectedOption?.dataset.respondent) {
+                try {
+                    data = JSON.parse(selectedOption.dataset.respondent);
+                } catch (error) {}
+            }
+            if (!data) {
+                clearRespondentFields();
+                return;
+            }
+            if (respondentType) respondentType.value = data.respondent_type;
+            syncRespondentTypeFields();
+            Object.entries(respondentFieldMap).forEach(([name, key]) => setRespondentField(name, data[key]));
+            const { course, section } = splitCourseYear(data.course_year);
+            setRespondentField('respondent_course', course);
+            setRespondentField('respondent_section', section);
+        };
+        respondentId?.addEventListener('change', () => {
+            if (linkedAccountField) linkedAccountField.value = '';
+            if (studentResultsBox) studentResultsBox.innerHTML = '';
+            fillRespondentFields();
+        });
+        fillRespondentFields();
+
+        const studentLookupUrl = {!! json_encode(route('api.student_lookup'), $jsonEncodeFlags) !!};
+        let studentLookupBtn = document.querySelector('[data-find-student]');
+        let studentResultsBox = document.querySelector('[data-student-results]');
+        let studentNumberField = document.querySelector('[name="respondent_student_no"]');
+        const linkedAccountField = document.querySelector('[name="respondent_linked_account_id"]');
+
+        const renderStudentResults = accounts => {
+            if (!studentResultsBox) return;
+            studentResultsBox.innerHTML = '';
+            if (!accounts.length) {
+                const empty = document.createElement('div');
+                empty.className = 'find-hint';
+                empty.textContent = 'No student account found for this Student Number.';
+                studentResultsBox.appendChild(empty);
+                return;
+            }
+            accounts.forEach(account => {
+                const card = document.createElement('div');
+                card.className = 'find-student-card';
+
+                const meta = document.createElement('div');
+                meta.className = 'find-student-meta';
+                const name = document.createElement('strong');
+                name.textContent = account.full_name || 'Unnamed Student';
+                const sub = document.createElement('span');
+                sub.textContent = [account.student_number, account.college, account.course].filter(Boolean).join(' · ');
+                meta.appendChild(name);
+                meta.appendChild(sub);
+
+                const select = document.createElement('button');
+                select.type = 'button';
+                select.className = 'btn btn-secondary btn-find-student';
+                select.textContent = 'Select Student';
+                select.addEventListener('click', () => {
+                    setRespondentField('respondent_name', account.full_name || '');
+                    setRespondentField('respondent_student_no', account.student_number);
+                    setRespondentField('respondent_college', account.college);
+                    setRespondentField('respondent_course', account.course);
+                    setRespondentField('respondent_section', account.section);
+                    setRespondentField('respondent_contact', account.phone_number);
+                    setRespondentField('respondent_email', account.email);
+                    setRespondentField('respondent_address', account.address);
+                    if (account.gender === 'Male' || account.gender === 'Female') {
+                        setRespondentField('respondent_gender', account.gender);
+                    }
+                    if (Number.isFinite(account.age) && account.age > 0) {
+                        setRespondentField('respondent_age', String(account.age));
+                    }
+                    if (linkedAccountField) linkedAccountField.value = String(account.account_id);
+                    if (studentResultsBox) {
+                        studentResultsBox.innerHTML = '';
+                        const selected = document.createElement('div');
+                        selected.className = 'find-hint';
+                        selected.textContent = 'Selected student account: ' + (account.full_name || '') + ' (' + account.student_number + '). The fields remain editable.';
+                        studentResultsBox.appendChild(selected);
+                    }
+                });
+
+                card.appendChild(meta);
+                card.appendChild(select);
+                studentResultsBox.appendChild(card);
+            });
+        };
+
+        studentNumberField?.addEventListener('input', () => {
+            if (linkedAccountField) linkedAccountField.value = '';
+            if (studentResultsBox) studentResultsBox.innerHTML = '';
+        });
+
+        studentLookupBtn?.addEventListener('click', async () => {
+            const query = (studentNumberField?.value || '').trim();
+            if (!studentResultsBox) return;
+            studentResultsBox.innerHTML = '';
+            if (!query) {
+                const hint = document.createElement('div');
+                hint.className = 'find-hint';
+                hint.textContent = 'Enter a student number to search first.';
+                studentResultsBox.appendChild(hint);
+                return;
+            }
+            if (linkedAccountField) linkedAccountField.value = '';
+            const hint = document.createElement('div');
+            hint.className = 'find-hint';
+            hint.textContent = 'Searching…';
+            studentResultsBox.appendChild(hint);
+            try {
+                const response = await fetch(studentLookupUrl + '?student_number=' + encodeURIComponent(query), {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const data = await response.json();
+                if (!data.success) throw new Error(data.message || 'Search failed.');
+                renderStudentResults(data.accounts || []);
+            } catch (error) {
+                studentResultsBox.innerHTML = '';
+                const failed = document.createElement('div');
+                failed.className = 'find-hint';
+                failed.textContent = error.message || 'Unable to search for student accounts.';
+                studentResultsBox.appendChild(failed);
+            }
+        });
+
+        respondentType?.addEventListener('change', () => {
+            if (linkedAccountField) linkedAccountField.value = '';
+            if (studentResultsBox) studentResultsBox.innerHTML = '';
+        });
+
+        document.getElementById('updateModalOverlay')?.setAttribute('data-case-update-bound', 'true');
+
+        const bindCaseUpdateModal = () => {
+            const modal = document.getElementById('updateModalOverlay');
+            if (!modal || modal.dataset.caseUpdateBound === 'true') return;
+            modal.dataset.caseUpdateBound = 'true';
+            updateType = document.getElementById('caseUpdateType');
+            updateTypeOtherWrap = document.getElementById('caseUpdateTypeOtherWrap');
+            updateTypeOther = document.getElementById('caseUpdateTypeOther');
+            respondentFields = document.getElementById('respondentUpdateFields');
+            standardFields = document.getElementById('standardCaseUpdateFields');
+            respondentId = document.getElementById('respondentId');
+            respondentType = modal.querySelector('[name="respondent_type"]');
+            detailsField = document.getElementById('caseUpdateDetails');
+            studentLookupBtn = modal.querySelector('[data-find-student]');
+            studentResultsBox = modal.querySelector('[data-student-results]');
+            studentNumberField = modal.querySelector('[name="respondent_student_no"]');
+            linkedAccountField = modal.querySelector('[name="respondent_linked_account_id"]');
+
+            updateType?.addEventListener('change', syncUpdateFields);
+            respondentType?.addEventListener('change', syncRespondentTypeFields);
+            respondentId?.addEventListener('change', () => {
+                if (linkedAccountField) linkedAccountField.value = '';
+                if (studentResultsBox) studentResultsBox.innerHTML = '';
+                fillRespondentFields();
+            });
+            studentNumberField?.addEventListener('input', () => {
+                if (linkedAccountField) linkedAccountField.value = '';
+                if (studentResultsBox) studentResultsBox.innerHTML = '';
+            });
+            studentLookupBtn?.addEventListener('click', async () => {
+                const query = (studentNumberField?.value || '').trim();
+                if (!studentResultsBox) return;
+                studentResultsBox.innerHTML = '';
+                if (!query) {
+                    const hint = document.createElement('div');
+                    hint.className = 'find-hint';
+                    hint.textContent = 'Enter a student number to search first.';
+                    studentResultsBox.appendChild(hint);
+                    return;
+                }
+                if (linkedAccountField) linkedAccountField.value = '';
+                const hint = document.createElement('div');
+                hint.className = 'find-hint';
+                hint.textContent = 'Searching…';
+                studentResultsBox.appendChild(hint);
+                try {
+                    const response = await fetch(studentLookupUrl + '?student_number=' + encodeURIComponent(query), {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    const data = await response.json();
+                    if (!data.success) throw new Error(data.message || 'Search failed.');
+                    renderStudentResults(data.accounts || []);
+                } catch (error) {
+                    studentResultsBox.innerHTML = '';
+                    const failed = document.createElement('div');
+                    failed.className = 'find-hint';
+                    failed.textContent = error.message || 'Unable to search for student accounts.';
+                    studentResultsBox.appendChild(failed);
+                }
+            });
+            syncRespondentTypeFields();
+            syncUpdateFields();
+            fillRespondentFields();
+        };
+        document.addEventListener('daris:ajax-success', bindCaseUpdateModal);
+
+        document.addEventListener('click', event => {
+            const button = event.target.closest('[data-direct-case-action]');
+            if (!button) return;
+            const form = button.form;
+            const action = button.value;
+            const required = Array.from(form?.querySelectorAll('[required]') || []);
+            const missing = required.find(control => !control.checkValidity());
+            if (!missing) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            let title = 'Required Information Missing';
+            let text = 'Please complete the required information before saving.';
+            if (action === 'reformation_report_upload' && missing.type === 'file') {
+                title = 'Report Required';
+                text = 'Please select a reformation report to upload.';
+            } else if (action === 'case_update') {
+                title = 'Update Required';
+                text = missing.name === 'details' ? 'Please enter the case update before saving.' : 'Please select the case update type before saving.';
+            } else if (action === 'reformation_activity') {
+                title = 'Reformation Information Required';
+                text = 'Please complete the activity, progress status, and observations before saving.';
+            }
+            window.DARISAlert?.toast('warning', title, text);
+            missing.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+            window.setTimeout(() => missing.focus?.(), 180);
+        });
+
+        document.addEventListener('click', event => {
+            const button = event.target.closest('[data-swal-confirm], [data-swal-action]');
+            if (!button) return;
+            event.preventDefault();
+            const action = button.dataset.swalAction || button.form?.querySelector('[name="case_action"]')?.value || button.value || '';
+            const caseNumber = {!! json_encode((string) ($case['case_number'] ?? 'this case'), $jsonEncodeFlags) !!};
+            const selectedCoordinator = button.form?.querySelector('select[name="coordinator_account_id"], select[name="reformation_coordinator_account_id"]')?.selectedOptions?.[0]?.textContent?.trim();
+            const actionCopy = {
+                reject: ['Reject this complaint?', 'The complaint will be rejected and the complainant will be notified.'],
+                return: ['Return complaint for revision?', 'The complainant will be notified and asked to revise the selected information.'],
+                assign: ['Assign this case' + (selectedCoordinator ? ` to ${selectedCoordinator}` : '') + '?', 'The selected discipline coordinator will become responsible for handling ' + caseNumber + '.'],
+                assign_reformation: ['Assign this Reformation Coordinator?', 'The selected coordinator will become responsible for the reformation stage of ' + caseNumber + '.'],
+                classify: ['Save this case classification?', 'The selected classification will be recorded for ' + caseNumber + '.'],
+                resolve: ['Resolve this case?', caseNumber + ' will be marked as resolved.'],
+                reopen: ['Reopen this case?', caseNumber + ' will return to Under Investigation.'],
+                archive: ['Archive this case?', caseNumber + ' will be moved to Archived Cases.'],
+                unarchive: ['Restore this case?', caseNumber + ' will return to active cases with its previous status.'],
+                escalate: ['Escalate this case?', caseNumber + ' will be marked as escalated and most case actions will be locked.'],
+                withdraw_escalation: ['Withdraw this escalation?', caseNumber + ' will return to Under Investigation.'],
+                reformation_completed: ['Submit reformation for approval?', 'The completed reformation activities and report will be submitted to the SDRU head for review and approval.'],
+                reformation_start: ['Start Reformation?', 'This confirms that you reviewed the referral and are beginning the reformation process.'],
+                reformation_report_submit: ['Submit Reformation Report?', 'The current report will be locked and sent to the SDRU Head for formal review.'],
+                reformation_closure: ['Request Case Closure?', 'The SDRU Head must approve this final closure request before reformation is completed.'],
+                forward_counter_statement: ['Forward Counter-Statement?', 'The permitted counter-statement information will be shared with the complainant.'],
+                request_counter_revision: ['Return Counter-Statement for Revision?', 'The respondent will be asked to revise the submitted counter-statement.'],
+                proceed_counter_statement: ['Proceed to Investigation?', 'The counter-statement will be accepted and the case investigation will continue.'],
+                resend_respondent_invite: ['Resend Activation Invitation?', button.dataset.swalConfirm],
+                link_respondent_account: ['Link Existing Account?', 'The account matching '
+                    + (button.form?.querySelector('[name="account_search"]')?.value.trim() || 'your search')
+                    + ' will be linked to this respondent. The case is not forwarded until you use Forward Case Information to Respondent.'],
+                create_respondent_account: ['Create Respondent Account?', 'An account will be created for '
+                    + (button.form?.querySelector('[name="account_email"]')?.value.trim() || 'this respondent')
+                    + ' and an activation invitation will be emailed. The link is valid for {{ \App\Models\CaseRecord::INVITATION_VALID_HOURS }} hours.'],
+                reformation_activity: ['Record this reformation session?', 'The session details, attendance, and notes will be added to the reformation record.'],
+                reformation_report_upload: ['Upload Reformation Report?', 'The selected report will become part of the case record.'],
+                case_update: ['Add this Case Update?', 'The update will be added without changing the current case status.'],
+                forward_to_respondents: ['Forward Case to Respondent?', 'The selected case information will be shared with the selected respondent recipients.'],
+            };
+            const copy = actionCopy[action];
+            const topNotice = (icon, title, text, focusTarget) => {
+                const options = { toast: true, position: 'top', icon, title, text, timer: 5200, timerProgressBar: true, showConfirmButton: false, showCloseButton: true, backdrop: false };
+                (window.DARISAlert?.toast(icon, title, text) || Swal.fire(options));
+                if (focusTarget) {
+                    focusTarget.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+                    window.setTimeout(() => focusTarget.focus?.(), 180);
+                }
+            };
+
+            if (action === 'classify') {
+                const classification = button.form?.querySelector('[name="classification"]');
+                const other = button.form?.querySelector('[name="classification_other"]');
+                if (!classification?.value) {
+                    topNotice('warning', 'Classification Required', 'Please select a classification before saving.', classification);
+                    return;
+                }
+                if (classification.value === 'Others' && !other?.value.trim()) {
+                    topNotice('warning', 'Classification Required', 'Please specify the case classification before saving.', other);
+                    return;
+                }
+                button.dataset.sicmsProcessingModal = 'true';
+            }
+
+            if (action === 'return') {
+                const selectedAreas = button.form?.querySelectorAll('[name="revision_fields[]"]:checked') || [];
+                const instructions = button.form?.querySelector('[name="remarks"]');
+                if (!selectedAreas.length) {
+                    topNotice('warning', 'Select Revision Area', 'Please select at least one part of the complaint that needs revision.', button.form?.querySelector('[name="revision_fields[]"]'));
+                    return;
+                }
+                if (!instructions?.value.trim()) {
+                    topNotice('warning', 'Revision Instructions Required', 'Please explain what the complainant needs to revise.', instructions);
+                    return;
+                }
+            }
+
+            if (action === 'assign' || action === 'assign_reformation') {
+                const coordinator = button.form?.querySelector('select[name="coordinator_account_id"], select[name="reformation_coordinator_account_id"]');
+                if (!coordinator?.value) {
+                    topNotice('warning', 'Coordinator Required', 'Please select a coordinator before assigning this case.', coordinator);
+                    return;
+                }
+            }
+            if (action === 'resolve') {
+                const outcome = button.form?.querySelector('[name="outcome"]');
+                if (!outcome?.value.trim()) {
+                    topNotice('warning', 'Case Outcome Required', 'Please record the case outcome before marking the case as resolved.', outcome);
+                    return;
+                }
+            }
+            if (action === 'forward_to_respondents') {
+                const linkedRecipients = button.form?.querySelectorAll('[name="respondent_ids[]"]:checked') || [];
+                const emailRecipients = button.form?.querySelectorAll('[name="respondent_email_ids[]"]:checked') || [];
+                const extraEmail = button.form?.querySelector('[name="respondent_extra_email"]');
+                if (!linkedRecipients.length && !emailRecipients.length && !extraEmail?.value.trim()) {
+                    topNotice('warning', 'Respondent Required', 'Please select a respondent or provide an additional email before forwarding the case.', emailRecipients[0] || extraEmail);
+                    return;
+                }
+            }
+            const firstMissingRequired = Array.from(button.form?.querySelectorAll('[required]') || [])
+                .find(control => !control.checkValidity());
+            if (firstMissingRequired) {
+                const label = button.form?.querySelector(`label[for="${firstMissingRequired.id}"]`)?.textContent?.replace('*', '').trim();
+                topNotice('warning', 'Required Information Missing', `Please complete ${label || 'the required information'} before continuing.`, firstMissingRequired);
+                return;
+            }
+            let config = {
+                icon: 'question',
+                title: copy?.[0] || button.dataset.confirmTitle || 'Confirm this action?',
+                text: copy?.[1] || button.dataset.swalConfirm,
+                showCancelButton: true,
+                confirmButtonText: button.dataset.confirmButton || 'Continue',
+                cancelButtonText: 'Cancel',
+                reverseButtons: true,
+                allowOutsideClick: false
+            };
+
+            if (action === 'reject') {
+                const remarksField = button.form?.querySelector('[name="remarks"]');
+                const remarks = (remarksField?.value || '').trim();
+                if (!remarks) {
+                    topNotice('warning', 'Reason Required', 'Please provide a reason for rejecting this complaint.', remarksField);
+                    return;
+                }
+                config.title = 'Reject Complaint?';
+                config.text = 'Are you sure you want to reject this complaint? The complainant will receive the reason you provided.';
+                config.icon = 'warning';
+                config.confirmButtonText = 'Yes, Reject Complaint';
+                config.confirmButtonColor = '#c0392b';
+            } else if (action === 'archive') {
+                config.icon = 'warning';
+                config.confirmButtonText = 'Yes, archive';
+                config.confirmButtonColor = '#9a6b00';
+            } else if (action === 'unarchive') {
+                config.icon = 'warning';
+                config.confirmButtonText = 'Yes, unarchive';
+                config.confirmButtonColor = '#9a6b00';
+            } else if (action === 'reopen') {
+                config.icon = 'warning';
+                config.confirmButtonText = 'Yes, unresolve';
+            } else if (action === 'return') {
+                config.icon = 'warning';
+                config.title = 'Return Complaint for Revision?';
+                config.text = 'Are you sure you want to return this complaint to the complainant for revision? The revision instructions will be included.';
+                config.confirmButtonText = 'Yes, Return for Revision';
+                config.confirmButtonColor = '#b8860b';
+            } else if (action === 'assign') {
+                config.confirmButtonText = 'Yes, assign';
+            } else if (action === 'classify') {
+                config.confirmButtonText = 'Yes, save';
+            } else if (action === 'resolve') {
+                config.confirmButtonText = 'Yes, resolve';
+                config.confirmButtonColor = '#157000';
+            } else if (action === 'escalate') {
+                const escalateRemarksField = button.form?.querySelector('[name="remarks"]');
+                const escalateRemarks = (escalateRemarksField?.value || '').trim();
+                if (!escalateRemarks) {
+                    topNotice('warning', 'Escalation Reason Required', 'Please provide the reason for escalating this case.', escalateRemarksField);
+                    return;
+                }
+                config.icon = 'warning';
+                config.confirmButtonText = 'Yes, escalate';
+                config.confirmButtonColor = '#c2410c';
+            } else if (action === 'withdraw_escalation') {
+                config.icon = 'warning';
+                config.confirmButtonText = 'Yes, withdraw';
+            }
+
+            (window.DARISAlert?.fire(config) || Swal.fire(config)).then(result => {
+                if (!result.isConfirmed) return;
+
+                if (action === 'archive') {
+                    const originalButtonHtml = button.innerHTML;
+                    button.disabled = true;
+                    button.setAttribute('aria-busy', 'true');
+                    button.innerHTML = '<span class="sicms-processing-spinner" aria-hidden="true"></span> Archiving case...';
+                    window.DARISAlert?.processing('Archiving Case...');
+                    const fd = new FormData(button.form);
+                    if (button.name) fd.set(button.name, button.value);
+                    fetch(button.form.action, {
+                        method: 'POST',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        body: fd,
+                        credentials: 'same-origin'
+                    })
+                        .then(async response => {
+                            const contentType = response.headers.get('content-type') || '';
+                            if (contentType.includes('application/json')) {
+                                const data = await response.json();
+                                if (data && data.success) {
+                                    window.DARISAlert?.closeProcessing?.();
+                                    window.DARISAlert?.toast('success', 'Case Archived', `Case ${data.case_number || caseNumber} has been archived successfully.`);
+                                    window.setTimeout(() => { window.location.href = archivedUrl; }, 1300);
+                                    return;
+                                }
+                                const errors = Array.isArray(data?.errors) ? data.errors.join(' ') : (data?.message || 'Please try again.');
+                                throw new Error(errors);
+                            }
+
+                            if (!response.ok) throw new Error('The case action could not be completed.');
+                            const html = await response.text();
+                            const parsed = new DOMParser().parseFromString(html, 'text/html');
+                            const flash = parsed.querySelector('.alert-success, .alert-error, .alert-danger');
+                            if (flash?.matches('.alert-error, .alert-danger')) {
+                                throw new Error(flash.textContent.trim() || 'The case action could not be completed.');
+                            }
+                            if (flash) {
+                                window.location.reload();
+                                return;
+                            }
+                            throw new Error('The case action returned an unexpected response.');
+                        })
+                        .catch(error => {
+                            window.DARISAlert?.closeProcessing?.();
+                            window.DARISAlert?.toast('error', 'Unable to Archive Case', error.message || 'The case was not archived. Please try again.', { timer: 7000 });
+                            button.disabled = false;
+                            button.removeAttribute('aria-busy');
+                            button.innerHTML = originalButtonHtml;
+                        });
+                } else {
+                    const processingLabels = {
+                        approval_decision: 'Processing approval...',
+                        reject: 'Rejecting complaint...', return: 'Returning complaint...', assign: 'Assigning coordinator...',
+                        assign_reformation: 'Assigning coordinator...', classify: 'Saving classification...', resolve: 'Resolving case...',
+                        reopen: 'Reopening case...', archive: 'Archiving case...', unarchive: 'Restoring case...',
+                        escalate: 'Escalating case...', withdraw_escalation: 'Withdrawing escalation...',
+                        reformation_completed: 'Submitting for approval...', forward_counter_statement: 'Forwarding statement...',
+                        reformation_start: 'Starting reformation...', reformation_report_submit: 'Submitting report...', reformation_closure: 'Requesting closure...',
+                        request_counter_revision: 'Returning statement...', proceed_counter_statement: 'Starting Investigation...',
+                        reformation_activity: 'Recording reformation session...', reformation_report_upload: 'Uploading report...',
+                        case_update: 'Saving case update...', forward_to_respondents: 'Forwarding case...',
+                        resend_respondent_invite: 'Sending invitation...', create_respondent_account: 'Creating account...', link_respondent_account: 'Linking account...'
+                    };
+                    if (!button.dataset.sicmsProcessingLabel) button.dataset.sicmsProcessingLabel = processingLabels[action] || 'Processing...';
+                    button.dataset.sicmsProcessingModal = 'true';
+                    button.form.requestSubmit(button);
+                }
+            });
+        });
+
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Enter' || event.defaultPrevented) return;
+            const control = event.target;
+            if (control instanceof HTMLTextAreaElement) return;
+            const form = control instanceof HTMLFormElement ? control : control.closest('form');
+            const submitter = control.closest('button[type="submit"], input[type="submit"]')
+                || form?.querySelector('button[type="submit"][data-swal-confirm], input[type="submit"][data-swal-confirm]');
+            if (!submitter?.dataset.swalConfirm) return;
+            event.preventDefault();
+            submitter.click();
+        });
+
+        const modalOverlays = {
+            openReturnModal: 'returnModalOverlay',
+            openAssignModal: 'assignModalOverlay',
+            openAssignReformationModal: 'assignReformationModalOverlay',
+            openReformationActivityModal: 'reformationActivityModalOverlay',
+            openReformationReportModal: 'reformationReportModalOverlay',
+            openUpdateModal: 'updateModalOverlay',
+            openForwardModal: 'forwardModalOverlay',
+        };
+
+        const setModalOpen = (overlayId, open) => {
+            const overlay = document.getElementById(overlayId);
+            if (!overlay) return;
+            overlay.classList.toggle('open', open);
+            overlay.hidden = !open;
+        };
+
+        document.addEventListener('click', event => {
+            const opener = event.target.closest('[id]');
+            if (!opener || !modalOverlays[opener.id] || opener.disabled) return;
+            setModalOpen(modalOverlays[opener.id], true);
+        });
+
+        document.addEventListener('click', event => {
+            const opener = event.target.closest('[data-create-respondent-account]');
+            if (!opener) return;
+            const overlay = document.getElementById('createRespondentAccountModalOverlay');
+            if (!overlay) return;
+            const nameParts = (opener.dataset.fullName || '').trim().split(/\s+/).filter(Boolean);
+            const form = overlay.querySelector('form');
+            form.reset();
+            form.querySelector('#createAccountRespondentId').value = opener.dataset.respondentId || '';
+            form.querySelector('#createAccountFirstName').value = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : (nameParts[0] || '');
+            form.querySelector('#createAccountLastName').value = nameParts.length > 1 ? nameParts[nameParts.length - 1] : '';
+            form.querySelector('#createAccountEmail').value = opener.dataset.email || '';
+            overlay.querySelector('[data-create-account-name]').textContent = opener.dataset.fullName || 'this respondent';
+            setModalOpen(overlay.id, true);
+            window.setTimeout(() => form.querySelector('#createAccountFirstName')?.focus(), 60);
+        });
+
+        document.addEventListener('click', event => {
+            const opener = event.target.closest('[data-link-respondent-account]');
+            if (!opener) return;
+            const overlay = document.getElementById('linkRespondentAccountModalOverlay');
+            if (!overlay) return;
+            const form = overlay.querySelector('form');
+            form.reset();
+            form.querySelector('#linkAccountRespondentId').value = opener.dataset.respondentId || '';
+            form.querySelector('#linkAccountSearch').value = opener.dataset.email || '';
+            overlay.querySelector('[data-link-account-name]').textContent = opener.dataset.fullName || 'this respondent';
+            overlay.querySelector('[data-link-account-email]').textContent = opener.dataset.email || 'none recorded';
+            setModalOpen(overlay.id, true);
+            window.setTimeout(() => form.querySelector('#linkAccountSearch')?.focus(), 60);
+        });
+
+        document.addEventListener('click', event => {
+            const closer = event.target.closest('[data-close-modal]');
+            if (!closer) return;
+            const overlay = closer.closest('.case-modal-overlay');
+            if (overlay) setModalOpen(overlay.id, false);
+        });
+
+        document.addEventListener('mousedown', event => {
+            const overlay = event.target.closest('.case-modal-overlay');
+            if (overlay && event.target === overlay) setModalOpen(overlay.id, false);
+        });
+
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Escape') return;
+            document.querySelectorAll('.case-modal-overlay.open').forEach(overlay => setModalOpen(overlay.id, false));
+        });
+
+        @if ($message)
+        window.addEventListener('load', () => {
+            const message = {!! json_encode((string) $message, $jsonEncodeFlags) !!};
+            const messageKey = message.toLowerCase();
+            const title = messageKey.includes('classification') ? 'Classification Saved'
+                : messageKey.includes('rejected') ? 'Complaint Rejected'
+                : messageKey.includes('revision') ? 'Returned for Revision'
+                : messageKey.includes('assigned') ? 'Coordinator Assigned'
+                : messageKey.includes('forward') ? 'Case Information Forwarded'
+                : messageKey.includes('resolved') ? 'Case Resolved'
+                : messageKey.includes('reopened') ? 'Case Reopened'
+                : messageKey.includes('archiv') ? 'Case Record Updated'
+                : messageKey.includes('report') ? 'Report Saved'
+                : 'Case Updated';
+            const detail = messageKey.includes('classification')
+                ? {!! json_encode('Classification has been set to “' . (string) ($case['case_classification'] ?? '') . '”.', $jsonEncodeFlags) !!}                : messageKey.includes('rejected') ? 'The complaint has been rejected successfully.'
+                : messageKey.includes('revision') ? 'The complaint has been returned with the revision instructions.'
+                : message;
+            (window.DARISAlert?.toast('success', title, detail) || Swal.fire({ toast: true, position: 'top', icon: 'success', title, text: detail, timer: 4800, showConfirmButton: false, showCloseButton: true, backdrop: false }));
+        }, { once: true });
+        @elseif (!empty($errors))
+        window.addEventListener('load', () => {
+            const text = {!! json_encode(implode(' ', array_map('strval', $errors)), $jsonEncodeFlags) !!};
+            (window.DARISAlert?.toast('error', 'Unable to Update Case', text, { timer: 7000 }) || Swal.fire({ toast: true, position: 'top', icon: 'error', title: 'Unable to Update Case', text, timer: 7000, showConfirmButton: false, showCloseButton: true, backdrop: false }));
+        }, { once: true });
         @endif
-    </section>
-</div>
-@endsection
+
+        const syncClassification = () => {
+            const caseClassification = document.getElementById('caseClassification');
+            const caseClassificationOther = document.getElementById('caseClassificationOther');
+            if (!caseClassification || !caseClassificationOther) return;
+            const isOthers = caseClassification.value === 'Others';
+            caseClassificationOther.hidden = !isOthers;
+            caseClassificationOther.disabled = caseClassification.disabled || !isOthers;
+            caseClassificationOther.required = isOthers && !caseClassification.disabled;
+        };
+
+        document.addEventListener('change', event => {
+            if (event.target.id === 'caseClassification') syncClassification();
+        });
+        document.addEventListener('daris:ajax-success', syncClassification);
+        syncClassification();
+    })();
+
+    const statusSlugs = {
+        'Under Investigation': 'under-investigation',
+        'Returned for Revision': 'returned',
+        'Rejected': 'rejected',
+        'Rejected Complaint': 'rejected',
+        'Resolved': 'resolved',
+        'Reformation in Progress': 'reformation-in-progress',
+        'Reformation Completed': 'reformation-completed',
+        'Escalated': 'escalated',
+        'Archived': 'archived'
+    };
+    const statusIcons = {
+        'Under Investigation': 'bi-search',
+        'Returned for Revision': 'bi-arrow-return-left',
+        'Rejected': 'bi-x-circle',
+        'Rejected Complaint': 'bi-x-circle',
+        'Resolved': 'bi-check2-circle',
+        'Reformation in Progress': 'bi-arrow-repeat',
+        'Reformation Completed': 'bi-patch-check',
+        'Escalated': 'bi-arrow-up-circle',
+        'Archived': 'bi-archive'
+    };
+    let statusPollTimer = null;
+
+    const formatDbTime = raw => {
+        const match = String(raw || '').match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/);
+        if (!match) return '';
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const year = match[1];
+        const month = months[Number(match[2]) - 1];
+        const day = Number(match[3]);
+        let hour = Number(match[4]);
+        const minute = match[5];
+        const suffix = hour >= 12 ? 'PM' : 'AM';
+        hour = hour % 12 || 12;
+        return month + ' ' + String(day).padStart(2, '0') + ', ' + year + ' ' + String(hour).padStart(2, '0') + ':' + minute + ' ' + suffix;
+    };
+
+    const getStatusNodes = () => ({
+        banner: document.getElementById('caseStatusBanner'),
+        pill: document.getElementById('caseStatusPill'),
+        updated: document.getElementById('caseStatusUpdated')
+    });
+
+    const applyStatus = (newStatus, updatedAt) => {
+        const nodes = getStatusNodes();
+        if (!nodes.banner || !nodes.pill) return;
+        const slug = statusSlugs[newStatus] || 'under-investigation';
+        nodes.pill.textContent = newStatus;
+        nodes.banner.dataset.status = slug;
+        const icon = nodes.banner.querySelector('.status-banner-badge i');
+        if (icon && statusIcons[newStatus]) icon.className = 'bi ' + statusIcons[newStatus];
+        if (updatedAt && nodes.updated) {
+            const formatted = formatDbTime(updatedAt);
+            if (formatted) nodes.updated.textContent = 'Updated ' + formatted;
+        }
+    };
+
+    const pollStatus = async () => {
+        const nodes = getStatusNodes();
+        if (!nodes.banner || !nodes.pill) return;
+        const endpoint = nodes.banner.dataset.statusEndpoint;
+        const caseId = nodes.banner.dataset.caseId;
+        if (!endpoint || !caseId) return;
+        try {
+            const response = await fetch(endpoint + '?id=' + encodeURIComponent(caseId), { credentials: 'same-origin' });
+            if (!response.ok) return;
+            const data = await response.json();
+            if (!data.success) return;
+
+            const newStatus = String(data.status || '').trim();
+            if (newStatus && newStatus !== nodes.pill.textContent.trim()) {
+                applyStatus(newStatus, data.updated_at);
+                nodes.banner.classList.remove('flash');
+                void nodes.banner.offsetWidth;
+                nodes.banner.classList.add('flash');
+            } else if (newStatus) {
+                applyStatus(newStatus, data.updated_at);
+            }
+        } catch (error) {}
+    };
+
+    const initializeStatusPolling = () => {
+        if (statusPollTimer) window.clearInterval(statusPollTimer);
+        const nodes = getStatusNodes();
+        if (!nodes.banner || !nodes.pill) return;
+        statusPollTimer = window.setInterval(pollStatus, 5000);
+    };
+
+    document.addEventListener('daris:ajax-success', initializeStatusPolling);
+    initializeStatusPolling();
+    </script>
+</body>
+
+</html>

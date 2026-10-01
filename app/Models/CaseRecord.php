@@ -2,25 +2,84 @@
 
 namespace App\Models;
 
+use App\Helpers\PersonName;
+use App\Models\Concerns\QueriesRows;
+use Exception;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
+/**
+ * A disciplinary case. Online complaints and digitized ("Legacy") historical
+ * cases share the `complaints` table; legacy rows carry case_source = 'Legacy'
+ * and are dated by original_case_date.
+ */
 class CaseRecord extends Model
 {
+    use QueriesRows;
+
     protected $table = 'complaints';
-
     protected $primaryKey = 'complaint_id';
-
     protected $guarded = [];
 
-    protected $casts = [
-        'submitted_at' => 'datetime',
-        'original_case_date' => 'datetime',
-        'reformation_started_at' => 'datetime',
-        'reformation_referred_at' => 'datetime',
-        'reformation_completed_at' => 'datetime',
+    const INVITATION_VALID_HOURS = 72;
+    /* Account roles that may be linked to a case as a respondent. */
+    const RESPONDENT_ACCOUNT_ROLES = ['student', 'respondent'];
+
+    /* Info sections a coordinator may release to the respondent when forwarding a case. */
+    const RESPONDENT_VISIBILITY_KEYS = [
+        'complaint_details',
+        'incident',
+        'hearings',
+        'final_information',
     ];
+
+    private const CASE_COLUMNS = "c.*, a.first_name AS submitted_by_first_name, a.last_name AS submitted_by_last_name,
+                       coordinator.first_name AS coordinator_first_name,
+                       coordinator.last_name AS coordinator_last_name,
+                       reformation_coordinator.first_name AS reformation_coordinator_first_name,
+                       reformation_coordinator.last_name AS reformation_coordinator_last_name";
+
+    private const CASE_JOINS = "FROM complaints c
+                LEFT JOIN accounts a ON c.submitted_by_account_id = a.account_id
+                LEFT JOIN accounts coordinator ON c.assigned_coordinator_account_id = coordinator.account_id
+                LEFT JOIN accounts reformation_coordinator ON c.assigned_reformation_coordinator_account_id = reformation_coordinator.account_id";
+
+    // ---- Eloquent relationships ------------------------------------------
+
+    public function submitter(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'submitted_by_account_id', 'account_id');
+    }
+
+    public function coordinator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_coordinator_account_id', 'account_id');
+    }
+
+    public function reformationCoordinator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_reformation_coordinator_account_id', 'account_id');
+    }
+
+    public function hearings(): HasMany
+    {
+        return $this->hasMany(Hearing::class, 'complaint_id', 'complaint_id');
+    }
+
+    public function counterStatements(): HasMany
+    {
+        return $this->hasMany(CounterStatement::class, 'complaint_id', 'complaint_id');
+    }
+
+    public function updates(): HasMany
+    {
+        return $this->hasMany(CaseUpdate::class, 'complaint_id', 'complaint_id');
+    }
+
+    // ---- Case queries ----------------------------------------------------
 
     public static function getStatuses(): array
     {
@@ -36,74 +95,1034 @@ class CaseRecord extends Model
         ];
     }
 
-    public static function listCases(array $filters = [])
+    private static function searchClause(string $dateExpr): string
     {
-        return static::query()
-            ->when($filters['status'] ?? null, fn (Builder $query, $value) => $query->where('status', $value))
-            ->when($filters['classification'] ?? null, fn (Builder $query, $value) => $query->where('case_classification', $value))
-            ->when($filters['case_number'] ?? null, fn (Builder $query, $value) => $query->where('case_number', 'like', '%' . $value . '%'))
-            ->when($filters['student_name'] ?? null, fn (Builder $query, $value) => $query->where('complainant_name', 'like', '%' . $value . '%'))
-            ->when($filters['date_from'] ?? null, fn (Builder $query, $value) => $query->where('submitted_at', '>=', $value . ' 00:00:00'))
-            ->when($filters['date_to'] ?? null, fn (Builder $query, $value) => $query->where('submitted_at', '<=', $value . ' 23:59:59'))
-            ->when($filters['month'] ?? null, fn (Builder $query, $value) => $query->whereMonth('submitted_at', $value))
-            ->when($filters['year'] ?? null, fn (Builder $query, $value) => $query->whereYear('submitted_at', $value))
-            ->when($filters['assigned_coordinator_account_id'] ?? null, fn (Builder $query, $value) => $query->where('assigned_coordinator_account_id', $value))
-            ->when($filters['assigned_reformation_coordinator_account_id'] ?? null, fn (Builder $query, $value) => $query->where('assigned_reformation_coordinator_account_id', $value))
-            ->when(empty($filters['include_archived']), fn (Builder $query) => $query->where('status', '!=', 'Archived'))
-            ->where(fn (Builder $query) => $query->whereNull('case_source')->orWhere('case_source', '!=', 'Legacy'))
-            ->when($filters['search'] ?? null, function (Builder $query, $value) {
-                $like = '%' . $value . '%';
-                $query->where(fn (Builder $query) => $query
-                    ->where('case_number', 'like', $like)
-                    ->orWhere('complainant_name', 'like', $like)
-                    ->orWhere('status', 'like', $like)
-                    ->orWhere('case_classification', 'like', $like));
-            })
-            ->orderByDesc('submitted_at')
-            ->get();
+        return " AND (c.case_number LIKE ? OR c.complainant_name LIKE ?
+                    OR c.status LIKE ? OR c.case_classification LIKE ?
+                    OR DATE_FORMAT($dateExpr, '%Y-%m-%d') LIKE ?
+                    OR DATE_FORMAT($dateExpr, '%M %e, %Y') LIKE ?
+                    OR DATE_FORMAT($dateExpr, '%b %e, %Y') LIKE ? OR EXISTS (
+                        SELECT 1 FROM complaint_respondents rr WHERE rr.complaint_id = c.complaint_id AND rr.full_name LIKE ?
+                    ))";
     }
 
-    public static function findCase($complaintId): ?static
+    public static function listCases(array $filters = []): array
     {
-        return static::query()->find($complaintId);
+        $sql = 'SELECT ' . self::CASE_COLUMNS . ",
+                       (SELECT GROUP_CONCAT(r.full_name ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names
+                " . self::CASE_JOINS . '
+                WHERE 1 = 1';
+        $params = [];
+
+        if (!empty($filters['status'])) { $sql .= ' AND c.status = ?'; $params[] = $filters['status']; }
+        if (!empty($filters['classification'])) { $sql .= ' AND c.case_classification = ?'; $params[] = $filters['classification']; }
+        if (!empty($filters['case_number'])) { $sql .= ' AND c.case_number LIKE ?'; $params[] = '%' . $filters['case_number'] . '%'; }
+        if (!empty($filters['student_name'])) { $sql .= ' AND c.complainant_name LIKE ?'; $params[] = '%' . $filters['student_name'] . '%'; }
+        if (!empty($filters['date_from'])) { $sql .= ' AND c.submitted_at >= ?'; $params[] = $filters['date_from'] . ' 00:00:00'; }
+        if (!empty($filters['date_to'])) { $sql .= ' AND c.submitted_at <= ?'; $params[] = $filters['date_to'] . ' 23:59:59'; }
+        if (!empty($filters['month'])) { $sql .= ' AND MONTH(c.submitted_at) = ?'; $params[] = (int) $filters['month']; }
+        if (!empty($filters['year'])) { $sql .= ' AND YEAR(c.submitted_at) = ?'; $params[] = (int) $filters['year']; }
+        if (!empty($filters['search'])) {
+            $sql .= self::searchClause('c.submitted_at');
+            array_push($params, ...array_fill(0, 8, '%' . $filters['search'] . '%'));
+        }
+        if (!empty($filters['assigned_coordinator_account_id'])) {
+            $sql .= ' AND c.assigned_coordinator_account_id = ?';
+            $params[] = (int) $filters['assigned_coordinator_account_id'];
+        }
+        if (!empty($filters['assigned_reformation_coordinator_account_id'])) {
+            $sql .= ' AND c.assigned_reformation_coordinator_account_id = ?';
+            $params[] = (int) $filters['assigned_reformation_coordinator_account_id'];
+        }
+        if (empty($filters['include_archived'])) {
+            $sql .= " AND c.status != 'Archived'";
+        }
+
+        $sql .= " AND COALESCE(c.case_source, 'Online Submission') <> 'Legacy'";
+        $sql .= ' ORDER BY c.submitted_at DESC';
+
+        return static::selectRows($sql, $params);
+    }
+
+    /* Archived rows for the Case Management "Archived" status filter. Unlike
+     * listCases() and listLegacyCases(), this returns online and migrated
+     * (case_source = 'Legacy') cases together. Migrated rows are dated by their
+     * original case date, normalised into effective_date. */
+    public static function listArchivedCasesAcrossSources(array $filters = []): array
+    {
+        $dateExpr = 'COALESCE(c.original_case_date, c.submitted_at)';
+        $sql = 'SELECT ' . self::CASE_COLUMNS . ",
+                       $dateExpr AS effective_date,
+                       (SELECT GROUP_CONCAT(r.full_name ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names
+                " . self::CASE_JOINS . "
+                WHERE c.status = 'Archived'";
+        $params = [];
+
+        $source = strtolower(trim((string) ($filters['case_source'] ?? '')));
+        if ($source === 'online') {
+            $sql .= " AND COALESCE(c.case_source, 'Online Submission') <> 'Legacy'";
+        } elseif (in_array($source, ['migrated', 'legacy'], true)) {
+            $sql .= " AND c.case_source = 'Legacy'";
+        }
+
+        if (!empty($filters['classification'])) { $sql .= ' AND c.case_classification = ?'; $params[] = $filters['classification']; }
+        if (!empty($filters['case_number'])) { $sql .= ' AND c.case_number LIKE ?'; $params[] = '%' . $filters['case_number'] . '%'; }
+        if (!empty($filters['student_name'])) { $sql .= ' AND c.complainant_name LIKE ?'; $params[] = '%' . $filters['student_name'] . '%'; }
+        if (!empty($filters['assigned_coordinator_account_id'])) { $sql .= ' AND c.assigned_coordinator_account_id = ?'; $params[] = (int) $filters['assigned_coordinator_account_id']; }
+        if (!empty($filters['assigned_reformation_coordinator_account_id'])) { $sql .= ' AND c.assigned_reformation_coordinator_account_id = ?'; $params[] = (int) $filters['assigned_reformation_coordinator_account_id']; }
+        if (!empty($filters['date_from'])) { $sql .= " AND $dateExpr >= ?"; $params[] = $filters['date_from'] . ' 00:00:00'; }
+        if (!empty($filters['date_to'])) { $sql .= " AND $dateExpr <= ?"; $params[] = $filters['date_to'] . ' 23:59:59'; }
+        if (!empty($filters['month'])) { $sql .= " AND MONTH($dateExpr) = ?"; $params[] = (int) $filters['month']; }
+        if (!empty($filters['year'])) { $sql .= " AND YEAR($dateExpr) = ?"; $params[] = (int) $filters['year']; }
+        if (!empty($filters['search'])) {
+            $sql .= self::searchClause($dateExpr);
+            array_push($params, ...array_fill(0, 8, '%' . $filters['search'] . '%'));
+        }
+
+        $sql .= " ORDER BY $dateExpr DESC, c.complaint_id DESC";
+
+        return static::selectRows($sql, $params);
+    }
+
+    public static function listArchivedCases(array $filters = []): array
+    {
+        $sql = "SELECT c.*, a.first_name AS submitted_by_first_name, a.last_name AS submitted_by_last_name,
+                       coordinator.first_name AS coordinator_first_name,
+                       coordinator.last_name AS coordinator_last_name
+                FROM complaints c
+                LEFT JOIN accounts a ON c.submitted_by_account_id = a.account_id
+                LEFT JOIN accounts coordinator ON c.assigned_coordinator_account_id = coordinator.account_id
+                WHERE c.status = 'Archived'";
+        $params = [];
+
+        if (!empty($filters['case_number'])) { $sql .= ' AND c.case_number LIKE ?'; $params[] = '%' . $filters['case_number'] . '%'; }
+        if (!empty($filters['student_name'])) { $sql .= ' AND c.complainant_name LIKE ?'; $params[] = '%' . $filters['student_name'] . '%'; }
+        if (!empty($filters['assigned_coordinator_account_id'])) { $sql .= ' AND c.assigned_coordinator_account_id = ?'; $params[] = (int) $filters['assigned_coordinator_account_id']; }
+        if (!empty($filters['assigned_reformation_coordinator_account_id'])) { $sql .= ' AND c.assigned_reformation_coordinator_account_id = ?'; $params[] = (int) $filters['assigned_reformation_coordinator_account_id']; }
+
+        $sql .= ' ORDER BY c.updated_at DESC';
+
+        return static::selectRows($sql, $params);
     }
 
     public static function getClassifications(): array
     {
-        return DB::table('complaints')
-            ->whereNotNull('case_classification')
-            ->distinct()
-            ->orderBy('case_classification')
-            ->pluck('case_classification')
-            ->all();
+        return DB::table('complaints')->distinct()->orderBy('case_classification')->pluck('case_classification')->all();
+    }
+
+    public static function findCase($complaintId): ?array
+    {
+        return static::selectRow('SELECT ' . self::CASE_COLUMNS . ' ' . self::CASE_JOINS . '
+                WHERE c.complaint_id = ?
+                LIMIT 1', [(int) $complaintId]);
     }
 
     public static function getRespondents($complaintId): array
     {
-        return DB::table('complaint_respondents')
-            ->where('complaint_id', $complaintId)
-            ->orderBy('respondent_id')
-            ->get()
-            ->all();
+        return static::selectRows('SELECT * FROM complaint_respondents WHERE complaint_id = ? ORDER BY respondent_id', [(int) $complaintId]);
+    }
+
+    public static function createRespondent($complaintId, array $data): int
+    {
+        if (array_key_exists('full_name', $data)) $data['full_name'] = PersonName::normalize($data['full_name']);
+        $age = ($data['age'] ?? '') !== '' && (int) $data['age'] > 0 ? (int) $data['age'] : null;
+
+        try {
+            return static::insertRow('complaint_respondents', [
+                'complaint_id' => (int) $complaintId,
+                'respondent_type' => $data['respondent_type'] ?? null,
+                'full_name' => $data['full_name'] ?? null,
+                'gender' => $data['gender'] ?? null,
+                'age' => $age,
+                'student_no' => $data['student_no'] ?? null,
+                'employee_no' => $data['employee_no'] ?? null,
+                'college' => $data['college'] ?? null,
+                'office_department' => $data['office_department'] ?? null,
+                'course_year' => $data['course_year'] ?? null,
+                'position' => $data['position'] ?? null,
+                'affiliation' => $data['affiliation'] ?? null,
+                'contact_info' => $data['contact_info'] ?? null,
+                'email' => (string) ($data['email'] ?? ''),
+                'address' => (string) ($data['address'] ?? ''),
+                'details' => $data['details'] ?? null,
+                'created_at' => now()->format('Y-m-d H:i:s'),
+            ]);
+        } catch (Throwable $exception) {
+            throw new Exception('Unable to create respondent.', 0, $exception);
+        }
+    }
+
+    public static function updateRespondent($respondentId, $complaintId, array $data): bool
+    {
+        if (array_key_exists('full_name', $data)) $data['full_name'] = PersonName::normalize($data['full_name']);
+        $allowed = ['respondent_type', 'full_name', 'gender', 'age', 'student_no', 'employee_no', 'college', 'office_department', 'course_year', 'position', 'affiliation', 'contact_info', 'email', 'address', 'details'];
+        $changes = array_intersect_key($data, array_flip($allowed));
+        if (empty($changes)) return false;
+
+        try {
+            return DB::table('complaint_respondents')->where('respondent_id', (int) $respondentId)
+                ->where('complaint_id', (int) $complaintId)->update($changes) > 0;
+        } catch (Throwable $exception) {
+            throw new Exception('Unable to save respondent details.', 0, $exception);
+        }
     }
 
     public static function getWitnesses($complaintId): array
     {
-        return DB::table('complaint_witnesses')->where('complaint_id', $complaintId)->get()->all();
+        return static::selectRows('SELECT * FROM complaint_witnesses WHERE complaint_id = ? ORDER BY witness_id', [(int) $complaintId]);
     }
 
     public static function getEvidence($complaintId): array
     {
-        return DB::table('complaint_evidence')->where('complaint_id', $complaintId)->get()->all();
+        return static::selectRows('SELECT * FROM complaint_evidence WHERE complaint_id = ? AND update_id IS NULL ORDER BY uploaded_at DESC', [(int) $complaintId]);
+    }
+
+    public static function findEvidence($evidenceId): ?array
+    {
+        return static::selectRow('SELECT e.*, c.submitted_by_account_id, c.assigned_coordinator_account_id,
+                       c.assigned_reformation_coordinator_account_id, c.case_number, c.case_source
+                FROM complaint_evidence e
+                INNER JOIN complaints c ON c.complaint_id = e.complaint_id
+                WHERE e.evidence_id = ? LIMIT 1', [(int) $evidenceId]);
     }
 
     public static function getHistory($complaintId): array
     {
-        return DB::table('case_history')
-            ->where('complaint_id', $complaintId)
-            ->orderBy('created_at')
-            ->orderBy('history_id')
-            ->get()
-            ->all();
+        return static::selectRows('SELECT h.*, actor.first_name AS actor_first_name, actor.last_name AS actor_last_name,
+                       coordinator.first_name AS coordinator_first_name,
+                       coordinator.last_name AS coordinator_last_name,
+                       reformation_coordinator.first_name AS reformation_coordinator_first_name,
+                       reformation_coordinator.last_name AS reformation_coordinator_last_name
+                FROM case_history h
+                LEFT JOIN accounts actor ON h.created_by_account_id = actor.account_id
+                LEFT JOIN accounts coordinator ON h.assigned_coordinator_account_id = coordinator.account_id
+                LEFT JOIN accounts reformation_coordinator ON h.reformation_coordinator_account_id = reformation_coordinator.account_id
+                WHERE h.complaint_id = ?
+                ORDER BY h.created_at DESC, h.history_id DESC', [(int) $complaintId]);
+    }
+
+    public static function getCoordinators($role = 'coordinator'): array
+    {
+        $normalized = strtolower(str_replace(['_', ' '], '-', (string) $role));
+
+        return static::selectRows("SELECT account_id, first_name, last_name, role
+                FROM accounts
+                WHERE status = 'active' AND LOWER(REPLACE(REPLACE(role, '_', '-'), ' ', '-')) = ?
+                ORDER BY first_name, last_name", [$normalized]);
+    }
+
+    // ---- Legacy (digitized historical) cases ---------------------------
+
+    public static function listLegacyCases(array $filters = []): array
+    {
+        $dateExpr = 'COALESCE(c.original_case_date, c.submitted_at)';
+        $sql = "SELECT c.*, a.first_name AS submitted_by_first_name, a.last_name AS submitted_by_last_name,
+                       (SELECT GROUP_CONCAT(r.full_name ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names
+                FROM complaints c
+                LEFT JOIN accounts a ON c.submitted_by_account_id = a.account_id
+                WHERE c.case_source = 'Legacy'";
+        $params = [];
+
+        if (!empty($filters['status'])) { $sql .= ' AND c.status = ?'; $params[] = $filters['status']; }
+        if (!empty($filters['exclude_archived'])) { $sql .= " AND c.status <> 'Archived'"; }
+        if (!empty($filters['classification'])) { $sql .= ' AND c.case_classification = ?'; $params[] = $filters['classification']; }
+        if (!empty($filters['college'])) { $sql .= ' AND c.complainant_college LIKE ?'; $params[] = '%' . $filters['college'] . '%'; }
+        if (!empty($filters['year'])) { $sql .= " AND YEAR($dateExpr) = ?"; $params[] = (int) $filters['year']; }
+        if (!empty($filters['date_from'])) { $sql .= " AND $dateExpr >= ?"; $params[] = $filters['date_from'] . ' 00:00:00'; }
+        if (!empty($filters['date_to'])) { $sql .= " AND $dateExpr <= ?"; $params[] = $filters['date_to'] . ' 23:59:59'; }
+        if (!empty($filters['month'])) { $sql .= " AND MONTH($dateExpr) = ?"; $params[] = (int) $filters['month']; }
+        if (!empty($filters['case_number'])) { $sql .= ' AND c.case_number LIKE ?'; $params[] = '%' . $filters['case_number'] . '%'; }
+        if (!empty($filters['complainant_name'])) { $sql .= ' AND c.complainant_name LIKE ?'; $params[] = '%' . $filters['complainant_name'] . '%'; }
+        if (!empty($filters['search'])) {
+            $sql .= self::searchClause($dateExpr);
+            array_push($params, ...array_fill(0, 8, '%' . $filters['search'] . '%'));
+        }
+
+        $sql .= " ORDER BY $dateExpr DESC, c.complaint_id DESC";
+
+        return static::selectRows($sql, $params);
+    }
+
+    public static function findLegacyCase($complaintId): ?array
+    {
+        return static::selectRow("SELECT c.*, a.first_name AS submitted_by_first_name, a.last_name AS submitted_by_last_name
+                FROM complaints c
+                LEFT JOIN accounts a ON c.submitted_by_account_id = a.account_id
+                WHERE c.complaint_id = ? AND c.case_source = 'Legacy'
+                LIMIT 1", [(int) $complaintId]);
+    }
+
+    public static function legacyClassifications(): array
+    {
+        return DB::table('complaints')->where('case_source', 'Legacy')->distinct()->orderBy('case_classification')->pluck('case_classification')->all();
+    }
+
+    public static function createLegacyCase(array $complaint, array $respondents, array $witnesses, array $evidenceFiles, array $hearings, $actorAccountId): ?array
+    {
+        return DB::transaction(function () use ($complaint, $respondents, $witnesses, $evidenceFiles, $hearings, $actorAccountId) {
+            $now = now()->format('Y-m-d H:i:s');
+            $complaint['case_source'] = 'Legacy';
+            $complaint['created_at'] = $now;
+            $complaint['updated_at'] = $now;
+            $complaintId = static::insertRow('complaints', $complaint);
+
+            foreach ($respondents as $respondent) {
+                static::insertRow('complaint_respondents', array_merge($respondent, ['complaint_id' => $complaintId, 'created_at' => $now]));
+            }
+            foreach ($witnesses as $witness) {
+                static::insertRow('complaint_witnesses', array_merge($witness, ['complaint_id' => $complaintId, 'created_at' => $now]));
+            }
+            foreach ($evidenceFiles as $file) {
+                static::insertRow('complaint_evidence', array_merge($file, ['complaint_id' => $complaintId, 'uploaded_at' => $now]));
+            }
+            foreach ($hearings as $hearing) {
+                static::insertRow('hearings', array_merge($hearing, ['complaint_id' => $complaintId, 'created_at' => $now, 'updated_at' => $now]));
+            }
+
+            self::createHistory([
+                'complaint_id' => $complaintId,
+                'action' => 'Legacy Case Digitized',
+                'previous_status' => null,
+                'new_status' => $complaint['status'] ?? null,
+                'remarks' => 'Legacy case digitized into the system by staff.',
+                'assigned_coordinator_account_id' => null,
+                'created_by_account_id' => $actorAccountId,
+                'created_at' => $now,
+            ]);
+
+            return static::findRow($complaintId);
+        });
+    }
+
+    public static function updateLegacyCase($complaintId, array $complaint, ?array $respondents, ?array $witnesses, array $evidenceFiles, array $removeEvidenceIds, ?array $hearings, $actorAccountId, $recordHistory = true): array
+    {
+        $previousStatus = $complaint['legacy_previous_status'] ?? null;
+        $updateRemarks = trim((string) ($complaint['legacy_update_remarks'] ?? '')) ?: null;
+        unset($complaint['legacy_previous_status'], $complaint['legacy_update_remarks']);
+
+        return DB::transaction(function () use ($complaintId, $complaint, $respondents, $witnesses, $evidenceFiles, $removeEvidenceIds, $hearings, $actorAccountId, $recordHistory, $previousStatus, $updateRemarks) {
+            $now = now()->format('Y-m-d H:i:s');
+            $complaint['updated_at'] = $now;
+            DB::table('complaints')->where('complaint_id', (int) $complaintId)->where('case_source', 'Legacy')->update($complaint);
+
+            if ($respondents !== null) {
+                self::replaceLegacyPeople('complaint_respondents', 'respondent_id', $complaintId, $respondents);
+            }
+            if ($witnesses !== null) {
+                self::replaceLegacyPeople('complaint_witnesses', 'witness_id', $complaintId, $witnesses);
+            }
+
+            $removedPaths = [];
+            if ($removeEvidenceIds) {
+                $query = DB::table('complaint_evidence')->where('complaint_id', (int) $complaintId)
+                    ->whereIn('evidence_id', array_map('intval', $removeEvidenceIds));
+                $removedPaths = (clone $query)->pluck('file_path')->all();
+                $query->delete();
+            }
+
+            foreach ($evidenceFiles as $file) {
+                static::insertRow('complaint_evidence', array_merge($file, ['complaint_id' => $complaintId, 'uploaded_at' => $now]));
+            }
+
+            if ($hearings !== null) {
+                DB::table('hearings')->where('complaint_id', (int) $complaintId)->delete();
+                foreach ($hearings as $hearing) {
+                    static::insertRow('hearings', array_merge($hearing, ['complaint_id' => $complaintId, 'created_at' => $now, 'updated_at' => $now]));
+                }
+            }
+
+            if ($recordHistory) {
+                self::createHistory([
+                    'complaint_id' => $complaintId,
+                    'action' => 'Legacy Case Updated',
+                    'previous_status' => $previousStatus,
+                    'new_status' => $complaint['status'] ?? null,
+                    'remarks' => $updateRemarks,
+                    'assigned_coordinator_account_id' => null,
+                    'created_by_account_id' => $actorAccountId,
+                    'created_at' => $now,
+                ]);
+            }
+
+            return $removedPaths;
+        });
+    }
+
+    private static function replaceLegacyPeople(string $table, string $primaryKey, $complaintId, array $rows): void
+    {
+        DB::table($table)->where('complaint_id', (int) $complaintId)->delete();
+
+        foreach ($rows as $row) {
+            $row = array_diff_key($row, array_flip([$primaryKey, 'complaint_id', 'created_at']));
+            static::insertRow($table, array_merge($row, ['complaint_id' => $complaintId, 'created_at' => now()->format('Y-m-d H:i:s')]));
+        }
+    }
+
+    // ---- Workflow transitions -----------------------------------------
+
+    public static function updateStatus($complaintId, $newStatus, $remarks, $actorAccountId, array $revisionFields = []): bool
+    {
+        $complaintId = (int) $complaintId;
+        $case = self::findCase($complaintId);
+        if (!$case) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($complaintId, $case, $newStatus, $remarks, $actorAccountId, $revisionFields) {
+            $now = now()->format('Y-m-d H:i:s');
+            $changes = ['status' => $newStatus, 'updated_at' => $now];
+            if ($newStatus === 'Under Investigation'
+                && in_array($case['status'] ?? '', ['Resolved', 'Reformation in Progress', 'Reformation Completed'], true)) {
+                $changes += ['assigned_reformation_coordinator_account_id' => null, 'reformation_started_at' => null, 'reformation_completed_at' => null];
+            }
+            DB::table('complaints')->where('complaint_id', $complaintId)->update($changes);
+
+            self::createHistory([
+                'complaint_id' => $complaintId,
+                'action' => self::actionFromStatus($newStatus),
+                'previous_status' => $case['status'],
+                'new_status' => $newStatus,
+                'remarks' => $remarks,
+                'revision_fields' => $revisionFields ? json_encode(array_values($revisionFields)) : null,
+                'assigned_coordinator_account_id' => null,
+                'created_by_account_id' => $actorAccountId,
+                'created_at' => $now,
+            ]);
+
+            self::notifyCaseStatusChanged($case, $newStatus);
+
+            return true;
+        });
+    }
+
+    /* Whether the case has been released/forwarded to its respondents. */
+    public static function respondentReleased($complaintId): bool
+    {
+        $case = self::findCase($complaintId);
+        return $case && !empty($case['respondent_released_at']);
+    }
+
+    /* The visibility array for a case (all keys true when never explicitly set). */
+    public static function respondentVisibility($complaintId): array
+    {
+        $case = self::findCase($complaintId);
+        $raw = (string) ($case['respondent_visibility'] ?? '');
+        if ($raw !== '') {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $allowed = [];
+                foreach (self::RESPONDENT_VISIBILITY_KEYS as $key) {
+                    $allowed[$key] = !empty($decoded[$key]);
+                }
+                return $allowed;
+            }
+        }
+        return array_fill_keys(self::RESPONDENT_VISIBILITY_KEYS, true);
+    }
+
+    /* Coordinator/head releases permitted case info to the selected linked respondents.
+     * Pass $recipientIds (account IDs) to notify only those; null forwards to all. */
+    public static function releaseToRespondents($complaintId, $actorAccountId, array $visibility = [], $recipientIds = null): bool
+    {
+        $complaintId = (int) $complaintId;
+        $case = self::findCase($complaintId);
+        if (!$case) return false;
+
+        $selected = is_array($recipientIds)
+            ? array_map('intval', array_values(array_filter($recipientIds, fn ($id) => (int) $id > 0)))
+            : null;
+
+        $normalized = [];
+        foreach (self::RESPONDENT_VISIBILITY_KEYS as $key) {
+            $normalized[$key] = isset($visibility[$key]) && $visibility[$key];
+        }
+        $normalized['complaint_details'] = true;
+
+        return DB::transaction(function () use ($complaintId, $case, $actorAccountId, $normalized, $selected) {
+            $now = now()->format('Y-m-d H:i:s');
+            DB::table('complaints')->where('complaint_id', $complaintId)->update([
+                'respondent_released_at' => $now,
+                'respondent_released_by_account_id' => $actorAccountId,
+                'respondent_visibility' => json_encode($normalized),
+                'updated_at' => $now,
+            ]);
+
+            // Access is per respondent: only the linked accounts this forward was sent to may open the case.
+            $releasedLinks = DB::table('complaint_respondents')->where('complaint_id', $complaintId)->whereNotNull('account_id');
+            if ($selected !== null) {
+                $releasedLinks->whereIn('account_id', $selected ?: [0]);
+            }
+            $releasedLinks->update(['released_at' => $now]);
+
+            self::createHistory([
+                'complaint_id' => $complaintId,
+                'action' => 'Forwarded to Respondent',
+                'previous_status' => $case['status'],
+                'new_status' => $case['status'],
+                'remarks' => 'Coordinator released the permitted case information to the respondent(s).',
+                'revision_fields' => null,
+                'assigned_coordinator_account_id' => $case['assigned_coordinator_account_id'],
+                'created_by_account_id' => $actorAccountId,
+                'created_at' => $now,
+            ]);
+
+            Notification::createForHeads(
+                'respondent_case_released',
+                'Case Forwarded to Respondent',
+                'The permitted case information for ' . ($case['case_number'] ?? ('case #' . $complaintId)) . ' was released to the respondent(s).',
+                'cases/show.php?id=' . $complaintId
+            );
+
+            foreach (self::linkedRespondentAccounts($complaintId) as $account) {
+                if ($selected !== null && !in_array((int) $account['account_id'], $selected, true)) {
+                    continue;
+                }
+                Notification::createForUser(
+                    (int) $account['account_id'],
+                    'respondent_case_released',
+                    'Case Forwarded to You',
+                    'The SDRU has forwarded case ' . ($case['case_number'] ?? ('case #' . $complaintId)) . ' to you as a respondent. You may now review the permitted details and file your counter-statement.',
+                    'respondent/case_show.php?id=' . $complaintId
+                );
+            }
+
+            return true;
+        });
+    }
+
+    /* Whether a respondent invitation link (sent at $invitedAt) has expired. */
+    public static function invitationIsExpired($invitedAt, $now = null): bool
+    {
+        $invitedAt = trim((string) $invitedAt);
+        if ($invitedAt === '') return true;
+        $sentTs = strtotime($invitedAt);
+        if ($sentTs === false) return true;
+        $now = $now === null ? time() : (int) $now;
+        return ($now - $sentTs) > self::INVITATION_VALID_HOURS * 3600;
+    }
+
+    /* Single complaint_respondents link row for an account on a case, or null. */
+    public static function respondentLink($complaintId, $accountId): ?array
+    {
+        return static::selectRow("SELECT r.*, c.case_number, c.status AS case_status, c.case_source
+                FROM complaint_respondents r
+                INNER JOIN complaints c ON c.complaint_id = r.complaint_id
+                INNER JOIN accounts respondent_account
+                    ON respondent_account.account_id = r.account_id
+                    AND respondent_account.role IN ('student', 'respondent')
+                    AND respondent_account.status = 'active'
+                WHERE r.complaint_id = ? AND r.account_id = ? AND (c.case_source IS NULL OR c.case_source <> 'Legacy')
+                LIMIT 1", [(int) $complaintId, (int) $accountId]);
+    }
+
+    public static function isAccountRespondentForCase($complaintId, $accountId): bool
+    {
+        return self::respondentLink($complaintId, $accountId) !== null;
+    }
+
+    /* Every complaint_respondents row on a case with any linked account info. */
+    public static function respondentsWithAccounts($complaintId): array
+    {
+        return static::selectRows('SELECT r.*, a.account_id AS linked_account_id, a.email AS account_email,
+                       a.status AS account_status, a.role AS account_role,
+                       a.first_name AS account_first_name, a.last_name AS account_last_name,
+                       (a.account_id IS NOT NULL AND a.password_hash IS NULL) AS account_pending_activation
+                FROM complaint_respondents r
+                LEFT JOIN accounts a ON a.account_id = r.account_id
+                WHERE r.complaint_id = ?
+                ORDER BY r.respondent_id ASC', [(int) $complaintId]);
+    }
+
+    /* All non-legacy cases an account is explicitly named as a respondent on.
+     * Unreleased cases are returned so the respondent can see their assignment
+     * state, but case contents remain protected by respondentReleased(). */
+    public static function casesForRespondent($accountId): array
+    {
+        return static::selectRows("SELECT c.*, r.respondent_id, r.full_name AS respondent_display_name, r.released_at AS respondent_released_at,
+                       (SELECT MAX(cs.updated_at)
+                        FROM counter_statements cs
+                        WHERE cs.complaint_id = c.complaint_id AND cs.respondent_id = r.respondent_id) AS counter_updated_at
+                FROM complaints c
+                INNER JOIN complaint_respondents r
+                    ON r.complaint_id = c.complaint_id AND r.account_id = ?
+                INNER JOIN accounts respondent_account
+                    ON respondent_account.account_id = r.account_id
+                    AND respondent_account.role IN ('student', 'respondent')
+                    AND respondent_account.status = 'active'
+                WHERE (c.case_source IS NULL OR c.case_source <> 'Legacy')
+                ORDER BY c.created_at DESC", [(int) $accountId]);
+    }
+
+    /* Link an existing account to a respondent row (email match validated by caller). */
+    public static function linkRespondent($complaintId, $respondentId, $accountId): bool
+    {
+        return DB::table('complaint_respondents')->where('respondent_id', (int) $respondentId)->where('complaint_id', (int) $complaintId)
+            ->update(['account_id' => (int) $accountId, 'invitation_token' => null, 'invited_at' => null, 'released_at' => null]) > 0;
+    }
+
+    /* Store the invitation token on a respondent row (used by activation). */
+    public static function storeRespondentInvitation($complaintId, $respondentId, $token): bool
+    {
+        return DB::table('complaint_respondents')->where('respondent_id', (int) $respondentId)->where('complaint_id', (int) $complaintId)
+            ->update(['invitation_token' => $token, 'invited_at' => now()->format('Y-m-d H:i:s')]) > 0;
+    }
+
+    /* Clear invitation token once the respondent activates their account. */
+    public static function clearRespondentInvitation($complaintId, $respondentId): bool
+    {
+        DB::table('complaint_respondents')->where('respondent_id', (int) $respondentId)->where('complaint_id', (int) $complaintId)
+            ->update(['invitation_token' => null]);
+        return true;
+    }
+
+    /* Active linked respondent account IDs + emails for a case (non-legacy). */
+    public static function linkedRespondentAccounts($complaintId): array
+    {
+        return static::selectRows("SELECT a.account_id, a.email, a.first_name, a.last_name, r.released_at
+                FROM complaint_respondents r
+                INNER JOIN accounts a ON a.account_id = r.account_id
+                WHERE r.complaint_id = ? AND a.status = 'active' AND a.role IN ('student', 'respondent')
+                ORDER BY r.respondent_id ASC", [(int) $complaintId]);
+    }
+
+    public static function resolveCase($complaintId, $remarks, $outcome, $actorAccountId): bool
+    {
+        $complaintId = (int) $complaintId;
+        $case = self::findCase($complaintId);
+        if (!$case) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($complaintId, $case, $remarks, $outcome, $actorAccountId) {
+            $now = now()->format('Y-m-d H:i:s');
+            $outcome = $outcome !== '' ? $outcome : null;
+            DB::table('complaints')->where('complaint_id', $complaintId)->update(['status' => 'Resolved', 'outcome' => $outcome, 'updated_at' => $now]);
+
+            $historyRemarks = $outcome ? trim($remarks . ($remarks ? "\n\n" : '') . 'Outcome: ' . $outcome) : $remarks;
+
+            self::createHistory([
+                'complaint_id' => $complaintId,
+                'action' => 'Resolved',
+                'previous_status' => $case['status'],
+                'new_status' => 'Resolved',
+                'remarks' => $historyRemarks,
+                'revision_fields' => null,
+                'assigned_coordinator_account_id' => null,
+                'created_by_account_id' => $actorAccountId,
+                'created_at' => $now,
+            ]);
+
+            self::notifyCaseStatusChanged($case, 'Resolved');
+
+            return true;
+        });
+    }
+
+    public static function escalateCase($complaintId, $remarks, $actorAccountId): bool
+    {
+        $complaintId = (int) $complaintId;
+        $case = self::findCase($complaintId);
+        if (!$case) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($complaintId, $case, $remarks, $actorAccountId) {
+            $now = now()->format('Y-m-d H:i:s');
+            DB::table('complaints')->where('complaint_id', $complaintId)->update(['status' => 'Escalated', 'updated_at' => $now]);
+
+            self::createHistory([
+                'complaint_id' => $complaintId,
+                'action' => 'Escalated Case',
+                'previous_status' => $case['status'],
+                'new_status' => 'Escalated',
+                'remarks' => $remarks,
+                'revision_fields' => null,
+                'assigned_coordinator_account_id' => null,
+                'created_by_account_id' => $actorAccountId,
+                'created_at' => $now,
+            ]);
+
+            self::notifyCaseStatusChanged($case, 'Escalated');
+
+            return true;
+        });
+    }
+
+    public static function getLatestRevisionRequest($complaintId): ?array
+    {
+        $request = static::selectRow("SELECT h.*, actor.first_name AS actor_first_name, actor.last_name AS actor_last_name,
+                       actor.role AS actor_role
+                FROM case_history h
+                LEFT JOIN accounts actor ON h.created_by_account_id = actor.account_id
+                WHERE h.complaint_id = ? AND h.new_status = 'Returned for Revision'
+                ORDER BY h.created_at DESC, h.history_id DESC
+                LIMIT 1", [(int) $complaintId]);
+
+        if ($request) {
+            $decoded = json_decode((string) ($request['revision_fields'] ?? ''), true);
+            $request['revision_fields'] = is_array($decoded) ? $decoded : [];
+        }
+
+        return $request;
+    }
+
+    public static function getLatestRevisionSubmission($complaintId): ?array
+    {
+        $submission = static::selectRow("SELECT h.*, actor.first_name AS actor_first_name, actor.last_name AS actor_last_name
+                FROM case_history h
+                LEFT JOIN accounts actor ON h.created_by_account_id = actor.account_id
+                WHERE h.complaint_id = ? AND h.action = 'Submitted Revised Complaint'
+                ORDER BY h.created_at DESC, h.history_id DESC
+                LIMIT 1", [(int) $complaintId]);
+
+        if ($submission) {
+            $decoded = json_decode((string) ($submission['revision_fields'] ?? ''), true);
+            $submission['revision_fields'] = is_array($decoded) ? $decoded : [];
+        }
+
+        return $submission;
+    }
+
+    public static function assignCoordinator($complaintId, $coordinatorAccountId, $remarks, $actorAccountId): bool
+    {
+        $case = self::findCase($complaintId);
+        if (!$case) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($complaintId, $case, $coordinatorAccountId, $remarks, $actorAccountId) {
+            $now = now()->format('Y-m-d H:i:s');
+            DB::table('complaints')->where('complaint_id', (int) $complaintId)
+                ->update(['assigned_coordinator_account_id' => (int) $coordinatorAccountId, 'updated_at' => $now]);
+
+            self::createHistory([
+                'complaint_id' => $complaintId,
+                'action' => 'Assigned Coordinator',
+                'previous_status' => $case['status'],
+                'new_status' => $case['status'],
+                'remarks' => $remarks,
+                'assigned_coordinator_account_id' => $coordinatorAccountId,
+                'created_by_account_id' => $actorAccountId,
+                'created_at' => $now,
+            ]);
+
+            Notification::createForUser(
+                (int) $coordinatorAccountId,
+                'coordinator_assigned',
+                'Case Assigned',
+                'You were assigned as coordinator for case ' . $case['case_number'] . '.',
+                'cases/show.php?id=' . $complaintId
+            );
+
+            return true;
+        });
+    }
+
+    public static function assignReformationCoordinator($complaintId, $coordinatorAccountId, $remarks, $actorAccountId): bool
+    {
+        $case = self::findCase($complaintId);
+        if (!$case) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($complaintId, $case, $coordinatorAccountId, $remarks, $actorAccountId) {
+            $now = now()->format('Y-m-d H:i:s');
+            DB::table('complaints')->where('complaint_id', (int) $complaintId)->update([
+                'status' => 'Reformation in Progress',
+                'assigned_reformation_coordinator_account_id' => (int) $coordinatorAccountId,
+                'reformation_started_at' => null,
+                'reformation_referred_at' => $now,
+                'reformation_completed_at' => null,
+                'updated_at' => $now,
+            ]);
+
+            self::createHistory([
+                'complaint_id' => $complaintId,
+                'action' => 'Assigned Reformation Coordinator',
+                'previous_status' => $case['status'],
+                'new_status' => 'Reformation in Progress',
+                'remarks' => $remarks,
+                'assigned_coordinator_account_id' => null,
+                'reformation_coordinator_account_id' => $coordinatorAccountId,
+                'created_by_account_id' => $actorAccountId,
+                'created_at' => $now,
+            ]);
+
+            Notification::createForUser(
+                (int) $coordinatorAccountId,
+                'reformation_assigned',
+                'Reformation Case Assigned',
+                'You were assigned as the reformation coordinator for case ' . $case['case_number'] . '.',
+                'cases/show.php?id=' . $complaintId
+            );
+
+            return true;
+        });
+    }
+
+    public static function startReformation($complaintId, $actorAccountId): bool
+    {
+        $case = self::findCase((int) $complaintId);
+        if (!$case || empty($case['assigned_reformation_coordinator_account_id'])) return false;
+        if (!empty($case['reformation_started_at'])) return true;
+
+        return DB::transaction(function () use ($complaintId, $case, $actorAccountId) {
+            $now = now()->format('Y-m-d H:i:s');
+            DB::table('complaints')->where('complaint_id', (int) $complaintId)->whereNull('reformation_started_at')
+                ->update(['reformation_started_at' => $now, 'updated_at' => $now]);
+
+            self::createHistory([
+                'complaint_id' => (int) $complaintId,
+                'action' => 'Reformation Started',
+                'previous_status' => $case['status'],
+                'new_status' => $case['status'],
+                'remarks' => 'The assigned reformation coordinator started the reformation process.',
+                'reformation_coordinator_account_id' => $case['assigned_reformation_coordinator_account_id'],
+                'created_by_account_id' => (int) $actorAccountId,
+                'created_at' => $now,
+            ]);
+
+            return true;
+        });
+    }
+
+    public static function markReformationCompleted($complaintId, $actorAccountId): bool
+    {
+        $complaintId = (int) $complaintId;
+        $case = self::findCase($complaintId);
+        if (!$case) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($complaintId, $case, $actorAccountId) {
+            $now = now()->format('Y-m-d H:i:s');
+            DB::table('complaints')->where('complaint_id', $complaintId)
+                ->update(['status' => 'Reformation Completed', 'reformation_completed_at' => $now, 'updated_at' => $now]);
+
+            self::createHistory([
+                'complaint_id' => $complaintId,
+                'action' => 'Reformation Completed',
+                'previous_status' => $case['status'],
+                'new_status' => 'Reformation Completed',
+                'remarks' => null,
+                'assigned_coordinator_account_id' => null,
+                'reformation_coordinator_account_id' => $case['assigned_reformation_coordinator_account_id'] ?? null,
+                'created_by_account_id' => $actorAccountId,
+                'created_at' => $now,
+            ]);
+
+            Notification::createForUser(
+                (int) $case['submitted_by_account_id'],
+                'reformation_completed',
+                'Reformation Completed',
+                'The reformation for case ' . $case['case_number'] . ' has been completed.',
+                self::caseDetailLink($complaintId)
+            );
+
+            Notification::createForHeads(
+                'reformation_completed',
+                'Reformation Completed',
+                'The reformation for case ' . $case['case_number'] . ' has been completed.',
+                'cases/show.php?id=' . $complaintId
+            );
+
+            return true;
+        });
+    }
+
+    public static function classifyCase($complaintId, $classification, $remarks, $actorAccountId): bool
+    {
+        $complaintId = (int) $complaintId;
+        $case = self::findCase($complaintId);
+        if (!$case) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($complaintId, $case, $classification, $remarks, $actorAccountId) {
+            $now = now()->format('Y-m-d H:i:s');
+            DB::table('complaints')->where('complaint_id', $complaintId)->update(['case_classification' => $classification, 'updated_at' => $now]);
+
+            self::createHistory([
+                'complaint_id' => $complaintId,
+                'action' => 'Case Classification',
+                'previous_status' => $case['status'],
+                'new_status' => $case['status'],
+                'remarks' => $remarks,
+                'assigned_coordinator_account_id' => null,
+                'created_by_account_id' => $actorAccountId,
+                'created_at' => $now,
+            ]);
+
+            return true;
+        });
+    }
+
+    public static function createHistory(array $data): void
+    {
+        try {
+            DB::table('case_history')->insert($data);
+        } catch (Throwable $exception) {
+            throw new Exception('Error executing statement: ' . $exception->getMessage(), 0, $exception);
+        }
+    }
+
+    private static function actionFromStatus($status): string
+    {
+        return match ($status) {
+            'Under Investigation' => 'Under Investigation',
+            'Returned for Revision' => 'Returned for Revision',
+            'Rejected' => 'Rejected Complaint',
+            'Resolved' => 'Resolved Case',
+            'Reformation in Progress' => 'Reformation in Progress',
+            'Reformation Completed' => 'Reformation Completed',
+            'Escalated' => 'Escalated Case',
+            'Archived' => 'Archived Case',
+            'Unarchived' => 'Unarchived Case',
+            default => 'Updated Status',
+        };
+    }
+
+    public static function unarchiveCase($complaintId, $remarks, $actorAccountId): bool
+    {
+        $complaintId = (int) $complaintId;
+        $case = self::findCase($complaintId);
+        if (!$case || ($case['status'] ?? '') !== 'Archived') {
+            return false;
+        }
+
+        $historyRow = static::selectRow("SELECT previous_status FROM case_history WHERE complaint_id = ? AND new_status = 'Archived'
+                ORDER BY created_at DESC, history_id DESC LIMIT 1", [$complaintId]);
+
+        $previousStatus = $historyRow['previous_status'] ?? '';
+        if (!in_array($previousStatus, ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Escalated'], true)) {
+            $previousStatus = 'Resolved';
+        }
+
+        return DB::transaction(function () use ($complaintId, $case, $previousStatus, $remarks, $actorAccountId) {
+            $now = now()->format('Y-m-d H:i:s');
+            DB::table('complaints')->where('complaint_id', $complaintId)->update(['status' => $previousStatus, 'updated_at' => $now]);
+
+            self::createHistory([
+                'complaint_id' => $complaintId,
+                'action' => 'Unarchived Case',
+                'previous_status' => $case['status'],
+                'new_status' => $previousStatus,
+                'remarks' => $remarks,
+                'revision_fields' => null,
+                'assigned_coordinator_account_id' => null,
+                'created_by_account_id' => $actorAccountId,
+                'created_at' => $now,
+            ]);
+
+            self::notifyCaseStatusChanged($case, $previousStatus);
+
+            return true;
+        });
+    }
+
+    // Digitized historical cases are served by the Legacy Cases module; every
+    // other case keeps the student-facing details page.
+    public static function caseDetailLink($complaintId): string
+    {
+        $complaintId = (int) $complaintId;
+        $legacy = self::findLegacyCase($complaintId) !== null;
+        return ($legacy ? 'legacy-cases/show.php' : 'complaints/case_details.php') . '?id=' . $complaintId;
+    }
+
+    private static function notifyCaseStatusChanged(array $case, $newStatus): void
+    {
+        $type = $newStatus === 'Resolved' ? 'case_resolved' : 'case_status_updated';
+        $title = match ($newStatus) {
+            'Resolved' => 'Case Resolved',
+            'Escalated' => 'Case Escalated',
+            default => 'Case Status Updated',
+        };
+
+        Notification::createForUser(
+            (int) $case['submitted_by_account_id'],
+            $type,
+            $title,
+            'Case ' . $case['case_number'] . ' is now ' . $newStatus . '.',
+            self::caseDetailLink((int) $case['complaint_id'])
+        );
+
+        self::notifyRespondentsOfCaseUpdate(
+            (int) $case['complaint_id'],
+            $case['case_number'],
+            $type,
+            $title,
+            'Case ' . $case['case_number'] . ' status updated to ' . $newStatus . '.'
+        );
+    }
+
+    private static function notifyRespondentsOfCaseUpdate($complaintId, $caseNumber, $type, $title, $message): void
+    {
+        try {
+            if (!self::respondentReleased($complaintId)) return;
+            foreach (self::linkedRespondentAccounts($complaintId) as $account) {
+                if (empty($account['released_at'])) continue;
+                Notification::createForUser((int) $account['account_id'], $type, $title, $message, 'respondent/case_show.php?id=' . $complaintId);
+            }
+        } catch (Throwable) {
+        }
+    }
+
+    /* Case status timeline for a respondent: only status-change events and the
+     * respondent's own activity. Never exposes internal notes/remarks. */
+    public static function respondentHistory($complaintId, $respondentAccountId): array
+    {
+        $allowedActions = [
+            'Under Investigation',
+            'Returned for Revision',
+            'Rejected Complaint',
+            'Resolved Case',
+            'Escalated Case',
+            'Archived Case',
+            'Unarchived Case',
+            'Reformation in Progress',
+            'Reformation Completed',
+            'Counter-Statement Submitted',
+            'Counter-Statement Updated',
+            'Respondent Account Activated',
+            'Forwarded to Respondent',
+        ];
+
+        $timeline = [];
+        foreach (self::getHistory($complaintId) as $row) {
+            $isOwnAction = (int) $row['created_by_account_id'] === (int) $respondentAccountId;
+            if (!$isOwnAction && !in_array($row['action'], $allowedActions, true)) {
+                continue;
+            }
+            $timeline[] = [
+                'action' => $row['action'],
+                'new_status' => $row['new_status'],
+                'created_at' => $row['created_at'],
+                'is_own_action' => $isOwnAction,
+            ];
+        }
+
+        return $timeline;
+    }
+
+    /* Activity visible to staff (and, for respondent-triggered actions, to the
+     * respondent themselves), written to case_history. */
+    public static function recordCaseActivity($complaintId, $action, $remarks, $actorAccountId): bool
+    {
+        $case = self::findCase($complaintId);
+        if (!$case) return false;
+
+        self::createHistory([
+            'complaint_id' => $complaintId,
+            'action' => $action,
+            'previous_status' => $case['status'],
+            'new_status' => $case['status'],
+            'remarks' => $remarks,
+            'revision_fields' => null,
+            'assigned_coordinator_account_id' => null,
+            'created_by_account_id' => $actorAccountId,
+            'created_at' => now()->format('Y-m-d H:i:s'),
+        ]);
+
+        return true;
     }
 }

@@ -2,113 +2,200 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\QueriesRows;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Throwable;
 
 class Hearing extends Model
 {
+    use QueriesRows;
+
     protected $table = 'hearings';
     protected $primaryKey = 'hearing_id';
     protected $guarded = [];
-    protected $casts = ['hearing_datetime' => 'datetime'];
 
-    public static function getStatuses(): array { return ['Scheduled', 'Cancelled', 'Completed']; }
-
-    public static function listHearings(?array $user = null): array
+    public function caseRecord(): BelongsTo
     {
-        return static::joined()->when($user && self::roleKey($user) === 'coordinator', fn ($q) => $q->where('c.assigned_coordinator_account_id', $user['account_id']))
-            ->orderByDesc('h.hearing_datetime')->get()->all();
+        return $this->belongsTo(CaseRecord::class, 'complaint_id', 'complaint_id');
+    }
+
+    public static function getStatuses(): array
+    {
+        return ['Scheduled', 'Cancelled', 'Completed'];
+    }
+
+    public static function listHearings($user = null): array
+    {
+        $user = self::userArray($user);
+        $sql = 'SELECT h.*, c.case_number, c.complainant_name, c.case_classification
+                FROM hearings h
+                INNER JOIN complaints c ON h.complaint_id = c.complaint_id';
+        $params = [];
+
+        if ($user && self::roleKey($user) === 'coordinator') {
+            $sql .= ' WHERE c.assigned_coordinator_account_id = ?';
+            $params[] = (int) $user['account_id'];
+        }
+
+        $sql .= ' ORDER BY h.hearing_datetime DESC';
+
+        return static::selectRows($sql, $params);
     }
 
     public static function getUpcoming($limit = 5): array
     {
-        return static::joined()->where('h.status', 'Scheduled')->where('h.hearing_datetime', '>=', now())
-            ->orderBy('h.hearing_datetime')->limit(max(0, (int) $limit))->get()->all();
+        try {
+            return static::selectRows("SELECT h.*, c.case_number, c.complainant_name
+                FROM hearings h
+                INNER JOIN complaints c ON h.complaint_id = c.complaint_id
+                WHERE h.status = 'Scheduled' AND h.hearing_datetime >= NOW()
+                ORDER BY h.hearing_datetime ASC
+                LIMIT ?", [(int) $limit]);
+        } catch (Throwable) {
+            return [];
+        }
     }
 
-    public static function getSchedulableCases(?array $user = null): array
+    public static function getSchedulableCases($user = null): array
     {
-        return DB::table('complaints')->where('status', 'Under Investigation')
-            ->when($user && self::roleKey($user) === 'coordinator', fn ($q) => $q->where('assigned_coordinator_account_id', $user['account_id']))
-            ->orderByDesc('submitted_at')->get(['complaint_id', 'case_number', 'complainant_name', 'case_classification', 'status'])->all();
+        $user = self::userArray($user);
+        $sql = "SELECT complaint_id, case_number, complainant_name, case_classification, status
+                FROM complaints
+                WHERE status = 'Under Investigation'";
+        $params = [];
+
+        if ($user && self::roleKey($user) === 'coordinator') {
+            $sql .= ' AND assigned_coordinator_account_id = ?';
+            $params[] = (int) $user['account_id'];
+        }
+
+        $sql .= ' ORDER BY submitted_at DESC';
+
+        return static::selectRows($sql, $params);
     }
 
-    public static function isSchedulableCase($complaintId, ?array $user = null): bool
+    public static function isSchedulableCase($complaintId, $user = null): bool
     {
-        return DB::table('complaints')->where('complaint_id', $complaintId)->where('status', 'Under Investigation')
-            ->when($user && self::roleKey($user) === 'coordinator', fn ($q) => $q->where('assigned_coordinator_account_id', $user['account_id']))->exists();
+        $user = self::userArray($user);
+        $sql = "SELECT complaint_id
+                FROM complaints
+                WHERE complaint_id = ? AND status = 'Under Investigation'";
+        $params = [(int) $complaintId];
+
+        if ($user && self::roleKey($user) === 'coordinator') {
+            $sql .= ' AND assigned_coordinator_account_id = ?';
+            $params[] = (int) $user['account_id'];
+        }
+
+        return static::selectRow($sql . ' LIMIT 1', $params) !== null;
     }
 
-    public static function findHearing($hearingId): ?object { return static::joined()->where('h.hearing_id', $hearingId)->first(); }
+    public static function findHearing($hearingId): ?array
+    {
+        return static::selectRow('SELECT h.*, c.case_number, c.complainant_name, c.case_classification
+                FROM hearings h
+                INNER JOIN complaints c ON h.complaint_id = c.complaint_id
+                WHERE h.hearing_id = ?
+                LIMIT 1', [(int) $hearingId]);
+    }
 
     public static function forComplaint($complaintId): array
     {
-        return static::joined()->where('h.complaint_id', $complaintId)->orderByDesc('h.hearing_datetime')->get()->all();
+        return static::selectRows('SELECT h.*, c.case_number, c.complainant_name, c.case_classification
+                FROM hearings h
+                INNER JOIN complaints c ON h.complaint_id = c.complaint_id
+                WHERE h.complaint_id = ?
+                ORDER BY h.hearing_datetime DESC', [(int) $complaintId]);
     }
 
-    public static function schedule(array $data)
+    public static function schedule(array $data): ?array
     {
-        $hearing = static::query()->create($data);
-        self::notifyHearingChange((int) $hearing->complaint_id, 'scheduled', (string) $hearing->hearing_datetime);
-        return $hearing->toArray();
+        $hearing = static::createRow($data);
+        if ($hearing) {
+            self::notifyHearingChange((int) $hearing['complaint_id'], 'scheduled', $hearing['hearing_datetime'] ?? '');
+        }
+        return $hearing;
     }
 
-    public static function updateHearing($hearingId, array $data)
+    public static function updateHearing($hearingId, array $data): ?array
     {
-        $hearing = static::query()->find($hearingId);
-        if (!$hearing) return null;
-        $hearing->fill($data)->save();
-        self::notifyHearingChange((int) $hearing->complaint_id, 'updated', (string) ($data['hearing_datetime'] ?? $hearing->hearing_datetime));
-        return $hearing->fresh()->toArray();
+        $hearing = self::findHearing($hearingId);
+        $updated = static::updateById($hearingId, $data);
+        if ($updated && $hearing) {
+            self::notifyHearingChange((int) $hearing['complaint_id'], 'updated', $data['hearing_datetime'] ?? ($hearing['hearing_datetime'] ?? ''));
+        }
+        return $updated;
     }
 
-    public static function updateStatus($hearingId, $status): bool
+    public static function updateStatus($hearingId, $status): ?array
     {
-        $hearing = static::query()->find($hearingId);
-        if (!$hearing) return false;
-        $hearing->status = $status;
-        $hearing->save();
-        if (in_array($status, ['Cancelled', 'Completed'], true)) self::notifyHearingChange((int) $hearing->complaint_id, strtolower($status), (string) $hearing->hearing_datetime);
-        return true;
+        $hearing = self::findHearing($hearingId);
+        $updated = static::updateById($hearingId, ['status' => $status, 'updated_at' => now()->format('Y-m-d H:i:s')]);
+        if ($updated && $hearing && in_array($status, ['Cancelled', 'Completed'], true)) {
+            self::notifyHearingChange((int) $hearing['complaint_id'], strtolower($status), $hearing['hearing_datetime'] ?? '');
+        }
+        return $updated;
     }
+
+    // ---- Respondent hearing views ----
 
     public static function forRespondent($accountId): array
     {
-        return static::respondentQuery($accountId)->orderByDesc('h.hearing_datetime')->get()->all();
+        return static::selectRows("SELECT h.*, c.case_number
+                FROM hearings h
+                INNER JOIN complaints c ON h.complaint_id = c.complaint_id
+                INNER JOIN complaint_respondents r ON r.complaint_id = c.complaint_id AND r.account_id = ?
+                WHERE (c.case_source IS NULL OR c.case_source <> 'Legacy')
+                  AND r.released_at IS NOT NULL
+                ORDER BY h.hearing_datetime DESC", [(int) $accountId]);
     }
 
     public static function getUpcomingForRespondent($accountId, $limit = 5): array
     {
-        return static::respondentQuery($accountId)->where('h.status', 'Scheduled')->where('h.hearing_datetime', '>=', now())
-            ->orderBy('h.hearing_datetime')->limit(max(0, (int) $limit))->get()->all();
-    }
-
-    private static function joined()
-    {
-        return DB::table('hearings as h')->join('complaints as c', 'h.complaint_id', '=', 'c.complaint_id')
-            ->select('h.*', 'c.case_number', 'c.complainant_name', 'c.case_classification');
-    }
-
-    private static function respondentQuery($accountId)
-    {
-        return DB::table('hearings as h')->join('complaints as c', 'h.complaint_id', '=', 'c.complaint_id')
-            ->join('complaint_respondents as r', 'r.complaint_id', '=', 'c.complaint_id')->where('r.account_id', $accountId)
-            ->where(fn ($q) => $q->whereNull('c.case_source')->orWhere('c.case_source', '<>', 'Legacy'))
-            ->whereNotNull('c.respondent_released_at')->select('h.*', 'c.case_number')->distinct();
-    }
-
-    private static function notifyHearingChange($complaintId, $verb, $scheduleText = ''): void
-    {
         try {
-            $case = CaseRecord::query()->find($complaintId);
-            if (!$case) return;
-            $when = $scheduleText ? ' for ' . date('M d, Y h:i A', strtotime($scheduleText)) : '';
-            $accounts = DB::table('complaint_respondents')->where('complaint_id', $complaintId)->whereNotNull('account_id')->pluck('account_id');
-            foreach ($accounts as $accountId) Notification::createForUser($accountId, 'hearing_updated', 'Hearing ' . ucfirst($verb),
-                'A hearing' . $when . ' on case ' . $case->case_number . ' was ' . $verb . '.', 'respondent/case_show.php?id=' . $complaintId);
-        } catch (\Throwable) {
+            return static::selectRows("SELECT h.*, c.case_number
+                FROM hearings h
+                INNER JOIN complaints c ON h.complaint_id = c.complaint_id
+                INNER JOIN complaint_respondents r ON r.complaint_id = c.complaint_id AND r.account_id = ?
+                WHERE (c.case_source IS NULL OR c.case_source <> 'Legacy')
+                  AND r.released_at IS NOT NULL
+                  AND h.status = 'Scheduled' AND h.hearing_datetime >= NOW()
+                ORDER BY h.hearing_datetime ASC
+                LIMIT ?", [(int) $accountId, (int) $limit]);
+        } catch (Throwable) {
+            return [];
         }
     }
 
-    private static function roleKey(array $user): string { return strtolower(str_replace(['_', ' '], '-', $user['role'] ?? '')); }
+    /* In-app notification to every linked active respondent on the case's hearings. */
+    private static function notifyHearingChange(int $complaintId, string $verb, $scheduleText = ''): void
+    {
+        try {
+            $case = CaseRecord::findCase($complaintId);
+            if (!$case) return;
+            $schedulePart = $scheduleText !== '' ? ' for ' . date('M d, Y h:i A', strtotime((string) $scheduleText)) : '';
+            foreach (CaseRecord::linkedRespondentAccounts($complaintId) as $account) {
+                Notification::createForUser(
+                    (int) $account['account_id'],
+                    'hearing_updated',
+                    'Hearing ' . ucfirst($verb),
+                    'A hearing' . $schedulePart . ' on case ' . $case['case_number'] . ' was ' . $verb . '.',
+                    'respondent/case_show.php?id=' . $complaintId
+                );
+            }
+        } catch (Throwable) {
+        }
+    }
+
+    private static function userArray($user): ?array
+    {
+        if ($user === null) return null;
+        return is_array($user) ? $user : $user->toArray();
+    }
+
+    private static function roleKey(array $user): string
+    {
+        return strtolower(str_replace(['_', ' '], '-', $user['role'] ?? ''));
+    }
 }

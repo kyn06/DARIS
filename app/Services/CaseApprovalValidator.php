@@ -1,0 +1,270 @@
+<?php
+
+namespace App\Services;
+
+use App\Helpers\PhoneNumber;
+use App\Helpers\Security;
+use App\Models\CaseApproval;
+use App\Models\CaseRecord;
+use App\Models\CaseUpdate;
+use App\Models\Hearing;
+use App\Models\ReformationRecord;
+use App\Models\ReformationReport;
+use App\Models\User;
+
+class CaseApprovalValidator {
+    public static $classifications = [
+        'Cyberbullying',
+        'Physical Assault',
+        'Intimidation, Threat and Harassment',
+        'Forging, falsifying public documents, and misinterpretation of fact',
+        'Sexual Harassment',
+        'Bringing Intoxicating Beverages/Drinks within the University Premises',
+        'Plagiarism',
+        'Attempted Rape',
+        'Consummated Rape',
+        'Public Disturbance',
+        'Hazing',
+    ];
+
+    public static $revisionFields = ['complaint_details', 'incident_date', 'incident_time', 'incident_location', 'respondents', 'witnesses', 'evidence'];
+
+    public static function classificationOptions() {
+        $existing = is_array(CaseRecord::getClassifications()) ? CaseRecord::getClassifications() : [];
+        return array_values(array_unique(array_merge(self::$classifications, $existing)));
+    }
+
+    public static function classificationValidationError(array $input) {
+        $selected = trim((string) ($input['classification'] ?? ''));
+        $classification = $selected;
+        if ($selected === 'Others') $classification = trim((string) ($input['classification_other'] ?? ''));
+        if ($classification === '') return 'Please select or specify a case classification.';
+        if ($selected !== 'Others' && !in_array($selected, self::classificationOptions(), true)) return 'Please select a valid case classification.';
+        if (strlen($classification) > 100) return 'The case classification is too long (maximum 100 characters).';
+        return null;
+    }
+
+    public static function requestError($action, array $case, array $input, $complaintId) {
+        $status = $case['status'] ?? '';
+        $remarks = trim((string) ($input['remarks'] ?? ''));
+
+        if ($action === 'reject' && $remarks === '') {
+            return 'Please provide a rejection note explaining why the complaint is being rejected.';
+        }
+        if ($action === 'return') {
+            $revisionFields = array_values(array_intersect(self::$revisionFields, (array) ($input['revision_fields'] ?? [])));
+            if ($remarks === '' || empty($revisionFields)) {
+                return 'Revision remarks and at least one field to revise are required.';
+            }
+        }
+        if ($action === 'classify') {
+            return self::classificationValidationError($input);
+        }
+        if ($action === 'resolve') {
+            if ($status !== 'Under Investigation') {
+                return 'Only cases under investigation can be marked as resolved.';
+            }
+            if (trim((string) ($input['outcome'] ?? '')) === '') {
+                return 'Please provide the outcome/resolution before marking the case as resolved.';
+            }
+        }
+        if ($action === 'escalate') {
+            if ($status !== 'Under Investigation') {
+                return 'Only cases under investigation can be marked as escalated.';
+            }
+            if ($remarks === '') {
+                return 'Please provide the reason for escalation before marking the case as escalated.';
+            }
+        }
+        if ($action === 'withdraw_escalation' && $status !== 'Escalated') {
+            return 'Only escalated cases can have their escalation withdrawn.';
+        }
+        if ($status === 'Rejected' && $action !== 'archive') {
+            return 'This case has been rejected and can no longer be modified except for archiving.';
+        }
+        if ($action === 'archive' && !in_array($status, ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true)) {
+            return 'Only resolved, escalated, or rejected cases can be archived.';
+        }
+        if ($action === 'unarchive' && $status !== 'Archived') {
+            return 'Only archived cases can be returned to active cases.';
+        }
+        if ($action === 'reopen' && !in_array($status, ['Resolved', 'Reformation in Progress', 'Reformation Completed'], true)) {
+            return 'Only resolved cases can be opened again.';
+        }
+        if ($action === 'case_update') {
+            $updateType = trim((string) ($input['update_type'] ?? ''));
+            if ($updateType === 'other' && trim((string) ($input['update_type_other'] ?? '')) === '') {
+                return 'Please specify the other update type.';
+            }
+            if (!in_array($updateType, array_keys(CaseUpdate::updateTypes()), true)) {
+                return 'Please select a valid update type.';
+            }
+            if ($updateType !== 'additional_details' && trim((string) ($input['details'] ?? '')) === '') {
+                return 'Please provide the details of this case update.';
+            }
+            if ($updateType === 'additional_details') {
+                return self::respondentDetailsError($input, $complaintId);
+            }
+        }
+        if ($action === 'reformation_activity') {
+            if (trim((string) ($input['activity_name'] ?? '')) === '') {
+                return 'Please provide the activity or intervention type.';
+            }
+            if (trim((string) ($input['progress_date'] ?? '')) === '') {
+                return 'Please provide the session/activity date.';
+            }
+            $attendance = trim((string) ($input['attendance'] ?? ''));
+            if (!in_array($attendance, ['Attended', 'Absent', 'Excused', 'Rescheduled'], true)) {
+                return 'Please select a valid attendance status.';
+            }
+            if (!in_array(trim((string) ($input['progress_status'] ?? '')), ['Pending', 'Ongoing', 'Completed'], true)) {
+                return 'Please select a valid progress status.';
+            }
+            if ($remarks === '') {
+                return 'Please provide session notes / what happened.';
+            }
+        }
+        if (in_array($action, ['reformation_report_submit', 'reformation_completed'], true)) {
+            if ($status !== 'Reformation in Progress') {
+                return 'Reformation can only be completed once the case is in progress.';
+            }
+            if (empty(ReformationReport::forCase($complaintId))) {
+                return 'A reformation report must be uploaded before the case can be marked as completed.';
+            }
+            if (empty(ReformationRecord::forCase($complaintId))) {
+                return 'At least one reformation activity must be recorded before completion.';
+            }
+        }
+        if ($action === 'reformation_closure') {
+            if ($status !== 'Reformation in Progress') return 'Only an active reformation case can be submitted for closure.';
+            $reportReview = CaseApproval::findLatestForCaseAction($complaintId, 'reformation_report_submit');
+            if (!$reportReview || ($reportReview['status'] ?? '') !== 'Approved') {
+                return 'Case closure is available only after the SDRU Head has reviewed the submitted Reformation Report.';
+            }
+        }
+
+        return null;
+    }
+
+    private static function respondentDetailsError(array $input, $complaintId) {
+        $respondents = CaseRecord::getRespondents($complaintId);
+        $respondentId = (int) ($input['respondent_id'] ?? 0);
+        if ($respondentId <= 0 && !empty($input['respondent_name'])) {
+            $matchingRespondents = array_values(array_filter(
+                $respondents,
+                fn($respondent) => strcasecmp(trim((string) $respondent['full_name']), trim((string) $input['respondent_name'])) === 0
+            ));
+            if (count($matchingRespondents) === 1) {
+                $respondentId = (int) $matchingRespondents[0]['respondent_id'];
+            }
+        }
+        if ($respondentId <= 0 && count($respondents) === 1) {
+            $respondentId = (int) $respondents[0]['respondent_id'];
+        }
+        $existing = null;
+        foreach ($respondents as $respondent) {
+            if ((int) $respondent['respondent_id'] === $respondentId) {
+                $existing = $respondent;
+                break;
+            }
+        }
+        $respType = trim((string) ($input['respondent_type'] ?? ''));
+        $respName = trim((string) ($input['respondent_name'] ?? ''));
+        $respEmail = trim((string) ($input['respondent_email'] ?? ''));
+
+        if ($respType === '') {
+            return 'Please select a respondent type.';
+        }
+        if ($respName === '') {
+            return 'Please provide the respondent full name.';
+        }
+        if ($respEmail === '' || !filter_var($respEmail, FILTER_VALIDATE_EMAIL)) {
+            return 'Please provide a valid respondent email.';
+        }
+        if ($respType === 'Employee' && trim((string) ($input['respondent_employee_no'] ?? '')) === '') {
+            return 'Employee number is required for employee respondents.';
+        }
+        if (!empty($input['respondent_contact']) && !PhoneNumber::isValid($input['respondent_contact'])) {
+            return PhoneNumber::ERROR_MESSAGE;
+        }
+        if (!empty($respondents) && !$existing) {
+            return 'Please select a valid respondent.';
+        }
+        $fieldMap = [
+            'respondent_type' => 'respondent_type', 'respondent_name' => 'full_name',
+            'respondent_gender' => 'gender', 'respondent_age' => 'age',
+            'respondent_student_no' => 'student_no', 'respondent_employee_no' => 'employee_no',
+            'respondent_college' => 'college', 'respondent_course_year' => 'course_year',
+            'respondent_contact' => 'contact_info', 'respondent_email' => 'email',
+            'respondent_address' => 'address', 'respondent_details' => 'details',
+        ];
+        $course = trim((string) ($input['respondent_course'] ?? ''));
+        $section = trim((string) ($input['respondent_section'] ?? ''));
+        $hasChanges = !$existing;
+        if ($existing) {
+            foreach ($fieldMap as $inputKey => $column) {
+                $value = trim((string) ($input[$inputKey] ?? ''));
+                if ($value !== '' && (string) ($existing[$column] ?? '') !== $value) {
+                    $hasChanges = true;
+                    break;
+                }
+            }
+            if (!$hasChanges && ($course !== '' || $section !== '')) {
+                $courseYear = trim($course . ' | ' . $section, ' |');
+                $hasChanges = (string) ($existing['course_year'] ?? '') !== $courseYear;
+            }
+        }
+        if (!$hasChanges) {
+            return 'Please provide at least one new respondent detail.';
+        }
+
+        return null;
+    }
+
+    public static function requesterError(array $approval, array $case, $action) {
+        $requesterId = (int) ($approval['requested_by_account_id'] ?? 0);
+        $requester = $requesterId > 0 ? User::findRow($requesterId) : null;
+        if (!$requester || ($requester['status'] ?? '') !== 'active') {
+            return 'The coordinator who requested this action is no longer active.';
+        }
+
+        $isReformationAction = in_array($action, ['reformation_activity', 'reformation_report_submit', 'reformation_closure', 'reformation_completed'], true);
+        $expectedRole = $isReformationAction ? 'reformation-coordinator' : 'coordinator';
+        if (Security::normalizeRole($requester['role'] ?? '') !== $expectedRole) {
+            return 'The requesting account no longer has the required coordinator role.';
+        }
+
+        $assignmentField = $isReformationAction
+            ? 'assigned_reformation_coordinator_account_id'
+            : 'assigned_coordinator_account_id';
+        if ((int) ($case[$assignmentField] ?? 0) !== $requesterId) {
+            return 'This case is no longer assigned to the coordinator who requested the action.';
+        }
+
+        return null;
+    }
+
+    public static function hearingError(array $approval, array $case, array $payload) {
+        $actionType = (string) ($approval['action_type'] ?? '');
+        if ($actionType === 'hearing_schedule') return null;
+
+        $hearingId = (int) ($payload['hearing_id'] ?? 0);
+        $hearing = $hearingId > 0 ? Hearing::findHearing($hearingId) : null;
+        if (!$hearing || (int) $hearing['complaint_id'] !== (int) ($case['complaint_id'] ?? 0)) {
+            return 'The hearing record this request refers to is no longer available on this case.';
+        }
+
+        if ($actionType === 'hearing_update' && strtotime(trim((string) ($payload['hearing_datetime'] ?? ''))) === false) {
+            return 'The requested hearing date is no longer a valid date and time.';
+        }
+
+        return null;
+    }
+
+    public static function findCaseForApproval(array $approval) {
+        $complaintId = (int) ($approval['complaint_id'] ?? 0);
+        if ($complaintId <= 0) return [];
+        $case = CaseRecord::findCase($complaintId);
+        return is_array($case) ? $case : [];
+    }
+}

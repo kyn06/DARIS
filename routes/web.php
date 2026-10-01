@@ -1,38 +1,167 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\LoginController;
-use App\Http\Controllers\GoogleAuthController;
-use App\Http\Controllers\DashboardController;
+/*
+|--------------------------------------------------------------------------
+| DARIS web routes
+|--------------------------------------------------------------------------
+| URL paths and route names match the original system, so links stored in
+| notifications and emails, bookmarks, and every form/AJAX endpoint keep
+| working. Each page answers GET for the screen and POST for its form actions
+| (the posted `action` field selects the operation, as before).
+|
+| Roles: student (complainant / respondent), sdru-staff, coordinator
+| (Discipline Coordinator), reformation-coordinator, head-of-sdru.
+*/
+
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\ApiController;
+use App\Http\Controllers\AttachmentController;
+use App\Http\Controllers\AuditLogController;
+use App\Http\Controllers\Auth\ActivationController;
+use App\Http\Controllers\Auth\GoogleCalendarConnectController;
+use App\Http\Controllers\Auth\GoogleSignInController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\CaseController;
+use App\Http\Controllers\ComplaintController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\HearingController;
+use App\Http\Controllers\LegacyCaseController;
+use App\Http\Controllers\LegacyUrlController;
+use App\Http\Controllers\MessageController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\ReformationController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\RespondentController;
+use App\Http\Controllers\SettingsController;
+use Illuminate\Support\Facades\Route;
 
-Route::redirect('/', '/login.php')->name('home');
-Route::get('/login.php', [LoginController::class, 'show'])->name('login');
-Route::post('/login.php', [LoginController::class, 'login'])->name('login.submit');
-Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
-Route::middleware('auth')->get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-Route::middleware('auth')->get('/index.php', [DashboardController::class, 'index'])->name('dashboard.legacy');
-Route::get('/google-signin.php', [GoogleAuthController::class, 'handle'])->name('google.signin');
-Route::get('/forgot_password.php', fn () => redirect()->route('login')->with('error', 'To reset your password, contact the DARIS administrator.'))->name('password.request');
+// ---- Public: sign-in, password reset, activation, legal pages -----------------
 
-Route::middleware('auth')->group(function () {
-    Route::get('/cases', [CaseController::class, 'index'])->name('cases.index');
-    Route::get('/cases/{case}', [CaseController::class, 'show'])->whereNumber('case')->name('cases.show');
-    Route::patch('/cases/{case}', [CaseController::class, 'update'])->whereNumber('case')->name('cases.update');
-    Route::post('/cases/{case}/reformation-sessions', [CaseController::class, 'storeReformationSession'])->whereNumber('case')->name('cases.reformation-sessions.store');
-    Route::post('/cases/{case}/reformation-reports', [CaseController::class, 'storeReformationReport'])->whereNumber('case')->name('cases.reformation-reports.store');
-    Route::get('/cases/{case}/reformation-record', [CaseController::class, 'reformationRecord'])->whereNumber('case')->name('cases.reformation-record');
-    Route::get('/cases/{case}/reformation-report', [CaseController::class, 'reformationReport'])->whereNumber('case')->name('cases.reformation-report');
-    Route::get('/notifications', [\App\Http\Controllers\NotificationController::class, 'index'])->name('notifications.index');
-    Route::get('/notifications/search', [\App\Http\Controllers\NotificationController::class, 'search'])->name('notifications.search');
-    Route::post('/notifications', [\App\Http\Controllers\NotificationController::class, 'update'])->name('notifications.update');
-    Route::get('/audit-logs', [\App\Http\Controllers\AuditLogController::class, 'index'])->name('audit-logs.index');
-    Route::get('/audit-logs/search', [\App\Http\Controllers\AuditLogController::class, 'search'])->name('audit-logs.search');
-    Route::get('/reports', [\App\Http\Controllers\ReportController::class, 'index'])->name('reports.index');
-    Route::get('/messages', [\App\Http\Controllers\MessageController::class, 'index'])->name('messages.index');
-    Route::get('/messages/poll', [\App\Http\Controllers\MessageController::class, 'poll'])->name('messages.poll');
-    Route::get('/messages/{conversationId}', [\App\Http\Controllers\MessageController::class, 'conversation'])->whereNumber('conversationId')->name('messages.conversation');
-    Route::post('/messages', [\App\Http\Controllers\MessageController::class, 'send'])->name('messages.send');
-    Route::post('/messages/start', [\App\Http\Controllers\MessageController::class, 'start'])->name('messages.start');
-    Route::delete('/messages', [\App\Http\Controllers\MessageController::class, 'delete'])->name('messages.delete');
+Route::get('/login.php', [LoginController::class, 'show'])->name('auth.login');
+Route::post('/login.php', [LoginController::class, 'login'])->name('auth.login.submit');
+Route::get('/auth/login.php', fn () => redirect()->route('auth.login'));
+Route::get('/google-signin.php', GoogleSignInController::class)->name('auth.google_signin');
+Route::get('/forgot_password.php', [PasswordResetController::class, 'showForgot'])->name('auth.forgot_password');
+Route::post('/forgot_password.php', [PasswordResetController::class, 'sendLink']);
+Route::get('/reset_password.php', [PasswordResetController::class, 'showReset'])->name('auth.reset_password');
+Route::post('/reset_password.php', [PasswordResetController::class, 'reset']);
+Route::get('/web/views/auth/activate.php', [ActivationController::class, 'show'])->name('respondent.activate');
+Route::post('/web/views/auth/activate.php', [ActivationController::class, 'activate']);
+Route::get('/web/views/auth/create_acc.php', [LoginController::class, 'createAccount'])->name('auth.create_acc');
+Route::view('/web/views/auth/terms.php', 'auth.terms')->name('auth.terms');
+Route::view('/web/views/auth/privacy.php', 'auth.privacy')->name('auth.privacy');
+Route::match(['get', 'post'], '/logout.php', [LoginController::class, 'logout'])->name('auth.logout');
+
+// Public help chatbot (also answered on POST /login.php with a JSON body).
+Route::post('/web/chatbot/api/chat.php', [ApiController::class, 'chatbot'])->name('chatbot.chat');
+
+// Session liveness probe used on back/forward-cache restores.
+Route::get('/web/api/session_status.php', [ApiController::class, 'sessionStatus'])->name('api.session_status');
+
+// ---- Authenticated -----------------------------------------------------------
+
+Route::middleware(['auth', 'active'])->group(function () {
+    Route::get('/', [DashboardController::class, 'index']);
+    Route::get('/index.php', [DashboardController::class, 'index']);
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    Route::get('/google-connect-calendar.php', GoogleCalendarConnectController::class)->name('auth.google_connect_calendar');
+
+    // JSON endpoints used by the shared layout and pages.
+    Route::post('/web/api/notifications.php', [ApiController::class, 'notifications'])->name('api.notifications');
+    Route::post('/web/api/security_event.php', [ApiController::class, 'securityEvent'])->name('api.security_event');
+    Route::get('/web/api/case_status.php', [ApiController::class, 'caseStatus'])->name('api.case_status');
+    Route::get('/web/api/student_lookup.php', [ApiController::class, 'studentLookup'])->name('api.student_lookup');
+
+    // Notifications & settings (every role).
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/index.php', [NotificationController::class, 'index']);
+    Route::post('/notifications', [NotificationController::class, 'update']);
+    Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
+    Route::get('/settings/index.php', [SettingsController::class, 'index']);
+    Route::post('/settings', [SettingsController::class, 'update']);
+    Route::get('/settings/profile_pic.php', [SettingsController::class, 'profilePicture'])->name('settings.profile_pic');
+
+    // Chat & messaging (every role).
+    Route::get('/messages', [MessageController::class, 'index'])->name('messages.index');
+    Route::get('/messages/index.php', [MessageController::class, 'index']);
+    Route::post('/messages/send.php', [MessageController::class, 'send'])->name('messages.send');
+    Route::post('/messages/start.php', [MessageController::class, 'start'])->name('messages.start');
+    Route::post('/messages/delete.php', [MessageController::class, 'delete'])->name('messages.delete');
+
+    // Evidence / attachment downloads (access checked per file).
+    Route::get('/complaints/attachment.php', [AttachmentController::class, 'show'])->name('complaints.attachment');
+
+    // Complainant portal.
+    Route::middleware('role:student')->group(function () {
+        Route::get('/complaints/create.php', [ComplaintController::class, 'create'])->name('complaints.create');
+        Route::post('/complaints/create.php', [ComplaintController::class, 'store']);
+        Route::match(['get', 'post'], '/complaints/draft.php', [ComplaintController::class, 'draft'])->name('complaints.draft');
+        Route::get('/complaints/my_cases.php', [ComplaintController::class, 'myCases'])->name('complaints.my_cases');
+        Route::get('/complaints/case_details.php', [ComplaintController::class, 'caseDetails'])->name('complaints.case_details');
+        Route::post('/complaints/case_details.php', [ComplaintController::class, 'caseDetailsAction']);
+        Route::get('/complaints/revise.php', [ComplaintController::class, 'revise'])->name('complaints.revise');
+        Route::post('/complaints/revise.php', [ComplaintController::class, 'submitRevision']);
+    });
+
+    // Respondent portal (respondents are student accounts linked to a case).
+    Route::middleware('role:student,respondent')->group(function () {
+        Route::get('/respondent', [RespondentController::class, 'cases'])->name('respondent.cases');
+        Route::get('/respondent/cases.php', [RespondentController::class, 'cases']);
+        Route::get('/respondent/case_show.php', [RespondentController::class, 'show'])->name('respondent.case_show');
+        Route::post('/respondent/case_show.php', [RespondentController::class, 'action']);
+    });
+
+    // Case management (SDRU staff, coordinators, Head of SDRU).
+    Route::middleware('role:staff')->group(function () {
+        Route::get('/cases', [CaseController::class, 'index'])->name('cases.index');
+        Route::get('/cases/index.php', [CaseController::class, 'index']);
+        Route::get('/cases/show.php', [CaseController::class, 'show'])->name('cases.show');
+        Route::post('/cases/show.php', [CaseController::class, 'action']);
+        Route::get('/cases/reformation_record.php', [CaseController::class, 'reformationRecord'])->name('cases.reformation_record');
+        Route::get('/cases/reformation_report.php', [AttachmentController::class, 'reformationReport'])->name('cases.reformation_report');
+        Route::match(['get', 'post'], '/cases/reformation_pdf.php', [ReformationController::class, 'pdf'])->name('cases.reformation_pdf');
+        Route::get('/archived-cases', [CaseController::class, 'archivedIndex'])->name('archived_cases.index');
+
+        // Create/edit forms (and their autosaves) post to the index, which dispatches on legacy_action.
+        Route::match(['get', 'post'], '/legacy-cases', [LegacyCaseController::class, 'index'])->name('legacy_cases.index');
+        Route::match(['get', 'post'], '/legacy-cases/index.php', [LegacyCaseController::class, 'index']);
+        Route::get('/legacy-cases/create.php', [LegacyCaseController::class, 'create'])->name('legacy_cases.create');
+        Route::get('/legacy-cases/create', [LegacyCaseController::class, 'create']);
+        Route::get('/legacy-cases/edit.php', [LegacyCaseController::class, 'edit'])->name('legacy_cases.edit');
+        Route::get('/legacy-cases/edit', [LegacyCaseController::class, 'edit']);
+        Route::match(['get', 'post'], '/legacy-cases/show.php', [LegacyCaseController::class, 'show'])->name('legacy_cases.show');
+        Route::get('/legacy-cases/show', [LegacyCaseController::class, 'show']);
+
+    });
+
+    // Reports: ReportController enforces the staff roles itself (legacy plain-text denial for other roles).
+    Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('/reports/index.php', [ReportController::class, 'index']);
+    Route::get('/reports/coordinator.php', [ReportController::class, 'coordinator'])->name('reports.coordinator');
+
+    // Hearings (not the reformation coordinator). HearingController enforces the staff roles itself so denied
+    // requests get the legacy responses (plain text, or JSON for create_meet).
+    Route::group([], function () {
+        // Each page posts to itself, as in legacy (index: cancel/complete; create: store; edit: update).
+        Route::match(['get', 'post'], '/hearings', [HearingController::class, 'index'])->name('hearings.index');
+        Route::match(['get', 'post'], '/hearings/index.php', [HearingController::class, 'index']);
+        Route::match(['get', 'post'], '/hearings/create.php', [HearingController::class, 'create'])->name('hearings.create');
+        Route::match(['get', 'post'], '/hearings/create_meet.php', [HearingController::class, 'createMeet'])->name('hearings.create_meet');
+        Route::match(['get', 'post'], '/hearings/edit.php', [HearingController::class, 'edit'])->name('hearings.edit');
+    });
+
+    // Head of SDRU administration.
+    Route::middleware('role:head')->group(function () {
+        Route::get('/accounts', [AccountController::class, 'index'])->name('accounts.index');
+        Route::get('/accounts/index.php', [AccountController::class, 'index']);
+        Route::post('/accounts', [AccountController::class, 'action']);
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit_logs.index');
+        Route::get('/audit-logs/index.php', [AuditLogController::class, 'index']);
+        Route::get('/settings/backup_download.php', [SettingsController::class, 'downloadBackup'])->name('settings.backup_download');
+    });
 });
+
+// Old links that still carry the internal "web/views/..." folder path.
+Route::get('/web/views/{path}', LegacyUrlController::class)->where('path', '.*');

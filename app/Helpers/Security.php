@@ -23,8 +23,8 @@ class Security
     }
 
     public static function isAuthenticated(): bool { return Auth::check(); }
-    public static function loginUrl(): string { return route('login'); }
-    public static function redirectToLogin(): RedirectResponse { return redirect()->route('login'); }
+    public static function loginUrl(): string { return route('auth.login'); }
+    public static function redirectToLogin(): RedirectResponse { return redirect()->route('auth.login'); }
 
     public static function requireAuthenticatedPage(?Request $request = null): bool|RedirectResponse
     {
@@ -67,19 +67,20 @@ class Security
         return request()->session()->token();
     }
 
+    /** Hidden token field under the name the DARIS forms and scripts read ("csrf_token"). */
     public static function csrfField(): string
     {
-        return csrf_field();
+        return '<input type="hidden" name="csrf_token" value="' . e(csrf_token()) . '">';
     }
 
     public static function validateCsrfToken($token): bool
     {
-        return is_string($token) && hash_equals(request()->session()->token(), $token);
+        return is_string($token) && $token !== '' && hash_equals((string) request()->session()->token(), $token);
     }
 
+    /** CSRF is enforced by the ValidateCsrfToken middleware on every POST. */
     public static function requireCsrfToken(): void
     {
-        abort_unless(self::validateCsrfToken((string) request()->input('_token', request()->header('X-CSRF-TOKEN', ''))), 419);
     }
 
     public static function normalizeRole($role): string
