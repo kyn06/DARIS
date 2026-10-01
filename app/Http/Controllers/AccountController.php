@@ -2,209 +2,324 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\GoogleAuth;
+use App\Helpers\PersonName;
+use App\Helpers\PhoneNumber;
+use App\Helpers\Security;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
+use Throwable;
 
+/**
+ * User management (Head of SDRU): staff directory with create / enable /
+ * disable, complainant directory, and respondent contact/profile edits.
+ */
 class AccountController extends Controller
 {
-    private const HEAD_ROLES = ['head-of-sdru', 'sdru-head'];
-
     private const CREATABLE_ROLES = [
         'coordinator' => 'Discipline Coordinator',
         'reformation-coordinator' => 'Reformation Coordinator',
         'sdru-staff' => 'SDRU Staff',
     ];
 
-    public function index(Request $request): View
+    public function index(Request $request): View|JsonResponse
     {
-        $this->authorizeHead($request);
-        $filters = $this->filters($request);
-        $accounts = User::listAccounts($filters + ['group' => 'staff']);
-        $complainants = User::listAccounts($filters + ['group' => 'complainants']);
+        $user = $request->user()->getAttributes();
+        $isHead = $this->isHead($user);
+        $filters = $this->filters($request->query());
+
+        if ($request->query('ajax') === '1') {
+            try {
+                $accounts = $isHead ? User::listAccounts(array_merge($filters, ['group' => 'staff'])) : [];
+                $complainants = $isHead ? User::listAccounts(array_merge($filters, ['group' => 'complainants'])) : [];
+
+                return response()->json([
+                    'success' => true,
+                    'accounts' => $accounts,
+                    'complainants' => $complainants,
+                    'respondents' => $isHead ? $this->respondents($filters) : [],
+                    'summary' => $this->summaryFor(array_merge($accounts, $complainants)),
+                ]);
+            } catch (Throwable) {
+                return response()->json(['success' => false, 'message' => 'Unable to load accounts.'], 500);
+            }
+        }
+
+        $accounts = $isHead ? User::listAccounts(array_merge($filters, ['group' => 'staff'])) : [];
+        $complainants = $isHead ? User::listAccounts(array_merge($filters, ['group' => 'complainants'])) : [];
+        $visibleTotal = count($accounts) + count($complainants);
+        $visibleActive = count(array_filter(array_merge($accounts, $complainants),
+            fn ($account) => strtolower((string) ($account['status'] ?? $account['account_status'] ?? 'inactive')) === 'active'));
 
         return view('accounts.index', [
-            'user' => $request->user(),
+            'user' => $user,
             'accounts' => $accounts,
             'complainants' => $complainants,
-            'respondents' => $this->respondents($filters),
-            'isHead' => true,
+            'respondents' => $isHead ? $this->respondents($filters) : [],
+            'isHead' => $isHead,
             'filters' => $filters,
             'roles' => self::CREATABLE_ROLES,
-            'summary' => $this->summaryFor(array_merge($accounts, $complainants)),
+            'message' => session('account_message'),
+            'errors' => session('account_errors', []),
+            'fieldErrors' => session('account_field_errors', []),
+            'old' => session('account_old', []),
+            'visibleTotal' => $visibleTotal,
+            'visibleActive' => $visibleActive,
+            'visibleInactive' => $visibleTotal - $visibleActive,
         ]);
     }
 
-    public function search(Request $request): JsonResponse
+    public function action(Request $request): JsonResponse|RedirectResponse
     {
-        $this->authorizeHead($request);
-        $filters = $this->filters($request);
-        $accounts = User::listAccounts($filters + ['group' => 'staff']);
-        $complainants = User::listAccounts($filters + ['group' => 'complainants']);
+        $user = $request->user()->getAttributes();
 
-        return response()->json([
-            'success' => true,
-            'accounts' => $accounts,
-            'complainants' => $complainants,
-            'respondents' => $this->respondents($filters),
-            'summary' => $this->summaryFor(array_merge($accounts, $complainants)),
-        ]);
+        return match ((string) $request->input('action', '')) {
+            'toggle_status' => $this->toggleStatus($request, $user),
+            'update_respondent_contact' => $this->updateRespondentContact($request, $user),
+            'update_respondent_profile' => $this->updateRespondentProfile($request, $user),
+            '' => $this->store($request, $user),
+            default => response()->json(['error' => 'Unknown account action.'], 400),
+        };
     }
 
-    public function store(Request $request): RedirectResponse|JsonResponse
+    private function toggleStatus(Request $request, array $user): JsonResponse|RedirectResponse
     {
-        $this->authorizeHead($request);
-        $validated = $request->validate([
-            'first_name' => ['required', 'string', 'max:100'],
-            'last_name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('accounts', 'email')],
-            'password' => ['required', 'string', 'min:12', 'confirmed'],
-            'role' => ['required', Rule::in(array_keys(self::CREATABLE_ROLES))],
-        ]);
+        $isAjax = $request->input('ajax') === '1';
+        $fail = fn (string $message) => $isAjax
+            ? response()->json(['success' => false, 'message' => $message], 422)
+            : $this->flashError($message);
 
-        $account = User::query()->create([
-            'first_name' => $this->normalizeName($validated['first_name']),
-            'last_name' => $this->normalizeName($validated['last_name']),
-            'email' => strtolower(trim($validated['email'])),
-            'password_hash' => Hash::make($validated['password']),
-            'role' => $validated['role'],
-            'status' => 'active',
-        ]);
+        $target = User::findRow((int) $request->input('account_id', 0));
+        $targetRole = $target ? Security::normalizeRole($target['role'] ?? '') : '';
+        if (!$target || in_array($targetRole, ['student', 'respondent'], true)) {
+            return $fail('Only staff accounts can be enabled or disabled here.');
+        }
+        if ((int) $target['account_id'] === (int) $user['account_id']) {
+            return $fail('You cannot change the status of your own account.');
+        }
 
-        AuditLog::record($request->user(), 'User Creation', 'Created ' . self::CREATABLE_ROLES[$validated['role']] . ' account for ' . $account->email . '.');
+        $status = $request->input('status') === 'active' ? 'active' : 'inactive';
+        if (!User::updateById((int) $target['account_id'], ['status' => $status, 'updated_at' => now()->format('Y-m-d H:i:s')])) {
+            return $fail('Unable to update the account status.');
+        }
 
-        return $request->expectsJson()
-            ? response()->json(['success' => true, 'message' => 'Account created successfully.', 'account' => $account], 201)
-            : redirect()->route('accounts.index')->with('account_message', 'Account created successfully.');
-    }
+        AuditLog::record($user, 'Account Status Update',
+            ucwords(str_replace(['-', '_'], ' ', (string) $target['role'])) . ' account ' . $target['email'] . ' set to ' . $status . '.');
 
-    public function toggleStatus(Request $request): JsonResponse|RedirectResponse
-    {
-        $this->authorizeHead($request);
-        $validated = $request->validate(['account_id' => ['required', 'integer'], 'status' => ['required', Rule::in(['active', 'inactive'])]]);
-        $target = User::query()->findOrFail($validated['account_id']);
-        abort_if(in_array($this->roleKey($target->role), ['student', 'respondent'], true), 422, 'Only staff accounts can be enabled or disabled here.');
-        abort_if((int) $target->account_id === (int) $request->user()->account_id, 422, 'You cannot change the status of your own account.');
+        $message = $status === 'active' ? 'Account enabled successfully.' : 'Account disabled successfully.';
 
-        $target->status = $validated['status'];
-        $target->save();
-        AuditLog::record($request->user(), 'Account Status Update', ucwords(str_replace(['-', '_'], ' ', $target->role)) . ' account ' . $target->email . ' set to ' . $target->status . '.');
-        $message = $target->status === 'active' ? 'Account enabled successfully.' : 'Account disabled successfully.';
+        if ($isAjax) {
+            $all = array_merge(User::listAccounts(['group' => 'staff']), User::listAccounts(['group' => 'complainants']));
 
-        if ($request->expectsJson() || $request->input('ajax') === '1') {
-            return response()->json(['success' => true, 'message' => $message, 'status' => $target->status,
-                'summary' => $this->summaryFor(array_merge(User::listAccounts(['group' => 'staff']), User::listAccounts(['group' => 'complainants'])))]);
+            return response()->json(['success' => true, 'message' => $message, 'status' => $status, 'summary' => $this->summaryFor($all)]);
         }
 
         return redirect()->route('accounts.index')->with('account_message', $message);
     }
 
-    public function updateRespondentContact(Request $request): RedirectResponse|JsonResponse
+    private function updateRespondentContact(Request $request, array $user): RedirectResponse
     {
-        $this->authorizeHead($request);
-        $validated = $request->validate([
-            'respondent_id' => ['required', 'integer', 'exists:complaint_respondents,respondent_id'],
-            'email' => ['required', 'email', 'max:255'],
-            'contact_info' => ['nullable', 'string', 'max:40'],
-        ]);
-        $respondent = DB::table('complaint_respondents')->where('respondent_id', $validated['respondent_id'])->first();
-        abort_unless($respondent, 404);
-        $email = strtolower(trim($validated['email']));
-        $contact = trim($validated['contact_info'] ?? '');
-        $duplicate = User::findByEmailInexact($email);
-        abort_if($duplicate && (int) $duplicate->account_id !== (int) ($respondent->account_id ?? 0), 422, 'That email is already used by another account.');
+        $respondentId = (int) $request->input('respondent_id', 0);
+        $respondent = $this->respondentById($respondentId);
+        if (!$respondent) return $this->flashError('Respondent record not found.');
 
-        DB::transaction(function () use ($respondent, $email, $contact) {
-            DB::table('complaint_respondents')->where('respondent_id', $respondent->respondent_id)->update(['email' => $email, 'contact_info' => $contact]);
-            if ($respondent->account_id) {
-                DB::table('accounts')->where('account_id', $respondent->account_id)->update(['email' => $email, 'phone_number' => $contact, 'updated_at' => now()]);
-            }
-        });
+        $email = strtolower(trim((string) $request->input('email', '')));
+        $contact = PhoneNumber::normalize($request->input('contact_info', ''));
+        if ($contact === null) return $this->flashError(PhoneNumber::ERROR_MESSAGE);
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) return $this->flashError('Please enter a valid respondent email address.');
+        if (!empty($respondent['account_id'])) {
+            $existing = User::findByEmailInexact($email);
+            if ($existing && (int) $existing['account_id'] !== (int) $respondent['account_id']) return $this->flashError('That email is already used by another account.');
+        }
 
-        AuditLog::record($request->user(), 'Respondent Contact Updated', 'Updated contact information for respondent #' . $respondent->respondent_id . '.');
-        return $this->respondentUpdateResponse($request, 'Respondent contact information updated.');
+        try {
+            DB::transaction(function () use ($email, $contact, $respondentId, $respondent) {
+                DB::update('UPDATE complaint_respondents SET email = ?, contact_info = ? WHERE respondent_id = ?', [$email, $contact, $respondentId]);
+                if (!empty($respondent['account_id'])) {
+                    DB::update('UPDATE accounts SET email = ?, phone_number = ?, updated_at = ? WHERE account_id = ?',
+                        [$email, $contact, now()->format('Y-m-d H:i:s'), (int) $respondent['account_id']]);
+                }
+            });
+        } catch (Throwable $exception) {
+            Log::error('SICMS respondent contact update failed: ' . $exception->getMessage());
+            return $this->flashError('Unable to update respondent contact information.');
+        }
+
+        $changed = [];
+        if ($email !== (string) $respondent['email']) $changed[] = 'email';
+        if ($contact !== (string) $respondent['contact_info']) $changed[] = 'contact number';
+        AuditLog::record($user, 'Respondent Contact Updated', 'Updated ' . ($changed ? implode(' and ', $changed) : 'contact information') . ' for respondent #' . $respondentId . '.');
+
+        return redirect()->route('accounts.index')->with('account_message', 'Respondent contact information updated.');
     }
 
-    public function updateRespondentProfile(Request $request): RedirectResponse|JsonResponse
+    private function updateRespondentProfile(Request $request, array $user): RedirectResponse
     {
-        $this->authorizeHead($request);
-        $validated = $request->validate([
-            'respondent_id' => ['required', 'integer', 'exists:complaint_respondents,respondent_id'],
-            'first_name' => ['required', 'string', 'max:100'], 'last_name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:255'], 'contact_info' => ['nullable', 'string', 'max:40'],
+        if (!$this->isHead($user)) return $this->flashError('Only the Head of SDRU can edit respondent details.');
+
+        $respondentId = (int) $request->input('respondent_id', 0);
+        $respondent = $this->respondentById($respondentId);
+        if (!$respondent || empty($respondent['account_id'])) return $this->flashError('Respondent record not found.');
+        $account = User::findRow((int) $respondent['account_id']);
+        if (!$account || Security::normalizeRole($account['role'] ?? '') !== 'respondent') return $this->flashError('Respondent account not found.');
+
+        $firstName = PersonName::normalize($request->input('first_name', ''));
+        $lastName = PersonName::normalize($request->input('last_name', ''));
+        $email = strtolower(trim((string) $request->input('email', '')));
+        if ($firstName === '' || $lastName === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return $this->flashError('Provide a name and valid email address.');
+        }
+        $existing = User::findByEmailInexact($email);
+        if ($existing && (int) $existing['account_id'] !== (int) $account['account_id']) return $this->flashError('That email is already used by another account.');
+
+        $contact = PhoneNumber::normalize($request->input('contact_info', ''));
+        if ($contact === null) return $this->flashError(PhoneNumber::ERROR_MESSAGE);
+
+        try {
+            DB::transaction(function () use ($firstName, $lastName, $email, $contact, $respondentId, $account) {
+                DB::update('UPDATE accounts SET first_name = ?, last_name = ?, email = ?, phone_number = ?, updated_at = ? WHERE account_id = ?',
+                    [$firstName, $lastName, $email, $contact, now()->format('Y-m-d H:i:s'), (int) $account['account_id']]);
+                DB::update('UPDATE complaint_respondents SET full_name = ?, email = ?, contact_info = ? WHERE respondent_id = ? AND account_id = ?',
+                    [$firstName . ' ' . $lastName, $email, $contact, $respondentId, (int) $account['account_id']]);
+            });
+        } catch (Throwable $exception) {
+            Log::error('SICMS respondent profile update failed: ' . $exception->getMessage());
+            return $this->flashError('Unable to update respondent details.');
+        }
+
+        AuditLog::record($user, 'Respondent Profile Updated', 'Updated respondent account ' . $email . '.');
+
+        return redirect()->route('accounts.index')->with('account_message', 'Respondent details updated. Case links were preserved.');
+    }
+
+    private function store(Request $request, array $user): RedirectResponse
+    {
+        if (!$this->isHead($user)) return $this->flashError('Only the Head SDRU can create staff accounts.');
+
+        $post = $request->except(['csrf_token', '_token']);
+        $validation = $this->validateAccount($post);
+        if (!empty($validation['errors']) || !empty($validation['fields'])) {
+            return redirect()->route('accounts.index')
+                ->with('account_errors', $validation['errors'])
+                ->with('account_field_errors', $validation['fields'])
+                ->with('account_old', $post);
+        }
+
+        $now = now()->format('Y-m-d H:i:s');
+        $role = trim((string) $post['role']);
+        $created = User::createAccount([
+            'first_name' => PersonName::normalize($post['first_name']),
+            'last_name' => PersonName::normalize($post['last_name']),
+            'email' => trim((string) $post['email']),
+            'password_hash' => password_hash((string) $post['password'], PASSWORD_DEFAULT),
+            'role' => $role,
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
         ]);
-        $respondent = DB::table('complaint_respondents')->where('respondent_id', $validated['respondent_id'])->first();
-        abort_unless($respondent && $respondent->account_id, 404, 'Respondent record not found.');
-        $account = User::query()->findOrFail($respondent->account_id);
-        abort_unless($this->roleKey($account->role) === 'respondent', 422, 'Respondent account not found.');
-        $email = strtolower(trim($validated['email']));
-        $duplicate = User::findByEmailInexact($email);
-        abort_if($duplicate && (int) $duplicate->account_id !== (int) $account->account_id, 422, 'That email is already used by another account.');
-        $first = $this->normalizeName($validated['first_name']);
-        $last = $this->normalizeName($validated['last_name']);
-        $contact = trim($validated['contact_info'] ?? '');
 
-        DB::transaction(function () use ($account, $respondent, $email, $first, $last, $contact) {
-            $account->first_name = $first;
-            $account->last_name = $last;
-            $account->email = $email;
-            $account->phone_number = $contact;
-            $account->save();
-            DB::table('complaint_respondents')->where('respondent_id', $respondent->respondent_id)->where('account_id', $account->account_id)
-                ->update(['full_name' => $first . ' ' . $last, 'email' => $email, 'contact_info' => $contact]);
-        });
+        if (!$created) {
+            return redirect()->route('accounts.index')->with('account_errors', ['Unable to create account.']);
+        }
 
-        AuditLog::record($request->user(), 'Respondent Profile Updated', 'Updated respondent account ' . $email . '.');
-        return $this->respondentUpdateResponse($request, 'Respondent details updated. Case links were preserved.');
+        AuditLog::record($user, 'User Creation', 'Created ' . self::CREATABLE_ROLES[$role] . ' account for ' . trim((string) $post['email']) . '.');
+
+        return redirect()->route('accounts.index')->with('account_message', 'Account created successfully.');
+    }
+
+    private function validateAccount(array $post): array
+    {
+        $fieldErrors = [];
+        $email = strtolower(trim((string) ($post['email'] ?? '')));
+        $password = (string) ($post['password'] ?? '');
+        $role = trim((string) ($post['role'] ?? ''));
+
+        foreach (['first_name' => 'First name', 'last_name' => 'Last name', 'email' => 'Email', 'password' => 'Temporary password', 'confirm_password' => 'Password confirmation', 'role' => 'Role'] as $key => $label) {
+            if (trim((string) ($post[$key] ?? '')) === '') {
+                $fieldErrors[$key] = $label . ' is required.';
+            }
+        }
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $fieldErrors['email'] = 'Please enter a valid email address.';
+        }
+        if ($email !== '' && !GoogleAuth::isAllowedAccountEmail($email)) {
+            $fieldErrors['email'] = GoogleAuth::domainMessage(GoogleAuth::accountDomains());
+        }
+        if ($password !== (string) ($post['confirm_password'] ?? '')) {
+            $fieldErrors['confirm_password'] = 'Passwords do not match.';
+        }
+        if (!array_key_exists($role, self::CREATABLE_ROLES)) {
+            $fieldErrors['role'] = 'Please select a valid role.';
+        }
+        if ($email !== '' && User::findByEmail($email)) {
+            $fieldErrors['email'] = 'An account with that email already exists.';
+        }
+
+        return ['errors' => Security::strongPasswordErrors($password), 'fields' => $fieldErrors];
     }
 
     private function respondents(array $filters): array
     {
-        return DB::table('accounts as a')->leftJoin('complaint_respondents as r', 'r.account_id', '=', 'a.account_id')
-            ->leftJoin('complaints as c', function ($join) {
-                $join->on('c.complaint_id', '=', 'r.complaint_id')->where(fn ($q) => $q->whereNull('c.case_source')->orWhere('c.case_source', '<>', 'Legacy'));
-            })->whereRaw("LOWER(REPLACE(REPLACE(a.role, '_', '-'), ' ', '-')) = 'respondent'")
-            ->when($filters['search'] ?? '', fn ($q, $v) => $q->where(fn ($q) => $q->where('a.first_name', 'like', "%$v%")
-                ->orWhere('a.last_name', 'like', "%$v%") ->orWhere('a.email', 'like', "%$v%")
-                ->orWhere('a.phone_number', 'like', "%$v%") ->orWhere('c.case_number', 'like', "%$v%")))
-            ->groupBy('a.account_id', 'a.first_name', 'a.last_name', 'a.email', 'a.phone_number', 'a.student_number', 'a.college', 'a.course', 'a.status', 'a.created_at')
-            ->orderByDesc('a.created_at')->orderByDesc('a.account_id')
-            ->select('a.account_id', 'a.first_name', 'a.last_name', 'a.email', 'a.phone_number', 'a.student_number', 'a.college', 'a.course', 'a.status as account_status')
-            ->selectRaw('MIN(r.respondent_id) AS respondent_id, MAX(r.respondent_type) AS respondent_type, MAX(r.employee_no) AS employee_no, MAX(r.office_department) AS office_department, MAX(r.affiliation) AS affiliation, GROUP_CONCAT(DISTINCT c.case_number ORDER BY c.case_number SEPARATOR ", ") AS case_numbers')
-            ->get()->all();
+        $sql = "SELECT a.account_id, a.first_name, a.last_name, a.email, a.phone_number, a.student_number,
+                       a.college, a.course, a.status AS account_status,
+                       MIN(r.respondent_id) AS respondent_id, MAX(r.respondent_type) AS respondent_type,
+                       MAX(r.employee_no) AS employee_no, MAX(r.office_department) AS office_department,
+                       MAX(r.affiliation) AS affiliation,
+                       GROUP_CONCAT(DISTINCT c.case_number ORDER BY c.case_number SEPARATOR ', ') AS case_numbers
+                FROM accounts a
+                LEFT JOIN complaint_respondents r ON r.account_id = a.account_id
+                LEFT JOIN complaints c ON c.complaint_id = r.complaint_id AND (c.case_source IS NULL OR c.case_source <> 'Legacy')
+                WHERE LOWER(REPLACE(REPLACE(a.role, '_', '-'), ' ', '-')) = 'respondent'";
+        $params = [];
+        if (!empty($filters['search'])) {
+            $sql .= ' AND (a.first_name LIKE ? OR a.last_name LIKE ? OR a.email LIKE ? OR a.phone_number LIKE ? OR c.case_number LIKE ?)';
+            $params = array_fill(0, 5, '%' . $filters['search'] . '%');
+        }
+        $sql .= ' GROUP BY a.account_id ORDER BY a.created_at DESC, a.account_id DESC';
+
+        try {
+            return array_map(fn ($row) => (array) $row, DB::select($sql, $params));
+        } catch (Throwable) {
+            return [];
+        }
     }
 
-    private function summaryFor(array $accounts): array
+    private function respondentById(int $respondentId): ?array
     {
-        $active = count(array_filter($accounts, fn ($account) => strtolower((string) (is_array($account) ? $account['status'] : $account->status)) === 'active'));
-        return ['total' => count($accounts), 'active' => $active, 'inactive' => count($accounts) - $active];
+        $row = DB::selectOne('SELECT respondent_id, account_id, email, contact_info FROM complaint_respondents WHERE respondent_id = ? LIMIT 1', [$respondentId]);
+
+        return $row ? (array) $row : null;
     }
 
-    private function filters(Request $request): array
+    private function isHead(array $user): bool
     {
-        return ['search' => substr(trim((string) $request->query('search', '')), 0, 255),
-            'role' => substr(trim((string) $request->query('role', '')), 0, 50),
-            'status' => substr(trim((string) $request->query('status', '')), 0, 30)];
+        return in_array(Security::normalizeRole($user['role'] ?? ''), ['head-of-sdru', 'sdru-head'], true);
     }
 
-    private function authorizeHead(Request $request): void
+    private function flashError(string $message): RedirectResponse
     {
-        abort_unless($request->user() && in_array($this->roleKey($request->user()->role), self::HEAD_ROLES, true), 403, 'Head SDRU account required.');
+        return redirect()->route('accounts.index')->with('account_errors', [$message]);
     }
 
-    private function roleKey($role): string { return strtolower(str_replace(['_', ' '], '-', (string) $role)); }
-    private function normalizeName(string $name): string { return trim(preg_replace('/\s+/', ' ', $name)); }
-
-    private function respondentUpdateResponse(Request $request, string $message): RedirectResponse|JsonResponse
+    private function summaryFor(array $all): array
     {
-        return $request->expectsJson()
-            ? response()->json(['success' => true, 'message' => $message])
-            : redirect()->route('accounts.index')->with('account_message', $message);
+        $active = count(array_filter($all, fn ($account) => strtolower((string) $account['status']) === 'active'));
+
+        return ['total' => count($all), 'active' => $active, 'inactive' => count($all) - $active];
+    }
+
+    private function filters(array $input): array
+    {
+        return [
+            'search' => substr(trim((string) ($input['search'] ?? '')), 0, 255),
+            'role' => substr(trim((string) ($input['role'] ?? '')), 0, 50),
+            'status' => substr(trim((string) ($input['status'] ?? '')), 0, 30),
+        ];
     }
 }

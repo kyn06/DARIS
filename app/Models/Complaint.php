@@ -2,267 +2,315 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Builder;
+use App\Models\Concerns\QueriesRows;
+use Exception;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
+use Throwable;
 
+/**
+ * Student-facing view of the complaints table: submitting, tracking and
+ * revising one's own complaints.
+ */
 class Complaint extends Model
 {
+    use QueriesRows;
+
     protected $table = 'complaints';
-
     protected $primaryKey = 'complaint_id';
+    protected $guarded = [];
 
-    public $incrementing = true;
-
-    protected $keyType = 'int';
-
-    protected $fillable = [
-        'case_number', 'complaint_title', 'submitted_by_account_id',
-        'complainant_name', 'complainant_gender', 'complainant_age', 'complainant_address',
-        'complainant_type', 'complainant_relationship', 'complainant_employee_no',
-        'complainant_department', 'complainant_position', 'complainant_affiliation',
-        'complainant_purpose', 'complainant_student_no', 'complainant_email',
-        'complainant_contact', 'complainant_college', 'complainant_course',
-        'complainant_year_level', 'complainant_section', 'complainant_course_year',
-        'case_classification', 'incident_datetime', 'incident_location', 'complaint_details',
-        'status', 'migration_review_status', 'respondent_released_at',
-        'respondent_released_by_account_id', 'respondent_visibility',
-        'assigned_coordinator_account_id', 'assigned_reformation_coordinator_account_id',
-        'reformation_started_at', 'reformation_referred_at', 'reformation_completed_at',
-        'submitted_at', 'case_source', 'original_case_date', 'legacy_outcome',
-        'action_taken', 'resolution_date', 'remarks_notes', 'legacy_entry_source', 'outcome',
-    ];
-
-    protected function casts(): array
+    public function submitter(): BelongsTo
     {
-        return [
-            'complainant_age' => 'integer',
-            'incident_datetime' => 'datetime',
-            'respondent_released_at' => 'datetime',
-            'reformation_started_at' => 'datetime',
-            'reformation_referred_at' => 'datetime',
-            'reformation_completed_at' => 'datetime',
-            'submitted_at' => 'datetime',
-            'original_case_date' => 'date',
-            'resolution_date' => 'date',
-            'created_at' => 'datetime',
-            'updated_at' => 'datetime',
-        ];
+        return $this->belongsTo(User::class, 'submitted_by_account_id', 'account_id');
     }
 
-    public static function forStudent($accountId, $limit = 5, array $filters = [], $offset = 0)
+    public function respondents(): HasMany
     {
-        $query = static::studentQuery($accountId, $filters)
-            ->leftJoin('accounts as coordinator', 'complaints.assigned_coordinator_account_id', '=', 'coordinator.account_id')
-            ->select('complaints.*', 'coordinator.first_name as coordinator_first_name',
-                'coordinator.last_name as coordinator_last_name', 'coordinator.role as coordinator_role');
+        return $this->hasMany(ComplaintRespondent::class, 'complaint_id', 'complaint_id');
+    }
 
-        match ($filters['sort'] ?? 'newest') {
-            'oldest' => $query->orderBy('complaints.submitted_at')->orderBy('complaints.complaint_id'),
-            'updated' => $query->orderByDesc('complaints.updated_at')->orderByDesc('complaints.complaint_id'),
-            default => $query->orderByDesc('complaints.submitted_at')->orderByDesc('complaints.complaint_id'),
+    private static function nextDailyCaseNumber(string $dateKey): string
+    {
+        $prefix = 'SDRU-' . $dateKey . '-';
+        $lastSequence = (int) static::selectValue(
+            "SELECT COALESCE(MAX(CAST(RIGHT(case_number, 4) AS UNSIGNED)), 0) AS last_sequence
+             FROM complaints
+             WHERE case_number LIKE ? AND case_number REGEXP '^SDRU-[0-9]{8}-[0-9]{4}$'",
+            [$prefix . '%'], 0);
+
+        if ($lastSequence >= 9999) {
+            throw new RuntimeException('The daily case number limit has been reached.');
+        }
+
+        return $prefix . str_pad((string) ($lastSequence + 1), 4, '0', STR_PAD_LEFT);
+    }
+
+    public static function forStudent($accountId, $limit = 5, array $filters = [], $offset = 0): array
+    {
+        [$where, $params] = self::studentWhere($accountId, $filters);
+        $orderBy = match ($filters['sort'] ?? 'newest') {
+            'oldest' => 'c.submitted_at ASC, c.complaint_id ASC',
+            'updated' => 'c.updated_at DESC, c.complaint_id DESC',
+            default => 'c.submitted_at DESC, c.complaint_id DESC',
         };
+        $params[] = (int) $limit;
+        $params[] = (int) $offset;
 
-        return $query->offset(max(0, (int) $offset))->limit(max(0, (int) $limit))->get();
+        return self::fetchAll("SELECT c.*, coordinator.first_name AS coordinator_first_name,
+                       coordinator.last_name AS coordinator_last_name,
+                       coordinator.role AS coordinator_role
+                FROM complaints c
+                LEFT JOIN accounts coordinator ON c.assigned_coordinator_account_id = coordinator.account_id
+                $where
+                ORDER BY $orderBy
+                LIMIT ? OFFSET ?", $params);
     }
 
     public static function countForStudent($accountId, array $filters = []): int
     {
-        return static::studentQuery($accountId, $filters)->count();
+        [$where, $params] = self::studentWhere($accountId, $filters);
+        $rows = self::fetchAll("SELECT COUNT(*) AS total FROM complaints c $where", $params);
+
+        return (int) ($rows[0]['total'] ?? 0);
     }
 
     public static function summaryForStudent($accountId): array
     {
-        $row = static::query()->where('submitted_by_account_id', $accountId)
-            ->selectRaw('COUNT(*) AS total_complaints')
-            ->selectRaw("SUM(CASE WHEN status IN ('Under Investigation', 'Returned for Revision') THEN 1 ELSE 0 END) AS pending_cases")
-            ->selectRaw("SUM(CASE WHEN (status = 'Under Investigation' OR assigned_coordinator_account_id IS NOT NULL) AND status NOT IN ('Resolved', 'Reformation in Progress', 'Reformation Completed') THEN 1 ELSE 0 END) AS ongoing_cases")
-            ->selectRaw("SUM(CASE WHEN status IN ('Resolved', 'Reformation in Progress', 'Reformation Completed') THEN 1 ELSE 0 END) AS resolved_cases")
-            ->first();
+        $rows = self::fetchAll("SELECT
+                    COUNT(*) AS total_complaints,
+                    SUM(CASE WHEN status IN ('Under Investigation', 'Returned for Revision') THEN 1 ELSE 0 END) AS pending_cases,
+                    SUM(CASE WHEN (status IN ('Under Investigation') OR assigned_coordinator_account_id IS NOT NULL) AND status NOT IN ('Resolved', 'Reformation in Progress', 'Reformation Completed') THEN 1 ELSE 0 END) AS ongoing_cases,
+                    SUM(CASE WHEN status IN ('Resolved', 'Reformation in Progress', 'Reformation Completed') THEN 1 ELSE 0 END) AS resolved_cases
+                FROM complaints
+                WHERE submitted_by_account_id = ?", [(int) $accountId]);
+        $row = $rows[0] ?? [];
 
         return [
-            'total_complaints' => (int) ($row->total_complaints ?? 0),
-            'pending_cases' => (int) ($row->pending_cases ?? 0),
-            'ongoing_cases' => (int) ($row->ongoing_cases ?? 0),
-            'resolved_cases' => (int) ($row->resolved_cases ?? 0),
+            'total_complaints' => (int) ($row['total_complaints'] ?? 0),
+            'pending_cases' => (int) ($row['pending_cases'] ?? 0),
+            'ongoing_cases' => (int) ($row['ongoing_cases'] ?? 0),
+            'resolved_cases' => (int) ($row['resolved_cases'] ?? 0),
         ];
     }
 
-    public static function findForStudent($complaintId, $accountId): ?object
+    public static function findForStudent($complaintId, $accountId): ?array
     {
-        return static::query()
-            ->leftJoin('accounts as coordinator', 'complaints.assigned_coordinator_account_id', '=', 'coordinator.account_id')
-            ->where('complaints.complaint_id', $complaintId)
-            ->where('complaints.submitted_by_account_id', $accountId)
-            ->select('complaints.*', 'coordinator.first_name as coordinator_first_name',
-                'coordinator.last_name as coordinator_last_name', 'coordinator.role as coordinator_role')
-            ->first();
+        $rows = self::fetchAll("SELECT c.*, coordinator.first_name AS coordinator_first_name,
+                       coordinator.last_name AS coordinator_last_name,
+                       coordinator.role AS coordinator_role
+                FROM complaints c
+                LEFT JOIN accounts coordinator ON c.assigned_coordinator_account_id = coordinator.account_id
+                WHERE c.complaint_id = ? AND c.submitted_by_account_id = ?
+                LIMIT 1", [(int) $complaintId, (int) $accountId]);
+
+        return $rows[0] ?? null;
     }
 
-    public static function hearingsForStudent($accountId, $limit = 5)
+    public static function hearingsForStudent($accountId, $limit = 5): array
     {
-        return DB::table('hearings as h')
-            ->join('complaints as c', 'h.complaint_id', '=', 'c.complaint_id')
-            ->leftJoin('accounts as coordinator', 'c.assigned_coordinator_account_id', '=', 'coordinator.account_id')
-            ->where('c.submitted_by_account_id', $accountId)
-            ->where('h.status', 'Scheduled')
-            ->where('h.hearing_datetime', '>=', now())
-            ->orderBy('h.hearing_datetime')
-            ->limit(max(0, (int) $limit))
-            ->select('h.*', 'c.case_number', 'coordinator.first_name as coordinator_first_name',
-                'coordinator.last_name as coordinator_last_name')
-            ->get();
+        return self::fetchAll("SELECT h.*, c.case_number, coordinator.first_name AS coordinator_first_name,
+                       coordinator.last_name AS coordinator_last_name
+                FROM hearings h
+                INNER JOIN complaints c ON h.complaint_id = c.complaint_id
+                LEFT JOIN accounts coordinator ON c.assigned_coordinator_account_id = coordinator.account_id
+                WHERE c.submitted_by_account_id = ?
+                  AND h.status = 'Scheduled'
+                  AND h.hearing_datetime >= NOW()
+                ORDER BY h.hearing_datetime ASC
+                LIMIT ?", [(int) $accountId, (int) $limit]);
     }
 
-    public static function hearingsForStudentCase($complaintId, $accountId)
+    public static function hearingsForStudentCase($complaintId, $accountId): array
     {
-        return DB::table('hearings as h')
-            ->join('complaints as c', 'h.complaint_id', '=', 'c.complaint_id')
-            ->leftJoin('accounts as coordinator', 'c.assigned_coordinator_account_id', '=', 'coordinator.account_id')
-            ->where('h.complaint_id', $complaintId)
-            ->where('c.submitted_by_account_id', $accountId)
-            ->orderByDesc('h.hearing_datetime')
-            ->select('h.*', 'coordinator.first_name as coordinator_first_name',
-                'coordinator.last_name as coordinator_last_name')
-            ->get();
+        return self::fetchAll("SELECT h.*, coordinator.first_name AS coordinator_first_name,
+                       coordinator.last_name AS coordinator_last_name
+                FROM hearings h
+                INNER JOIN complaints c ON h.complaint_id = c.complaint_id
+                LEFT JOIN accounts coordinator ON c.assigned_coordinator_account_id = coordinator.account_id
+                WHERE h.complaint_id = ? AND c.submitted_by_account_id = ?
+                ORDER BY h.hearing_datetime DESC", [(int) $complaintId, (int) $accountId]);
     }
 
-    private static function studentQuery($accountId, array $filters = []): Builder
+    private static function studentWhere($accountId, array $filters): array
     {
-        return static::query()->where('submitted_by_account_id', $accountId)
-            ->when($filters['case_number'] ?? null, fn (Builder $q, $v) => $q->where('case_number', 'like', '%' . $v . '%'))
-            ->when($filters['status'] ?? null, fn (Builder $q, $v) => $q->where('status', $v))
-            ->when($filters['classification'] ?? null, fn (Builder $q, $v) => $q->where('case_classification', $v))
-            ->when($filters['date_from'] ?? null, fn (Builder $q, $v) => $q->where('submitted_at', '>=', $v . ' 00:00:00'))
-            ->when($filters['date_to'] ?? null, fn (Builder $q, $v) => $q->where('submitted_at', '<=', $v . ' 23:59:59'))
-            ->when($filters['academic_year'] ?? null, fn (Builder $q, $v) => $q->whereYear('submitted_at', (int) $v));
+        $where = ['c.submitted_by_account_id = ?'];
+        $params = [(int) $accountId];
+
+        if (!empty($filters['case_number'])) { $where[] = 'c.case_number LIKE ?'; $params[] = '%' . $filters['case_number'] . '%'; }
+        if (!empty($filters['status'])) { $where[] = 'c.status = ?'; $params[] = $filters['status']; }
+        if (!empty($filters['classification'])) { $where[] = 'c.case_classification = ?'; $params[] = $filters['classification']; }
+        if (!empty($filters['date_from'])) { $where[] = 'c.submitted_at >= ?'; $params[] = $filters['date_from'] . ' 00:00:00'; }
+        if (!empty($filters['date_to'])) { $where[] = 'c.submitted_at <= ?'; $params[] = $filters['date_to'] . ' 23:59:59'; }
+        if (!empty($filters['academic_year'])) { $where[] = 'YEAR(c.submitted_at) = ?'; $params[] = (int) $filters['academic_year']; }
+
+        return ['WHERE ' . implode(' AND ', $where), $params];
     }
 
-    public static function createComplaint(array $complaint, array $respondents, array $witnesses, array $evidenceFiles): self
+    private static function fetchAll(string $sql, array $params = []): array
     {
-        $dateKey = Carbon::now()->format('Ymd');
+        try {
+            return static::selectRows($sql, $params);
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    public static function createComplaint(array $complaint, array $respondents, array $witnesses, array $evidenceFiles): ?array
+    {
+        $dateKey = now()->format('Ymd');
         $lockName = 'sicms_case_number_' . $dateKey;
-        $lock = DB::selectOne('SELECT GET_LOCK(?, 10) AS acquired', [$lockName]);
+        $lockAcquired = (int) static::selectValue('SELECT GET_LOCK(?, 10) AS acquired', [$lockName], 0) === 1;
 
-        if ((int) ($lock->acquired ?? 0) !== 1) {
+        if (!$lockAcquired) {
             throw new RuntimeException('Unable to allocate a case number. Please try again.');
         }
 
         try {
             return DB::transaction(function () use ($complaint, $respondents, $witnesses, $evidenceFiles, $dateKey) {
-                $prefix = 'SDRU-' . $dateKey . '-';
-                $lastSequence = (int) DB::table('complaints')
-                    ->where('case_number', 'like', $prefix . '%')
-                    ->whereRaw("case_number REGEXP '^SDRU-[0-9]{8}-[0-9]{4}$'")
-                    ->max(DB::raw('CAST(RIGHT(case_number, 4) AS UNSIGNED)'));
-
-                if ($lastSequence >= 9999) {
-                    throw new RuntimeException('The daily case number limit has been reached.');
-                }
-
-                $complaint['case_number'] = $prefix . str_pad((string) ($lastSequence + 1), 4, '0', STR_PAD_LEFT);
-                $created = static::query()->create($complaint);
-                $now = now();
+                $now = now()->format('Y-m-d H:i:s');
+                $complaint['case_number'] = self::nextDailyCaseNumber($dateKey);
+                $createdComplaint = static::createRow($complaint);
+                $complaintId = $createdComplaint['complaint_id'];
 
                 foreach ($respondents as $respondent) {
-                    DB::table('complaint_respondents')->insert(array_merge(array_intersect_key($respondent, array_flip([
-                        'respondent_type', 'full_name', 'gender', 'age', 'student_no', 'employee_no', 'college',
-                        'office_department', 'course_year', 'position', 'affiliation', 'contact_info', 'email', 'address', 'details',
-                    ])), [
-                        'complaint_id' => $created->getKey(), 'gender' => $respondent['gender'] ?? '', 'age' => $respondent['age'] ?? null,
+                    self::createRelatedRecord('complaint_respondents', [
+                        'complaint_id' => $complaintId,
+                        'respondent_type' => $respondent['respondent_type'],
+                        'full_name' => $respondent['full_name'],
+                        'gender' => $respondent['gender'] ?? '',
+                        'age' => $respondent['age'] ?? null,
+                        'student_no' => $respondent['student_no'],
+                        'employee_no' => $respondent['employee_no'],
+                        'college' => $respondent['college'],
+                        'office_department' => $respondent['office_department'],
+                        'course_year' => $respondent['course_year'],
+                        'position' => $respondent['position'],
+                        'affiliation' => $respondent['affiliation'],
+                        'contact_info' => $respondent['contact_info'],
+                        'email' => $respondent['email'] ?? '',
+                        'address' => $respondent['address'] ?? '',
+                        'details' => $respondent['details'],
                         'created_at' => $now,
-                        'email' => $respondent['email'] ?? '', 'address' => $respondent['address'] ?? '',
-                    ]));
+                    ]);
                 }
 
                 foreach ($witnesses as $witness) {
-                    DB::table('complaint_witnesses')->insert(array_merge(array_intersect_key($witness, array_flip([
-                        'person_type', 'full_name', 'gender', 'age', 'student_no', 'contact_info', 'email', 'address',
-                        'statement', 'employee_no', 'college', 'office_department', 'position', 'affiliation', 'course_year',
-                    ])), [
-                        'complaint_id' => $created->getKey(), 'gender' => $witness['gender'] ?? '',
-                        'age' => $witness['age'] ?? null, 'email' => $witness['email'] ?? '',
-                        'address' => $witness['address'] ?? '', 'affiliation' => $witness['affiliation'] ?? '',
+                    self::createRelatedRecord('complaint_witnesses', [
+                        'complaint_id' => $complaintId,
+                        'person_type' => $witness['person_type'],
+                        'full_name' => $witness['full_name'],
+                        'gender' => $witness['gender'] ?? '',
+                        'age' => $witness['age'] ?? null,
+                        'student_no' => $witness['student_no'],
+                        'contact_info' => $witness['contact_info'],
+                        'email' => $witness['email'] ?? '',
+                        'address' => $witness['address'] ?? '',
+                        'statement' => $witness['statement'],
+                        'employee_no' => $witness['employee_no'],
+                        'college' => $witness['college'],
+                        'office_department' => $witness['office_department'],
+                        'position' => $witness['position'],
+                        'affiliation' => $witness['affiliation'] ?? '',
+                        'course_year' => $witness['course_year'],
                         'created_at' => $now,
-                    ]));
+                    ]);
                 }
 
                 foreach ($evidenceFiles as $file) {
-                    DB::table('complaint_evidence')->insert(array_merge(array_intersect_key($file, array_flip([
-                        'original_filename', 'stored_filename', 'file_path', 'mime_type', 'file_size',
-                    ])), [
-                        'complaint_id' => $created->getKey(), 'uploaded_at' => $now,
-                    ]));
+                    self::createRelatedRecord('complaint_evidence', [
+                        'complaint_id' => $complaintId,
+                        'original_filename' => $file['original_filename'],
+                        'stored_filename' => $file['stored_filename'],
+                        'file_path' => $file['file_path'],
+                        'mime_type' => $file['mime_type'],
+                        'file_size' => $file['file_size'],
+                        'uploaded_at' => $now,
+                    ]);
                 }
 
-                return $created;
+                return $createdComplaint;
             });
         } finally {
-            DB::selectOne('SELECT RELEASE_LOCK(?)', [$lockName]);
+            DB::select('SELECT RELEASE_LOCK(?)', [$lockName]);
         }
     }
 
     public static function submitRevision($complaintId, $accountId, array $updates, ?array $respondents, ?array $witnesses, array $evidenceFiles, array $removeEvidenceIds): array
     {
         return DB::transaction(function () use ($complaintId, $accountId, $updates, $respondents, $witnesses, $evidenceFiles, $removeEvidenceIds) {
-            $case = static::query()->whereKey($complaintId)
-                ->where('submitted_by_account_id', $accountId)
-                ->lockForUpdate()->first();
+            $case = static::selectRow('SELECT * FROM complaints WHERE complaint_id = ? AND submitted_by_account_id = ? FOR UPDATE',
+                [(int) $complaintId, (int) $accountId]);
 
-            if (!$case || $case->status !== 'Returned for Revision') {
+            if (!$case || $case['status'] !== 'Returned for Revision') {
                 throw new RuntimeException('This complaint is not available for revision.');
             }
 
-            $request = DB::table('case_history')->where('complaint_id', $complaintId)
-                ->where('new_status', 'Returned for Revision')
-                ->orderByDesc('created_at')->orderByDesc('history_id')->first();
-            $requestedFields = json_decode((string) ($request->revision_fields ?? ''), true);
-            $requestedFields = is_array($requestedFields) ? $requestedFields : [];
             $revisedFields = [];
+            try {
+                $revisionRequest = CaseRecord::getLatestRevisionRequest($complaintId);
+                $requestedFields = (array) ($revisionRequest['revision_fields'] ?? []);
+            } catch (Throwable) {
+                $requestedFields = [];
+            }
 
-            foreach (['complaint_details', 'incident_location'] as $field) {
-                if (in_array($field, $requestedFields, true) && array_key_exists($field, $updates)
-                    && trim((string) $updates[$field]) !== trim((string) $case->{$field})) {
-                    $revisedFields[] = $field;
+            if ($requestedFields) {
+                foreach (['complaint_details', 'incident_location'] as $field) {
+                    if (in_array($field, $requestedFields, true)
+                        && array_key_exists($field, $updates)
+                        && trim((string) $updates[$field]) !== trim((string) ($case[$field] ?? ''))) {
+                        $revisedFields[] = $field;
+                    }
+                }
+
+                $oldTimestamp = strtotime((string) ($case['incident_datetime'] ?? ''));
+                $newTimestamp = strtotime((string) ($updates['incident_datetime'] ?? $case['incident_datetime'] ?? ''));
+                if (in_array('incident_date', $requestedFields, true)
+                    && date('Y-m-d', (int) $newTimestamp) !== date('Y-m-d', (int) $oldTimestamp)) {
+                    $revisedFields[] = 'incident_date';
+                }
+                if (in_array('incident_time', $requestedFields, true)
+                    && date('H:i', (int) $newTimestamp) !== date('H:i', (int) $oldTimestamp)) {
+                    $revisedFields[] = 'incident_time';
+                }
+
+                if ($respondents !== null && in_array('respondents', $requestedFields, true)) {
+                    $fields = ['respondent_type', 'full_name', 'gender', 'student_no', 'employee_no', 'college', 'office_department', 'course_year', 'position', 'affiliation', 'contact_info', 'details', 'age', 'email', 'address'];
+                    $stored = array_map(static fn (array $row) => self::trimmedFields($row, $fields), CaseRecord::getRespondents($complaintId));
+                    if (self::peopleChanged($respondents, $stored)) $revisedFields[] = 'respondents';
+                }
+
+                if ($witnesses !== null && in_array('witnesses', $requestedFields, true)) {
+                    $fields = ['person_type', 'full_name', 'gender', 'student_no', 'contact_info', 'statement', 'employee_no', 'college', 'office_department', 'position', 'affiliation', 'course_year', 'age', 'email', 'address'];
+                    $stored = array_map(static fn (array $row) => self::trimmedFields($row, $fields), CaseRecord::getWitnesses($complaintId));
+                    if (self::peopleChanged($witnesses, $stored)) $revisedFields[] = 'witnesses';
+                }
+
+                if (in_array('evidence', $requestedFields, true) && ($removeEvidenceIds || $evidenceFiles)) {
+                    $revisedFields[] = 'evidence';
                 }
             }
 
-            $oldIncident = $case->incident_datetime ? Carbon::parse($case->incident_datetime) : null;
-            $incidentValue = $updates['incident_datetime'] ?? $case->incident_datetime;
-            $newIncident = $incidentValue ? Carbon::parse($incidentValue) : null;
-            if (in_array('incident_date', $requestedFields, true) && $oldIncident?->toDateString() !== $newIncident?->toDateString()) {
-                $revisedFields[] = 'incident_date';
-            }
-            if (in_array('incident_time', $requestedFields, true) && $oldIncident?->format('H:i') !== $newIncident?->format('H:i')) {
-                $revisedFields[] = 'incident_time';
-            }
+            $revisedFieldList = array_values(array_unique($revisedFields));
+            $now = now()->format('Y-m-d H:i:s');
 
-            if ($respondents !== null && in_array('respondents', $requestedFields, true)
-                && static::peopleChanged($respondents, DB::table('complaint_respondents')->where('complaint_id', $complaintId)->get()->map(fn ($r) => (array) $r)->all())) {
-                $revisedFields[] = 'respondents';
-            }
-            if ($witnesses !== null && in_array('witnesses', $requestedFields, true)
-                && static::peopleChanged($witnesses, DB::table('complaint_witnesses')->where('complaint_id', $complaintId)->get()->map(fn ($r) => (array) $r)->all())) {
-                $revisedFields[] = 'witnesses';
-            }
-            if (in_array('evidence', $requestedFields, true) && ($removeEvidenceIds || $evidenceFiles)) {
-                $revisedFields[] = 'evidence';
-            }
-
-            $case->fill($updates);
-            $case->status = 'Under Investigation';
-            $case->save();
+            $updates['status'] = 'Under Investigation';
+            $updates['updated_at'] = $now;
+            DB::table('complaints')->where('complaint_id', (int) $complaintId)->where('submitted_by_account_id', (int) $accountId)
+                ->where('status', 'Returned for Revision')->update($updates);
 
             if ($respondents !== null) {
-                static::replacePeople('complaint_respondents', $complaintId, $respondents, [
+                self::replacePeople('complaint_respondents', $complaintId, $respondents, [
                     'respondent_type', 'full_name', 'gender', 'age', 'student_no', 'employee_no', 'college',
                     'office_department', 'course_year', 'position', 'affiliation', 'contact_info', 'email', 'address', 'details',
                 ]);
             }
+
             if ($witnesses !== null) {
-                static::replacePeople('complaint_witnesses', $complaintId, $witnesses, [
+                self::replacePeople('complaint_witnesses', $complaintId, $witnesses, [
                     'person_type', 'full_name', 'gender', 'age', 'student_no', 'contact_info', 'email', 'address',
                     'statement', 'employee_no', 'college', 'office_department', 'position', 'affiliation', 'course_year',
                 ]);
@@ -270,63 +318,85 @@ class Complaint extends Model
 
             $removedPaths = [];
             if ($removeEvidenceIds) {
-                $evidenceQuery = DB::table('complaint_evidence')->where('complaint_id', $complaintId)
+                $query = DB::table('complaint_evidence')->where('complaint_id', (int) $complaintId)
                     ->whereIn('evidence_id', array_map('intval', $removeEvidenceIds));
-                $removedPaths = $evidenceQuery->pluck('file_path')->all();
-                $evidenceQuery->delete();
-            }
-            foreach ($evidenceFiles as $file) {
-                DB::table('complaint_evidence')->insert($file + ['complaint_id' => $complaintId, 'uploaded_at' => now()]);
+                $removedPaths = (clone $query)->pluck('file_path')->all();
+                $query->delete();
             }
 
-            DB::table('case_history')->insert([
+            foreach ($evidenceFiles as $file) {
+                self::createRelatedRecord('complaint_evidence', [
+                    'complaint_id' => $complaintId,
+                    'original_filename' => $file['original_filename'],
+                    'stored_filename' => $file['stored_filename'],
+                    'file_path' => $file['file_path'],
+                    'mime_type' => $file['mime_type'],
+                    'file_size' => $file['file_size'],
+                    'uploaded_at' => $now,
+                ]);
+            }
+
+            self::createRelatedRecord('case_history', [
                 'complaint_id' => $complaintId,
                 'action' => 'Submitted Revised Complaint',
                 'previous_status' => 'Returned for Revision',
                 'new_status' => 'Under Investigation',
                 'remarks' => 'Student submitted the requested revisions.',
-                'revision_fields' => $revisedFields ? json_encode(array_values(array_unique($revisedFields))) : null,
+                'revision_fields' => $revisedFieldList ? json_encode($revisedFieldList) : null,
                 'assigned_coordinator_account_id' => null,
                 'created_by_account_id' => $accountId,
-                'created_at' => now(),
+                'created_at' => $now,
             ]);
 
             return $removedPaths;
         });
     }
 
+    private static function trimmedFields(array $row, array $fields): array
+    {
+        $out = [];
+        foreach ($fields as $field) {
+            $out[$field] = trim((string) ($row[$field] ?? ''));
+        }
+        return $out;
+    }
+
     private static function replacePeople(string $table, $complaintId, array $rows, array $columns): void
     {
-        DB::table($table)->where('complaint_id', $complaintId)->delete();
+        DB::table($table)->where('complaint_id', (int) $complaintId)->delete();
+
         foreach ($rows as $row) {
-            $data = ['complaint_id' => $complaintId, 'created_at' => now()];
-            foreach ($columns as $column) {
-                $data[$column] = $row[$column] ?? '';
-            }
-            DB::table($table)->insert($data);
+            $data = ['complaint_id' => $complaintId];
+            foreach ($columns as $column) $data[$column] = $row[$column] ?? '';
+            $data['created_at'] = now()->format('Y-m-d H:i:s');
+            self::createRelatedRecord($table, $data);
         }
     }
 
     private static function peopleChanged(array $newRows, array $oldRows): bool
     {
         $normalize = static function (array $rows): array {
-            $sample = $rows ? reset($rows) : ($oldRows ? reset($oldRows) : []);
-            $fields = array_key_exists('person_type', $sample)
-                ? ['person_type', 'full_name', 'gender', 'student_no', 'contact_info', 'statement', 'employee_no', 'college', 'office_department', 'position', 'affiliation', 'course_year', 'age', 'email', 'address']
-                : ['respondent_type', 'full_name', 'gender', 'student_no', 'employee_no', 'college', 'office_department', 'course_year', 'position', 'affiliation', 'contact_info', 'details', 'age', 'email', 'address'];
-            foreach ($rows as &$row) {
-                $normalizedRow = [];
-                foreach ($fields as $field) {
-                    $value = $row[$field] ?? '';
-                    $normalizedRow[$field] = is_scalar($value) ? trim((string) $value) : '';
+            $normalized = [];
+            foreach ($rows as $row) {
+                foreach ($row as $key => $value) {
+                    $row[$key] = is_scalar($value) ? (string) $value : '';
                 }
-                $row = $normalizedRow;
+                ksort($row);
+                $normalized[] = $row;
             }
-            unset($row);
-            usort($rows, static fn ($a, $b) => strcmp((string) json_encode($a), (string) json_encode($b)));
-            return $rows;
+            usort($normalized, static fn ($a, $b) => strcmp((string) json_encode($a), (string) json_encode($b)));
+            return $normalized;
         };
 
         return $normalize($newRows) !== $normalize($oldRows);
+    }
+
+    private static function createRelatedRecord(string $table, array $data): void
+    {
+        try {
+            DB::table($table)->insert($data);
+        } catch (Throwable $exception) {
+            throw new Exception('Error executing statement: ' . $exception->getMessage(), 0, $exception);
+        }
     }
 }

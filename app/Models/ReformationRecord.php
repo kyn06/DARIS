@@ -2,51 +2,85 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\QueriesRows;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
 
+/** One logged reformation session for a case. */
 class ReformationRecord extends Model
 {
+    use QueriesRows;
+
     protected $table = 'reformation_records';
     protected $primaryKey = 'reformation_record_id';
     protected $guarded = [];
-    protected $casts = ['progress_date' => 'date', 'next_session_date' => 'date'];
+    public $timestamps = false;
 
-    public static function ensureColumns(): bool { return true; }
+    public function caseRecord(): BelongsTo
+    {
+        return $this->belongsTo(CaseRecord::class, 'complaint_id', 'complaint_id');
+    }
+
+    public function coordinator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'coordinator_account_id', 'account_id');
+    }
+
+    /** Columns are created by migration; kept for callers of the original API. */
+    public static function ensureColumns(): bool
+    {
+        return true;
+    }
 
     public static function forCase($complaintId): array
     {
-        return DB::table('reformation_records as r')->leftJoin('accounts as coordinator', 'r.coordinator_account_id', '=', 'coordinator.account_id')
-            ->where('r.complaint_id', $complaintId)->orderByDesc('r.progress_date')->orderByDesc('r.reformation_record_id')
-            ->select('r.*', 'coordinator.first_name as coordinator_first_name', 'coordinator.last_name as coordinator_last_name', 'coordinator.role as coordinator_role')->get()->all();
+        return static::selectRows('SELECT r.*, coordinator.first_name AS coordinator_first_name,
+                       coordinator.last_name AS coordinator_last_name, coordinator.role AS coordinator_role
+                FROM reformation_records r
+                LEFT JOIN accounts coordinator ON r.coordinator_account_id = coordinator.account_id
+                WHERE r.complaint_id = ?
+                ORDER BY r.progress_date DESC, r.reformation_record_id DESC', [(int) $complaintId]);
     }
 
     public static function attachments($recordId): array
     {
-        return DB::table('complaint_evidence')->where('reformation_record_id', $recordId)->orderByDesc('uploaded_at')->orderByDesc('evidence_id')->get()->all();
+        return static::selectRows('SELECT * FROM complaint_evidence
+             WHERE reformation_record_id = ?
+             ORDER BY uploaded_at DESC, evidence_id DESC', [(int) $recordId]);
     }
 
     public static function add($complaintId, $coordinatorAccountId, $activityName, $progressDate, $attendance, $progressStatus, $remarks, $nextSessionDate, array $files): int
     {
         return DB::transaction(function () use ($complaintId, $coordinatorAccountId, $activityName, $progressDate, $attendance, $progressStatus, $remarks, $nextSessionDate, $files) {
-            $now = now();
-            $id = DB::table('reformation_records')->insertGetId([
-                'complaint_id' => $complaintId, 'coordinator_account_id' => $coordinatorAccountId,
+            $createdAt = now()->format('Y-m-d H:i:s');
+            $recordId = static::insertRow('reformation_records', [
+                'complaint_id' => (int) $complaintId,
+                'coordinator_account_id' => (int) $coordinatorAccountId,
                 'activity' => trim((string) $activityName) !== '' ? $activityName : 'Reformation Session',
-                'progress_date' => trim((string) $progressDate) !== '' ? $progressDate : $now->toDateString(),
+                'progress_date' => trim((string) $progressDate) !== '' ? $progressDate : now()->format('Y-m-d'),
                 'attendance' => trim((string) $attendance) !== '' ? $attendance : 'Attended',
                 'progress_status' => trim((string) $progressStatus) !== '' ? $progressStatus : 'Ongoing',
-                'remarks' => trim((string) $remarks), 'next_session_date' => trim((string) $nextSessionDate) ?: null, 'created_at' => $now,
-            ], 'reformation_record_id');
+                'remarks' => trim((string) $remarks),
+                'next_session_date' => trim((string) $nextSessionDate) !== '' ? $nextSessionDate : null,
+                'created_at' => $createdAt,
+            ]);
+
             foreach ($files as $file) {
                 DB::table('complaint_evidence')->insert([
-                    'complaint_id' => $complaintId, 'reformation_record_id' => $id,
-                    'original_filename' => $file['original_filename'], 'stored_filename' => $file['stored_filename'],
-                    'file_path' => $file['file_path'], 'mime_type' => $file['mime_type'], 'file_size' => $file['file_size'],
-                    'uploaded_at' => $now, 'doc_type' => strtolower(pathinfo((string) $file['original_filename'], PATHINFO_EXTENSION)),
+                    'complaint_id' => (int) $complaintId,
+                    'reformation_record_id' => $recordId,
+                    'original_filename' => $file['original_filename'],
+                    'stored_filename' => $file['stored_filename'],
+                    'file_path' => $file['file_path'],
+                    'mime_type' => $file['mime_type'],
+                    'file_size' => (int) $file['file_size'],
+                    'uploaded_at' => $createdAt,
+                    'doc_type' => strtolower(pathinfo((string) $file['original_filename'], PATHINFO_EXTENSION)),
                 ]);
             }
-            return (int) $id;
+
+            return $recordId;
         });
     }
 }

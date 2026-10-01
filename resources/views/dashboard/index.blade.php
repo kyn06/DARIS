@@ -1,91 +1,1786 @@
-@extends('layouts.app')
+<!DOCTYPE html>
+<html lang="en">
 
-@section('title', 'Dashboard')
-@section('page-title')
-    @if ($isRespondent) Respondent Portal
-    @elseif ($isCoordinator) {{ $roleLabel }} Workspace
-    @else DARIS Dashboard @endif
-@endsection
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="{{ url('/') }}/">
+    <title>Dashboard | DARIS</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="web/views/layout/style.css">
+    <link rel="stylesheet" href="web/views/layout/sidebar.css">
+    <link rel="stylesheet" href="web/views/layout/accounts.css?v=2">
+    <link rel="stylesheet" href="web/views/layout/system.css?v=7">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <style>
+    #dashboardFilters {
+        background: none;
+        border: none;
+        box-shadow: none;
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 14px;
+        padding: 0;
+        position: relative;
+        width: 100%;
+    }
 
-@section('content')
-<div class="dashboard-content">
-    @if ($isStudent && count($profileMissingFields))
-        <section class="student-profile-reminder"><div><h2 class="student-profile-reminder-title">Complete your profile</h2><p class="student-profile-reminder-text">Add the missing details before submitting a complaint: {{ implode(', ', $profileMissingFields) }}.</p></div></section>
-    @endif
+    .filters-toggle-btn {
+        align-items: center;
+        background: #fff;
+        border: 1px solid #bfd0bc;
+        border-radius: 6px;
+        color: var(--text);
+        cursor: pointer;
+        display: inline-flex;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        gap: 7px;
+        padding: 7px 13px;
+        transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+    }
 
-    @if ($isStudent)
-        <section class="dashboard-stat-grid">
-            <article class="stat-card"><span>Total complaints</span><strong>{{ $studentSummary['total_complaints'] ?? 0 }}</strong></article>
-            <article class="stat-card"><span>Pending review</span><strong>{{ $studentSummary['pending_cases'] ?? 0 }}</strong></article>
-            <article class="stat-card"><span>Ongoing</span><strong>{{ $studentSummary['ongoing_cases'] ?? 0 }}</strong></article>
-            <article class="stat-card"><span>Resolved</span><strong>{{ $studentSummary['resolved_cases'] ?? 0 }}</strong></article>
-        </section>
-        <section class="dashboard-grid">
-            <article class="panel dashboard-wide"><div class="panel-heading"><div><h2 class="section-title">My recent complaints</h2><p class="activity-description">Updates to the complaints submitted by your account.</p></div></div>
-                @forelse ($studentCases as $case)
-                    <div class="dashboard-list-row"><div><strong>{{ $case->case_number }}</strong><div class="student-case-meta">{{ $case->case_classification }} · Submitted {{ $case->submitted_at ? \Illuminate\Support\Carbon::parse($case->submitted_at)->format('M d, Y') : 'date unavailable' }}</div></div><span class="status-badge">{{ $case->status }}</span></div>
-                @empty <div class="empty-state">You have not submitted any complaints yet.</div> @endforelse
-            </article>
-            <article class="panel"><h2 class="section-title">Upcoming hearings</h2>
-                @forelse ($hearings as $hearing)<div class="dashboard-list-row"><div><strong>{{ $hearing->case_number ?? 'Case hearing' }}</strong><div class="student-case-meta">{{ \Illuminate\Support\Carbon::parse($hearing->hearing_datetime)->format('M d, Y · h:i A') }}</div></div></div>
-                @empty <div class="empty-state">No upcoming hearings.</div> @endforelse
-            </article>
-            @if (count($studentForwardedCases))<article class="panel dashboard-wide"><h2 class="section-title">Cases involving you</h2><p class="activity-description">These cases have been released to your account as a respondent.</p>@foreach ($studentForwardedCases as $case)<div class="dashboard-list-row"><div><strong>{{ $case->case_number }}</strong><div class="student-case-meta">{{ $case->case_classification }}</div></div><span class="status-badge">{{ $case->status }}</span></div>@endforeach</article>@endif
-        </section>
-    @elseif ($isRespondent)
-        <section class="dashboard-stat-grid"><article class="stat-card"><span>Cases shared with you</span><strong>{{ $respondentSummary['total'] }}</strong></article><article class="stat-card"><span>Active cases</span><strong>{{ $respondentSummary['active'] }}</strong></article><article class="stat-card"><span>Resolved</span><strong>{{ $respondentSummary['resolved'] }}</strong></article><article class="stat-card"><span>Unread notifications</span><strong>{{ $unreadCount }}</strong></article></section>
-        <section class="dashboard-grid"><article class="panel dashboard-wide"><h2 class="section-title">Action required</h2>
-            @forelse ($respondentRequiredAction as $case)<div class="dashboard-list-row"><div><strong>{{ $case->case_number }}</strong><div class="student-case-meta">A counter-statement is needed for this active case.</div></div><span class="status-badge">{{ $case->status }}</span></div>@empty<div class="empty-state">No pending response actions.</div>@endforelse
-        </article><article class="panel dashboard-wide"><h2 class="section-title">Cases involving you</h2>
-            @forelse ($respondentCases as $case)<div class="dashboard-list-row"><div><strong>{{ $case->case_number }}</strong><div class="student-case-meta">{{ $case->case_classification }}</div></div><span class="status-badge">{{ $case->status }}</span></div>@empty<div class="empty-state">No cases have been released to your account.</div>@endforelse
-        </article><article class="panel"><h2 class="section-title">Upcoming hearings</h2>@forelse ($hearings as $hearing)<div class="dashboard-list-row"><div><strong>{{ $hearing->case_number ?? 'Case hearing' }}</strong><div class="student-case-meta">{{ \Illuminate\Support\Carbon::parse($hearing->hearing_datetime)->format('M d, Y · h:i A') }}</div></div></div>@empty<div class="empty-state">No upcoming hearings.</div>@endforelse</article></section>
-    @else
-        <section class="dashboard-stat-grid">
-            <article class="stat-card"><span>Total cases</span><strong>{{ $summary['total_cases'] ?? 0 }}</strong></article>
-            <article class="stat-card"><span>Under review</span><strong>{{ $summary['pending_cases'] ?? 0 }}</strong></article>
-            <article class="stat-card"><span>Ongoing reformation</span><strong>{{ $summary['ongoing_cases'] ?? 0 }}</strong></article>
-            <article class="stat-card"><span>Resolved</span><strong>{{ $summary['resolved_cases'] ?? 0 }}</strong></article>
-            <article class="stat-card"><span>Upcoming hearings</span><strong>{{ $summary['scheduled_hearings'] ?? 0 }}</strong></article>
-            <article class="stat-card"><span>Active student accounts</span><strong>{{ $summary['total_students'] ?? 0 }}</strong></article>
-        </section>
-        <form class="dashboard-filters panel" method="get" action="{{ route('dashboard') }}"><label>Year <input type="number" name="year" value="{{ $filters['year'] ?: '' }}" min="2000" max="{{ now()->year + 1 }}"></label><label>From <input type="date" name="date_from" value="{{ $filters['date_from'] }}"></label><label>To <input type="date" name="date_to" value="{{ $filters['date_to'] }}"></label><button class="btn btn-primary" type="submit">Filter</button><a class="text-button" href="{{ route('dashboard') }}">Reset</a></form>
-        <section class="dashboard-grid">
-            <article class="panel chart-panel"><h2 class="section-title">Cases by month</h2><canvas id="casesByMonth" aria-label="Cases by month chart"></canvas></article>
-            <article class="panel chart-panel"><h2 class="section-title">Cases by status</h2><canvas id="casesByStatus" aria-label="Cases by status chart"></canvas></article>
-            <article class="panel dashboard-wide"><div class="panel-heading"><div><h2 class="section-title">Recent cases</h2><p class="activity-description">Cases matching the selected reporting period.</p></div><a class="text-button" href="{{ route('reports.index') }}">Open reports</a></div>
-                <div class="table-responsive"><table class="dashboard-table"><thead><tr><th>Case number</th><th>Classification</th><th>Complainant</th><th>Status</th><th>Submitted</th></tr></thead><tbody>
-                    @forelse ($caseRows as $case)<tr><td>{{ $case->case_number }}</td><td>{{ $case->case_classification }}</td><td>{{ $case->complainant_name }}</td><td><span class="status-badge">{{ $case->status }}</span></td><td>{{ $case->submitted_at ? \Illuminate\Support\Carbon::parse($case->submitted_at)->format('M d, Y') : '—' }}</td></tr>@empty<tr><td colspan="5" class="empty-state">No cases match these filters.</td></tr>@endforelse
-                </tbody></table></div>
-            </article>
-            @if (count($assignedCases))<article class="panel dashboard-wide"><h2 class="section-title">Assigned cases</h2>@foreach ($assignedCases as $case)<div class="dashboard-list-row"><div><strong>{{ $case->case_number }}</strong><div class="student-case-meta">{{ $case->case_classification }}</div></div><span class="status-badge">{{ $case->status }}</span></div>@endforeach</article>@endif
-            <article class="panel"><h2 class="section-title">Upcoming hearings</h2>@forelse ($hearings as $hearing)<div class="dashboard-list-row"><div><strong>{{ $hearing->case_number ?? 'Case hearing' }}</strong><div class="student-case-meta">{{ \Illuminate\Support\Carbon::parse($hearing->hearing_datetime)->format('M d, Y · h:i A') }}</div></div></div>@empty<div class="empty-state">No scheduled hearings.</div>@endforelse</article>
-            <article class="panel"><h2 class="section-title">Recent activity</h2>@forelse ($activities as $activity)<div class="dashboard-list-row"><div><strong>{{ $activity->action }}</strong><div class="student-case-meta">{{ $activity->user_name }} · {{ $activity->created_at ? \Illuminate\Support\Carbon::parse($activity->created_at)->diffForHumans() : '' }}</div></div></div>@empty<div class="empty-state">No recent activity.</div>@endforelse</article>
-        </section>
-    @endif
+    .filters-toggle-btn:hover {
+        border-color: var(--sicms-green-600);
+        color: var(--sicms-green-700);
+    }
 
-    <section class="dashboard-grid dashboard-bottom">
-        <article class="panel"><div class="panel-heading"><h2 class="section-title">Recent notifications</h2><a class="text-button" href="{{ route('notifications.index') }}">View all</a></div>
-            @forelse ($notifications as $notification)<a class="dashboard-list-row dashboard-notification" href="{{ url('/' . \App\Models\Notification::resolveLink($notification->link, ['role' => $roleKey])) }}"><div><strong>{{ $notification->title }}</strong><div class="student-case-meta">{{ $notification->message }}</div></div><small>{{ $notification->created_at?->diffForHumans() }}</small></a>@empty<div class="empty-state">No recent notifications.</div>@endforelse
-        </article>
-        <article class="panel dashboard-shortcuts"><h2 class="section-title">Shortcuts</h2>
-            @if ($canViewAnalytics)<a class="dashboard-shortcut" href="{{ route('reports.index') }}"><i class="bi bi-bar-chart"></i> Reports</a>@endif
-            <a class="dashboard-shortcut" href="{{ route('messages.index') }}"><i class="bi bi-chat-dots"></i> Messages</a>
-            <a class="dashboard-shortcut" href="{{ route('notifications.index') }}"><i class="bi bi-bell"></i> Notifications</a>
-        </article>
-    </section>
-</div>
-@endsection
+    .filters-count {
+        align-items: center;
+        background: #e6f3ea;
+        border-radius: 999px;
+        color: #1a8c2b;
+        display: inline-flex;
+        font-size: 11px;
+        justify-content: center;
+        min-width: 20px;
+        padding: 0 6px;
+        height: 20px;
+    }
 
-@push('head')<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>@endpush
-@push('scripts')
-<script>
-const monthly = @json(collect($monthly)->map(fn($row) => ['label' => $row->month, 'value' => (int) $row->total])->all());
-const statuses = @json(collect($statusRows)->map(fn($row) => ['label' => $row->label, 'value' => (int) $row->total])->all());
-const monthCanvas = document.getElementById('casesByMonth');
-const statusCanvas = document.getElementById('casesByStatus');
-if (window.Chart && monthCanvas && statusCanvas) {
-  new Chart(monthCanvas, {type:'line',data:{labels:monthly.map(x=>x.label),datasets:[{label:'Cases',data:monthly.map(x=>x.value),borderColor:'#1a9d00',backgroundColor:'rgba(26,157,0,.12)',fill:true,tension:.3}]},options:{responsive:true,maintainAspectRatio:false}});
-  new Chart(statusCanvas, {type:'doughnut',data:{labels:statuses.map(x=>x.label),datasets:[{data:statuses.map(x=>x.value),backgroundColor:['#1a9d00','#e0a800','#2b6cb0','#7b61a8','#d05b45','#46a6a0']}]},options:{responsive:true,maintainAspectRatio:false}});
-}
-</script>
-@endpush
+    .filters-count[hidden] {
+        display: none;
+    }
+
+    #dashboardFilters.is-active .filters-toggle-btn,
+    #dashboardFilters.is-active .filters-toggle-btn:hover {
+        background: var(--sicms-green-600);
+        border-color: var(--sicms-green-600);
+        color: #fff;
+    }
+
+    #dashboardFilters.is-active .filters-count {
+        background: #fff;
+    }
+
+    #dashboardFilters .filter-group-title {
+        align-items: center;
+        border-bottom: 1px solid #edf3ec;
+        color: var(--sicms-green-900);
+        display: flex;
+        font-size: 11px;
+        font-weight: 800;
+        gap: 6px;
+        grid-column: 1 / -1;
+        letter-spacing: .05em;
+        padding-bottom: 5px;
+        text-transform: uppercase;
+    }
+
+    #dashboardFilters .filter-group-title i {
+        color: #167a22;
+        font-size: 12px;
+    }
+
+    .filters-popover {
+        background: #fff;
+        border: 1px solid rgba(191, 208, 188, .75);
+        border-radius: 14px;
+        box-shadow: 0 18px 45px rgba(15, 40, 21, .22);
+        display: none;
+        left: auto;
+        padding: 12px 14px;
+        position: absolute;
+        right: 0;
+        top: calc(100% + 10px);
+        width: min(620px, calc(100vw - 56px));
+        z-index: 500;
+    }
+
+    .filters-popover.open {
+        animation: sicmsFilterPop .18s ease-out;
+        display: block;
+    }
+
+    @keyframes sicmsFilterPop {
+        from {
+            opacity: 0;
+            transform: translateY(-6px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    #dashboardFilters .filter-grid {
+        gap: 9px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #dashboardFilters .filter-grid .field input,
+    #dashboardFilters .filter-grid .field select {
+        font-size: 13px;
+        min-height: 0;
+        padding: 7px 10px;
+    }
+
+    #dashboardFilters .filter-grid .field label {
+        font-size: 11.5px;
+    }
+
+    #dashboardFilters .filter-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: flex-end;
+        margin-top: 12px;
+    }
+
+    #dashboardFiltersPanel .section-title {
+        font-size: 13.5px;
+        margin-bottom: 8px;
+    }
+
+    @media (max-width: 640px) {
+        .filters-popover {
+            width: calc(100vw - 32px);
+        }
+
+        #dashboardFilters .filter-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    /* ===== Modernized analytics (Bootstrap-based) ===== */
+    .main-panel .panel {
+        background: #fff;
+        border: 1px solid rgba(219, 231, 216, .9);
+        border-radius: 14px !important;
+        box-shadow: 0 4px 16px rgba(18, 60, 27, .06);
+        overflow: hidden;
+        transition: transform .18s ease, box-shadow .18s ease;
+    }
+
+    .main-panel .panel:hover {
+        box-shadow: 0 12px 28px rgba(18, 60, 27, .13) !important;
+        transform: translateY(-2px);
+    }
+
+    .main-panel .section-title {
+        align-items: center;
+        display: flex;
+        font-size: 15.5px;
+        gap: 9px;
+    }
+
+    .main-panel .section-title i {
+        color: #167a22;
+    }
+
+    .main-panel .dashboard-grid {
+        margin-top: 18px;
+    }
+
+    .main-panel .empty-state {
+        color: #7c8b78;
+        font-size: 13px;
+    }
+
+    .main-panel .activity-item {
+        align-items: flex-start;
+        background: none;
+        border-bottom: 1px solid rgba(219, 231, 216, .65);
+        border-radius: 0;
+        box-shadow: none;
+        display: flex;
+        gap: 11px;
+        padding: 11px 0;
+    }
+
+    .main-panel .activity-item:last-child {
+        border-bottom: none;
+        padding-bottom: 0;
+    }
+
+    .main-panel .activity-check {
+        align-items: center;
+        background: #eaf7e8;
+        border: none;
+        border-radius: 10px;
+        color: #167a22;
+        display: inline-flex;
+        flex: none;
+        font-size: 15px;
+        height: 34px;
+        justify-content: center;
+        width: 34px;
+    }
+
+    .main-panel .activity-title {
+        font-size: 13.5px;
+    }
+
+    .main-panel .activity-description,
+    .main-panel .activity-time {
+        color: #6b7a67;
+        font-size: 12.5px;
+    }
+
+    .main-panel .activity-time {
+        color: #8a9a86;
+    }
+
+    .main-panel table th {
+        color: #40513d;
+        font-size: 11.5px;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+
+    .main-panel .hearing-table th,
+    .main-panel table[data-page-size] th {
+        background: #f4f8f3;
+    }
+
+    .main-panel .sicms-card {
+        background: #fff;
+        border: 1px solid rgba(219, 231, 216, .9);
+        border-radius: 14px;
+        box-shadow: 0 4px 16px rgba(18, 60, 27, .06);
+        overflow: hidden;
+        transition: transform .18s ease, box-shadow .18s ease;
+    }
+
+    .main-panel .sicms-card:hover {
+        box-shadow: 0 12px 28px rgba(18, 60, 27, .13);
+        transform: translateY(-2px);
+    }
+
+    .main-panel .sicms-card.stat-hero,
+    .main-panel .sicms-card.stat-hero:hover {
+        background: linear-gradient(135deg, #1a9d00 0%, #123c1b 78%) !important;
+        border-color: transparent;
+    }
+
+    .sicms-stat {
+        color: var(--text);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 16px 18px;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .sicms-stat::before {
+        background: radial-gradient(circle, var(--chip-bg, #eaf7e8), transparent 68%);
+        content: '';
+        height: 170px;
+        opacity: .6;
+        pointer-events: none;
+        position: absolute;
+        right: -46px;
+        top: -66px;
+        width: 170px;
+    }
+
+    .sicms-stat::after {
+        background: linear-gradient(90deg, var(--chip-fg, #167a22), transparent);
+        content: '';
+        height: 4px;
+        left: 0;
+        opacity: .85;
+        position: absolute;
+        right: 0;
+        top: 0;
+    }
+
+    .sicms-stat-top {
+        align-items: flex-start;
+        display: flex;
+        gap: 12px;
+        justify-content: space-between;
+    }
+
+    .sicms-stat-label {
+        color: #5f6f5c;
+        font-size: 12.5px;
+        font-weight: 700;
+        letter-spacing: .03em;
+        text-transform: uppercase;
+    }
+
+    .sicms-stat-value {
+        font-size: 30px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -.5px;
+        line-height: 1.15;
+    }
+
+    .sicms-stat-chip {
+        align-items: center;
+        background: var(--chip-bg, #eaf7e8);
+        border-radius: 12px;
+        box-shadow: inset 0 -6px 12px rgba(0, 0, 0, .03);
+        color: var(--chip-fg, #167a22);
+        display: inline-flex;
+        flex: none;
+        font-size: 20px;
+        height: 44px;
+        justify-content: center;
+        width: 44px;
+    }
+
+    .sicms-stat-trend {
+        align-items: center;
+        color: #5f6f5c;
+        display: flex;
+        font-size: 12px;
+        font-weight: 600;
+        gap: 6px;
+    }
+
+    .sicms-stat-trend i {
+        color: var(--chip-fg, #167a22);
+        font-size: 11px;
+    }
+
+    .sicms-card.stat-hero .sicms-stat::before {
+        display: none;
+    }
+
+    .sicms-card.stat-hero .sicms-stat::after {
+        background: rgba(255, 255, 255, .5);
+    }
+
+    .main-panel .section-subtitle {
+        color: #7c8b78;
+        font-size: 11.5px;
+        font-weight: 600;
+        margin-top: 2px;
+        margin-bottom: 10px;
+    }
+
+    .main-panel .panel .chart-box {
+        margin-top: 8px;
+    }
+
+    .main-panel .coordinator-dashboard-grid {
+        align-items: start;
+    }
+
+    .main-panel .coordinator-charts-grid {
+        align-content: start;
+        gap: 12px;
+    }
+
+    .main-panel .coordinator-charts-grid .panel {
+        padding: 14px;
+    }
+
+    .main-panel .coordinator-charts-grid .section-title {
+        margin-bottom: 8px;
+    }
+
+    .main-panel .coordinator-charts-grid .chart-box {
+        height: 205px;
+        margin-top: 2px;
+    }
+
+    .main-panel .coordinator-activity-panel {
+        display: flex;
+        flex-direction: column;
+        max-height: 520px;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .main-panel .coordinator-activity-list {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding-right: 4px;
+    }
+
+    .accent-green {
+        --chip-bg: #eaf7e8;
+        --chip-fg: #167a22;
+    }
+
+    .accent-blue {
+        --chip-bg: #e7f0fb;
+        --chip-fg: #175cd3;
+    }
+
+    .accent-amber {
+        --chip-bg: #fdf3e0;
+        --chip-fg: #9a6700;
+    }
+
+    .accent-teal {
+        --chip-bg: #e3f5f3;
+        --chip-fg: #0f766e;
+    }
+
+    .accent-indigo {
+        --chip-bg: #ecebfc;
+        --chip-fg: #4338ca;
+    }
+
+    .accent-violet {
+        --chip-bg: #f5ebfd;
+        --chip-fg: #7e22ce;
+    }
+
+    .accent-rose {
+        --chip-bg: #fdecef;
+        --chip-fg: #be123c;
+    }
+
+    .main-panel .sicms-card.stat-hero:hover {
+        box-shadow: 0 16px 34px rgba(18, 60, 27, .38);
+    }
+
+    .stat-hero .sicms-stat-label,
+    .stat-hero .sicms-stat-trend {
+        color: rgba(255, 255, 255, .88);
+    }
+
+    .stat-hero .sicms-stat-value {
+        color: #fff;
+    }
+
+    .stat-hero .sicms-stat-chip {
+        background: rgba(255, 255, 255, .2);
+        color: #fff;
+    }
+
+    .stats-actions-row {
+        display: flex;
+        gap: 18px;
+        margin-bottom: 18px;
+    }
+
+    .stats-actions-row>.stats-col {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .stats-actions-row>.actions-col {
+        flex: 0 0 240px;
+    }
+
+    .stats-actions-row .quick-actions-panel {
+        background: #fff;
+        border: 1px solid rgba(219, 231, 216, .9);
+        border-radius: 14px;
+        box-shadow: 0 4px 16px rgba(18, 60, 27, .06);
+        height: 100%;
+        padding: 18px;
+    }
+
+    .stats-actions-row .quick-actions-panel .section-title {
+        color: var(--sicms-green-900);
+        font-size: 14px;
+        margin-bottom: 14px;
+    }
+
+    .stats-actions-row .quick-actions-panel .section-title i {
+        color: var(--sicms-green-700);
+    }
+
+    .stats-actions-row .quick-actions-panel .quick-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .stats-actions-row .quick-actions-panel .quick-grid .btn {
+        background: linear-gradient(135deg, #1a9d00 0%, #123c1b 100%);
+        border: none;
+        border-radius: 8px;
+        color: #fff;
+        font-size: 12.5px;
+        font-weight: 700;
+        justify-content: flex-start;
+        min-height: 38px;
+        padding: 8px 12px;
+        transition: background .16s ease, transform .16s ease, box-shadow .16s ease;
+        text-decoration: none;
+    }
+
+    .stats-actions-row .quick-actions-panel .quick-grid .btn:hover {
+        box-shadow: 0 6px 18px rgba(18, 60, 27, .25);
+        transform: translateY(-1px);
+    }
+
+    @media (max-width: 1200px) {
+        .stats-actions-row {
+            flex-direction: column;
+        }
+
+        .stats-actions-row>.actions-col {
+            flex: 1 1 0;
+        }
+    }
+
+    .row-actions-menu .dropdown-menu.case-actions-menu {
+        min-width: 210px;
+        padding: 6px;
+        right: 0;
+    }
+
+    .case-actions-trigger {
+        background: var(--sicms-green-600, #1A9D00) !important;
+        border: 1.5px solid var(--sicms-green-600, #1A9D00);
+        border-radius: 10px;
+        box-shadow: 0 2px 6px rgba(18, 60, 27, .12);
+        color: #fff !important;
+        height: 40px;
+        min-height: 40px;
+        padding: 0 12px;
+        transition: background-color .15s ease, box-shadow .15s ease, transform .15s ease;
+    }
+
+    .case-actions-trigger:hover {
+        background: var(--sicms-green-700, #167a22) !important;
+        box-shadow: 0 4px 12px rgba(18, 60, 27, .22);
+        transform: translateY(-1px);
+    }
+
+    .case-actions-menu a {
+        align-items: center;
+        border-radius: 8px;
+        color: var(--text);
+        display: flex;
+        font-size: 13px;
+        font-weight: 600;
+        gap: 10px;
+        padding: 9px 12px;
+        text-decoration: none;
+    }
+
+    .case-actions-menu a:hover {
+        background: #f4f8f3;
+        color: var(--green-700);
+    }
+
+    .case-actions-menu a i {
+        color: var(--green-600);
+        font-size: 15px;
+    }
+
+    /* ===== Respondent dashboard ===== */
+    .status-step.is-current {
+        background: var(--green-600, #1a9d00);
+        color: #fff;
+    }
+
+    .main-panel .respondent-hero-label {
+        color: var(--sicms-green-900);
+        font-size: 14px;
+        font-weight: 800;
+    }
+    </style>
+</head>
+
+<body>
+    @include('layouts.theme-init')
+    @include('layouts.protection')
+    <div class="dashboard-shell">
+        @include('layouts.sidebar')
+
+        <main class="main-panel {!! !$canViewAnalytics ? 'student-main-panel' : '' !!}">
+            <header class="topbar">
+                <button class="sidebar-toggle" type="button" data-responsive-toggle aria-label="Toggle navigation" aria-controls="app-sidebar" aria-expanded="false">
+                    <i class="bi bi-list" aria-hidden="true"></i>
+                </button>
+                <div>
+                    <div class="welcome-label">Welcome back, {{ $displayName }}</div>
+                    <h1 class="page-title">
+                        {!! $isCoordinator ? ($isReformationCoordinator ? 'Reformation Coordinator Workspace' : 'Discipline Coordinator Workspace') : ($isRespondent ? 'Respondent Portal' : 'SDRU Case Management Dashboard') !!}</h1>
+                </div>
+
+                <div class="topbar-actions">
+                    <button class="theme-toggle topbar-icon" type="button" aria-label="Enable dark mode" title="Enable dark mode">
+                        <i class="bi bi-moon-stars" aria-hidden="true"></i>
+                    </button>
+                    <div class="datetime-pill" id="currentDateTime">{{ date('F d, Y h:i A') }}</div>
+
+                    <details class="dropdown">
+                        <summary class="icon-button" aria-label="Notifications">
+                            <i class="bi bi-bell" aria-hidden="true"></i>
+                            @if ($unreadNotificationCount > 0)
+                            <span class="badge">{{ (int) $unreadNotificationCount }}</span>
+                            @endif
+                        </summary>
+                        <div class="dropdown-menu">
+                            @if (empty($recentNotifications))
+                            <div class="notification-item">
+                                <span class="notification-icon"><i class="bi bi-bell-slash"></i></span>
+                                <div>
+                                    <div class="notification-title">No notifications yet</div>
+                                    <div class="notification-message">Unread notices will appear here.</div>
+                                </div>
+                            </div>
+                            @endif
+
+                            @foreach ($recentNotifications as $notification)
+                            <a class="notification-item{{ (int) $notification['is_read'] === 0 ? ' unread' : '' }}"
+                                href="{{ route('notifications.index') }}">
+                                <span class="notification-icon"><i class="bi bi-info-circle"></i></span>
+                                <span>
+                                    <span class="notification-title">{{ $notification['title'] }}</span>
+                                    <span class="notification-message">{{ $notification['message'] }}</span>
+                                    <span
+                                        class="notification-time">{{ format_time_ago($notification['created_at']) }}</span>
+                                </span>
+                            </a>
+                            @endforeach
+
+                            <div class="dropdown-footer">
+                                <form method="POST" action="{{ route('notifications.index') }}"
+                                    data-mark-all-url="{{ route('api.notifications') }}">
+                                    {!! \App\Helpers\Security::csrfField() !!}
+                                    <button class="text-button" type="submit" name="notification_action"
+                                        value="mark_all">Mark all as read</button>
+                                </form>
+                                <a class="text-button" href="{{ route('notifications.index') }}">View all</a>
+                            </div>
+                        </div>
+                    </details>
+                </div>
+            </header>
+
+            @if ($isRespondent)
+            @php
+$respondentStatCards = [
+                ['key' => 'total', 'label' => 'My Complaint Cases', 'value' => $respondentSummary['total'], 'icon' => 'bi-folder-check', 'accent' => 'green', 'trend' => 'All cases naming you'],
+                ['key' => 'action', 'label' => 'Action Required', 'value' => $respondentSummary['pending'], 'icon' => 'bi-exclamation-diamond', 'accent' => 'amber', 'trend' => 'Counter-statements needed'],
+                ['key' => 'active', 'label' => 'Active Cases', 'value' => $respondentSummary['active'], 'icon' => 'bi-activity', 'accent' => 'blue', 'trend' => 'Under investigation'],
+                ['key' => 'resolved', 'label' => 'Resolved', 'value' => $respondentSummary['resolved'], 'icon' => 'bi-check2-circle', 'accent' => 'teal', 'trend' => 'Completed cases'],
+            ];
+            $respondentStepLabels = ['Submitted', 'Assigned', 'Counter-Statement', 'Under Investigation', 'Hearing', 'Decision'];
+            $respondentStatusSteps = [
+                'Pending' => 1, 'Pending Review' => 1, 'Verified' => 1, 'Submitted' => 1,
+                'Under Investigation' => 4,
+                'Returned for Revision' => 3,
+                'Hearing Scheduled' => 5, 'Hearing Completed' => 5,
+                'Reformation in Progress' => 5,
+                'Resolved' => 6, 'Reformation Completed' => 6, 'Archived' => 6, 'Escalated' => 6, 'Rejected' => 6,
+            ];
+            $respondentProgressCases = [];
+            foreach ($respondentRequiredAction as $respondentActionCase) {
+                $respondentProgressCases[] = $respondentActionCase;
+                if (count($respondentProgressCases) >= 2) break;
+            }
+            if (count($respondentProgressCases) < 2) {
+                foreach ($respondentCases as $respondentCase) {
+                    if (count($respondentProgressCases) >= 2) break;
+                    if (in_array($respondentCase['complaint_id'], array_column($respondentProgressCases, 'complaint_id'), true)) continue;
+                    $respondentProgressCases[] = $respondentCase;
+                }
+            }
+@endphp
+
+            <section class="stats-actions-row" aria-label="Respondent summary">
+                <div class="stats-col">
+                    <section class="row g-3">
+                        @foreach ($respondentStatCards as $respondentCard)
+                        <div class="col-6 col-md-3">
+                            <article class="sicms-card sicms-stat h-100 accent-{{ $respondentCard['accent'] }}">
+                                <div class="sicms-stat-top">
+                                    <div>
+                                        <div class="sicms-stat-label">{{ $respondentCard['label'] }}</div>
+                                        <div class="sicms-stat-value">{{ (int) $respondentCard['value'] }}</div>
+                                    </div>
+                                    <span class="sicms-stat-chip"><i class="bi {{ $respondentCard['icon'] }}" aria-hidden="true"></i></span>
+                                </div>
+                                <div class="sicms-stat-trend"><i class="bi bi-arrow-up-right"></i> {{ $respondentCard['trend'] }}</div>
+                            </article>
+                        </div>
+                        @endforeach
+                    </section>
+                </div>
+            </section>
+
+            <section class="panel" id="action-required" style="margin-top:18px">
+                <div class="section-title"><i class="bi bi-exclamation-circle"></i> Action Required</div>
+                @if (empty($respondentRequiredAction))
+                <div class="empty-state" style="justify-content:flex-start;text-align:left">No action required.</div>
+                @else
+                <div class="student-case-list">
+                    @foreach ($respondentRequiredAction as $respondentCase)
+                    <article class="student-case-card">
+                        <div>
+                            <div class="student-case-meta" style="margin-top:0">{{ $respondentCase['case_number'] }} · Filed {{ date('M d, Y', strtotime($respondentCase['submitted_at'])) }}</div>
+                            <div style="margin-top:3px"><strong>Counter-Statement Required</strong></div>
+                        </div>
+                        <span class="status-pill status-{{ strtolower(str_replace(' ', '-', $respondentCase['status'])) }}">{{ $respondentCase['status'] }}</span>
+                        <div class="student-case-action">
+                            <a class="btn btn-primary" href="{{ route('respondent.case_show') }}?id={{ (int) $respondentCase['complaint_id'] }}#counter-statement"><i class="bi bi-pencil-square"></i> Submit Counter-Statement</a>
+                        </div>
+                    </article>
+                    @endforeach
+                </div>
+                @endif
+            </section>
+
+            <section class="panel" id="case-progress" style="margin-top:18px">
+                <div class="section-title"><i class="bi bi-folder-check"></i> Current Case Progress</div>
+                @if (empty($respondentProgressCases))
+                <div class="empty-state" style="justify-content:flex-start;text-align:left">No cases assigned to you yet. When SDRU records you as a respondent, your cases will appear here.</div>
+                @else @foreach ($respondentProgressCases as $respondentCase)
+                @php
+$respondentProgressStatement = ($respondentCase['counter_updated_at'] ?? 0) > 0
+                    ? \App\Models\CounterStatement::forRespondentCase((int) $respondentCase['complaint_id'], (int) $respondentCase['respondent_id'])
+                    : null;
+                $respondentCurrentStep = $respondentStatusSteps[$respondentCase['status'] ?? ''] ?? 1;
+                if (($respondentCase['status'] ?? '') === 'Returned for Revision') $respondentCurrentStep = 3;
+                if ($respondentProgressStatement && $respondentProgressStatement['status'] === 'Submitted' && $respondentCurrentStep < 3) $respondentCurrentStep = 3;
+@endphp
+                <div class="student-case-card" style="margin-top:12px">
+                    <div>
+                        <div>
+                            <a class="student-case-number" href="{{ route('respondent.case_show') }}?id={{ (int) $respondentCase['complaint_id'] }}">{{ $respondentCase['case_classification'] ?? $respondentCase['case_number'] }}</a>
+                            <span style="font-size:12px;font-weight:400">{{ $respondentCase['case_number'] }}</span>
+                        </div>
+                        <div class="student-case-meta">Filed {{ date('M d, Y', strtotime($respondentCase['submitted_at'])) }}</div>
+                    </div>
+                    <span class="status-pill status-{{ strtolower(str_replace(' ', '-', $respondentCase['status'])) }}">{{ $respondentCase['status'] }}</span>
+                    <div class="status-steps">
+                        @for ($respondentStepIndex = 0; $respondentStepIndex < 6; $respondentStepIndex++)
+                        @php
+$respondentStepState = $respondentStepIndex + 1 < $respondentCurrentStep ? 'is-done' : ($respondentStepIndex + 1 === $respondentCurrentStep ? 'is-current' : '');
+@endphp
+                        <span class="status-step {!! $respondentStepState !!}">{{ $respondentStepLabels[$respondentStepIndex] }}</span>
+                        @endfor
+                    </div>
+                    <div class="student-case-action">
+                        <span class="muted" style="font-size:12px;align-self:center;margin-right:12px">Current Status: <strong>{{ $respondentCase['status'] }}</strong></span>
+                        <a class="btn btn-primary" href="{{ route('respondent.case_show') }}?id={{ (int) $respondentCase['complaint_id'] }}"><i class="bi bi-eye"></i> View Case</a>
+                    </div>
+                </div>
+                @endforeach @endif
+                <a class="text-button" href="{{ route('respondent.cases') }}" style="display:inline-block;margin-top:14px"><i class="bi bi-arrow-right"></i> View All Complaint Cases</a>
+            </section>
+
+            <section class="dashboard-grid" style="margin-bottom:18px">
+                <section class="panel">
+                    <div class="section-title"><i class="bi bi-bell"></i> Recent Updates</div>
+                    <div class="activity-list">
+                        @if (empty($recentNotifications))<div class="empty-state">You have no notifications yet.</div>@endif
+                        @foreach ($recentNotifications as $respondentNotification)
+                        <a class="notification-item" href="{{ route('notifications.index') }}">
+                            <span class="notification-icon"><i class="bi bi-info-circle"></i></span>
+                            <span><span class="notification-title">{{ $respondentNotification['title'] }}</span><span class="notification-message">{{ $respondentNotification['message'] }}</span><span class="notification-time">{{ format_time_ago($respondentNotification['created_at']) }}</span></span>
+                        </a>
+                        @endforeach
+                    </div>
+                    <a class="text-button" href="{{ route('notifications.index') }}" style="display:inline-block;margin-top:12px"><i class="bi bi-bell"></i> View Notifications</a>
+                </section>
+
+                <aside class="side-stack">
+                    <section class="panel">
+                        <div class="section-title"><i class="bi bi-calendar-event"></i> Upcoming Hearings</div>
+                        @if (empty($respondentUpcomingHearings))<div class="empty-state">No upcoming hearings.</div>@endif
+                        <div class="activity-list">
+                            @foreach ($respondentUpcomingHearings as $respondentHearing)
+                            <div class="notification-item">
+                                <span class="notification-icon"><i class="bi bi-calendar2-week"></i></span>
+                                <span><span class="notification-title">{{ date('M d, Y - h:i A', strtotime($respondentHearing['hearing_datetime'])) }}</span>
+                                <span class="notification-message">{{ $respondentHearing['case_number'] }}</span>
+                                @if (!empty($respondentHearing['venue']))<span class="notification-message">{{ $respondentHearing['venue'] }}</span>@endif</span>
+                            </div>
+                            @endforeach
+                        </div>
+                    </section>
+                </aside>
+            </section>
+            @elseif (!$canViewAnalytics)
+            <section class="student-panel student-hero student-hero-with-actions">
+                <div class="student-hero-glow" aria-hidden="true"></div>
+                <div class="student-hero-copy">
+                    <span class="student-hero-badge"><i class="bi bi-shield-halved"></i> Complainant Portal</span>
+                    <h2 class="section-title">How can we help you today?</h2>
+                    <p class="activity-description">Submit a new complaint or check the latest updates from SDRU.</p>
+                </div>
+                <div class="student-actions student-actions-compact" aria-label="Student quick actions">
+                @foreach ($quickActions as $action)
+                @if (allowed_for_role($action, $roleKey))
+                @php
+$gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', 'My Cases'], true);
+@endphp
+                <a class="student-action{!! $gated ? ' sicms-gate-trigger' : '' !!}" href="{{ $action['href'] }}"{!! $gated ? ' aria-disabled="true"' : '' !!}>
+                    <i class="bi {{ $action['icon'] }}"></i>
+                    {{ $action['label'] }}
+                </a>
+                @endif
+                @endforeach
+                </div>
+            </section>
+
+            @if ($profileIncomplete)
+            <section class="student-panel student-profile-reminder">
+                <div class="student-profile-reminder-icon"><i class="bi bi-person-exclamation"></i></div>
+                <div class="student-profile-reminder-body">
+                    <div class="student-profile-reminder-title">Complete your account settings first</div>
+                    <div class="student-profile-reminder-text">Finish filling in your student information in Account
+                        Settings so you can submit and track your complaints.</div>
+                    <a class="btn btn-primary" href="{{ route('settings.index') }}"><i class="bi bi-gear"></i>
+                        Go to Account Settings</a>
+                </div>
+                <div class="student-profile-reminder-missing"><strong>Still missing:</strong>
+                    {{ implode(', ', array_slice($profileMissingFields, 0, 5)) . (count($profileMissingFields) > 5 ? ', …' : '') }}
+                </div>
+            </section>
+            @endif
+
+            <section class="student-dashboard-grid student-dashboard-focused">
+                <div style="display:flex;flex-direction:column;gap:22px;min-width:0">
+                <section class="student-panel">
+                    <div class="section-title"><i class="bi bi-folder-check"></i> Recent Case Status</div>
+                    <div class="student-case-list">
+                        @if (empty($studentCases))
+                        <div class="empty-state"><strong>You have no complaints yet.</strong><br><span>Submit a
+                                complaint when you need assistance from SDRU.</span></div>
+                        @endif
+                        @foreach ($studentCases as $studentCase)
+                        <article class="student-case-card">
+                            <div>
+                                <a class="student-case-number"
+                                    href="{{ route('complaints.case_details') }}?id={{ (int) $studentCase['complaint_id'] }}">{{ $studentCase['case_classification'] }}</a>
+                                <div class="student-case-meta">{{ $studentCase['case_number'] }} · Submitted
+                                    {{ date('M d, Y', strtotime($studentCase['submitted_at'])) }}</div>
+                            </div>
+                            <span class="status-pill status-{{ strtolower(str_replace(' ', '-', $studentCase['status'])) }}">{{ $studentCase['status'] }}</span>
+                            <div class="student-case-action"><a class="btn btn-primary"
+                                    href="{{ route('complaints.case_details') }}?id={{ (int) $studentCase['complaint_id'] }}">
+                                    <i class="bi bi-eye"></i> View Details</a></div>
+                        </article>
+                        @endforeach
+                    </div>
+                </section>
+
+                @if (!empty($studentForwardedCases))
+                <section class="student-panel" aria-label="Cases involving you as respondent">
+                    <div class="section-title"><i class="bi bi-shield-shaded"></i> Cases Involving Me</div>
+                    <p class="activity-description">Cases officially forwarded to you as a respondent. You can see only the information the SDRU chose to share.</p>
+                    <div class="student-case-list">
+                        @foreach ($studentForwardedCases as $involvedCase)
+                        <article class="student-case-card">
+                            <div>
+                                <a class="student-case-number"
+                                    href="{{ route('respondent.case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}">{{ $involvedCase['case_classification'] }}</a>
+                                <div class="student-case-meta">{{ $involvedCase['case_number'] }} · Filed
+                                    {{ date('M d, Y', strtotime($involvedCase['submitted_at'])) }}</div>
+                            </div>
+                            <span class="status-pill status-{{ strtolower(str_replace(' ', '-', $involvedCase['status'])) }}">{{ $involvedCase['status'] }}</span>
+                            <div class="student-case-action"><a class="btn btn-primary"
+                                    href="{{ route('respondent.case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}">
+                                    <i class="bi bi-eye"></i> Open Case</a></div>
+                        </article>
+                        @endforeach
+                    </div>
+                </section>
+                @endif
+                </div>
+
+                <section class="student-panel">
+                    <div class="section-title"><i class="bi bi-bell"></i> Recent Notifications</div>
+                    <div class="activity-list">
+                        @if (empty($recentNotifications))<div class="empty-state">You have no notifications
+                            yet.</div>@endif
+                        @foreach ($recentNotifications as $notification)
+                        <a class="notification-item" href="{{ route('notifications.index') }}">
+                            <span class="notification-icon"><i class="bi bi-info-circle"></i></span>
+                            <span><span class="notification-title">{{ $notification['title'] }}</span><span
+                                    class="notification-message">{{ $notification['message'] }}</span><span
+                                    class="notification-time">{{ format_time_ago($notification['created_at']) }}</span></span>
+                        </a>
+                        @endforeach
+                    </div>
+                </section>
+            </section>
+            @endif
+
+            @if ($canViewAnalytics)
+
+            <form class="filters-card" id="dashboardFilters" method="GET" action="{{ route('dashboard') }}" data-sicms-validate data-sicms-datefrom="date_from" data-sicms-dateto="date_to">
+                <button type="button" class="filters-toggle-btn" id="dashboardFiltersToggle" aria-expanded="false"
+                    aria-controls="dashboardFiltersPanel">
+                    <i class="bi bi-funnel"></i> Filters
+                    <span class="filters-count" id="dashboardFiltersCount" hidden></span>
+                </button>
+                <div class="filters-popover" id="dashboardFiltersPanel">
+                    <div class="section-title"><i class="bi bi-sliders"></i> Dashboard Filters</div>
+                    <div class="filter-grid">
+                        <div class="filter-group-title"><i class="bi bi-calendar-range"></i> Date</div>
+                        <div class="field"><label for="date_from">Date From</label><input id="date_from" type="date"
+                                name="date_from" value="{{ $filters['date_from'] }}"></div>
+                        <div class="field"><label for="date_to">Date To</label><input id="date_to" type="date"
+                                name="date_to" value="{{ $filters['date_to'] }}"></div>
+                        <div class="field">
+                            <label for="month">Month</label>
+                            <select id="month" name="month">
+                                <option value="">All Months</option>
+                                @for ($m = 1; $m <= 12; $m++)
+                                    <option value="{!! $m !!}" {!! selected($filters['month'], $m) !!}>{{ date('F', mktime(0, 0, 0, $m, 1)) }}</option>
+                                @endfor
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="year">Year</label>
+                            <input id="year" type="number" name="year" min="2000" max="2100"
+                                value="{{ $filters['year'] }}" placeholder="{{ date('Y') }}">
+                        </div>
+
+                        <div class="filter-group-title"><i class="bi bi-briefcase"></i> Case</div>
+                        <div class="field">
+                            <label for="status">Status</label>
+                            <select id="status" name="status">
+                                <option value="">All Statuses</option>
+                                @foreach ($options['statuses'] as $status)
+                                <option value="{{ $status }}" {!! selected($filters['status'], $status) !!}>
+                                    {{ $status }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="classification">Classification</label>
+                            <select id="classification" name="classification">
+                                <option value="">All Classifications</option>
+                                @foreach ($options['classifications'] as $classification)
+                                <option value="{{ $classification }}"
+                                    {!! selected($filters['classification'], $classification) !!}>
+                                    {{ $classification }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="department">Course</label>
+                            <select id="department" name="department">
+                                <option value="">All Courses</option>
+                                @foreach ($options['departments'] as $department)
+                                <option value="{{ $department }}"
+                                    {!! selected($filters['department'], $department) !!}>
+                                    {{ $department }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="sex">Sex</label>
+                            <select id="sex" name="sex">
+                                <option value="">All Sexes</option>
+                                @foreach ($options['sexes'] as $sex)
+                                <option value="{{ $sex }}" {!! selected($filters['sex'], $sex) !!}>
+                                    {{ $sex }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="case_source">Case Source</label>
+                            <select id="case_source" name="case_source">
+                                <option value="">All case sources</option>
+                                <option value="Online Submission" {!! selected($filters['case_source'], 'Online Submission') !!}>Online</option>
+                                <option value="Legacy" {!! selected($filters['case_source'], 'Legacy') !!}>Migrated</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-group-title"><i class="bi bi-person-check"></i> Personnel</div>
+                        <div class="field">
+                            <label for="coordinator">Discipline Coordinator</label>
+                            <select id="coordinator" name="coordinator">
+                                <option value="">All Discipline Coordinators</option>
+                                @foreach ($options['coordinators'] as $coordinator)
+                                <option value="{{ (int) $coordinator['account_id'] }}"
+                                    {!! selected($filters['coordinator'], $coordinator['account_id']) !!}>
+                                    {{ trim($coordinator['first_name'] . ' ' . $coordinator['last_name']) }}
+                                </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="filter-actions">
+                        <span id="dashboardFilterStatus" class="muted" role="status" aria-live="polite"></span>
+                        <a class="btn btn-secondary" id="resetDashboardFilters"
+                            href="{{ route('dashboard') }}"><i class="bi bi-arrow-counterclockwise"></i> Reset
+                            Filters</a>
+                        <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i> Apply
+                            Filters</button>
+                    </div>
+                </div>
+            </form>
+
+            @if ($filterError)
+                <div class="filter-error" id="dashboardFilterError" role="alert">{{ $filterError }}</div>
+            @endif
+
+            <div class="stats-actions-row">
+                <div class="stats-col">
+                    <section class="row g-3" aria-label="Dashboard statistics">
+                        @foreach ($statCards as $card)
+                        @php
+$isHero = $card['key'] === 'total_cases';
+@endphp
+                        <div class="col-12 col-sm-6 {!! $isCoordinator ? 'col-xl-4' : 'col-xl-4 col-xxl-3' !!}">
+                            <article
+                                class="sicms-card sicms-stat h-100 accent-{{ $card['accent'] }}{!! $isHero ? ' stat-hero' : '' !!}"
+                                data-stat-card="{{ $card['key'] }}">
+                                <div class="sicms-stat-top">
+                                    <div>
+                                        <div class="sicms-stat-label">{{ $card['label'] }}</div>
+                                        <div class="sicms-stat-value" data-stat-value="{{ $card['key'] }}">
+                                            {{ (int) $card['value'] }}</div>
+                                    </div>
+                                    <span class="sicms-stat-chip"><i class="bi {{ $card['icon'] }}"
+                                            aria-hidden="true"></i></span>
+                                </div>
+                                <div class="sicms-stat-trend"><i class="bi bi-arrow-up-right"></i>
+                                    {{ $card['trend'] }}</div>
+                            </article>
+                        </div>
+                        @endforeach
+                    </section>
+                </div>
+                <div class="actions-col">
+                    <div class="quick-actions-panel">
+                        <div class="section-title"><i class="bi bi-lightning-charge"></i> Quick Actions</div>
+                        <div class="quick-grid">
+                            @foreach ($quickActions as $action)
+                            @if (allowed_for_role($action, $roleKey))
+                            <a class="btn" href="{{ $action['href'] }}">
+                                <i class="bi {{ $action['icon'] }}"></i>
+                                {{ $action['label'] }}
+                            </a>
+                            @endif
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @endif
+
+            @if ($canViewAnalytics)
+            @if ($isCoordinator)
+            <section class="panel" style="margin-top:18px;margin-bottom:18px">
+                <div class="section-title"><i class="bi bi-folder-check"></i> My Assigned Cases</div>
+                <div class="hearing-table-wrap">
+                    <table data-page-size="10">
+                        <thead>
+                            <tr>
+                                <th>Case Number</th>
+                                <th>Complainant</th>
+                                <th>Respondent</th>
+                                <th>Classification</th>
+                                <th>Status</th>
+                                <th>Date Assigned</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="coordinatorCaseRows">
+                            @if (empty($coordinatorAssignedCases))<tr>
+                                <td colspan="7">No assigned cases match the selected filters.</td>
+                            </tr>@endif
+                            @foreach ($coordinatorAssignedCases as $row)
+                            <tr>
+                                <td>
+                                    {{ $row['case_number'] }}
+                                </td>
+
+                                <td>
+                                    {{ $row['complainant_name'] }}
+                                </td>
+
+                                <td>
+                                    {{ $row['respondent_names'] ?: 'Not recorded' }}
+                                </td>
+
+                                <td>
+                                    {{ $row['case_classification'] }}
+                                </td>
+
+                                <td>
+                                    <span class="status-pill">
+                                        {{ $row['status'] }}
+                                    </span>
+                                </td>
+
+                                <td>
+                                    {{ date('M d, Y', strtotime($row['assigned_at'])) }}
+                                </td>
+
+                                <td>
+                                    <div class="quick-grid" style="justify-content: center;">
+                                        <details class="dropdown row-actions-menu">
+                                            <summary class="btn btn-secondary case-actions-trigger"
+                                                title="More actions"
+                                                aria-label="More actions">
+                                                <i class="bi bi-three-dots"></i>
+                                            </summary>
+                                            <div class="dropdown-menu case-actions-menu">
+                                                <a
+                                                    href="{{ route('cases.show') }}?id={{ (int) $row['complaint_id'] }}">
+                                                    <i class="bi bi-eye"></i>
+                                                    View Case
+                                                </a>
+                                                <a
+                                                    href="{{ route('messages.index') }}?conversation_id={{ (int) $row['complaint_id'] }}">
+                                                    <i class="bi bi-chat-dots"></i>
+                                                    Message
+                                                </a>
+                                                @if (!$isReformationCoordinator)
+                                                <a
+                                                    href="{{ route('hearings.create') }}?complaint_id={{ (int) $row['complaint_id'] }}">
+                                                    <i class="bi bi-calendar-plus"></i>
+                                                    Schedule Hearing
+                                                </a>
+                                                @endif
+                                                @if ($isReformationCoordinator)
+                                                <a href="{{ route('cases.show') }}?id={{ (int) $row['complaint_id'] }}#reformation-work">
+                                                    <i class="bi bi-arrow-repeat"></i>
+                                                    Reformation Work
+                                                </a>
+                                                @endif
+                                            </div>
+                                        </details>
+                                    </div>
+                                </td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            @if ($isDisciplineCoordinator)
+            <section class="panel" style="margin-top:18px;margin-bottom:18px">
+                <div class="section-title"><i class="bi bi-list-check"></i> Pending Tasks</div>
+                <div class="activity-list">
+                    <article class="activity-item">
+                        <div class="activity-check"><i class="bi bi-search"></i></div>
+                        <div>
+                            <div class="activity-title"><span
+                                    data-task-count="under_investigation_cases">{{ (int) ($summary['under_investigation_cases'] ?? 0) }}</span>
+                                under investigation</div>
+                            <div class="activity-description">Cases awaiting coordinator review or action.</div>
+                        </div>
+                    </article>
+                    <article class="activity-item">
+                        <div class="activity-check"><i class="bi bi-pencil"></i></div>
+                        <div>
+                            <div class="activity-title"><span
+                                    data-task-count="returned_for_revision_cases">{{ (int) ($summary['returned_for_revision_cases'] ?? 0) }}</span>
+                                returned for revision</div>
+                            <div class="activity-description">Awaiting revised submissions from students.</div>
+                        </div>
+                    </article>
+                    <article class="activity-item">
+                        <div class="activity-check"><i class="bi bi-calendar-day"></i></div>
+                        <div>
+                            <div class="activity-title">{{ (int) $todaysHearings }} hearing(s) today</div>
+                            <div class="activity-description">Review today's scheduled hearing workload.</div>
+                        </div>
+                    </article>
+                </div>
+            </section>
+            @endif
+            @endif
+            <section class="dashboard-grid{!! $isCoordinator ? ' coordinator-dashboard-grid' : '' !!}">
+                <div class="charts-grid{!! $isCoordinator ? ' coordinator-charts-grid' : '' !!}">
+                    @if ($canViewAnalytics)
+                    <article class="panel chart-wide">
+                        <div class="section-title"><i class="bi bi-bar-chart"></i> Cases Filed per Month</div>
+                        <div class="section-subtitle">Filings for the last 12 months</div>
+                        <div class="chart-box"><canvas id="casesByMonth"></canvas></div>
+                    </article>
+                    <article class="panel">
+                        <div class="section-title"><i class="bi bi-pie-chart"></i> Cases by Status</div>
+                        <div class="chart-box"><canvas id="casesByStatus"></canvas></div>
+                    </article>
+                    <article class="panel">
+                        <div class="section-title"><i class="bi bi-bar-chart"></i> Cases by Classification</div>
+                        <div class="chart-box"><canvas id="casesByClassification"></canvas></div>
+                    </article>
+                    <div class="sex-charts-grid chart-wide">
+                        <div class="panel">
+                            <div class="section-title"><i class="bi bi-gender-ambiguous"></i> Complainants by Sex</div>
+                            <div class="section-subtitle">Male / Female complainants</div>
+                            <div class="chart-box"><canvas id="casesBySex"></canvas></div>
+                        </div>
+                        <div class="panel">
+                            <div class="section-title"><i class="bi bi-gender-ambiguous"></i> Respondents by Sex</div>
+                            <div class="section-subtitle">Male / Female respondents</div>
+                            <div class="chart-box"><canvas id="respondentsBySex"></canvas></div>
+                        </div>
+                    </div>
+                    @if (!$isCoordinator)
+                    <article class="panel">
+                        <div class="section-title"><i class="bi bi-building"></i> Cases per College</div>
+                        <div class="chart-box"><canvas id="casesByCollege"></canvas></div>
+                    </article>
+                    <article class="panel chart-wide">
+                        <div class="section-title"><i class="bi bi-calendar-range"></i> Hearings per Month</div>
+                        <div class="section-subtitle">Scheduled hearings, last 12 months</div>
+                        <div class="chart-box"><canvas id="hearingsByMonth"></canvas></div>
+                    </article>
+                    @endif
+                    @endif
+                </div>
+
+                <aside class="side-stack">
+                    @if ($canViewHearings)
+                    <section class="panel">
+                        <div class="section-title"><i class="bi bi-calendar-event"></i> Upcoming Hearings</div>
+                        <div class="hearing-table-wrap">
+                            <table class="hearing-table">
+                                <thead>
+                                    <tr>
+                                        <th>Case Number</th>
+                                        @if ($isCoordinator)<th>Complainant</th>@endif
+                                        <th>Schedule</th>
+                                        <th>Venue</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (empty($upcomingHearings))
+                                    <tr>
+                                        <td colspan="{!! $isCoordinator ? 4 : 3 !!}">No upcoming hearings.</td>
+                                    </tr>
+                                    @endif
+
+                                    @foreach ($upcomingHearings as $hearing)
+                                    <tr>
+                                        <td>{{ $hearing['case_number'] }}</td>
+                                        @if ($isCoordinator)<td>{{ $hearing['complainant_name'] }}</td>
+                                        @endif
+                                        <td>{{ date('M d, h:i A', strtotime($hearing['hearing_datetime'])) }}</td>
+                                        <td>{{ $hearing['venue'] }}</td>
+                                    </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        <div style="margin-top:12px"><a class="btn btn-secondary"
+                                href="{{ route('hearings.index') }}">View All Hearings</a></div>
+                    </section>
+                    @endif
+                    @if ($canViewAnalytics)
+                    <section class="panel{!! $isCoordinator ? ' coordinator-activity-panel' : '' !!}">
+                        <div class="section-title"><i class="bi bi-clock-history"></i> Recent Activity</div>
+                        <div class="activity-list{!! $isCoordinator ? ' coordinator-activity-list' : '' !!}">
+                            @if (empty($recentActivities))
+                            <div class="empty-state">No recent activity found.</div>
+                            @endif
+
+                            @foreach ($recentActivities as $activity)
+                            <article class="activity-item">
+                                <div class="activity-check"><i class="bi bi-check2"></i></div>
+                                <div>
+                                    <div class="activity-title">{{ $activity['action'] }}</div>
+                                    <div class="activity-description">{{ $activity['description'] }}</div>
+                                    <div class="activity-time">{{ format_time_ago($activity['created_at']) }}</div>
+                                </div>
+                            </article>
+                            @endforeach
+                        </div>
+                    </section>
+                    @endif
+
+                </aside>
+            </section>
+            @endif
+
+            @php
+$profileGateMode = 'popup';
+            $blurTarget = '.main-panel';
+            $profileGateSettingsUrl = route('settings.index');
+@endphp
+@include('layouts.profile-gate')
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+    const dateTarget = document.getElementById('currentDateTime');
+
+    function updateDateTime() {
+        if (!dateTarget) {
+            return;
+        }
+
+        dateTarget.textContent = new Intl.DateTimeFormat('en-US', {
+            dateStyle: 'medium',
+            timeStyle: 'short'
+        }).format(new Date());
+    }
+
+    updateDateTime();
+    setInterval(updateDateTime, 30000);
+
+    const animatedStatTargets = new Set();
+
+    function animateStatValue(el) {
+        if (animatedStatTargets.has(el)) return;
+        animatedStatTargets.add(el);
+        const target = parseInt(el.textContent, 10) || 0;
+        const duration = 700;
+        const start = performance.now();
+
+        function tick(now) {
+            const progress = Math.min((now - start) / duration, 1);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            el.textContent = Math.round(target * eased);
+            if (progress < 1) requestAnimationFrame(tick);
+        }
+
+        requestAnimationFrame(tick);
+    }
+
+    document.querySelectorAll('[data-stat-value]').forEach(animateStatValue);
+
+    let dashboardChartData =
+        {!! json_encode($chartData, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!};
+    const chartPalette = ['#1A9D00', '#0d7b66', '#4338ca', '#e0a800', '#be123c', '#557a95', '#7e22ce'];
+    const dashboardCharts = {};
+
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+    Chart.defaults.font.size = 12;
+    Chart.defaults.color = '#6b7a67';
+
+    const chartTooltipStyle = {
+        backgroundColor: '#123c1b',
+        titleColor: '#ffffff',
+        bodyColor: 'rgba(255, 255, 255, .86)',
+        cornerRadius: 10,
+        padding: 10,
+        displayColors: false
+    };
+
+    const doughnutCenterLabel = {
+        id: 'doughnutCenterLabel',
+        afterDraw(chart) {
+            if (chart.config.type !== 'doughnut') return;
+            const area = chart.chartArea;
+            if (!area) return;
+            const total = (chart.data.datasets[0]?.data || []).reduce((sum, value) => sum + (+value || 0), 0);
+            const centerLabel = chart.config.options.centerLabel || 'TOTAL CASES';
+            const centerX = (area.left + area.right) / 2;
+            const centerY = (area.top + area.bottom) / 2;
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#123c1b';
+            ctx.font = '800 26px ' + Chart.defaults.font.family;
+            ctx.fillText(String(total), centerX, centerY - 8);
+            ctx.fillStyle = '#6b7a67';
+            ctx.font = '600 11px ' + Chart.defaults.font.family;
+            ctx.fillText(centerLabel, centerX, centerY + 14);
+            ctx.restore();
+        }
+    };
+
+    const barValueLabels = {
+        id: 'barValueLabels',
+        afterDatasetsDraw(chart) {
+            if (chart.config.type !== 'bar' || !chart.options.showValues) return;
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || !meta.data.length) return;
+            const ctx = chart.ctx;
+            const horizontal = chart.config.options.indexAxis === 'y';
+            ctx.save();
+            ctx.font = '700 11px ' + Chart.defaults.font.family;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            meta.data.forEach((bar, index) => {
+                const value = +chart.data.datasets[0].data[index];
+                if (!value) return;
+                ctx.fillStyle = '#40513d';
+                const x = horizontal ? (bar.x + 10) : bar.x;
+                const y = horizontal ? bar.y : (bar.y - 7);
+                if (horizontal) ctx.textAlign = 'left';
+                ctx.fillText(String(value), x, y);
+            });
+            ctx.restore();
+        }
+    };
+
+    function lineGradient(context) {
+        const {
+            ctx,
+            chartArea
+        } = context.chart;
+        if (!chartArea) return 'rgba(26, 157, 0, .16)';
+        const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+        gradient.addColorStop(0, 'rgba(26, 157, 0, .30)');
+        gradient.addColorStop(1, 'rgba(26, 157, 0, .01)');
+        return gradient;
+    }
+
+    function makeChart(id, type, options = {}) {
+        let canvas = document.getElementById(id);
+        const data = dashboardChartData[id] || {
+            labels: [],
+            values: []
+        };
+
+        if (!canvas) return;
+        const box = canvas.parentElement;
+        dashboardCharts[id]?.destroy();
+        delete dashboardCharts[id];
+        box.querySelector('.dashboard-chart-empty')?.remove();
+
+        if (data.labels.length === 0) {
+            canvas.hidden = true;
+            const empty = document.createElement('div');
+            empty.className = 'empty-state dashboard-chart-empty';
+            empty.textContent = 'No data available for the selected filters.';
+            box.appendChild(empty);
+            return;
+        }
+        canvas.hidden = false;
+
+        const dataset = {
+            label: 'Total',
+            data: data.values,
+            borderWidth: type === 'line' ? 3 : 0
+        };
+
+        if (type === 'line') {
+            Object.assign(dataset, {
+                borderColor: '#1A9D00',
+                backgroundColor: lineGradient,
+                fill: true,
+                tension: 0.4,
+                pointRadius: 0,
+                pointHoverRadius: 5,
+                pointBackgroundColor: '#1A9D00',
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2
+            });
+        } else if (type === 'bar') {
+            Object.assign(dataset, {
+                backgroundColor: chartPalette,
+                borderRadius: 8,
+                maxBarThickness: 36
+            });
+        } else if (type === 'doughnut') {
+            Object.assign(dataset, {
+                backgroundColor: chartPalette,
+                borderWidth: 0,
+                hoverOffset: 8,
+                spacing: 3
+            });
+        }
+
+        const valueAxisKey = options.indexAxis === 'y' ? 'x' : 'y';
+        const categoryAxisKey = options.indexAxis === 'y' ? 'y' : 'x';
+        const config = {
+            type,
+            data: {
+                labels: data.labels,
+                datasets: [dataset]
+            },
+            options: {
+                indexAxis: options.indexAxis || 'x',
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: type === 'doughnut',
+                        position: 'bottom',
+                        labels: {
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            boxWidth: 8,
+                            boxHeight: 8,
+                            padding: 16
+                        }
+                    },
+                    tooltip: chartTooltipStyle
+                },
+                scales: type === 'doughnut' ? {} : {
+                    [categoryAxisKey]: {
+                        grid: {
+                            display: false
+                        },
+                        border: {
+                            display: false
+                        },
+                        ticks: options.rotateLabels
+                            ? {
+                                maxRotation: options.rotateLabels,
+                                minRotation: options.rotateLabels,
+                                autoSkip: false
+                            }
+                            : {}
+                    },
+                    [valueAxisKey]: {
+                        beginAtZero: true,
+                        border: {
+                            display: false
+                        },
+                        grid: {
+                            color: 'rgba(219, 231, 216, .55)',
+                            drawTicks: false
+                        },
+                        ticks: {
+                            precision: 0,
+                            padding: 8
+                        }
+                    }
+                }
+            },
+            plugins: type === 'doughnut' ? [doughnutCenterLabel] : (type === 'bar' && options.showValues ? [barValueLabels] : [])
+        };
+
+        if (type === 'doughnut') config.options.cutout = '68%';
+        else if (type === 'line') config.options.interaction = {
+            mode: 'index',
+            intersect: false
+        };
+
+        config.options.centerLabel = options.centerLabel || 'TOTAL CASES';
+        if (options.showValues) config.options.showValues = true;
+
+        dashboardCharts[id] = new Chart(canvas, config);
+    }
+
+    makeChart('casesByMonth', 'bar', {
+        showValues: true
+    });
+    makeChart('casesByStatus', 'doughnut');
+    makeChart('casesByClassification', 'bar', { rotateLabels: 45 });
+    makeChart('casesByCollege', 'bar', {
+        indexAxis: 'y',
+        showValues: true
+    });
+    makeChart('hearingsByMonth', 'line');
+    makeChart('casesBySex', 'bar', { showValues: true });
+    makeChart('respondentsBySex', 'bar', { showValues: true });
+
+    const dashboardFilters = document.getElementById('dashboardFilters');
+    const dashboardFilterStatus = document.getElementById('dashboardFilterStatus');
+    const resetDashboardFilters = document.getElementById('resetDashboardFilters');
+    const coordinatorCaseRows = document.getElementById('coordinatorCaseRows');
+    const dashboardFiltersToggle = document.getElementById('dashboardFiltersToggle');
+    const dashboardFiltersPanel = document.getElementById('dashboardFiltersPanel');
+    const dashboardFiltersCount = document.getElementById('dashboardFiltersCount');
+    let dashboardRequest;
+
+    function closeDashboardFilters() {
+        if (!dashboardFiltersPanel || !dashboardFiltersToggle) return;
+        dashboardFiltersPanel.classList.remove('open');
+        dashboardFiltersToggle.setAttribute('aria-expanded', 'false');
+    }
+
+    function updateDashboardFilterButton() {
+        if (!dashboardFilters || !dashboardFiltersToggle) return;
+        const activeCount = [...new FormData(dashboardFilters).entries()].filter(([, value]) => String(value).trim() !==
+            '').length;
+        dashboardFilters.classList.toggle('is-active', activeCount > 0);
+        if (dashboardFiltersCount) {
+            dashboardFiltersCount.hidden = activeCount === 0;
+            dashboardFiltersCount.textContent = activeCount;
+        }
+    }
+
+    dashboardFiltersToggle?.addEventListener('click', event => {
+        event.stopPropagation();
+        const isOpen = dashboardFiltersPanel.classList.toggle('open');
+        dashboardFiltersToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+    document.addEventListener('click', event => {
+        if (!dashboardFiltersPanel?.classList.contains('open')) return;
+        if (!dashboardFiltersPanel.contains(event.target)) closeDashboardFilters();
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') closeDashboardFilters();
+    });
+    window.addEventListener('pageshow', () => updateDashboardFilterButton());
+    updateDashboardFilterButton();
+
+    const escapeDashboardHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+    } [character]));
+
+    function renderCoordinatorCases(rows) {
+        if (!coordinatorCaseRows) return;
+
+        coordinatorCaseRows.innerHTML = rows.length ?
+            rows.map(item => `
+            <tr>
+                <td>
+                    ${escapeDashboardHtml(item.case_number)}
+                </td>
+
+                <td>
+                    ${escapeDashboardHtml(item.complainant_name)}
+                </td>
+
+                <td>
+                    ${escapeDashboardHtml(item.respondent_names || 'Not recorded')}
+                </td>
+
+                <td>
+                    ${escapeDashboardHtml(item.case_classification)}
+                </td>
+
+                <td>
+                    <span class="status-pill">
+                        ${escapeDashboardHtml(item.status)}
+                    </span>
+                </td>
+
+                <td>
+                    ${escapeDashboardHtml(
+                        new Date(
+                            item.assigned_at.replace(' ', 'T')
+                        ).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: '2-digit',
+                            year: 'numeric'
+                        })
+                    )}
+                </td>
+
+                <td>
+                    <div class="quick-grid" style="justify-content: center;">
+                        <details class="dropdown row-actions-menu">
+                            <summary class="btn btn-secondary case-actions-trigger"
+                                title="More actions"
+                                aria-label="More actions">
+                                <i class="bi bi-three-dots"></i>
+                            </summary>
+                            <div class="dropdown-menu case-actions-menu">
+                                <a
+                                    href="{{ route('cases.show') }}?id=${+item.complaint_id}"
+                                >
+                                    <i class="bi bi-eye"></i>
+                                    View Case
+                                </a>
+                                <a
+                                    href="{{ route('messages.index') }}?conversation_id=${+item.complaint_id}"
+                                >
+                                    <i class="bi bi-chat-dots"></i>
+                                    Message
+                                </a>
+                                @if (!$isReformationCoordinator)
+                                <a
+                                    href="{{ route('hearings.create') }}?complaint_id=${+item.complaint_id}"
+                                >
+                                    <i class="bi bi-calendar-plus"></i>
+                                    Schedule Hearing
+                                </a>
+                                @endif
+                            </div>
+                        </details>
+                    </div>
+                </td>
+            </tr>
+        `).join('') :
+            `
+            <tr>
+                <td colspan="7">
+                    No assigned cases match the selected filters.
+                </td>
+            </tr>
+        `;
+    }
+
+    async function applyDashboardFilters(reset = false) {
+        if (!dashboardFilters) return;
+        if (window.SICMSValidation && !SICMSValidation.run(dashboardFilters)) {
+            dashboardFilterStatus.textContent = '';
+            return;
+        }
+        if (reset) dashboardFilters.reset();
+        dashboardRequest?.abort();
+        dashboardRequest = new AbortController();
+        const params = new URLSearchParams(new FormData(dashboardFilters));
+        params.set('ajax', 'dashboard');
+        dashboardFilters.classList.add('sicms-ajax-loading');
+        dashboardFilterStatus.textContent = 'Updating dashboard...';
+
+        try {
+            const response = await fetch(`${dashboardFilters.action}?${params}`, {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                },
+                signal: dashboardRequest.signal,
+            });
+            const payload = await response.json();
+            if (!response.ok || !payload.success) throw new Error(payload.message ||
+                'Unable to update the dashboard.');
+            Object.entries(payload.stats).forEach(([key, value]) => {
+                const target = document.querySelector(`[data-stat-value="${key}"]`);
+                if (target) target.textContent = value;
+                const task = document.querySelector(`[data-task-count="${key}"]`);
+                if (task) task.textContent = value;
+            });
+            renderCoordinatorCases(payload.assignedCases || []);
+            dashboardChartData = payload.charts;
+            makeChart('casesByMonth', 'bar', {
+                showValues: true
+            });
+            makeChart('casesByStatus', 'doughnut');
+            makeChart('casesByClassification', 'bar', { rotateLabels: 45 });
+            makeChart('casesByCollege', 'bar', {
+                indexAxis: 'y',
+                showValues: true
+            });
+            makeChart('hearingsByMonth', 'line');
+            makeChart('casesBySex', 'bar', { showValues: true });
+            makeChart('respondentsBySex', 'bar', { showValues: true });
+            params.delete('ajax');
+            const query = params.toString();
+            history.replaceState({}, '', query ? `${dashboardFilters.action}?${query}` : dashboardFilters.action);
+            dashboardFilterStatus.textContent = 'Dashboard updated.';
+            const dashboardErrorBox = document.getElementById('dashboardFilterError');
+            if (dashboardErrorBox) {
+                dashboardErrorBox.textContent = payload.filterError || '';
+                dashboardErrorBox.hidden = !payload.filterError;
+            }
+        } catch (error) {
+            if (error.name !== 'AbortError') dashboardFilterStatus.textContent = error.message;
+        } finally {
+            dashboardFilters.classList.remove('sicms-ajax-loading');
+            updateDashboardFilterButton();
+        }
+    }
+
+    dashboardFilters?.addEventListener('submit', event => {
+        event.preventDefault();
+        applyDashboardFilters();
+    });
+    resetDashboardFilters?.addEventListener('click', event => {
+        event.preventDefault();
+        applyDashboardFilters(true);
+    });
+
+    </script>
+    <script src="{{ asset('js/system.js') }}?v=20260922a" defer></script>
+</body>
+
+</html>

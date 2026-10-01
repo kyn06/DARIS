@@ -57,7 +57,11 @@ return [
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
             'prefix' => '',
             'prefix_indexes' => true,
-            'strict' => true,
+            'strict' => false,
+            // The DARIS schema and queries were written for the XAMPP server's
+            // non-strict mode (columns without defaults fall back implicitly),
+            // so the session pins that mode whatever the server default is.
+            'modes' => ['NO_ZERO_IN_DATE', 'NO_ZERO_DATE', 'NO_ENGINE_SUBSTITUTION'],
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 (PHP_VERSION_ID >= 80500 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),

@@ -3,27 +3,110 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\CaseApproval;
+use App\Services\AuditLogPdf;
+use App\Services\CaseApprovalWorkflow;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\Response;
+use Illuminate\View\View;
+use Throwable;
 
+/**
+ * Audit logs (Head of SDRU): filterable activity trail, PDF export, and the
+ * pending coordinator-approval queue (stale requests are reconciled on load).
+ */
 class AuditLogController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    private const PER_PAGE = 10;
+
+    public function index(Request $request): View|JsonResponse|Response
     {
-        abort_unless(in_array(Auth::user()->role, ['head-of-sdru', 'sdru-head'], true), 403);
-        $filters = AuditLog::filters($request->query());
-        return response()->json([
-            'success' => true,
-            'logs' => AuditLog::listLogs($filters),
-            'total' => AuditLog::countLogs($filters),
-            'options' => AuditLog::filterOptions(),
+        $user = $request->user()->getAttributes();
+
+        if ($request->query('ajax') === '1') {
+            return $this->search($request);
+        }
+
+        [$filters, $filterError, $pagination] = $this->filtered($request);
+
+        CaseApprovalWorkflow::reconcileHeadQueue($user);
+
+        if ($request->query('export') === 'pdf') {
+            return $this->exportPdf($user, AuditLog::exportRows($filters), $filters, (array) $request->query('columns', []));
+        }
+
+        return view('audit_logs.index', [
+            'user' => $user,
             'filters' => $filters,
+            'logs' => AuditLog::listLogs($filters, self::PER_PAGE),
+            'approvals' => CaseApproval::pendingForHead(),
+            'options' => AuditLog::filterOptions(),
+            'pagination' => $pagination,
+            'filterError' => $filterError,
+            'auditEndpoint' => route('audit_logs.index'),
         ]);
     }
 
-    public function search(Request $request): JsonResponse
+    private function search(Request $request): JsonResponse
     {
-        return $this->index($request);
+        try {
+            [$filters, $filterError, $pagination] = $this->filtered($request);
+
+            return response()->json([
+                'success' => true,
+                'logs' => AuditLog::listLogs($filters, self::PER_PAGE),
+                'filters' => $filters,
+                'pagination' => $pagination,
+                'filterError' => $filterError,
+            ], 200, ['X-Content-Type-Options' => 'nosniff'], JSON_UNESCAPED_UNICODE);
+        } catch (Throwable) {
+            return response()->json(['success' => false, 'message' => 'Unable to load audit logs right now.'], 500);
+        }
+    }
+
+    /** Filters (date range validated) plus pagination clamped to the last page. */
+    private function filtered(Request $request): array
+    {
+        $filters = AuditLog::filters($request->query());
+        $filterError = '';
+        if ($filters['date_from'] !== '' && $filters['date_to'] !== '' && $filters['date_from'] > $filters['date_to']) {
+            $filterError = 'The start date must be on or before the end date.';
+            $filters['date_from'] = '';
+            $filters['date_to'] = '';
+        }
+
+        $total = AuditLog::countLogs($filters);
+        $totalPages = max(1, (int) ceil($total / self::PER_PAGE));
+        $filters['page'] = min($filters['page'], $totalPages);
+
+        return [$filters, $filterError, [
+            'total' => $total,
+            'perPage' => self::PER_PAGE,
+            'currentPage' => $filters['page'],
+            'totalPages' => $totalPages,
+        ]];
+    }
+
+    private function exportPdf(array $user, array $rows, array $filters, array $selectedColumns): Response
+    {
+        AuditLog::record($user, 'Audit Log Export', 'Generated audit logs PDF export.');
+
+        $generatedBy = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')) ?: ($user['email'] ?? 'User');
+        $pdf = new AuditLogPdf(public_path('assets/clsulogo.png'), $generatedBy, $selectedColumns);
+        $pdf->AddPage();
+        $pdf->reportHeading($filters);
+        $pdf->tableHeader();
+        foreach ($rows as $row) {
+            $pdf->tableRow($row);
+        }
+        $pdf->recordCount(count($rows));
+
+        $filename = 'daris-audit-logs-' . now()->format('Y-m-d') . '.pdf';
+
+        return response($pdf->Output('S'), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+        ]);
     }
 }
