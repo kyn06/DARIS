@@ -1,0 +1,112 @@
+<?php
+
+namespace App\Helpers;
+
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+
+class Security
+{
+    public const LOGOUT_FLAG = 'sicms:logged-out';
+
+    public static function noStoreHeaders(?Response $response = null): ?Response
+    {
+        if (!$response) return null;
+        $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0, s-maxage=0');
+        $response->headers->set('Pragma', 'no-cache');
+        $response->headers->set('Expires', '0');
+        $response->headers->set('Surrogate-Control', 'no-store');
+        return $response;
+    }
+
+    public static function isAuthenticated(): bool { return Auth::check(); }
+    public static function loginUrl(): string { return route('login'); }
+    public static function redirectToLogin(): RedirectResponse { return redirect()->route('login'); }
+
+    public static function requireAuthenticatedPage(?Request $request = null): bool|RedirectResponse
+    {
+        return Auth::check() ? true : self::redirectToLogin();
+    }
+
+    public static function destroySession(bool $clearSiteData = true): void
+    {
+        Auth::logout();
+        $request = request();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+        if ($clearSiteData) {
+            self::clearSiteDataCache();
+        }
+    }
+
+    public static function startSession(array $options = []): bool
+    {
+        // Laravel starts and configures the session through its middleware.
+        return request()->hasSession();
+    }
+
+    public static function clearSiteDataCache(): bool
+    {
+        if (!headers_sent()) {
+            header('Clear-Site-Data: "cache"');
+            return true;
+        }
+        return false;
+    }
+
+    public static function ensureCsrfToken(): string
+    {
+        return request()->session()->token();
+    }
+
+    public static function csrfToken(): string
+    {
+        return request()->session()->token();
+    }
+
+    public static function csrfField(): string
+    {
+        return csrf_field();
+    }
+
+    public static function validateCsrfToken($token): bool
+    {
+        return is_string($token) && hash_equals(request()->session()->token(), $token);
+    }
+
+    public static function requireCsrfToken(): void
+    {
+        abort_unless(self::validateCsrfToken((string) request()->input('_token', request()->header('X-CSRF-TOKEN', ''))), 419);
+    }
+
+    public static function normalizeRole($role): string
+    {
+        return strtolower(str_replace(['_', ' '], '-', (string) $role));
+    }
+
+    public static function loginAttemptKey($email, ?Request $request = null): string
+    {
+        $request ??= request();
+        return 'login:' . hash('sha256', strtolower(trim((string) $email)) . '|' . ($request->ip() ?? 'unknown'));
+    }
+
+    public static function isLoginLocked($email): bool { return RateLimiter::tooManyAttempts(self::loginAttemptKey($email), 5); }
+    public static function loginLockRemaining($email): int { return RateLimiter::availableIn(self::loginAttemptKey($email)); }
+    public static function recordFailedLogin($email): void { RateLimiter::hit(self::loginAttemptKey($email), 900); }
+    public static function clearLoginAttempts($email): void { RateLimiter::clear(self::loginAttemptKey($email)); }
+
+    public static function strongPasswordErrors($password): array
+    {
+        $password = (string) $password;
+        $errors = [];
+        if (strlen($password) < 12) $errors[] = 'Password must be at least 12 characters.';
+        if (!preg_match('/[A-Z]/', $password)) $errors[] = 'Password must include an uppercase letter.';
+        if (!preg_match('/[a-z]/', $password)) $errors[] = 'Password must include a lowercase letter.';
+        if (!preg_match('/\d/', $password)) $errors[] = 'Password must include a number.';
+        if (!preg_match('/[^A-Za-z0-9]/', $password)) $errors[] = 'Password must include a symbol.';
+        return $errors;
+    }
+}

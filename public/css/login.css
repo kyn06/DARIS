@@ -1,0 +1,98 @@
+@import './system.css';
+@import './style.css';
+@import './login-chatbot.css';
+
+.auth-page {
+    isolation: isolate;
+    min-height: 100svh;
+}
+
+body.auth-page {
+    background-color: #e9eee8 !important;
+    background-image:
+        linear-gradient(rgba(244, 248, 242, 0.24), rgba(244, 248, 242, 0.24)),
+        var(--login-bg) !important;
+    background-position: center center !important;
+    background-repeat: no-repeat !important;
+    background-size: cover !important;
+    background-attachment: fixed !important;
+}
+
+.auth-page .form-wrap {
+    width: min(100%, 400px);
+}
+
+.auth-page .login-title {
+    margin-bottom: 4px;
+    color: var(--text);
+    font-size: 1.45rem;
+}
+
+.auth-page .login-subtitle {
+    margin-bottom: 20px;
+    color: var(--sicms-muted);
+    font-size: .9rem;
+    text-align: center;
+}
+
+.auth-page .auth-label {
+    align-self: flex-start;
+    margin: 0 0 7px;
+    color: var(--text);
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.auth-page .pill-input,
+.auth-page .btn-login {
+    min-height: 48px;
+}
+
+.auth-page .password-toggle {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+.auth-page .error-msg {
+    margin: 0 0 12px;
+    padding: 0;
+    line-height: 1.45;
+}
+
+.auth-page .auth-alert {
+    width: 100%;
+    margin-bottom: 14px;
+    border-radius: 10px;
+    padding: 12px 14px;
+}
+
+.auth-page .auth-alert-error {
+    border: 1px solid #f2b8b5;
+    background: #fff1f0;
+    color: #8e1b14;
+}
+
+.auth-page .auth-alert-success {
+    border: 1px solid #a8d5a4;
+    background: #f0fdf0;
+    color: #176b22;
+}
+
+.auth-page .org-name {
+    margin-bottom: 1.4rem;
+}
+
+@media (max-width: 600px) {
+    .auth-page {
+        padding: 1.5rem 1rem 6rem;
+    }
+
+    .auth-page .seal {
+        width: 108px;
+        height: 108px;
+    }
+
+    .auth-page .form-wrap {
+        padding: 26px 20px;
+    }
+}
