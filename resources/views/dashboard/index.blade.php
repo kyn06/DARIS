@@ -629,7 +629,7 @@
                             <span class="badge">{{ (int) $unreadNotificationCount }}</span>
                             @endif
                         </summary>
-                        <div class="dropdown-menu">
+                        <div class="dropdown-menu" data-notification-open>
                             @if (empty($recentNotifications))
                             <div class="notification-item">
                                 <span class="notification-icon"><i class="bi bi-bell-slash"></i></span>
@@ -642,7 +642,8 @@
 
                             @foreach ($recentNotifications as $notification)
                             <a class="notification-item{{ (int) $notification['is_read'] === 0 ? ' unread' : '' }}"
-                                href="{{ route('notifications.index') }}">
+                                href="{{ $notification['destination'] }}" data-notification-id="{{ (int) $notification['notification_id'] }}"
+                                data-unread="{{ (int) $notification['is_read'] === 0 ? '1' : '0' }}" data-destination="{{ $notification['destination'] }}">
                                 <span class="notification-icon"><i class="bi bi-info-circle"></i></span>
                                 <span>
                                     <span class="notification-title">{{ $notification['title'] }}</span>
@@ -783,10 +784,12 @@ $respondentStepState = $respondentStepIndex + 1 < $respondentCurrentStep ? 'is-d
             <section class="dashboard-grid" style="margin-bottom:18px">
                 <section class="panel">
                     <div class="section-title"><i class="bi bi-bell"></i> Recent Updates</div>
-                    <div class="activity-list">
+                    <div class="activity-list" data-notification-open>
                         @if (empty($recentNotifications))<div class="empty-state">You have no notifications yet.</div>@endif
                         @foreach ($recentNotifications as $respondentNotification)
-                        <a class="notification-item" href="{{ route('notifications.index') }}">
+                        <a class="notification-item{{ (int) $respondentNotification['is_read'] === 0 ? ' unread' : '' }}"
+                                href="{{ $respondentNotification['destination'] }}" data-notification-id="{{ (int) $respondentNotification['notification_id'] }}"
+                                data-unread="{{ (int) $respondentNotification['is_read'] === 0 ? '1' : '0' }}" data-destination="{{ $respondentNotification['destination'] }}">
                             <span class="notification-icon"><i class="bi bi-info-circle"></i></span>
                             <span><span class="notification-title">{{ $respondentNotification['title'] }}</span><span class="notification-message">{{ $respondentNotification['message'] }}</span><span class="notification-time">{{ format_time_ago($respondentNotification['created_at']) }}</span></span>
                         </a>
@@ -1780,6 +1783,7 @@ $profileGateMode = 'popup';
     });
 
     </script>
+    <script>window.SICMS_NOTIFY = { csrf: @json(csrf_token()), api: @json(route('api.notifications')) };</script>
     <script src="{{ asset('js/system.js') }}?v=20261006b" defer></script>
 </body>
 

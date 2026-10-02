@@ -144,7 +144,8 @@ class DashboardController extends Controller
         }
 
         $unreadNotificationCount = Notification::unreadCount($accountId);
-        $recentNotifications = Notification::recentForUser($accountId, 5);
+        $recentNotifications = array_map(fn (array $notification) => $notification + ['destination' => Notification::destinationUrl($notification, $user)],
+            Notification::recentForUser($accountId, 5));
         $recentActivities = $canViewAnalytics
             ? AuditLog::listLogs(['page' => 1, 'account_id' => $isCoordinator ? $accountId : 0], $isCoordinator ? 8 : 6)
             : [];
