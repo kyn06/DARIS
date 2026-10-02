@@ -137,7 +137,7 @@ class AttachmentController extends Controller
         if ($name === '') {
             $name = (string) ($user['email'] ?? 'User');
         }
-        $stamp = sprintf('Viewed by %s (%s) | %s | SICMS', $name, (string) ($user['account_id'] ?? '-'), now()->format('M d, Y h:i A'));
+        $stamp = sprintf('Viewed by %s (%s) | %s | DARIS', $name, (string) ($user['account_id'] ?? '-'), now()->format('M d, Y h:i A'));
 
         $maxTextWidth = $width - 16;
         $font = 5;

@@ -10,7 +10,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Access Denied | DARIS</title>
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/system.css') . '?v=7' }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
@@ -40,7 +40,7 @@
     </style>
     @include('layouts.theme-init')
     <script src="{{ asset('js/theme.js') }}?v=20260926a" defer></script>
-    <link rel="stylesheet" href="{{ asset('css/responsive.css') }}?v=20260928a">
+    <link rel="stylesheet" href="{{ asset('css/responsive.css') }}?v=20261006a">
 </head>
 <body>
     <button type="button" class="theme-toggle auth-theme-toggle" aria-label="Toggle dark mode"></button>

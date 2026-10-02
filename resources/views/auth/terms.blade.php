@@ -4,18 +4,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Terms of Service - DARIS</title>
+    <title>Terms of Service | DARIS</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     @include('layouts.theme-init')
     <script src="{{ asset('js/theme.js') }}?v=20260926a" defer></script>
-    <link rel="stylesheet" href="{{ asset('css/responsive.css') }}?v=20260928a">
+    <link rel="stylesheet" href="{{ asset('css/responsive.css') }}?v=20261006a">
 </head>
 
 <body>
     <button type="button" class="theme-toggle auth-theme-toggle" aria-label="Toggle dark mode"></button>
-    <img class="seal" src="{{ asset('assets/clsulogo.png') }}" alt="CLSU logo">
-    <p class="org-name">Office of Student Affairs - Student<br>Discipline and Reformation Unit</p>
+    @include('auth.partials.brand')
 
     <a class="legal-back" href="{{ route('auth.create_acc') }}">&#8592; Back</a>
 

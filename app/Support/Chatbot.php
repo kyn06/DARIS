@@ -16,7 +16,7 @@ class Chatbot
             [
                 'id' => 'complaint',
                 'keywords' => ['complaint', 'complain', 'file a complaint', 'submit complaint', 'submit a complaint', 'report a complaint', 'report someone'],
-                'answer' => 'You can file a complaint through the SDRU Case Management System. Prepare the required complainant, respondent, witness, case, and supporting-document information, then submit the complaint for initial review.',
+                'answer' => 'You can file a complaint through DARIS, the Discipline and Reformation Information System. Prepare the required complainant, respondent, witness, case, and supporting-document information, then submit the complaint for initial review.',
                 'suggestions' => ['What are the requirements?', 'What evidence can I upload?', 'How does the case process work?']
             ],
             [
@@ -70,13 +70,13 @@ class Chatbot
             [
                 'id' => 'messaging',
                 'keywords' => ['message sdru', 'message staff', 'contact sdru', 'send a message', 'messaging', 'chat with sdru'],
-                'answer' => 'The SICMS provides internal messaging for case-related communication between students and authorized SDRU personnel. You must log in to use protected messaging features.',
+                'answer' => 'DARIS provides internal messaging for case-related communication between students and authorized SDRU personnel. You must log in to use protected messaging features.',
                 'suggestions' => ['How can I track my case?', 'How will I receive notifications?', 'How do I file a complaint?']
             ],
             [
                 'id' => 'privacy',
                 'keywords' => ['privacy', 'confidential', 'confidentiality', 'data safe', 'secure', 'security', 'protected'],
-                'answer' => 'Disciplinary information is sensitive. SICMS uses role-based access and controlled access to case records and files. The chatbot itself does not ask for or retrieve confidential case details.',
+                'answer' => 'Disciplinary information is sensitive. DARIS uses role-based access and controlled access to case records and files. The chatbot itself does not ask for or retrieve confidential case details.',
                 'suggestions' => ['What evidence can I upload?', 'How can I track my case?', 'Can I message SDRU?']
             ],
             [

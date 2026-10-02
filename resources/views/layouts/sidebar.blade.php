@@ -4,13 +4,14 @@
 <script src="{{ asset('vendor/popper/popper.min.js') }}" defer></script>
 <script src="{{ asset('vendor/tempus-dominus/js/tempus-dominus.min.js') }}" defer></script>
 <script src="{{ asset('js/date-time-picker.js') }}?v=20260926a" defer></script>
-<link rel="stylesheet" href="{{ asset('css/responsive.css') }}?v=20260928a">
+<link rel="stylesheet" href="{{ asset('css/responsive.css') }}?v=20261006a">
 <script src="{{ asset('js/responsive.js') }}?v=20260928a" defer></script>
 <aside class="sidebar" id="app-sidebar">
     <div class="brand">
         <img src="{{ asset('assets/clsulogo.png') }}" alt="CLSU logo">
         <div>
-            <div class="brand-title">Student Discipline and Reformation Unit</div>
+            <div class="brand-title">DARIS</div>
+            <div class="brand-subtitle">Discipline and Reformation Information System</div>
         </div>
     </div>
 

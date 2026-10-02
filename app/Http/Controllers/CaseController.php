@@ -2042,11 +2042,11 @@ class CaseController extends Controller
                     $subject = 'Case Information Forwarded to You';
                     $body = Mailer::noticeEmailBody(
                         'Dear Respondent',
-                        'The SDRU has forwarded the permitted details of case ' . $caseLabel . ' to you as a respondent. You can now review the case and file your counter-statement through SICMS.',
+                        'The SDRU has forwarded the permitted details of case ' . $caseLabel . ' to you as a respondent. You can now review the case and file your counter-statement through DARIS.',
                         $caseUrl,
                         'View Case Details'
                     );
-                    $sent = $gmailer->sendFromUser((int) $actorAccountId, $em, $subject, $body, 'SICMS');
+                    $sent = $gmailer->sendFromUser((int) $actorAccountId, $em, $subject, $body, 'DARIS');
                     if (empty($sent['sent'])) {
                         Mailer::send($em, $subject, $body);
                     }
@@ -2062,7 +2062,7 @@ class CaseController extends Controller
                         null,
                         null
                     );
-                    $sent = $gmailer->sendFromUser((int) $actorAccountId, $respEmail, $subject, $body, 'SICMS');
+                    $sent = $gmailer->sendFromUser((int) $actorAccountId, $respEmail, $subject, $body, 'DARIS');
                     if (empty($sent['sent'])) {
                         Mailer::send($respEmail, $subject, $body);
                     }
@@ -2412,18 +2412,18 @@ private function respondentRowForAction($complaintId, $respondentId) {
             (int) $account['account_id'],
             'case_respondent_linked',
             'Linked as Respondent on ' . $caseLabel,
-            'Your SICMS account has been automatically linked to case ' . $caseLabel . ' as the respondent. You can now view the case and submit a response.',
+            'Your DARIS account has been automatically linked to case ' . $caseLabel . ' as the respondent. You can now view the case and submit a response.',
             'respondent/case_show.php?id=' . $complaintId
         );
         if ((int) $this->user['account_id'] !== (int) $account['account_id']) {
             Message::createMessage(
                 (int) $this->user['account_id'],
                 (int) $account['account_id'],
-                'Your SICMS account has been automatically linked to case ' . $caseLabel . ' as the respondent. You can view the case and submit a response there.'
+                'Your DARIS account has been automatically linked to case ' . $caseLabel . ' as the respondent. You can view the case and submit a response there.'
             );
         }
         AuditLog::record($this->user, 'Respondent Account Auto-Linked', 'Automatically linked account ' . $accountName . ' (' . $account['email'] . ') to respondent ' . ($respondent['full_name'] ?? '') . ' on ' . $caseLabel . '.');
-        $this->post['details'] = trim((string) ($this->post['details'] ?? '')) . ' The respondent was automatically linked to the active SICMS account ' . $account['email'] . '.';
+        $this->post['details'] = trim((string) ($this->post['details'] ?? '')) . ' The respondent was automatically linked to the active DARIS account ' . $account['email'] . '.';
     }
 
     private function siteUrl($path) {

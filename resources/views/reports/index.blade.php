@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reports | DARIS</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
         body { align-items: stretch; background: var(--bg-page, #f5f7f4); color: var(--text-primary, #172017); display: block; justify-content: flex-start; padding: 0; }
@@ -481,7 +481,7 @@
     <main class="wrap">
         <section class="print-report-header">
             <div class="print-brand">
-                <img src="{{ asset('assets/clsulogo.png') }}" alt="SICMS logo">
+                <img src="{{ asset('assets/clsulogo.png') }}" alt="CLSU logo">
                 <div><strong>Discipline and Reformation Information System</strong><h1>DARIS Reports and Dashboard Analytics</h1></div>
             </div>
             <p>Generated {{ date('F d, Y h:i A') }} by {{ trim($user['first_name'] . ' ' . $user['last_name']) }}</p>

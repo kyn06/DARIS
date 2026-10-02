@@ -37,6 +37,45 @@ body {
     margin-bottom: 1.4rem;
 }
 
+/* System name block: DARIS, its full name, then the office in smaller type. */
+.auth-brand {
+    align-items: center;
+    color: #123c1b;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: -0.3rem 0 1.3rem;
+    max-width: 440px;
+    text-align: center;
+}
+
+.auth-system-name {
+    font-family: 'Bebas Neue', Impact, sans-serif;
+    font-size: 52px;
+    letter-spacing: 0.12em;
+    line-height: 1;
+    padding-left: 0.12em; /* balances the letter-spacing after the last letter */
+}
+
+.auth-system-full-name {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1.35;
+}
+
+.auth-brand .org-name span {
+    display: block;
+}
+
+.auth-brand .org-name {
+    color: inherit;
+    font-size: 16px;
+    letter-spacing: 0.08em;
+    margin: 6px 0 0;
+    opacity: 0.85;
+}
+
 .form-wrap {
     display: flex;
     flex-direction: column;
@@ -520,7 +559,8 @@ html[data-theme="dark"] body {
         linear-gradient(180deg, #0d1411 0%, #111a15 100%);
 }
 
-html[data-theme="dark"] .org-name {
+html[data-theme="dark"] .org-name,
+html[data-theme="dark"] .auth-brand {
     color: #eaf7ee;
 }
 
