@@ -1,7 +1,7 @@
 # DARIS → Laravel migration progress
 
 Legacy source: `C:\xampp\htdocs\DARIS` (native PHP). Target: `C:\xampp\htdocs\daris-laravel` (Laravel 12).
-Nothing has been committed to git yet; all work is uncommitted on branch `kassy`.
+Branch `kassy`: checkpoint commit `148343d` (not pushed). The final-phase changes (migration 000002, cleanup, docs) are not yet committed.
 
 ## Approach used
 - **URLs and route names match legacy** (`/cases/show.php?id=`, `cases.show`, `auth.login`, …), so links stored in
@@ -21,11 +21,14 @@ reformation workflow end to end, reformation record page and PDF, Legacy (migrat
 
 **Implemented, not yet fully tested (needs a real Google account in a browser):** successful Google sign-in, Google Calendar connection, and hearing Calendar/Meet event creation, update and deletion. Everything else, including password reset, the 4 APIs and the 2 case actions, is verified (see "Remaining functional verification").
 
-**Pending (not migrated):** none of the legacy pages; remaining runtime schema guards as
-migrations; cleanup and full role-by-role pass.
+**Pending (not migrated):** nothing. All legacy pages are migrated, runtime schema guards are now migrations, cleanup and the
+six-role regression pass are done (see "Final phase" below).
 
-**Deployment note:** run only `php artisan migrate --path=database/migrations/2026_10_02_000001_add_released_at_to_complaint_respondents.php`
-on the DARIS database. A plain `php artisan migrate` would also run Laravel's default `users`/`cache`/`jobs` migrations, which DARIS does not use.
+**Not yet production-ready:** the Google flows above still need a manual test with a real Google account, and the deployment steps
+below have not been rehearsed on a copy of the production database. See "Remaining manual testing" and "Unresolved issues".
+
+**Deployment:** see "Database deployment instructions" in the Final phase section. A plain `php artisan migrate` is now safe:
+it runs only the two guarded DARIS migrations, because the default Laravel migrations were removed.
 
 ## Completed and verified against legacy (HTML/JSON diff on a test DB)
 | Module | Notes |
@@ -48,9 +51,8 @@ on the DARIS database. A plain `php artisan migrate` would also run Laravel's de
 | Respondent workflow (`respondent` role, end to end) | coordinator invite → 72 h one-time activation link (expiry at 73 h and token reuse rejected) → activation keeps `role = respondent` → forwarded-case access → draft / evidence / submit → coordinator return for revision → resubmit → proceed. Access: only linked + released cases (403 on unreleased, other respondents' cases, `/cases`, complainant pages, staff APIs); attachments limited to own counter-statement evidence. Linking by student number works for `respondent` and `student` accounts; student respondents still see forwarded cases in Track My Cases |
 
 ## Ported but not yet verified
-- Auth: forgot/reset password, Google sign-in, Google Calendar connect not tested.
-- API endpoints `case_status`, `student_lookup`, `security_event`, chatbot.
-- Google Calendar/Meet event creation from hearings (`createMeet`, sync on schedule/update, delete on cancel).
+- Successful Google sign-in, Google Calendar connection, and hearing Calendar/Meet event creation/update/deletion: **pending manual
+  browser verification with a real Google account** (everything up to the Google redirect is verified).
 - `forward_case_to_respondent`/`confirm_forward_case_to_respondent` work when posted, but neither legacy nor Laravel `cases/show`
   renders a form for them (the account-search UI is unreachable in both; kept as-is).
 
@@ -173,7 +175,7 @@ The 72-hour expiry is unchanged; invited respondents whose link expired can now 
 ## Session 2026-10-02: Legacy (migrated) Cases module (implemented and tested)
 - `app/Http/Controllers/LegacyCaseController.php`: ported with `port_controller.php`, then by hand: entry points `index` (GET → Case
   Management, POST → create/update/autosave dispatch on `legacy_action`), `create`, `edit`, `show` (GET + POST approval decision /
-  add evidence); mysqli → `DB`; runtime `migration_review_status` guard via `Schema::hasColumn`; uploads rewritten for `UploadedFile`
+  add evidence); mysqli → `DB`; `migration_review_status` column now comes from migration 000002 (only the data backfill runs); uploads rewritten for `UploadedFile`
   (same rules/messages: pdf/jpg/png/doc/docx, 5 MB, MIME check; stored in `storage/app/evidence`); autosave endpoints return JSON.
   Removed `search()`/old `index()` data (unreachable in legacy).
 - Views: `resources/views/legacy_cases/{create,edit,show}.blade.php` + `partials/{respondent,witness,hearing}.blade.php` (create.php's
@@ -246,13 +248,99 @@ The 72-hour expiry is unchanged; invited respondents whose link expired can now 
 | `forward_counter_statement` | **Verified + gap fixed:** forward works, repeat refused, sdru-staff refused, complainant sees the statement exchange (page identical to legacy). Legacy never notified the complainant; Laravel now sends "Counter-Statement Available" with the case-details link (deliberate deviation). |
 | `cancel_forward_case_to_respondent` | **Verified:** cancel clears the pending account search; a later confirm is refused and nothing is linked. (No UI for this flow in legacy or Laravel.) |
 
-## Remaining legacy files to migrate
-- All legacy controllers and views are migrated (`reports/_verify.php` intentionally skipped: CLI-only dev shortcut).
-- Runtime schema guards from legacy (`ALTER TABLE`/`CREATE TABLE` in models/controllers, e.g. `complaints.migration_review_status`,
-  `case_approvals.stale_reason_code`, `counter_statements.draft_version`, `reformation_records.attendance/next_session_date`,
-  draft tables, `user_google_connections.sub`, accounts auth columns) → guarded Laravel migrations (`Schema::hasColumn`).
-- Cleanup: unused `resources/views/layouts/app.blade.php`; `php artisan route:list` fails until all
-  referenced controllers exist (`LegacyCaseController`, `HearingController`).
+## Final phase (2026-10-02): schema migrations, cleanup, regression, deployment
+
+### 1. Database migration cleanup
+- New `database/migrations/2026_10_02_000002_add_legacy_runtime_schema.php` replaces every legacy runtime `ALTER TABLE` / `CREATE TABLE`
+  guard (definitions copied from legacy, each step checked first, `down()` intentionally empty so a rollback can never drop DARIS data):
+  `complaints.reformation_started_at/reformation_referred_at/migration_review_status`; `accounts.google_sub/google_linked_at/
+  password_reset_token_hash/_expires_at/_requested_at/_request_count` + unique `uq_accounts_google_sub`; `case_approvals.stale_reason_code`
+  + `Superseded` added to the `status` ENUM; `counter_statements.draft_version`; `reformation_records.attendance/next_session_date`;
+  `complaint_evidence.storage_provider/drive_file_id/drive_web_view_link`; tables `complaint_drafts`, `legacy_case_drafts`,
+  `user_google_connections` (+ `sub`).
+- `LegacyCaseController::ensureMigrationReviewSchema()` no longer alters the table at runtime (it keeps only its data backfill of
+  `migration_review_status`). `app/` now contains no runtime DDL.
+- **Verified on throwaway databases only (port 3399):** scratch DB `daris_migtest` imported from the dump, then degraded (legacy-added
+  columns/tables/index/enum value removed) → migrate restored `SHOW CREATE TABLE` identical to the original dump, row counts unchanged,
+  no `users` table; re-run after deleting its `migrations` row → no change; run on the main test DB (already upgraded by legacy) → no
+  change; `migrate:status` shows both DARIS migrations ran; a further `php artisan migrate` → "Nothing to migrate". The original DARIS
+  database was never touched.
+
+### 2. Code cleanup (only confirmed-unused code removed)
+- Removed: `resources/views/layouts/app.blade.php` (unused placeholder; sole caller of the non-existent `route('logout')`);
+  `app/Models/CaseHistory.php`, `ComplaintEvidence.php`, `ComplaintWitness.php` (never referenced; the legacy static models cover these
+  tables); default Laravel migrations `create_users_table`, `create_cache_table`, `create_jobs_table` (DARIS uses `accounts`, file
+  cache/sessions and sync queue; they would have created unused tables on the DARIS database).
+- `.env.example`: `CACHE_STORE=file`, `QUEUE_CONNECTION=sync`, DB defaults → MySQL `daris`, Google client ID blanked (value from upstream
+  commit `72cdfb9`; a client ID is public, the secret was never committed).
+- Checked and kept: Composer deps (fpdf, geoip2) and vendored popper / tempus-dominus are all used; every route's controller exists
+  (`route:list` = 83 routes); all Blade views compile (`view:cache`); no remaining references to removed classes/views; no duplicate
+  controllers; remaining raw `header()` use is only `Security::clearSiteDataCache` (intentional).
+
+### 3. Final system-wide regression (legacy 8098 vs Laravel 8099, same test DB)
+- **Pages (164 comparisons):** 6 accounts — Head (`ricardo.santos`), SDRU staff (`carmen.garcia`), coordinator (`maria.cruz`),
+  reformation coordinator (`reform`), student/complainant (`joshua.marquez`), respondent (`lea.santos.resp`) — × dashboard,
+  notifications, settings, messages, case list (+ Archived / Migrated views), archived cases, 3 case pages, reformation record, legacy
+  case show/edit/create, hearings index/edit/create, reports (+ yearly, coordinator), accounts, audit logs, complaint create / my cases /
+  case details, respondent portal (+ 2 respondent case pages). Every allowed page and every denial matches legacy's HTTP status, except
+  the intended respondent-role access below. All content differences were reviewed and are only: absolute URLs / CSRF / session-id /
+  submission tokens in inline JS; the respondent-account panel, modals and JS on case pages; the styled 403 page from `role:` middleware
+  (legacy prints plain text; same 403 status); respondent-role accounts seeing their forwarded cases (legacy shows none and returns 403
+  on `respondent/case_show.php`).
+- **Workflows after cleanup (Laravel):** login of all 6 roles; logout → protected page redirects to login; direct message send (AJAX)
+  stored + recipient notification + visible in recipient's conversation poll; message without CSRF → 403; invalid recipient → 422;
+  notifications mark-all (page and `web/api/notifications.php`); profile picture upload (cropped data URL) stored + served as
+  `image/png`, non-image rejected, removal clears DB and file; audit log rows written ("Messages Sent", "User Update", logins) and
+  shown on the Head's audit-log page. Earlier sessions (same build) cover case management, respondent workflow, migrated cases,
+  hearings, reformation, reports, evidence/attachment uploads, password reset and the APIs.
+
+### 4. Intentional differences from legacy (summary)
+1. `respondent`-role accounts can activate, receive forwarded cases and submit counter-statements (legacy required `student`, so invited
+   respondents could never use the system).
+2. Per-respondent release (`complaint_respondents.released_at`): only the respondent(s) a case was forwarded to can open it.
+3. Respondent invitation: 72-hour expiry notice, Resend Invitation (new token, old link invalidated), clear expired / invalid link messages.
+4. New case-page UI: Create Respondent Account and Link Existing Account modals, account status per respondent; dark-mode modal title fix.
+5. Complainant is notified when a counter-statement is forwarded ("Counter-Statement Available").
+6. "Returned for Revision" reformation banner shown only while that return is open.
+7. Hearings: coordinator cancel/complete approvals executable; reminders per hearing, role-correct links, only released respondents.
+8. Reports print mode works; `security_event` logs correct page labels for clean URLs.
+9. Legacy-cases: success redirects / evidence no longer lost to catch-alls; autosave conflict returns a clean 409; errors not repeated.
+10. Styled 403 page for `role:`-middleware denials (controllers that legacy denied in plain text keep plain text).
+11. Schema changes come from migrations instead of runtime `ALTER TABLE`; hearing reminders run from the Laravel scheduler.
+
+### 5. Database deployment instructions
+1. **Back up the production DARIS database first** (e.g. `mysqldump --single-transaction --routines daris > daris_before_laravel.sql`)
+   and rehearse steps 2–5 on a restored copy before production.
+2. `.env`: `DB_CONNECTION=mysql` + DARIS credentials, `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, new `APP_KEY`
+   (`php artisan key:generate`), `SESSION_DRIVER=file`, `CACHE_STORE=file`, `QUEUE_CONNECTION=sync`, mail and Google settings
+   (`GOOGLE_CLIENT_ID/SECRET/REDIRECT_URI`; add the Laravel callback URLs to the Google Cloud OAuth client).
+3. `composer install --no-dev --optimize-autoloader`.
+4. `php artisan migrate --pretend` (review), then `php artisan migrate`. It creates Laravel's `migrations` table and runs only the two
+   guarded DARIS migrations; on a database the legacy system already upgraded, 000002 changes nothing and 000001 adds/backfills
+   `complaint_respondents.released_at`. Never run `migrate:fresh`, `migrate:refresh`, `migrate:reset` or `db:wipe` on DARIS.
+5. Copy legacy uploads into `storage/app/{evidence,profile_pics,message_attachments,outbound_emails}` and backups into
+   `storage/app/private/backups`; make `storage/` and `bootstrap/cache/` writable.
+6. `php artisan config:cache && php artisan route:cache && php artisan view:cache`.
+7. Replace the legacy hearing-reminder task with the scheduler: `* * * * * php /path/to/daris-laravel/artisan schedule:run`
+   (Windows: Task Scheduler every minute).
+8. Point the web server document root at `public/`. Old `web/views/...` links redirect automatically.
+
+### 6. Remaining manual testing (required before production)
+- With a real Google account in a browser: Google sign-in (new link + existing linked account), Google Calendar connection from
+  Settings, hearing scheduling with Calendar event + Meet link creation, event update on reschedule, deletion on cancel; Drive evidence
+  upload if Drive storage is enabled. **Not tested; do not treat as working until verified.**
+- Real outbound email delivery (tests used `MAIL_MAILER=log`): invitation, resend, password reset, hearing reminders.
+- Browser pass of the new respondent-account modals and the main pages on the production-like host (light/dark, mobile width).
+- Deployment rehearsal on a copy of the production DB (steps above), then `daris:hearing-reminders` once via the scheduler.
+
+### 7. Unresolved issues / notes
+- Google flows above are unverified (needs credentials and a real account).
+- `forward_case_to_respondent` account-search flow has no UI in legacy or Laravel (backend kept; Link Existing Account covers the need).
+- Legacy `CaseApproval::description()` never lists attachments (kept as legacy).
+- Test-DB only: case 95's evidence row points to a deleted file (created before the legacy-cases fix); test account
+  `andrea.domingo@sicms.local` had its test password changed during the reset test.
+- XAMPP CLI lacks `gd`: image stamping on evidence is skipped (same as legacy); FPDF unaffected except GIFs.
+- One unexplained log entry of a request on port 3307 while testing on 3399 (not reproduced).
 
 ## Known issues / environment notes
 - XAMPP MySQL (port 3307, per `my.ini`) was **down** during the session (InnoDB crash-recovery warning in
@@ -291,10 +379,10 @@ If the scratchpads are gone, recreate as needed:
    (`port_controller.php`) produced `CaseController`. These would need to be rewritten if more conversions are wanted.
 
 ## Exact next steps
-1. Restart the test services (see Test setup) — they stop after 2 h.
-2. Add the remaining legacy runtime schema guards as guarded migrations (`case_approvals.stale_reason_code`, `counter_statements.draft_version`,
-   `reformation_records.attendance/next_session_date`, draft tables, `user_google_connections.sub`, accounts auth columns; LegacyCaseController
-   still adds `complaints.migration_review_status` at runtime) and run them with `--path` only.
-3. Clean up obsolete files (`resources/views/layouts/app.blade.php`, default Laravel `users/cache/jobs` migrations if unused), full role-by-role pass,
-   update `MIGRATION_CHECKLIST.md`.
-4. Manual browser test with a real Google account: sign-in, Calendar connect, hearing Meet link creation.
+1. Commit the final-phase changes on `kassy` (not pushed).
+2. Manual browser test with a real Google account: sign-in, Calendar connect, hearing Meet event create/update/delete.
+3. Real email delivery check and a deployment rehearsal on a copy of the production database (Final phase §5–6).
+4. Only after 2–3 pass: declare the migration production-ready.
+
+Regression scripts (scratchpad `...\cba50b17-...\scratchpad`): `sweep.sh` (six-role legacy-vs-Laravel page sweep → `sweep.out`),
+`smoke.sh` (post-cleanup workflow smoke test).

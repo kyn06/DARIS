@@ -16,26 +16,27 @@ Status key: ✅ done & verified against legacy · 🟡 ported, verification pend
 | Layout partials (sidebar, topbar, protection, theme-init, profile gate) + `LayoutComposer` | ✅ | |
 | Error pages (403 access denied, case not found) | ✅ | |
 | Routes — legacy URL paths & route names preserved; `web/views/...` links redirect | ✅ | |
-| Schema migrations for runtime `ALTER TABLE`/`CREATE TABLE` guards | ⬜ | |
-| Scheduled hearing reminders (artisan command) | ⬜ | |
+| Schema migrations for runtime `ALTER TABLE`/`CREATE TABLE` guards | ✅ | `2026_10_02_000001`, `2026_10_02_000002` (guarded, no-op `down()`); no runtime DDL left in `app/`. |
+| Scheduled hearing reminders (artisan command) | ✅ | `daris:hearing-reminders`, hourly via the Laravel scheduler. |
 
 ## Modules
 | Module | Legacy files | Status |
 |---|---|---|
-| Auth: login, logout, chatbot, forgot/reset password, activation, Google sign-in, Google connect, terms/privacy | `views/auth/*`, `web/api/*`, `chatbot/*` | 🟡 |
+| Auth: login, logout, chatbot, forgot/reset password, activation | `views/auth/*`, `web/api/*`, `chatbot/*` | ✅ |
+| Auth: Google sign-in, Google Calendar connect (successful round trip) | `views/auth/google_*` | 🟡 manual browser test with a real Google account pending |
 | Dashboard (all roles) | `views/dashboard/index.php` | ✅ |
-| Notifications | `views/notifications`, `NotificationController` | ⬜ |
-| Settings (profile, password, Google, sessions, backups) | `views/settings/*` | ⬜ |
-| Users (Head) | `views/accounts`, `AccountController` | ⬜ |
-| Audit logs (Head) | `views/audit_logs`, `AuditLogController` | ⬜ |
-| Chat & messaging | `views/messages/*`, `MessageController` | ⬜ |
-| Complainant portal (submit, drafts, track, details, revise, attachments) | `views/complaints/*`, `ComplaintController`, `AttachmentController` | ⬜ |
-| Respondent portal | `views/respondent/*`, `RespondentController` | ⬜ |
-| Case management (staff/coordinators/head) | `views/cases/*`, `CaseController` | ⬜ |
-| Archived cases | `views/archived_cases` | ⬜ |
-| Legacy (migrated) cases | `views/legacy_cases/*`, `LegacyCaseController` | ⬜ |
-| Hearings | `views/hearings/*`, `HearingController` | ⬜ |
-| Reports & exports | `views/reports/*`, `ReportController` | ⬜ |
+| Notifications | `views/notifications`, `NotificationController` | ✅ |
+| Settings (profile, password, Google, sessions, backups) | `views/settings/*` | ✅ |
+| Users (Head) | `views/accounts`, `AccountController` | ✅ |
+| Audit logs (Head) | `views/audit_logs`, `AuditLogController` | ✅ |
+| Chat & messaging | `views/messages/*`, `MessageController` | ✅ |
+| Complainant portal (submit, drafts, track, details, revise, attachments) | `views/complaints/*`, `ComplaintController`, `AttachmentController` | ✅ |
+| Respondent portal | `views/respondent/*`, `RespondentController` | ✅ |
+| Case management (staff/coordinators/head) | `views/cases/*`, `CaseController` | ✅ |
+| Archived cases | `views/archived_cases` | ✅ |
+| Legacy (migrated) cases | `views/legacy_cases/*`, `LegacyCaseController` | ✅ |
+| Hearings | `views/hearings/*`, `HearingController` | ✅ (Calendar/Meet event creation 🟡 pending Google test) |
+| Reports & exports | `views/reports/*`, `ReportController` | ✅ |
 
 ## Renamed legacy APIs (Eloquent name clashes)
 `Model::create` → `createRow` · `Model::find` → `findRow` · `Model::all` → `allRows` ·
