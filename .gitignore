@@ -22,3 +22,27 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# --- DARIS: local secrets and data that must never be committed ---
+# Environment files (only the template is shared)
+.env.*
+!.env.example
+# Database dumps, exports and DARIS encrypted backups
+*.sql
+*.sql.gz
+*.sql.zip
+*.dump
+*.darisbak
+/DARIS_Team_Package/
+# Optional MaxMind GeoIP database (licensed; download separately)
+*.mmdb
+# Uploaded files and generated email records (also ignored by storage/app/.gitignore)
+/storage/app/evidence/
+/storage/app/profile_pics/
+/storage/app/message_attachments/
+/storage/app/outbound_emails/
+/storage/app/private/backups/
+# Local AI / editor tool state
+/.claude/settings.local.json
+/.kilo/
+/.kilocode/

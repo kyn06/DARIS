@@ -1,8 +1,9 @@
 # DARIS → Laravel migration progress
 
 Legacy source: `C:\xampp\htdocs\DARIS` (native PHP). Target: `C:\xampp\htdocs\daris-laravel` (Laravel 12).
-Branch `kassy` checkpoints, none pushed: `148343d` (module migration), `9b23c2d` (schema migration, cleanup, regression) and
-**`88159a3` (latest: dashboard stylesheet fix U1, UAT log, stabilization checklist)**.
+Branch `kassy` checkpoints (pushed to `origin/kassy`; `main` untouched): `148343d` (module migration), `9b23c2d` (schema migration,
+cleanup, regression), `88159a3` (dashboard stylesheet fix U1, UAT log, stabilization checklist), `7dfdf40` (dev environment
+isolation E2), then the team development setup package (see "Team development setup package").
 
 ## Approach used
 - **URLs and route names match legacy** (`/cases/show.php?id=`, `cases.show`, `auth.login`, …), so links stored in
@@ -460,6 +461,25 @@ Review basis: both progress docs, git state, route/middleware listing, route-nam
   (Aria error 176). This made `FLUSH PRIVILEGES` fail; `mysql.db` and `mysql.roles_mapping` show size warnings. It
   may stop MySQL from starting next time it restarts. Recommended (needs the owner's approval): back up `C:\xampp\mysql\data\mysql`, then
   `REPAIR TABLE mysql.proxies_priv` (system schema only, does not touch `daris`).
+
+**Team development setup package, completed and tested 2026-10-02**
+- **In the repository:** `TEAM_SETUP.md` (clone → `kassy` → `composer install` → own `.env` → own MySQL database + user limited
+  to `daris_dev` → import the privately shared export → `MAIL_MAILER=log` → run → six test roles, plus troubleshooting);
+  `.env.example` rewritten as a DARIS development template with placeholders only (DARIS keys added; `BCRYPT_ROUNDS=10` to
+  match legacy hashes, was 12); `.gitignore` extended with `.env.*` (except `.env.example`), `*.sql`/`*.sql.gz`/`*.sql.zip`/`*.dump`,
+  `*.darisbak`, `*.mmdb`, upload/email/backup folders under `storage/app`, `/DARIS_Team_Package/` and local tool folders.
+- **Outside the repository (shared privately, never committed):** `daris_dev_team.sql` (sanitized export) and `README.txt` (shared
+  test-only password, account list, checksum), kept in the owner's Documents folder, not under `htdocs`.
+- **Sanitization (built on a throwaway copy; `daris_dev` and the original `daris` untouched):** real student, respondents and
+  complainants replaced with fictitious identities everywhere they appeared (accounts, cases, history, approvals, updates, audit logs,
+  notifications, messages); one shared test password; reset/invitation tokens, Google identities/connections, evidence rows, profile
+  picture paths, login sessions and drafts removed; one respondent-role test account added and forwarded on case 93 (same data as
+  `CaseRecord::releaseToRespondents`). An automated scan of every text column (non-test emails, phone numbers, known names, tokens,
+  secret patterns, public IPs) found 0 findings; a raw search of the export file showed only `@sicms.local` addresses.
+- **Tested as a groupmate:** fresh clone of `kassy` + `composer install` + `.env` from the template + the guide's MySQL user SQL +
+  import → `migrate:status` both Ran, `migrate` "Nothing to migrate"; all six roles log in, key pages 200, all CSS 200; a password
+  reset is written to the clone's `storage/logs/laravel.log`; first upload creates its storage folder; `git status` in the clone lists
+  no `.env`, logs, uploads or vendor files. Test clone, database and user removed afterwards.
 
 **B. Recommended hardening (small, low risk)**
 | # | Item |
