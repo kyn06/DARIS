@@ -50,7 +50,8 @@
         .pagination-buttons button { min-width: 34px; }
         .loading { opacity: .55; pointer-events: none; }
         @media (max-width: 900px) { .summary-grid { grid-template-columns: repeat(2, 1fr); } .filter-panel { grid-template-columns: 1fr 1fr; } .filter-panel .field:first-child { grid-column: 1 / -1; } }
-        @media (max-width: 560px) { .track-wrap { padding: 16px; } .track-intro { align-items: flex-start; flex-direction: column; } .summary-grid, .filter-panel { grid-template-columns: 1fr; } .filter-panel .field:first-child { grid-column: auto; } .filter-actions { align-items: stretch; } }    </style>
+        @media (max-width: 560px) { .track-wrap { padding: 16px; } .track-intro { align-items: flex-start; flex-direction: column; } .summary-grid, .filter-panel { grid-template-columns: 1fr; } .filter-panel .field:first-child { grid-column: auto; } .filter-actions { align-items: stretch; } }        .sdru-remarks-line { color: var(--text-muted, #5f6f5c); font-size: 12px; line-height: 1.4; margin-top: 4px; max-width: 320px; overflow-wrap: anywhere; }
+    </style>
 </head>
 <body>
 <div class="dashboard-shell">
@@ -140,7 +141,7 @@ $profileGateMode = 'auto';
         const totalPages = Math.max(1, Math.ceil(cases.length / perPage));
         currentPage = Math.min(currentPage, totalPages);
         const pageCases = cases.slice((currentPage - 1) * perPage, currentPage * perPage);
-        rows.innerHTML = pageCases.map(item => `<tr><td><a class="case-link" href="${CASE_DETAILS_URL}?id=${item.id}">${escapeHtml(item.case_number)}</a></td><td>${escapeHtml(item.complainant_type)}</td><td>${escapeHtml(item.classification)}</td><td>${escapeHtml(item.submitted)}</td><td><span class="status-pill status-${statusClass(item.status)}">${escapeHtml(item.status)}</span></td><td>${escapeHtml(item.updated)}</td><td><div class="row-actions">${item.status === 'Returned for Revision' ? '<a class="btn btn-secondary" href="' + REVISION_URL + '?id=' + item.id + '"><i class="bi bi-pencil-square"></i> Revise Complaint</a>' : ''}<a class="btn btn-primary" href="${CASE_DETAILS_URL}?id=${item.id}"><i class="bi bi-eye"></i> View Details</a></div></td></tr>`).join('');
+        rows.innerHTML = pageCases.map(item => `<tr><td><a class="case-link" href="${CASE_DETAILS_URL}?id=${item.id}">${escapeHtml(item.case_number)}</a></td><td>${escapeHtml(item.complainant_type)}</td><td>${escapeHtml(item.classification)}</td><td>${escapeHtml(item.submitted)}</td><td><span class="status-pill status-${statusClass(item.status)}">${escapeHtml(item.status)}</span>${item.sdru_remarks ? `<div class="sdru-remarks-line"><strong>SDRU remarks:</strong> ${escapeHtml(item.sdru_remarks)}</div>` : ''}</td><td>${escapeHtml(item.updated)}</td><td><div class="row-actions">${item.status === 'Returned for Revision' ? '<a class="btn btn-secondary" href="' + REVISION_URL + '?id=' + item.id + '"><i class="bi bi-pencil-square"></i> Revise Complaint</a>' : ''}<a class="btn btn-primary" href="${CASE_DETAILS_URL}?id=${item.id}"><i class="bi bi-eye"></i> View Details</a></div></td></tr>`).join('');
         emptyState.hidden = cases.length > 0;
         const filtersActive = Boolean(document.getElementById('search').value || document.getElementById('status').value || document.getElementById('year').value);
         document.getElementById('emptyMessage').textContent = filtersActive

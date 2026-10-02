@@ -276,6 +276,8 @@ class CaseController extends Controller
             'caseStatusIcon' => $statusMeta[$caseStatus]['icon'] ?? 'bi-tag',
             'caseUpdatedAt' => $case['updated_at'] ?? $case['submitted_at'] ?? null,
             'viewerRoleKey' => $viewerRoleKey,
+            'canViewVersions' => \App\Models\SubmissionVersion::canView($this->user, $case),
+            'versionCount' => (int) \Illuminate\Support\Facades\DB::table('submission_versions')->where('complaint_id', (int) $case['complaint_id'])->count(),
             'viewOnlyStaffRoles' => $viewOnlyStaffRoles,
             'isViewOnlyStaff' => in_array($viewerRoleKey, $viewOnlyStaffRoles, true),
             'isReformationCoordinator' => $isReformationCoordinator,
@@ -1314,7 +1316,8 @@ class CaseController extends Controller
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
 
-                CaseRecord::updateStatus($complaintId, 'Returned for Revision', $remarks, $caseActorAccountId, $revisionFields);
+                $internalNotes = trim((string) ($this->post['internal_notes'] ?? ''));
+                CaseRecord::updateStatus($complaintId, 'Returned for Revision', $internalNotes !== '' ? $internalNotes : null, $caseActorAccountId, $revisionFields, $remarks);
                 AuditLog::record($this->user, 'Complaint Updates', 'Returned complaint ' . $caseLabel . ' for revision. Fields: ' . implode(', ', $revisionFields) . '.');
                 session()->put('case_message', 'Complaint returned for revision.');
             } elseif ($action === 'reject') {
@@ -1323,7 +1326,8 @@ class CaseController extends Controller
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
 
-                CaseRecord::updateStatus($complaintId, 'Rejected', $remarks, $caseActorAccountId);
+                $internalNotes = trim((string) ($this->post['internal_notes'] ?? ''));
+                CaseRecord::updateStatus($complaintId, 'Rejected', $internalNotes !== '' ? $internalNotes : null, $caseActorAccountId, [], $remarks);
                 AuditLog::record($this->user, 'Complaint Updates', 'Rejected complaint ' . $caseLabel . '.');
                 session()->put('case_message', 'Complaint rejected.');
             } elseif ($action === 'resolve') {
@@ -2090,12 +2094,18 @@ class CaseController extends Controller
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
 
-                CounterStatement::returnForRevision($counterStatementId, (int) $statement['respondent_account_id']);
+                $officialRemarks = trim((string) ($this->post['official_remarks'] ?? ''));
+                if ($officialRemarks === '') {
+                    session()->put('case_errors', ['Please give the respondent the official reason for returning the counter-statement and what to correct.']);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+                CounterStatement::returnForRevision($counterStatementId, (int) $statement['respondent_account_id'], $officialRemarks,
+                    (string) ($this->post['internal_notes'] ?? ''), (int) $this->user['account_id']);
                 Notification::createForUser(
                     (int) $statement['respondent_account_id'],
                     'counter_revision_requested',
                     'Counter-Statement Revision Requested',
-                    'Your counter-statement for ' . $caseLabel . ' was returned for revision. Please edit and resubmit it.',
+                    'Your counter-statement for ' . $caseLabel . ' was returned for revision. SDRU remarks: ' . mb_strimwidth($officialRemarks, 0, 300, '…') . ' Please edit and resubmit it.',
                     'respondent/case_show.php?id=' . $complaintId
                 );
 
@@ -2107,7 +2117,7 @@ class CaseController extends Controller
                         'Counter-Statement Returned for Revision',
                         Mailer::noticeEmailBody(
                             'Dear ' . trim(($respondent['account_first_name'] ?? '') . ' ' . ($respondent['account_last_name'] ?? '')),
-                            'Your counter-statement for case ' . $caseLabel . ' was returned for revision by the SDRU. Please log in to review the request and update your statement.',
+                            'Your counter-statement for case ' . $caseLabel . ' was returned for revision by the SDRU. SDRU remarks: ' . $officialRemarks . ' Please log in to update your statement and resubmit it.',
                             $respondentUrl,
                             'Update My Counter-Statement'
                         )

@@ -115,17 +115,17 @@ class Courses {
      * standard are never rewritten; they are displayed as recorded.
      */
     public const SECTION_MAX_LENGTH = 30;
-    public const SECTION_PLACEHOLDER = 'e.g. BSIT 4-2 or DVM 6-1';
-    public const SECTION_HINT = 'Type your year level (1–6) and section, e.g. BSIT 4-2, DVM 6-1, 4-2 or 3A.';
-    public const SECTION_ERROR = 'Enter Year & Section as a year level from 1 to 6 and a section, e.g. BSIT 4-2, DVM 6-1, 4-2 or 3A.';
+    public const SECTION_PLACEHOLDER = 'e.g. 4-2, 4-A or 4-BSIT2';
+    public const SECTION_HINT = 'Type your year level (1–6), then your section, e.g. 4-2, 4-A, 4-BSIT2 or BSIT 4-2. The hyphen is added for you.';
+    public const SECTION_ERROR = 'Enter Year & Section as a year level from 1 to 6 and a section, e.g. 4-2, 4-A, 4-BSIT2 or BSIT 4-2.';
     /* Browser-side check matching sectionParts() (case-insensitive via the v flag is not portable, so both cases are listed). */
-    public const SECTION_HTML_PATTERN = '\s*(?:[A-Za-z]{2,10}(?:\s+[A-Za-z]{2,6})?\s*)?[1-6]\s*-?\s*[A-Za-z0-9]{1,4}\s*';
+    public const SECTION_HTML_PATTERN = '\s*(?:[A-Za-z]{2,10}(?:\s+[A-Za-z]{2,6})?\s*)?[1-6]\s*-?\s*[A-Za-z0-9]{1,10}\s*';
 
     /** [program, year, section] for a typed value, or null if it is not a valid Year & Section. */
     private static function sectionParts($value): ?array {
         $value = strtoupper(trim(preg_replace('/\s+/', ' ', (string) $value)));
         if ($value === '' || strlen($value) > self::SECTION_MAX_LENGTH) return null;
-        if (!preg_match('/^(?:([A-Z]{2,10}(?: [A-Z]{2,6})?) ?)?([1-6]) ?-? ?([A-Z0-9]{1,4})$/', $value, $matches)) return null;
+        if (!preg_match('/^(?:([A-Z]{2,10}(?: [A-Z]{2,6})?) ?)?([1-6]) ?-? ?([A-Z0-9]{1,10})$/', $value, $matches)) return null;
         return [$matches[1] ?? '', (int) $matches[2], $matches[3]];
     }
 

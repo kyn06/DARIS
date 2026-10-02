@@ -80,7 +80,7 @@ class CounterStatement extends Model
 
     public static function attachments($counterStatementId): array
     {
-        return static::selectRows('SELECT * FROM complaint_evidence WHERE counter_statement_id = ? ORDER BY uploaded_at DESC, evidence_id DESC', [(int) $counterStatementId]);
+        return static::selectRows('SELECT * FROM complaint_evidence WHERE counter_statement_id = ? AND removed_at IS NULL ORDER BY uploaded_at DESC, evidence_id DESC', [(int) $counterStatementId]);
     }
 
     public static function addAttachment($complaintId, $counterStatementId, array $file): bool
@@ -117,6 +117,11 @@ class CounterStatement extends Model
              LIMIT 1', [(int) $evidenceId, (int) $counterStatementId, (int) $respondentAccountId]);
         if (!$row || $row['status'] !== 'Draft') return false;
 
+        // An attachment that was part of a submitted version is kept (marked removed), not deleted.
+        if (DB::table('submission_versions')->where('subject_type', SubmissionVersion::COUNTER_STATEMENT)->where('subject_id', (int) $counterStatementId)->exists()) {
+            return DB::table('complaint_evidence')->where('evidence_id', (int) $evidenceId)->where('counter_statement_id', (int) $counterStatementId)
+                ->whereNull('removed_at')->update(['removed_at' => now()->format('Y-m-d H:i:s'), 'removed_by_account_id' => (int) $respondentAccountId]) > 0;
+        }
         $deleted = DB::table('complaint_evidence')->where('evidence_id', (int) $evidenceId)
             ->where('counter_statement_id', (int) $counterStatementId)->delete();
         if ($deleted <= 0) return false;
@@ -183,20 +188,47 @@ class CounterStatement extends Model
 
     public static function submit($counterStatementId, $respondentAccountId)
     {
-        $now = now()->format('Y-m-d H:i:s');
-        $updated = DB::update("UPDATE counter_statements
-             SET status = 'Submitted', submitted_at = COALESCE(submitted_at, ?), updated_at = ?
-             WHERE counter_statement_id = ? AND respondent_account_id = ? AND status = 'Draft'",
-            [$now, $now, (int) $counterStatementId, (int) $respondentAccountId]);
+        return DB::transaction(function () use ($counterStatementId, $respondentAccountId) {
+            $now = now()->format('Y-m-d H:i:s');
+            $updated = DB::update("UPDATE counter_statements
+                 SET status = 'Submitted', submitted_at = COALESCE(submitted_at, ?), updated_at = ?
+                 WHERE counter_statement_id = ? AND respondent_account_id = ? AND status = 'Draft'",
+                [$now, $now, (int) $counterStatementId, (int) $respondentAccountId]);
+            if ($updated <= 0) return false;
 
-        return $updated > 0 ? static::findRow($counterStatementId) : false;
+            // Each formal submission is a read-only version; a resubmission records the revision request it answers.
+            $statement = static::findRow($counterStatementId);
+            $request = !empty($statement['revision_requested_at']) ? [
+                'requested_by_account_id' => (int) ($statement['revision_requested_by_account_id'] ?? 0) ?: null,
+                'requested_by' => (string) (DB::table('accounts')->where('account_id', (int) ($statement['revision_requested_by_account_id'] ?? 0))
+                    ->selectRaw("TRIM(CONCAT(first_name, ' ', last_name)) AS name")->value('name') ?? ''),
+                'requested_at' => $statement['revision_requested_at'],
+                'official_remarks' => (string) ($statement['revision_official_remarks'] ?? ''),
+            ] : null;
+            SubmissionVersion::record(SubmissionVersion::COUNTER_STATEMENT, (int) $statement['complaint_id'], (int) $counterStatementId, (int) $respondentAccountId, $request, $now);
+
+            return $statement;
+        });
     }
 
-    /* Staff action: send a submitted statement back to Draft for revision. */
-    public static function returnForRevision($counterStatementId, $respondentAccountId = null): bool
+    /*
+     * Staff action: send a submitted statement back to Draft for revision, with the
+     * official reason shown to the respondent and an optional internal SDRU note.
+     * The submitted text is kept as a version first, so editing the draft never loses it.
+     */
+    public static function returnForRevision($counterStatementId, $respondentAccountId = null, string $officialRemarks = '', string $internalNotes = '', ?int $actorAccountId = null): bool
     {
-        return DB::table('counter_statements')->where('counter_statement_id', (int) $counterStatementId)->where('status', 'Submitted')
-            ->update(['status' => 'Draft', 'updated_at' => now()->format('Y-m-d H:i:s')]) > 0;
+        return DB::transaction(function () use ($counterStatementId, $officialRemarks, $internalNotes, $actorAccountId) {
+            $statement = static::findRow($counterStatementId);
+            if (!$statement || $statement['status'] !== 'Submitted') return false;
+            SubmissionVersion::ensureBaseline(SubmissionVersion::COUNTER_STATEMENT, (int) $statement['complaint_id'], (int) $counterStatementId,
+                (int) $statement['respondent_account_id'], $statement['submitted_at'] ?? null);
+            $now = now()->format('Y-m-d H:i:s');
+
+            return DB::table('counter_statements')->where('counter_statement_id', (int) $counterStatementId)->where('status', 'Submitted')
+                ->update(['status' => 'Draft', 'updated_at' => $now, 'revision_official_remarks' => trim($officialRemarks) ?: null,
+                    'revision_internal_notes' => trim($internalNotes) ?: null, 'revision_requested_by_account_id' => $actorAccountId, 'revision_requested_at' => $now]) > 0;
+        });
     }
 
     public static function respondentAccountId($counterStatementId): ?array

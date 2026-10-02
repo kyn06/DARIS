@@ -51,6 +51,13 @@
         .intake-banner i { color: var(--accent, #1A9D00); font-size: 18px; }
         .duplicate-list { margin: 8px 0 0 18px; }
         @media (max-width: 760px) { .form-grid { grid-template-columns: 1fr; } .complaint-wrap { padding: 16px; } }
+        .draft-toolbar { align-items: center; background: var(--surface-secondary, #f7faf6); border: 1px solid var(--border-primary, #dce7d9); border-radius: 8px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; margin-bottom: 14px; padding: 8px 12px; }
+        .draft-status { color: var(--text-muted, #617060); font-size: 12px; }
+        .draft-status.is-error { color: var(--status-danger-text, #a92c23); }
+        .draft-save { padding: 6px 12px !important; font-size: 13px !important; }
+        .draft-banner { align-items: center; background: var(--status-info-bg, #eef5ff); border: 1px solid var(--status-info-border, #c9dcf5); border-radius: 8px; color: var(--text-primary, #172017); display: flex; flex-wrap: wrap; font-size: 13px; gap: 10px; justify-content: space-between; margin-bottom: 12px; padding: 10px 12px; }
+        .draft-banner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .draft-evidence-note { background: var(--status-warning-bg, #fff4d6); border: 1px solid var(--status-warning-border, #f0d48a); border-radius: 8px; color: var(--status-warning-text, #8a5a00); font-size: 13px; margin: 0 0 14px; padding: 9px 12px; }
     </style>
 </head>
 
@@ -84,6 +91,23 @@
                     data-confirm="Submit this complaint to the SDRU Head for verification?" data-confirm-title="Encode Complaint" data-confirm-button="Submit Complaint">
                     @darisCsrf
                     <input type="hidden" name="submission_token" value="{{ $submissionToken }}">
+
+                    @if ($encodeDraft && !$restoringDraft)
+                        <div class="draft-banner" id="encodeDraftBanner" role="status">
+                            <span><i class="bi bi-journal-text" aria-hidden="true"></i> You have an unfinished complaint saved {{ date('M j, Y g:i A', strtotime($encodeDraft['updated_at'])) }}.</span>
+                            <span class="draft-banner-actions">
+                                <a class="btn-secondary" href="{{ route('cases.encode') }}?draft=continue"><i class="bi bi-arrow-counterclockwise"></i> Continue Draft</a>
+                                <button type="button" class="btn-secondary" id="discardEncodeDraft"><i class="bi bi-trash"></i> Discard</button>
+                            </span>
+                        </div>
+                    @endif
+                    <div class="draft-toolbar">
+                        <span class="draft-status" id="encodeDraftStatus" role="status" aria-live="polite">{{ $restoringDraft ? 'Draft restored. Changes save automatically.' : 'Changes save automatically as a draft.' }}</span>
+                        <button type="button" class="btn-secondary draft-save" id="saveEncodeDraft"><i class="bi bi-cloud-arrow-up"></i> Save Draft</button>
+                    </div>
+                    @if ($restoringDraft)
+                        <p class="draft-evidence-note" role="note"><i class="bi bi-paperclip" aria-hidden="true"></i> Drafts do not keep uploaded evidence files. Please attach the files again before submitting; evidence links were kept.</p>
+                    @endif
 
                     @if ($possibleDuplicates)
                         <section class="alert alert-warning">
@@ -436,6 +460,77 @@
         // evidence-field.js is deferred: set the field up once it has loaded.
         if (window.DARISEvidence) updateEvidence(); else window.addEventListener('DOMContentLoaded', updateEvidence);
         composeDerivedFields();
+
+        // ---- Draft: manual Save Draft + auto-save (no files), stopped once the complaint is submitted.
+        const draftStatus = document.getElementById('encodeDraftStatus');
+        const saveDraftButton = document.getElementById('saveEncodeDraft');
+        let draftVersion = {{ (int) ($restoringDraft ? ($encodeDraft['version'] ?? 0) : ($encodeDraft['version'] ?? 0)) }};
+        let draftDirty = false, draftSaving = false, draftPending = false, draftTimer = null, draftFinal = false;
+        const setDraftStatus = (text, error = false) => { draftStatus.textContent = text; draftStatus.classList.toggle('is-error', error); };
+        function draftPayload() {
+            const payload = {};
+            Array.from(form.elements).forEach((control) => {
+                if (!control.name || control.disabled || control.type === 'file' || ['csrf_token', '_token', 'submission_token'].includes(control.name)) return;
+                if ((control.type === 'checkbox' || control.type === 'radio') && !control.checked) return;
+                const keyed = control.name.match(/^([^\[\]]+)\[([^\[\]]*)\]$/);
+                if (!keyed) payload[control.name] = control.value;
+                else if (keyed[2] === '') (Array.isArray(payload[keyed[1]]) ? payload[keyed[1]] : (payload[keyed[1]] = [])).push(control.value);
+                else ((payload[keyed[1]] && !Array.isArray(payload[keyed[1]])) ? payload[keyed[1]] : (payload[keyed[1]] = {}))[keyed[2]] = control.value;
+            });
+            return payload;
+        }
+        async function saveDraft(manual = false) {
+            clearTimeout(draftTimer);
+            if (draftFinal || (!draftDirty && !manual)) return;
+            if (draftSaving) { draftPending = true; return; }
+            draftSaving = true;
+            saveDraftButton.disabled = true;
+            setDraftStatus('Saving draft…');
+            const body = new FormData();
+            body.set('csrf_token', form.querySelector('[name=csrf_token], [name=_token]')?.value || '');
+            body.set('_token', form.querySelector('[name=_token], [name=csrf_token]')?.value || '');
+            body.set('submission_token', form.elements.submission_token.value);
+            body.set('draft_action', 'save');
+            body.set('version', String(draftVersion));
+            body.set('payload', JSON.stringify(draftPayload()));
+            draftDirty = false;
+            try {
+                const response = await fetch({!! json_encode(route('cases.encode_draft')) !!}, { method: 'POST', body, headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } });
+                const result = await response.json();
+                if (!response.ok || !result.success) throw new Error(result.message || 'Draft could not be saved.');
+                draftVersion = result.version;
+                setDraftStatus('Draft saved ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. Evidence files are not saved in drafts.');
+            } catch (error) {
+                draftDirty = true;
+                setDraftStatus(error.message || 'Draft could not be saved. Your changes remain on this page.', true);
+            } finally {
+                draftSaving = false;
+                saveDraftButton.disabled = false;
+                if (draftPending) { draftPending = false; saveDraft(); }
+            }
+        }
+        const scheduleDraft = (event) => {
+            if (draftFinal || event.target.type === 'file') return;
+            draftDirty = true;
+            clearTimeout(draftTimer);
+            draftTimer = setTimeout(saveDraft, 2000);
+        };
+        form.addEventListener('input', scheduleDraft);
+        form.addEventListener('change', scheduleDraft);
+        saveDraftButton.addEventListener('click', () => saveDraft(true));
+        // Final submission: no more draft saves (the server also refuses them once the form is submitted).
+        const finishDrafts = () => { draftFinal = true; clearTimeout(draftTimer); saveDraftButton.disabled = true; };
+        form.addEventListener('submit', (event) => { if (!event.defaultPrevented) finishDrafts(); });
+        const nativeSubmit = form.submit.bind(form);
+        form.submit = () => { finishDrafts(); nativeSubmit(); };
+        document.getElementById('discardEncodeDraft')?.addEventListener('click', async () => {
+            const body = new FormData();
+            body.set('csrf_token', form.querySelector('[name=csrf_token], [name=_token]')?.value || '');
+            body.set('_token', form.querySelector('[name=_token], [name=csrf_token]')?.value || '');
+            body.set('draft_action', 'discard');
+            const response = await fetch({!! json_encode(route('cases.encode_draft')) !!}, { method: 'POST', body, headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } });
+            if (response.ok) { document.getElementById('encodeDraftBanner')?.remove(); draftVersion = 0; setDraftStatus('Saved draft discarded.'); }
+        });
     })();
     </script>
 </body>

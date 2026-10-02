@@ -268,6 +268,22 @@
 
                             </div>
 
+                            @if ($isStudent)
+
+                                <div class="settings-field">
+
+                                    <label for="birthday">Birthday / Date of Birth <span class="required">*</span></label>
+
+                                    <input type="date" id="birthday" name="birthday" value="{{ $old['birthday'] ?? '' }}" max="{{ date('Y-m-d') }}" required>
+
+                                    <span class="settings-field-note">Cannot be a future date. Your age on complaints is calculated from it.</span>
+
+                                    {!! field_error_html($fieldErrors, 'birthday') !!}
+
+                                </div>
+
+                            @endif
+
                         </div>
 
                         @if ($isStudent)
@@ -348,31 +364,15 @@
 
                                 </div>
 
-                                <div class="settings-field-row">
+                                <div class="settings-field">
 
-                                    <div class="settings-field">
+                                    <label for="section">Year &amp; Section <span class="required">*</span></label>
 
-                                        <label for="section">Year &amp; Section <span class="required">*</span></label>
+                                    <x-forms.year-section-input id="section" name="section" :value="$old['section'] ?? ''" :required="true" />
 
-                                        <x-forms.year-section-input id="section" name="section" :value="$old['section'] ?? ''" :required="true" />
+                                    <small class="settings-hint">{{ \App\Helpers\Courses::SECTION_HINT }}</small>
 
-                                        <small class="settings-hint">{{ \App\Helpers\Courses::SECTION_HINT }}</small>
-
-                                        {!! field_error_html($fieldErrors, 'section') !!}
-
-                                    </div>
-
-                                    <div class="settings-field">
-
-                                        <label for="birthday">Birthday / Date of Birth <span class="required">*</span></label>
-
-                                        <input type="date" id="birthday" name="birthday" value="{{ $old['birthday'] ?? '' }}" max="{{ date('Y-m-d') }}" required>
-
-                                        <span class="settings-field-note">Cannot be a future date.</span>
-
-                                        {!! field_error_html($fieldErrors, 'birthday') !!}
-
-                                    </div>
+                                    {!! field_error_html($fieldErrors, 'section') !!}
 
                                 </div>
 

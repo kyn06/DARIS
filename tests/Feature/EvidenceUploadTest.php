@@ -157,7 +157,7 @@ class EvidenceUploadTest extends TestCase
             ->assertSee('Supporting Evidence Files')->assertSee('name="evidence[]"', false)->assertSee('name="evidence_links[]"', false);
 
         $this->post(route('cases.encode'), [
-            'submission_token' => session('staff_complaint_token'), 'complaint_source' => 'Walk-in', 'received_date' => date('Y-m-d'), 'received_time' => '09:30',
+            'submission_token' => session('staff_complaint_token'), 'complaint_source' => 'Walk-in', 'received_date' => date('Y-m-d', strtotime('-1 day')), 'received_time' => '09:30',
             'complainant_type' => 'Private Individual', 'complainant_name' => 'Walk-in Evidence', 'complainant_age' => '45', 'complainant_contact' => '09171234567',
             'incident_datetime' => date('Y-m-d', strtotime('-2 days')) . 'T14:00', 'incident_location' => 'Main Gate', 'complaint_details' => 'Encoded with documents.',
             'respondent_identity' => ['n1' => 'unknown'], 'respondent_description' => ['n1' => 'Unknown driver.'], 'witness_mode' => 'none',
@@ -207,9 +207,11 @@ class EvidenceUploadTest extends TestCase
         $this->assertEmpty(session('revision_errors'), json_encode(session('revision_errors')));
         $this->assertNotSame('Returned for Revision', CaseRecord::findCase($complaintId)['status']);
         $this->assertSame(['https://example.com/post', 'https://drive.google.com/new-proof'], array_column(EvidenceLink::forComplaint($complaintId), 'url'));
-        $this->assertDatabaseMissing('complaint_evidence', ['evidence_id' => $file['evidence_id']]);
-        $this->assertDatabaseHas('complaint_evidence', ['evidence_id' => $counterFileId]);
-        $this->assertFileDoesNotExist(FileUploadService::storagePath($file['file_path']), 'The removed file is deleted from storage.');
+        // The removed file leaves the current evidence but is kept (marked removed) for the earlier version.
+        $this->assertNotContains((int) $file['evidence_id'], array_map('intval', array_column(CaseRecord::getEvidence($complaintId), 'evidence_id')));
+        $this->assertNotNull(DB::table('complaint_evidence')->where('evidence_id', $file['evidence_id'])->value('removed_at'));
+        $this->assertDatabaseHas('complaint_evidence', ['evidence_id' => $counterFileId, 'removed_at' => null]);
+        $this->assertFileExists(FileUploadService::storagePath($file['file_path']), 'Evidence referenced by an earlier version is not deleted.');
     }
 
     public function test_migrated_cases_keep_document_types_and_record_links(): void

@@ -159,7 +159,7 @@ class OtherSpecifyTest extends TestCase
         // Staff-assisted intake: reporter relationship "Other".
         $this->actingAs($this->accounts['staff'])->get(route('cases.encode'))->assertOk()->assertSee('Specify Relationship to Complainant');
         $intake = $this->payload([
-            'submission_token' => session('staff_complaint_token'), 'complaint_source' => 'Walk-in', 'received_date' => date('Y-m-d'),
+            'submission_token' => session('staff_complaint_token'), 'complaint_source' => 'Walk-in', 'received_date' => date('Y-m-d', strtotime('-1 day')),
             'reported_on_behalf' => '1', 'reporter_name' => 'Rita Reporter', 'reporter_relationship' => 'Other', 'reporter_relationship_other' => '',
             'confirm_read_back' => '1', 'confirm_privacy_notice' => '1', 'confirm_not_duplicate' => '1',
         ]);

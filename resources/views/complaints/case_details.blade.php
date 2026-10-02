@@ -56,6 +56,15 @@
             </nav>
             <section class="detail-grid">
                 <div>
+                    @if (!empty($decision))
+                        @include('partials.sdru-decision', [
+                            'decision' => $decision,
+                            'fieldLabels' => ['complaint_details' => 'Complaint Description', 'incident_date' => 'Incident Date', 'incident_time' => 'Incident Time',
+                                'incident_location' => 'Incident Location', 'respondents' => 'Respondent Information', 'witnesses' => 'Witness Information', 'evidence' => 'Supporting Evidence'],
+                            'actionUrl' => $decision['action'] === 'Returned for Revision' && (int) ($case['submitted_by_account_id'] ?? 0) === (int) $user['account_id'] ? route('complaints.revise') . '?id=' . (int) $case['complaint_id'] : null,
+                            'actionLabel' => 'Revise Complaint',
+                        ])
+                    @endif
                     <section class="panel" id="case-overview">
                         <h2>Case Overview</h2>
                         <div class="info-grid">

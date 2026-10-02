@@ -272,6 +272,10 @@
         .draft-status { color:var(--text-muted, #617060); font-size:12px; }
         .draft-status.is-error { color:var(--status-danger-text, #a92c23); }
         .draft-evidence-note { color:var(--text-muted, #657064); font-size:12px; margin:7px 0 0; }
+        .profile-locked-note p { background: var(--surface-inset, #eef6ee); border: 1px solid var(--border-primary, #d7e5d3); border-radius: 8px; color: var(--text-secondary, #2f4a2c); font-size: 13px; line-height: 1.5; margin: 0; padding: 9px 12px; }
+        .profile-locked-note a { color: var(--accent, #146d20); font-weight: 700; white-space: nowrap; }
+        .profile-locked-note .profile-locked-missing { background: var(--status-warning-bg, #fff4d6); border-color: var(--status-warning-border, #f0d48a); color: var(--status-warning-text, #8a5a00); margin-top: 8px; }
+        .field.is-profile-locked input, .field.is-profile-locked select { background: var(--surface-secondary, #f3f6f2) !important; color: var(--text-secondary, #2f4a2c) !important; cursor: not-allowed; }
     </style>
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=8">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -357,6 +361,14 @@
                                 <option value="Others" {!! $complainantType === 'Others' ? 'selected' : '' !!}>Others</option>
                             </select>
                             {!! field_error_html($fieldErrors, 'complainant_type') !!}
+                        </div>
+                        <div class="field full profile-locked-note" data-complainant-types="Student" {!! type_field_hidden('Student', $complainantType) !!}>
+                            <p><i class="bi bi-info-circle" aria-hidden="true"></i> Your details below come from your Settings and cannot be changed on this form.
+                                If anything is wrong or missing, <a href="{{ route('settings.index') }}" data-settings-link><i class="bi bi-pencil-square" aria-hidden="true"></i> Update in Settings</a>.
+                                Your draft is kept, and this form shows your updated details when you come back.</p>
+                            @if (!empty($studentProfile['missing']))
+                                <p class="profile-locked-missing" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Missing in Settings: {{ implode(', ', $studentProfile['missing']) }}.</p>
+                            @endif
                         </div>
                             <x-forms.other-specify class="full" data-complainant-types="Others" name="complainant_type_other" label="Complainant Type" input-id="complainant_type_other"
                                 :value="$old['complainant_type_other'] ?? ''" :shown="$complainantType === 'Others'" placeholder="e.g. Alumni association officer, contractor, visiting researcher" />
@@ -693,6 +705,30 @@ $profileGateMode = 'auto';
             return match ? labels[match[1]] : '';
         }
 
+        // A student complainant's own details: the values saved in Settings, locked on this form.
+        // (The server replaces them with the saved values anyway.)
+        const studentProfileValues = {!! json_encode($studentProfile['values'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};
+        function lockStudentProfile(lock) {
+            Object.keys(studentProfileValues).forEach((id) => {
+                const control = document.getElementById(id);
+                if (!control) return;
+                if (lock) {
+                    if (id === 'complainant_course') syncComplainantPrograms(false);
+                    control.value = studentProfileValues[id];
+                    if (control.value !== studentProfileValues[id] && control.tagName === 'SELECT' && studentProfileValues[id]) {
+                        control.add(new Option(studentProfileValues[id], studentProfileValues[id], true, true));
+                    }
+                }
+                if (control.tagName === 'SELECT') {
+                    if (lock) control.disabled = true;
+                    else if (!control.closest('[data-complainant-types]')) control.disabled = false;
+                } else {
+                    control.readOnly = lock;
+                }
+                control.closest('.field')?.classList.toggle('is-profile-locked', lock);
+            });
+        }
+
         function updateComplainantFields(initial = false) {
             const selectedType = complainantTypeInput.value;
             const isStudent = selectedType === 'Student';
@@ -739,6 +775,7 @@ $profileGateMode = 'auto';
             activeComplainantType = selectedType;
             document.getElementById('complainantHelp').textContent = isStudent ? 'Authenticated student information' : selectedType === 'Employee' ? 'Employee and department information' : 'Personal contact information';
             if (isStudent) syncComplainantPrograms(true);
+            lockStudentProfile(isStudent);
             composeCourseSections();
         }
 

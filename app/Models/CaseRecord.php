@@ -357,7 +357,7 @@ class CaseRecord extends Model
 
     public static function getEvidence($complaintId): array
     {
-        return static::selectRows('SELECT * FROM complaint_evidence WHERE complaint_id = ? AND update_id IS NULL ORDER BY uploaded_at DESC', [(int) $complaintId]);
+        return static::selectRows('SELECT * FROM complaint_evidence WHERE complaint_id = ? AND update_id IS NULL AND removed_at IS NULL ORDER BY uploaded_at DESC', [(int) $complaintId]);
     }
 
     public static function findEvidence($evidenceId): ?array
@@ -546,7 +546,11 @@ class CaseRecord extends Model
 
     // ---- Workflow transitions -----------------------------------------
 
-    public static function updateStatus($complaintId, $newStatus, $remarks, $actorAccountId, array $revisionFields = []): bool
+    /**
+     * $remarks are internal SDRU notes; $officialRemarks (returned / rejected) is the
+     * reason shown to the complainant and in their notification.
+     */
+    public static function updateStatus($complaintId, $newStatus, $remarks, $actorAccountId, array $revisionFields = [], ?string $officialRemarks = null): bool
     {
         $complaintId = (int) $complaintId;
         $case = self::findCase($complaintId);
@@ -554,7 +558,7 @@ class CaseRecord extends Model
             return false;
         }
 
-        return DB::transaction(function () use ($complaintId, $case, $newStatus, $remarks, $actorAccountId, $revisionFields) {
+        return DB::transaction(function () use ($complaintId, $case, $newStatus, $remarks, $actorAccountId, $revisionFields, $officialRemarks) {
             $now = now()->format('Y-m-d H:i:s');
             $changes = ['status' => $newStatus, 'updated_at' => $now];
             if ($newStatus === 'Under Investigation'
@@ -569,13 +573,14 @@ class CaseRecord extends Model
                 'previous_status' => $case['status'],
                 'new_status' => $newStatus,
                 'remarks' => $remarks,
+                'official_remarks' => $officialRemarks !== null && trim($officialRemarks) !== '' ? trim($officialRemarks) : null,
                 'revision_fields' => $revisionFields ? json_encode(array_values($revisionFields)) : null,
                 'assigned_coordinator_account_id' => null,
                 'created_by_account_id' => $actorAccountId,
                 'created_at' => $now,
             ]);
 
-            self::notifyCaseStatusChanged($case, $newStatus);
+            self::notifyCaseStatusChanged($case, $newStatus, $officialRemarks);
 
             return true;
         });
@@ -834,6 +839,33 @@ class CaseRecord extends Model
         });
     }
 
+    /**
+     * The SDRU decision a complainant must see when their case is Returned for
+     * Revision or Rejected: action, date, official remarks and next step. Internal
+     * notes are never included. A historical rejection without official remarks
+     * shows none (its notes were not written for the complainant).
+     */
+    public static function latestDecision(array $case): ?array
+    {
+        $status = (string) ($case['status'] ?? '');
+        if (!in_array($status, ['Returned for Revision', 'Rejected'], true)) return null;
+        $row = static::selectRow("SELECT history_id, new_status, remarks, official_remarks, revision_fields, created_at
+                FROM case_history WHERE complaint_id = ? AND new_status = ? ORDER BY created_at DESC, history_id DESC LIMIT 1",
+            [(int) $case['complaint_id'], $status]);
+        if (!$row) return null;
+        $official = $row['official_remarks'] ?? ($status === 'Returned for Revision' ? $row['remarks'] : null);
+        $fields = json_decode((string) ($row['revision_fields'] ?? ''), true);
+
+        return [
+            'action' => $status,
+            'date' => $row['created_at'],
+            'remarks' => trim((string) $official),
+            'fields' => is_array($fields) ? $fields : [],
+            'next_step' => $status === 'Returned for Revision'
+                ? 'Correct the items listed below, then resubmit your complaint. Your earlier submission is kept on record.'
+                : 'This complaint will not proceed. You may contact the SDRU office if you have questions about this decision.',
+        ];
+    }
     public static function getLatestRevisionRequest($complaintId): ?array
     {
         $request = static::selectRow("SELECT h.*, actor.first_name AS actor_first_name, actor.last_name AS actor_last_name,
@@ -847,6 +879,10 @@ class CaseRecord extends Model
         if ($request) {
             $decoded = json_decode((string) ($request['revision_fields'] ?? ''), true);
             $request['revision_fields'] = is_array($decoded) ? $decoded : [];
+            // The user-facing reason. Older returns stored it in `remarks` (always shown on the revise page);
+            // newer ones keep internal notes in `remarks` and the reason in `official_remarks`.
+            $request['internal_notes'] = $request['official_remarks'] !== null ? $request['remarks'] : null;
+            $request['remarks'] = $request['official_remarks'] ?? $request['remarks'];
         }
 
         return $request;
@@ -1137,7 +1173,7 @@ class CaseRecord extends Model
         return ($legacy ? 'legacy-cases/show.php' : 'complaints/case_details.php') . '?id=' . $complaintId;
     }
 
-    private static function notifyCaseStatusChanged(array $case, $newStatus): void
+    private static function notifyCaseStatusChanged(array $case, $newStatus, ?string $officialRemarks = null): void
     {
         $type = $newStatus === 'Resolved' ? 'case_resolved' : 'case_status_updated';
         $title = match ($newStatus) {
@@ -1150,7 +1186,9 @@ class CaseRecord extends Model
             (int) $case['submitted_by_account_id'],
             $type,
             $title,
-            'Case ' . $case['case_number'] . ' is now ' . $newStatus . '.',
+            'Case ' . $case['case_number'] . ' is now ' . $newStatus . '.'
+                . ($officialRemarks !== null && trim($officialRemarks) !== '' ? ' SDRU remarks: ' . mb_strimwidth(trim($officialRemarks), 0, 300, '…') : '')
+                . ($newStatus === 'Returned for Revision' ? ' Open the case to see what to correct and resubmit.' : ''),
             self::caseDetailLink((int) $case['complaint_id'])
         );
 

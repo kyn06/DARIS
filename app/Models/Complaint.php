@@ -200,6 +200,8 @@ class Complaint extends Model
                     ] + (isset($file['doc_type']) ? ['doc_type' => $file['doc_type']] : []));
                 }
                 EvidenceLink::addMany($complaintId, $evidenceLinks, $linksAddedBy);
+                SubmissionVersion::record(SubmissionVersion::COMPLAINT, (int) $complaintId, (int) $complaintId,
+                    (int) ($complaint['submitted_by_account_id'] ?? 0) ?: ((int) ($complaint['encoded_by_account_id'] ?? 0) ?: null), null, $now);
 
                 if ($historyEntry) {
                     self::createRelatedRecord('case_history', $historyEntry + [
@@ -249,12 +251,15 @@ class Complaint extends Model
             if (!$case || $case['status'] !== 'Returned for Revision') {
                 throw new RuntimeException('This complaint is not available for revision.');
             }
+            SubmissionVersion::ensureBaseline(SubmissionVersion::COMPLAINT, (int) $complaintId, (int) $complaintId,
+                (int) ($case['submitted_by_account_id'] ?? 0) ?: ((int) ($case['encoded_by_account_id'] ?? 0) ?: null), $case['submitted_at'] ?? null);
 
             $revisedFields = [];
             try {
                 $revisionRequest = CaseRecord::getLatestRevisionRequest($complaintId);
                 $requestedFields = (array) ($revisionRequest['revision_fields'] ?? []);
             } catch (Throwable) {
+                $revisionRequest = null;
                 $requestedFields = [];
             }
 
@@ -311,12 +316,12 @@ class Complaint extends Model
                 self::syncPeople('complaint_witnesses', 'witness_id', $complaintId, $witnesses, self::WITNESS_COLUMNS, (int) $accountId);
             }
 
+            // Evidence taken out of this version stays stored (marked removed): earlier versions still reference it.
             $removedPaths = [];
             if ($removeEvidenceIds) {
-                $query = DB::table('complaint_evidence')->where('complaint_id', (int) $complaintId)
-                    ->whereIn('evidence_id', array_map('intval', $removeEvidenceIds));
-                $removedPaths = (clone $query)->pluck('file_path')->all();
-                $query->delete();
+                DB::table('complaint_evidence')->where('complaint_id', (int) $complaintId)->whereNull('removed_at')
+                    ->whereIn('evidence_id', array_map('intval', $removeEvidenceIds))
+                    ->update(['removed_at' => now()->format('Y-m-d H:i:s'), 'removed_by_account_id' => (int) $accountId]);
             }
 
             foreach ($evidenceFiles as $file) {
@@ -346,6 +351,16 @@ class Complaint extends Model
                 'created_by_account_id' => $accountId,
                 'created_at' => $now,
             ]);
+
+            SubmissionVersion::record(SubmissionVersion::COMPLAINT, (int) $complaintId, (int) $complaintId, (int) $accountId, $revisionRequest ? [
+                'requested_by_account_id' => (int) ($revisionRequest['created_by_account_id'] ?? 0) ?: null,
+                'requested_by' => trim(($revisionRequest['actor_first_name'] ?? '') . ' ' . ($revisionRequest['actor_last_name'] ?? '')),
+                'requested_at' => $revisionRequest['created_at'] ?? null,
+                'official_remarks' => $revisionRequest['remarks'] ?? '',
+                'fields' => $requestedFields,
+                'revised_fields' => $revisedFieldList,
+                'by_staff' => $byStaff,
+            ] : null, $now);
 
             return $removedPaths;
         });

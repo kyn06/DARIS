@@ -80,3 +80,4 @@ window.SICMS_NOTIFY = {
 <script src="{{ asset('js/system.js') }}?v=20261006b" defer></script>
 <script src="{{ asset('js/other-specify.js') }}?v=2" defer></script>
 <script src="{{ asset('js/evidence-field.js') }}?v=3" defer></script>
+<script src="{{ asset('js/year-section.js') }}?v=1" defer></script>

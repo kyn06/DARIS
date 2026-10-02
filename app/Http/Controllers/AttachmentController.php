@@ -168,6 +168,10 @@ class AttachmentController extends Controller
         $role = Security::normalizeRole($user['role'] ?? '');
         $accountId = (int) $user['account_id'];
 
+        // Evidence removed from a later version is kept only for the submission history.
+        if (!empty($file['removed_at'])) {
+            return \App\Models\SubmissionVersion::canView($user, $file);
+        }
         if (($file['case_source'] ?? '') === 'Legacy') {
             return in_array($role, ['admin', 'sdr-staff', 'sdru-staff', 'head-of-sdru', 'coordinator'], true);
         }

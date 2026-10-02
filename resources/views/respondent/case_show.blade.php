@@ -134,6 +134,13 @@
 
             <section class="panel" id="counter-statement">
                 <h2><i class="bi bi-pencil-square"></i> My Counter-Statement</h2>
+                @if ($statementDraft && !empty($statement['revision_requested_at']))
+                    @include('partials.sdru-decision', ['decision' => [
+                        'action' => 'Returned for Revision', 'date' => $statement['revision_requested_at'],
+                        'remarks' => (string) ($statement['revision_official_remarks'] ?? ''), 'fields' => [],
+                        'next_step' => 'Update your counter-statement as described above and submit it again. Your earlier submission is kept on record.',
+                    ]])
+                @endif
                 @if ($caseActive && $statementDraft)
                     <p class="muted" style="font-size:12px;margin:0 0 8px">Your statement is saved as a draft until you submit it to the SDRU.</p>
                     <form class="action-form" id="counterStatementForm" method="POST" action="{{ route('respondent.case_show') }}?id={{ (int) $complaintId }}" data-sicms-validate>

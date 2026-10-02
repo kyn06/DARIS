@@ -68,6 +68,14 @@ class ComplaintController extends Controller
         }
         $success = session('complaint_success');
 
+        // A student complainant's own details always show what is saved in Settings now,
+        // whatever a failed post or an older draft contained.
+        $studentProfile = ComplaintIntake::studentProfileComplainant($user);
+        if (($old['complainant_type'] ?? 'Student') === 'Student') {
+            $old = array_replace($old, $studentProfile['values']);
+            unset($old['complainant_course_year']);
+        }
+
         // Complainant fields pre-filled from the profile.
         $complainantProgram = Courses::split($old['complainant_course_year'] ?? '');
         $courseSource = trim((string) ($old['complainant_course'] ?? ''));
@@ -113,6 +121,7 @@ class ComplaintController extends Controller
             'complainantAge' => $complainantAge === null ? '' : (int) $complainantAge,
             'profileIncomplete' => ProfileCompletion::isStudentAccount($user) && !ProfileCompletion::isComplete($user),
             'profileMissingFields' => ProfileCompletion::isStudentAccount($user) ? ProfileCompletion::missingFields($user) : [],
+            'studentProfile' => $studentProfile,
         ]);
     }
 
@@ -134,8 +143,25 @@ class ComplaintController extends Controller
             return $back->with('complaint_success', $processedTokens[$submissionToken]);
         }
 
+        // A student complainant's own details are taken from Settings, never from the post.
+        $studentProfile = null;
+        if (($post['complainant_type'] ?? '') === 'Student') {
+            $studentProfile = ComplaintIntake::studentProfileComplainant($user);
+            $post = array_replace($post, $studentProfile['values']);
+            unset($post['complainant_course_year']);
+        }
+
         $evidence = FileUploadService::normalizeUploadedFiles($request->file('evidence'));
         $validation = ComplaintIntake::validateComplaint($post, $evidence);
+        if ($studentProfile !== null) {
+            if ($studentProfile['missing']) {
+                array_unshift($validation['errors'], 'Your ' . implode(', ', $studentProfile['missing']) . ' ' . (count($studentProfile['missing']) === 1 ? 'is' : 'are') . ' missing in Settings. Please update your Settings, then submit again.');
+            }
+            // A problem with a Settings-provided value can only be fixed in Settings.
+            foreach (array_intersect_key($validation['fields'], ComplaintIntake::STUDENT_PROFILE_FIELDS) as $field => $message) {
+                $validation['fields'][$field] = rtrim($message, '.') . '. Update it in Settings.';
+            }
+        }
         if (!empty($validation['errors']) || !empty($validation['fields'])) {
             return $back->with('complaint_errors', $validation['errors'])
                 ->with('complaint_field_errors', $validation['fields'])
@@ -294,7 +320,9 @@ class ComplaintController extends Controller
             'witnesses' => CaseRecord::getWitnesses($complaintId),
             'evidence' => $this->studentVisibleEvidence($complaintId),
             'evidenceLinks' => EvidenceLink::forComplaint($complaintId),
-            'history' => CaseRecord::getHistory($complaintId),
+            // Internal SDRU notes never reach the complainant's page; only official remarks (decision) do.
+            'history' => array_map(fn (array $entry) => array_diff_key($entry, ['remarks' => true, 'official_remarks' => true]), CaseRecord::getHistory($complaintId)),
+            'decision' => CaseRecord::latestDecision($case),
             'hearings' => Complaint::hearingsForStudentCase($complaintId, (int) $user['account_id']),
             'messages' => $messagePeer ? Message::forPair((int) $user['account_id'], (int) $messagePeer['account_id']) : [],
             'messageReceiver' => $messagePeer,

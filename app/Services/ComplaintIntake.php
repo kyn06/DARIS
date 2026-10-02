@@ -126,6 +126,46 @@ class ComplaintIntake
      * $account is the signed-in student whose name/email are authoritative
      * when they file as a Student; staff-assisted complaints pass null.
      */
+    /** Complainant fields a student complainant cannot edit on the complaint form: they come from Settings. */
+    public const STUDENT_PROFILE_FIELDS = [
+        'complainant_name' => 'Full name', 'complainant_gender' => 'Sex', 'complainant_age' => 'Birthday (for your age)',
+        'complainant_student_no' => 'Student number', 'complainant_email' => 'Email', 'complainant_contact' => 'Phone number',
+        'complainant_college' => 'College', 'complainant_course' => 'Course/Program', 'complainant_section' => 'Year & Section',
+    ];
+
+    /**
+     * The signed-in student's own complainant details, as saved in Settings, in
+     * the shape of the complaint form. Used to display them read-only and to
+     * replace whatever was posted, so the form cannot override them.
+     *
+     * @return array{values: array<string, string>, missing: string[]}
+     */
+    public static function studentProfileComplainant(array $account): array
+    {
+        $birthday = trim((string) ($account['birthday'] ?? ''));
+        $age = '';
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $birthday) && strtotime($birthday) !== false && $birthday <= date('Y-m-d')) {
+            $age = (string) (new \DateTime($birthday))->diff(new \DateTime('today'))->y;
+        }
+        $values = [
+            'complainant_name' => trim(($account['first_name'] ?? '') . ' ' . ($account['last_name'] ?? '')),
+            'complainant_gender' => trim((string) ($account['gender'] ?? '')),
+            'complainant_age' => $age,
+            'complainant_student_no' => trim((string) ($account['student_number'] ?? '')),
+            'complainant_email' => trim((string) ($account['email'] ?? '')),
+            'complainant_contact' => trim((string) ($account['phone_number'] ?? '')),
+            'complainant_college' => trim((string) ($account['college'] ?? '')),
+            'complainant_course' => Courses::canonical($account['course'] ?? ''),
+            'complainant_section' => trim((string) ($account['section'] ?? '')),
+        ];
+        $missing = [];
+        foreach (self::STUDENT_PROFILE_FIELDS as $field => $label) {
+            if ($values[$field] === '' || ($field === 'complainant_age' && (int) $values[$field] < 1)) $missing[] = $label;
+        }
+
+        return ['values' => $values, 'missing' => $missing];
+    }
+
     public static function complainantRecord(array $post, ?array $account = null): array
     {
         $complainantType = in_array($post['complainant_type'] ?? '', self::COMPLAINANT_TYPES, true) ? $post['complainant_type'] : 'Student';

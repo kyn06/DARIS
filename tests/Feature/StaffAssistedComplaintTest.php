@@ -56,7 +56,7 @@ class StaffAssistedComplaintTest extends TestCase
         return array_merge([
             'submission_token' => session('staff_complaint_token'),
             'complaint_source' => 'Walk-in',
-            'received_date' => date('Y-m-d'),
+            'received_date' => date('Y-m-d', strtotime('-1 day')),
             'received_time' => '09:30',
             'complainant_type' => 'Private Individual',
             'complainant_name' => 'Juana Dela Cruz',
@@ -105,7 +105,7 @@ class StaffAssistedComplaintTest extends TestCase
         $this->assertNull($case['submitted_by_account_id']);
         $this->assertSame((int) $this->accounts['staff']->account_id, (int) $case['encoded_by_account_id']);
         $this->assertSame('Walk-in', $case['intake_channel']);
-        $this->assertSame(date('Y-m-d') . ' 09:30:00', $case['received_at']);
+        $this->assertSame(date('Y-m-d', strtotime('-1 day')) . ' 09:30:00', $case['received_at']);
         $this->assertSame('Juana Dela Cruz', $case['complainant_name']);
         $this->assertMatchesRegularExpression('/^[A-Z2-9]{5}-[A-Z2-9]{5}$/', $code);
         $this->assertDatabaseHas('case_history', ['complaint_id' => $case['complaint_id'], 'action' => 'Complaint Encoded by Staff', 'new_status' => 'Pending Verification']);

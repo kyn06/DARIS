@@ -607,6 +607,9 @@ if (!function_exists('case_payload')) {
             'submitted' => date('M d, Y', strtotime($case['submitted_at'])),
             'updated' => date('M d, Y h:i A', strtotime($case['updated_at'])),
             'status' => $case['status'],
+            // Official SDRU remarks for a returned / rejected case (never internal notes).
+            'sdru_remarks' => in_array($case['status'] ?? '', ['Returned for Revision', 'Rejected'], true)
+                ? (string) (\App\Models\CaseRecord::latestDecision($case)['remarks'] ?? '') : '',
         ];
     }
 }

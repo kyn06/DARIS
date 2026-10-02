@@ -98,9 +98,10 @@ class FormStandardizationTest extends TestCase
     public function test_online_submission_saves_typed_section_unknown_people_and_keeps_mixed_type_fields_aligned(): void
     {
         $case = $this->submitOnline();
-        $this->assertSame('BSIT 4-2', $case['complainant_section']);
+        // The student complainant's own Year & Section comes from Settings ("4-2"), not from the posted "bsit 4-2".
+        $this->assertSame('4-2', $case['complainant_section']);
         $this->assertSame('Fourth Year', $case['complainant_year_level']);
-        $this->assertSame($this->course . ' | BSIT 4-2', $case['complainant_course_year']);
+        $this->assertSame($this->course . ' | 4-2', $case['complainant_course_year']);
 
         $respondents = CaseRecord::getRespondents($case['complaint_id']);
         $this->assertCount(3, $respondents);
@@ -127,11 +128,16 @@ class FormStandardizationTest extends TestCase
 
     public function test_validation_for_sex_section_and_witness_choices(): void
     {
-        $this->actingAs($this->accounts['student'])->get(route('complaints.create'));
-        $this->post(route('complaints.create'), $this->onlinePayload(['complainant_section' => '7-1', 'complainant_gender' => 'Prefer not to say']));
+        // The student complainant's own section and sex come from Settings: an invalid saved value is
+        // reported with a pointer to Settings (posting other values does not change them).
+        DB::table('accounts')->where('account_id', $this->accounts['student']->account_id)->update(['section' => '7-1', 'gender' => 'Prefer not to say']);
+        $this->actingAs($this->accounts['student']->fresh())->get(route('complaints.create'));
+        $this->post(route('complaints.create'), $this->onlinePayload(['complainant_section' => '4-2', 'complainant_gender' => 'Female']));
         $fields = session('complaint_field_errors');
-        $this->assertSame(Courses::SECTION_ERROR, $fields['complainant_section']);
-        $this->assertArrayHasKey('complainant_gender', $fields);
+        $this->assertSame(rtrim(Courses::SECTION_ERROR, '.') . '. Update it in Settings.', $fields['complainant_section']);
+        $this->assertStringEndsWith('Update it in Settings.', $fields['complainant_gender']);
+        DB::table('accounts')->where('account_id', $this->accounts['student']->account_id)->update(['section' => '4-2', 'gender' => 'Female']);
+        $this->actingAs($this->accounts['student']->fresh());
 
         $this->get(route('complaints.create'));
         $this->post(route('complaints.create'), $this->onlinePayload(['witness_mode' => 'known', 'witness_identity' => ['w1' => 'known'], 'witness_name' => []]));
@@ -150,7 +156,7 @@ class FormStandardizationTest extends TestCase
     {
         $this->actingAs($this->accounts['staff'])->get(route('cases.encode'))->assertOk()->assertSee('Unknown Respondent')->assertSee('Year &amp; Section', false);
         $payload = $this->onlinePayload([
-            'submission_token' => session('staff_complaint_token'), 'complaint_source' => 'Walk-in', 'received_date' => date('Y-m-d'),
+            'submission_token' => session('staff_complaint_token'), 'complaint_source' => 'Walk-in', 'received_date' => date('Y-m-d', strtotime('-1 day')),
             'complainant_name' => 'Walk In Student', 'complainant_email' => 'walkin.fs@example.test',
             'confirm_read_back' => '1', 'confirm_privacy_notice' => '1',
         ]);

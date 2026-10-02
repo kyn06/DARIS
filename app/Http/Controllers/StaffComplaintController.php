@@ -12,11 +12,14 @@ use App\Models\AuditLog;
 use App\Models\CaseRecord;
 use App\Models\Complaint;
 use App\Models\ComplaintAccountLink;
+use App\Models\ComplaintDraft;
 use App\Models\EvidenceLink;
 use App\Models\Notification;
 use App\Models\User;
+use App\Services\ComplaintAcknowledgmentPdf;
 use App\Services\ComplaintIntake;
 use App\Services\FileUploadService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -55,6 +58,11 @@ class StaffComplaintController extends Controller
             $session->put('staff_complaint_token', bin2hex(random_bytes(24)));
         }
         $old = session('staff_complaint_old', []);
+        $draft = self::encodeDraft((int) $request->user()->account_id);
+        $restoringDraft = $draft && $request->query('draft') === 'continue';
+        if ($restoringDraft && empty($old)) {
+            $old = $draft['payload'];
+        }
 
         return view('cases.encode', [
             'user' => $request->user()->getAttributes(),
@@ -67,6 +75,8 @@ class StaffComplaintController extends Controller
             'deliveryChannels' => self::DELIVERY_CHANNELS,
             'reporterRelationships' => self::REPORTER_RELATIONSHIPS,
             'oldIncident' => !empty($old['incident_datetime']) ? strtotime($old['incident_datetime']) : false,
+            'encodeDraft' => $draft,
+            'restoringDraft' => $restoringDraft,
         ]);
     }
 
@@ -151,6 +161,7 @@ class StaffComplaintController extends Controller
         $processedTokens[$submissionToken] = $complaintId;
         $session->put('processed_staff_complaint_tokens', array_slice($processedTokens, -5, null, true));
         $session->forget('staff_complaint_token');
+        ComplaintDraft::deleteForAccount((int) $user['account_id']);
 
         // Secondary steps: the complaint itself is already committed.
         $claimCode = '';
@@ -185,8 +196,12 @@ class StaffComplaintController extends Controller
         }
         $flash = session('encode_receipt');
         $flash = is_array($flash) && (int) ($flash['complaint_id'] ?? 0) === (int) $case['complaint_id'] ? $flash : null;
+        if (!empty($flash['claim_code'])) {
+            $request->session()->put('encode_receipt_claim_' . (int) $case['complaint_id'], ['code' => (string) $flash['claim_code'], 'expires' => time() + self::CLAIM_CODE_RECEIPT_SECONDS]);
+        }
 
         return view('cases.encode_receipt', [
+            'acknowledgment' => $this->acknowledgment($case, (string) ($flash['claim_code'] ?? '')),
             'user' => $request->user()->getAttributes(),
             'case' => $case,
             'claimCode' => $flash['claim_code'] ?? '',
@@ -194,6 +209,112 @@ class StaffComplaintController extends Controller
             'claimCodeValidDays' => ComplaintAccountLink::CLAIM_CODE_VALID_DAYS,
             'evidenceFileCount' => count(CaseRecord::getEvidence((int) $case['complaint_id'])),
             'evidenceLinkCount' => count(EvidenceLink::forComplaint((int) $case['complaint_id'])),
+        ]);
+    }
+
+    /** How long after encoding the receipt's Save as PDF can still include the one-time claim code. */
+    private const CLAIM_CODE_RECEIPT_SECONDS = 1800;
+    private const DRAFT_KIND = 'staff_encode';
+
+    /** The staff member's unfinished Encode Complaint form, if any (stored with the complaint drafts). */
+    private static function encodeDraft(int $accountId): ?array
+    {
+        $draft = ComplaintDraft::forAccount($accountId);
+
+        return $draft && ($draft['payload']['_draft_kind'] ?? '') === self::DRAFT_KIND ? $draft : null;
+    }
+
+    /** Save / discard the Encode Complaint draft (manual Save Draft and auto-save). Files are never part of it. */
+    public function draft(Request $request): JsonResponse
+    {
+        $accountId = (int) $request->user()->account_id;
+        $action = (string) $request->input('draft_action', '');
+        if ($action === 'discard') {
+            if (self::encodeDraft($accountId)) ComplaintDraft::deleteForAccount($accountId);
+            return response()->json(['success' => true]);
+        }
+        if ($action !== 'save') {
+            return response()->json(['success' => false, 'message' => 'Invalid draft action.'], 400);
+        }
+        // A form that was already submitted (its token is used up) can no longer save a draft.
+        $token = (string) $request->input('submission_token', '');
+        $sessionToken = (string) $request->session()->get('staff_complaint_token', '');
+        if ($token === '' || $sessionToken === '' || !hash_equals($sessionToken, $token)) {
+            return response()->json(['success' => false, 'message' => 'This form was already submitted or is outdated. Refresh the page to continue.'], 409);
+        }
+        $payload = json_decode((string) $request->input('payload', ''), true);
+        if (!is_array($payload)) {
+            return response()->json(['success' => false, 'message' => 'The draft data is invalid.'], 422);
+        }
+        unset($payload['submission_token'], $payload['csrf_token'], $payload['_token']);
+        $payload['_draft_kind'] = self::DRAFT_KIND;
+
+        $existing = ComplaintDraft::forAccount($accountId);
+        if ($existing && !self::encodeDraft($accountId)) {
+            return response()->json(['success' => false, 'message' => 'Draft could not be saved.'], 409);
+        }
+        $result = ComplaintDraft::saveVersioned($accountId, $token, $payload, (int) $request->input('version', 0));
+        if ($result['status'] === 'conflict') {
+            return response()->json(['success' => false, 'conflict' => true, 'message' => 'A newer draft was saved in another window. Refresh before making more changes.'], 409);
+        }
+        if ($result['status'] !== 'saved') {
+            return response()->json(['success' => false, 'message' => 'Draft could not be saved.'], 422);
+        }
+
+        return response()->json(['success' => true, 'version' => (int) $result['draft']['version'], 'updated_at' => $result['draft']['updated_at']]);
+    }
+
+    /** The acknowledgment shown on screen, printed, and saved as PDF (same content). */
+    private function acknowledgment(array $case, string $claimCode): array
+    {
+        $files = count(CaseRecord::getEvidence((int) $case['complaint_id']));
+        $links = count(EvidenceLink::forComplaint((int) $case['complaint_id']));
+        $evidence = $files || $links
+            ? trim(($files ? $files . ' ' . ($files === 1 ? 'file' : 'files') : '') . ($files && $links ? ', ' : '') . ($links ? $links . ' ' . ($links === 1 ? 'link' : 'links') : ''))
+            : 'None';
+
+        return [
+            'caseNumber' => (string) $case['case_number'],
+            'message' => 'The Student Discipline and Reformation Unit (SDRU) has received your complaint and recorded it in DARIS under the reference number above. '
+                . 'It will be reviewed and verified by the SDRU Head, and the SDRU will contact you using the contact details you provided.',
+            'details' => [
+                ['Complainant', (string) $case['complainant_name']],
+                ['Intake Source', case_source_label($case)],
+                ['Date Received', !empty($case['received_at']) ? date('F j, Y g:i A', strtotime($case['received_at'])) : '—'],
+                ['Date Submitted', date('F j, Y g:i A', strtotime($case['submitted_at']))],
+                ['Received By', person_name($case['encoded_by_first_name'] ?? '', $case['encoded_by_last_name'] ?? '') . ', SDRU'],
+                ['Evidence Received', $evidence],
+            ],
+            'claim' => $claimCode === '' ? null : [
+                'code' => $claimCode,
+                'valid_until' => date('F j, Y', strtotime('+' . ComplaintAccountLink::CLAIM_CODE_VALID_DAYS . ' days', strtotime((string) $case['submitted_at']))),
+                'steps' => [
+                    'Sign in to DARIS at ' . url('/') . ' with your own account, or create one.',
+                    'Open My Cases, choose Link a Complaint, and enter the reference number and claim code above.',
+                    "Your account's email or student number must match the details you gave the SDRU office.",
+                ],
+            ],
+            'closing' => 'You do not need a DARIS account for the SDRU to process this complaint. Bring this acknowledgment or quote the reference number when following up with the SDRU office.',
+        ];
+    }
+
+    /** Save as PDF: the same acknowledgment as the printed receipt, on A4. */
+    public function receiptPdf(Request $request): Response
+    {
+        $case = $this->staffAssistedCase((int) $request->query('id', 0));
+        if (!$case) {
+            return response('This staff-assisted complaint was not found.', 404);
+        }
+        $stash = $request->session()->get('encode_receipt_claim_' . (int) $case['complaint_id']);
+        $claimCode = is_array($stash) && (int) ($stash['expires'] ?? 0) >= time() ? (string) ($stash['code'] ?? '') : '';
+        $ack = $this->acknowledgment($case, $claimCode);
+        $pdf = (new ComplaintAcknowledgmentPdf(public_path('assets/clsulogo.png')))->render($ack['caseNumber'], $ack['details'], $ack['message'], $ack['claim'], $ack['closing']);
+        AuditLog::record($request->user()->getAttributes(), 'Complaint Acknowledgment PDF', 'Saved the acknowledgment for ' . $case['case_number'] . ' as PDF.');
+
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="DARIS-Acknowledgment-' . preg_replace('/[^A-Za-z0-9-]/', '', (string) $case['case_number']) . '.pdf"',
+            'Cache-Control' => 'private, no-store, max-age=0',
         ]);
     }
 

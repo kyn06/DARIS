@@ -2245,6 +2245,8 @@ $statementAttachments = \App\Models\CounterStatement::attachments((int) $stateme
                                         @darisCsrf
                                         <input type="hidden" name="case_action" value="request_counter_revision">
                                         <input type="hidden" name="counter_statement_id" value="{!! (int) $statement['counter_statement_id'] !!}">
+                                        <textarea name="official_remarks" required aria-label="Official remarks to the respondent" placeholder="Official remarks to the respondent: what to correct before resubmitting (shown to them)"></textarea>
+                                        <textarea name="internal_notes" aria-label="Internal SDRU note" placeholder="Internal SDRU note (optional, never shown to the respondent)" style="margin-top:6px"></textarea>
                                         <button class="btn btn-archive" type="submit" data-swal-confirm="Return this counter-statement to the respondent for revision?"><i class="bi bi-arrow-counterclockwise"></i> Request Revision</button>
                                     </form>
                                     @endif
@@ -2743,7 +2745,8 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 <form class="action-form" method="POST"
                                     action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
                                     @darisCsrf
-                                    <textarea name="remarks" placeholder="Remarks / notes..."></textarea>
+                                    <textarea name="remarks" aria-label="Official reason shown to the complainant" placeholder="Official reason for rejecting (shown to the complainant)"></textarea>
+                                    <textarea name="internal_notes" aria-label="Internal SDRU note" placeholder="Internal SDRU note (optional, never shown to the complainant)"></textarea>
                                     <button class="btn btn-reject" type="submit" name="case_action" value="reject"
                                         {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}                                        data-swal-confirm="Reject this complaint? This action changes its workflow status.">Reject</button>
                                 </form>
@@ -2829,6 +2832,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
 
                         <section class="panel case-content-section" id="case-timeline" {!! $hasTimeline ? '' : 'hidden' !!}>
                             <h2>Timeline</h2>
+                            @if ($canViewVersions && $versionCount > 0)
+                                <a class="btn btn-secondary" style="margin:-4px 0 10px" href="{{ route('cases.versions') }}?id={!! (int) $case['complaint_id'] !!}"><i class="bi bi-clock-history"></i> View Previous Versions ({{ $versionCount }})</a>
+                            @endif
                             <div class="timeline-scroll">
                             @foreach ($timelineItems as $item)
                             <div class="timeline-item">
@@ -2844,6 +2850,10 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                     <div class="value">Outcome: {{ trim((string) ($case['outcome'] ?? '')) ?: 'Done' }} · {{ timeline_person($item) }}</div>
                                 @else
                                     <div class="value">{{ timeline_person($item) }}</div>
+                                @endif
+                                @if (!empty($item['official_remarks']))
+                                    <div class="muted" style="margin-top:4px"><strong>Official remarks:</strong> {!! nl2br(e($item['official_remarks'])) !!}</div>
+                                    @if (!empty($item['remarks']))<div class="muted"><strong>Internal note (SDRU only):</strong> {!! nl2br(e($item['remarks'])) !!}</div>@endif
                                 @endif
                             </div>
                             @endforeach
@@ -2868,9 +2878,11 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true" data-ajax-close="#returnModalOverlay">
                 @darisCsrf
                 <div class="case-modal-body">
-                    <label class="case-modal-label" for="revisionInstructions">Revision Guide / Instructions</label>
-                    <textarea id="revisionInstructions" name="remarks" placeholder="Explain what the complainant needs to correct"
+                    <label class="case-modal-label" for="revisionInstructions">Official remarks to the complainant <span class="muted">(shown to them)</span></label>
+                    <textarea id="revisionInstructions" name="remarks" placeholder="Explain what the complainant needs to correct before resubmitting"
                         required></textarea>
+                    <label class="case-modal-label" for="returnInternalNotes">Internal SDRU note <span class="muted">(optional, never shown to the complainant)</span></label>
+                    <textarea id="returnInternalNotes" name="internal_notes" placeholder="Investigation details or deliberations for SDRU personnel only"></textarea>
                     <div class="revision-fields" id="revisionAreas">
                         @foreach ($revisionFieldLabels as $field => $label)
                         <label class="revision-field"><input type="checkbox" name="revision_fields[]"
