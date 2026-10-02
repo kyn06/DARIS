@@ -314,10 +314,8 @@ class LegacyCaseController extends Controller
         return $statuses;
     }
 
+    // The migration_review_status column itself is created by migration 2026_10_02_000002 (legacy added it at runtime).
     private function ensureMigrationReviewSchema(): void {
-        if (!Schema::hasColumn('complaints', 'migration_review_status')) {
-            DB::statement("ALTER TABLE complaints ADD COLUMN migration_review_status VARCHAR(30) NULL AFTER status");
-        }
         // Preserve the historical status from the approval request for records
         // created while status was also used as the migration-review state.
         foreach (DB::select("SELECT complaint_id, status FROM complaints WHERE case_source = 'Legacy' AND migration_review_status IS NULL") as $row) {
