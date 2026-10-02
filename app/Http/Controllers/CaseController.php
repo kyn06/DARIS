@@ -7,10 +7,12 @@ use App\Helpers\PersonName;
 use App\Helpers\PhoneNumber;
 use App\Helpers\Security;
 use App\Http\Controllers\Concerns\HandlesLegacyRequest;
+use App\Http\Middleware\RequireRole;
 use App\Models\AuditLog;
 use App\Models\CaseApproval;
 use App\Models\CaseRecord;
 use App\Models\CaseUpdate;
+use App\Models\ComplaintAccountLink;
 use App\Models\CounterStatement;
 use App\Models\Hearing;
 use App\Models\LegacyCaseDraft;
@@ -53,6 +55,7 @@ class CaseController extends Controller
         return view('cases.index', $viewData + [
             'viewerRoleKey' => $viewerRoleKey,
             'caseActionLabel' => $viewerRoleKey === 'coordinator' ? 'View Case' : 'View Details',
+            'canEncodeComplaint' => in_array($viewerRoleKey, RequireRole::GROUPS['intake'], true),
             // The Migrated Cases pill is a view of this page rather than a status.
             'migratedView' => in_array(strtolower((string) ($filters['case_source'] ?? '')), ['migrated', 'legacy'], true),
         ]);
@@ -159,6 +162,7 @@ class CaseController extends Controller
         }
 
         $statusMeta = [
+            CaseRecord::STATUS_PENDING_VERIFICATION => ['slug' => 'pending-verification', 'icon' => 'bi-hourglass-split'],
             'Under Investigation' => ['slug' => 'under-investigation', 'icon' => 'bi-search'],
             'Returned for Revision' => ['slug' => 'returned', 'icon' => 'bi-arrow-return-left'],
             'Rejected' => ['slug' => 'rejected', 'icon' => 'bi-x-circle'],
@@ -466,8 +470,10 @@ class CaseController extends Controller
         }
     }
 
+    /* Online and staff-assisted complaints share the main case list; the
+     * Case Source filter narrows it to one of them. */
     private function showOnlineCases(array $filters) {
-        return in_array(strtolower((string) ($filters['case_source'] ?? '')), ['', 'online'], true);
+        return in_array(strtolower((string) ($filters['case_source'] ?? '')), ['', 'online', 'staff_assisted'], true);
     }
 
     private function showMigratedCases(array $filters) {
@@ -579,6 +585,29 @@ class CaseController extends Controller
             'latestRejectedReformationApproval' => in_array($this->roleKey(), ['coordinator', 'reformation-coordinator'], true)
                 ? $this->openReformationReturn($complaintId, $case)
                 : null,
+        ] + $this->intakeData($complaintId, $case);
+    }
+
+    /* Intake details of a staff-assisted complaint and the state of its
+     * complainant account link (claim code / link requests). */
+    private function intakeData(int $complaintId, array $case): array {
+        $isStaffAssisted = ($case['case_source'] ?? '') === CaseRecord::SOURCE_STAFF_ASSISTED;
+        $canManageIntake = $isStaffAssisted
+            && in_array($this->roleKey(), RequireRole::GROUPS['intake-manage'], true);
+        $claimCodeFlash = session('staff_intake_claim_code');
+        $unlinked = $isStaffAssisted && empty($case['submitted_by_account_id']);
+
+        return [
+            'isStaffAssisted' => $isStaffAssisted,
+            'canManageIntake' => $canManageIntake,
+            'canStaffRevise' => $isStaffAssisted && ($case['status'] ?? '') === 'Returned for Revision'
+                && in_array($this->roleKey(), RequireRole::GROUPS['intake'], true),
+            'complainantAccount' => $isStaffAssisted && !$unlinked ? User::findRow((int) $case['submitted_by_account_id']) : null,
+            'activeClaimCode' => $canManageIntake && $unlinked ? ComplaintAccountLink::activeClaimCode($complaintId) : null,
+            'pendingLinkInvites' => $canManageIntake && $unlinked ? ComplaintAccountLink::pendingInvitesForComplaint($complaintId) : [],
+            'newClaimCode' => is_array($claimCodeFlash) && (int) ($claimCodeFlash['complaint_id'] ?? 0) === $complaintId ? (string) $claimCodeFlash['code'] : '',
+            'intakeMessage' => session('staff_intake_message'),
+            'intakeError' => session('staff_intake_error'),
         ];
     }
 
@@ -994,6 +1023,16 @@ class CaseController extends Controller
 
             if ($caseStatus === 'Rejected' && $action !== 'archive') {
                 session()->put('case_errors', ['This case has been rejected and can no longer be modified except for archiving.']);
+                $this->redirectTo($this->caseRedirect($complaintId));
+            }
+
+            // A staff-encoded complaint is not shared with respondents (or moved
+            // further along) until the SDRU Head has verified it.
+            if ($caseStatus === CaseRecord::STATUS_PENDING_VERIFICATION
+                && (in_array($action, $respondentInvitationActions, true)
+                    || in_array($action, $reformationActions, true)
+                    || in_array($action, ['assign_reformation', 'request_counter_revision', 'proceed_counter_statement', 'forward_counter_statement'], true))) {
+                session()->put('case_errors', ['This staff-encoded complaint is awaiting SDRU Head verification. Assign a discipline coordinator to verify it first.']);
                 $this->redirectTo($this->caseRedirect($complaintId));
             }
 

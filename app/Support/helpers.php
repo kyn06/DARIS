@@ -219,6 +219,32 @@ if (!function_exists('case_show_url')) {
     }
 }
 
+if (!function_exists('case_source_label')) {
+    /** "Online", "Migrated", or "Staff-Assisted · Walk-in" for case lists and badges. */
+    function case_source_label(array $case): string
+    {
+        $source = (string) ($case['case_source'] ?? '');
+        if (strcasecmp($source, 'Legacy') === 0) return 'Migrated';
+        if ($source !== 'Staff-Assisted') return 'Online';
+
+        $channel = trim((string) ($case['intake_channel'] ?? ''));
+        if ($channel === 'Other' && trim((string) ($case['intake_channel_other'] ?? '')) !== '') {
+            $channel = trim((string) $case['intake_channel_other']);
+        }
+
+        return $channel !== '' ? 'Staff-Assisted · ' . $channel : 'Staff-Assisted';
+    }
+}
+
+if (!function_exists('source_slug')) {
+    /** 'online', 'staff-assisted' or 'legacy' (source badge styling). */
+    function source_slug(array $case): string
+    {
+        $source = strtolower(str_replace(' ', '-', (string) ($case['case_source'] ?? '')));
+        return in_array($source, ['staff-assisted', 'legacy'], true) ? $source : 'online';
+    }
+}
+
 if (!function_exists('respondents_label')) {
     /** One respondent: full name; several: their surnames. */
     function respondents_label(array $case): string
@@ -291,6 +317,7 @@ if (!function_exists('timeline_person')) {
 if (!function_exists('progress_steps')) {
     function progress_steps($status): array
     {
+        if ($status === 'Pending Verification') return ['Pending Verification', 'Under Investigation', 'Resolved'];
         if ($status === 'Reformation in Progress' || $status === 'Reformation Completed') return ['Under Investigation', 'Resolved', $status];
         if ($status === 'Returned for Revision') return ['Under Investigation', 'Returned for Revision'];
         if ($status === 'Rejected') return ['Under Investigation', 'Rejected'];
@@ -302,6 +329,7 @@ if (!function_exists('progress_steps')) {
 if (!function_exists('stage_done')) {
     function stage_done($status, $stage): bool
     {
+        if ($status === 'Pending Verification') return $stage === 'Pending Verification';
         if (in_array($status, ['Reformation in Progress', 'Reformation Completed'], true)) {
             if ($stage === 'Reformation in Progress') return true;
             if ($stage === 'Reformation Completed') return $status === 'Reformation Completed';

@@ -98,7 +98,7 @@ class DashboardController extends Controller
         ];
 
         $summary = array_merge([
-            'total_cases' => 0, 'under_investigation_cases' => 0, 'pending_cases' => 0, 'ongoing_cases' => 0,
+            'total_cases' => 0, 'pending_verification_cases' => 0, 'under_investigation_cases' => 0, 'pending_cases' => 0, 'ongoing_cases' => 0,
             'resolved_cases' => 0, 'reformation_in_progress_cases' => 0, 'reformation_completed_cases' => 0,
             'archived_cases' => 0, 'scheduled_hearings' => 0, 'total_students' => 0,
         ], $reportData['summary']);

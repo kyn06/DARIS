@@ -20,6 +20,10 @@ class RequireRole
         'staff' => ['admin', 'sdr-staff', 'sdru-staff', 'coordinator', 'reformation-coordinator', 'head-of-sdru', 'sdru-head'],
         // Hearings
         'hearing-staff' => ['admin', 'sdr-staff', 'sdru-staff', 'coordinator', 'head-of-sdru', 'sdru-head'],
+        // Encoding staff-assisted complaints (SDRU staff only)
+        'intake' => ['admin', 'sdr-staff', 'sdru-staff'],
+        // Claim codes / link requests on staff-assisted complaints
+        'intake-manage' => ['admin', 'sdr-staff', 'sdru-staff', 'head-of-sdru', 'sdru-head'],
         // Users, Audit Logs, backups
         'head' => ['head-of-sdru', 'sdru-head'],
         // Complainant / respondent portal

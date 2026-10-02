@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * A disciplinary case. Online complaints and digitized ("Legacy") historical
+ * A disciplinary case. Online complaints, staff-assisted complaints (received
+ * at the SDRU office and encoded by staff) and digitized ("Legacy") historical
  * cases share the `complaints` table; legacy rows carry case_source = 'Legacy'
  * and are dated by original_case_date.
  */
@@ -23,6 +24,14 @@ class CaseRecord extends Model
     protected $table = 'complaints';
     protected $primaryKey = 'complaint_id';
     protected $guarded = [];
+
+    const SOURCE_ONLINE = 'Online Submission';
+    const SOURCE_STAFF_ASSISTED = 'Staff-Assisted';
+    /* Intake status of a staff-encoded complaint until the Head verifies it by
+     * assigning a discipline coordinator. */
+    const STATUS_PENDING_VERIFICATION = 'Pending Verification';
+    /* How a staff-assisted complaint reached the SDRU office. */
+    const INTAKE_CHANNELS = ['Walk-in', 'Letter', 'Email', 'Referral', 'Other'];
 
     const INVITATION_VALID_HOURS = 72;
     /* Account roles that may be linked to a case as a respondent. */
@@ -40,12 +49,14 @@ class CaseRecord extends Model
                        coordinator.first_name AS coordinator_first_name,
                        coordinator.last_name AS coordinator_last_name,
                        reformation_coordinator.first_name AS reformation_coordinator_first_name,
-                       reformation_coordinator.last_name AS reformation_coordinator_last_name";
+                       reformation_coordinator.last_name AS reformation_coordinator_last_name,
+                       encoder.first_name AS encoded_by_first_name, encoder.last_name AS encoded_by_last_name";
 
     private const CASE_JOINS = "FROM complaints c
                 LEFT JOIN accounts a ON c.submitted_by_account_id = a.account_id
                 LEFT JOIN accounts coordinator ON c.assigned_coordinator_account_id = coordinator.account_id
-                LEFT JOIN accounts reformation_coordinator ON c.assigned_reformation_coordinator_account_id = reformation_coordinator.account_id";
+                LEFT JOIN accounts reformation_coordinator ON c.assigned_reformation_coordinator_account_id = reformation_coordinator.account_id
+                LEFT JOIN accounts encoder ON c.encoded_by_account_id = encoder.account_id";
 
     // ---- Eloquent relationships ------------------------------------------
 
@@ -84,6 +95,7 @@ class CaseRecord extends Model
     public static function getStatuses(): array
     {
         return [
+            self::STATUS_PENDING_VERIFICATION,
             'Under Investigation',
             'Returned for Revision',
             'Rejected',
@@ -104,6 +116,17 @@ class CaseRecord extends Model
                     OR DATE_FORMAT($dateExpr, '%b %e, %Y') LIKE ? OR EXISTS (
                         SELECT 1 FROM complaint_respondents rr WHERE rr.complaint_id = c.complaint_id AND rr.full_name LIKE ?
                     ))";
+    }
+
+    /* Case Source filter for non-migrated cases: 'online' (submitted through
+     * DARIS) or 'staff_assisted' (encoded by SDRU staff); anything else = both. */
+    private static function sourceClause($source): string
+    {
+        return match (strtolower(trim((string) $source))) {
+            'online' => " AND COALESCE(c.case_source, 'Online Submission') = 'Online Submission'",
+            'staff_assisted' => " AND c.case_source = 'Staff-Assisted'",
+            default => '',
+        };
     }
 
     public static function listCases(array $filters = []): array
@@ -139,6 +162,7 @@ class CaseRecord extends Model
         }
 
         $sql .= " AND COALESCE(c.case_source, 'Online Submission') <> 'Legacy'";
+        $sql .= self::sourceClause($filters['case_source'] ?? '');
         $sql .= ' ORDER BY c.submitted_at DESC';
 
         return static::selectRows($sql, $params);
@@ -159,10 +183,10 @@ class CaseRecord extends Model
         $params = [];
 
         $source = strtolower(trim((string) ($filters['case_source'] ?? '')));
-        if ($source === 'online') {
-            $sql .= " AND COALESCE(c.case_source, 'Online Submission') <> 'Legacy'";
-        } elseif (in_array($source, ['migrated', 'legacy'], true)) {
+        if (in_array($source, ['migrated', 'legacy'], true)) {
             $sql .= " AND c.case_source = 'Legacy'";
+        } else {
+            $sql .= self::sourceClause($source);
         }
 
         if (!empty($filters['classification'])) { $sql .= ' AND c.case_classification = ?'; $params[] = $filters['classification']; }
@@ -792,19 +816,40 @@ class CaseRecord extends Model
 
         return DB::transaction(function () use ($complaintId, $case, $coordinatorAccountId, $remarks, $actorAccountId) {
             $now = now()->format('Y-m-d H:i:s');
+            // Assigning a coordinator to a staff-encoded complaint is the Head's
+            // verification: it enters the regular investigation workflow here.
+            $verifying = ($case['status'] ?? '') === self::STATUS_PENDING_VERIFICATION;
+            $newStatus = $verifying ? 'Under Investigation' : $case['status'];
             DB::table('complaints')->where('complaint_id', (int) $complaintId)
-                ->update(['assigned_coordinator_account_id' => (int) $coordinatorAccountId, 'updated_at' => $now]);
+                ->update(['assigned_coordinator_account_id' => (int) $coordinatorAccountId, 'status' => $newStatus, 'updated_at' => $now]);
+
+            if ($verifying) {
+                self::createHistory([
+                    'complaint_id' => $complaintId,
+                    'action' => 'Complaint Verified',
+                    'previous_status' => $case['status'],
+                    'new_status' => $newStatus,
+                    'remarks' => 'The SDRU Head verified the staff-encoded complaint and assigned a discipline coordinator.',
+                    'assigned_coordinator_account_id' => null,
+                    'created_by_account_id' => $actorAccountId,
+                    'created_at' => $now,
+                ]);
+            }
 
             self::createHistory([
                 'complaint_id' => $complaintId,
                 'action' => 'Assigned Coordinator',
-                'previous_status' => $case['status'],
-                'new_status' => $case['status'],
+                'previous_status' => $newStatus,
+                'new_status' => $newStatus,
                 'remarks' => $remarks,
                 'assigned_coordinator_account_id' => $coordinatorAccountId,
                 'created_by_account_id' => $actorAccountId,
                 'created_at' => $now,
             ]);
+
+            if ($verifying) {
+                self::notifyCaseStatusChanged($case, $newStatus);
+            }
 
             Notification::createForUser(
                 (int) $coordinatorAccountId,
@@ -969,6 +1014,7 @@ class CaseRecord extends Model
     private static function actionFromStatus($status): string
     {
         return match ($status) {
+            self::STATUS_PENDING_VERIFICATION => 'Pending Verification',
             'Under Investigation' => 'Under Investigation',
             'Returned for Revision' => 'Returned for Revision',
             'Rejected' => 'Rejected Complaint',
@@ -1053,6 +1099,23 @@ class CaseRecord extends Model
             $title,
             'Case ' . $case['case_number'] . ' status updated to ' . $newStatus . '.'
         );
+
+        // Until a staff-assisted complainant links an account, the encoding
+        // staff member is SDRU's point of contact with them.
+        if (($case['case_source'] ?? '') === self::SOURCE_STAFF_ASSISTED
+            && empty($case['submitted_by_account_id'])
+            && (int) ($case['encoded_by_account_id'] ?? 0) > 0) {
+            $returned = $newStatus === 'Returned for Revision';
+            Notification::createForUser(
+                (int) $case['encoded_by_account_id'],
+                $returned ? 'staff_complaint_returned' : 'case_status_updated',
+                $returned ? 'Encoded Complaint Returned for Revision' : 'Encoded Complaint Status Updated',
+                $returned
+                    ? 'Case ' . $case['case_number'] . ' was returned for revision. Contact the complainant and submit the corrections.'
+                    : 'Case ' . $case['case_number'] . ' is now ' . $newStatus . '. The complainant has no linked DARIS account; please inform them directly if needed.',
+                $returned ? 'cases/encode_revise.php?id=' . (int) $case['complaint_id'] : 'cases/show.php?id=' . (int) $case['complaint_id']
+            );
+        }
     }
 
     private static function notifyRespondentsOfCaseUpdate($complaintId, $caseNumber, $type, $title, $message): void

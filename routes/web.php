@@ -24,6 +24,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\CaseController;
 use App\Http\Controllers\ComplaintController;
+use App\Http\Controllers\ComplaintLinkController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HearingController;
 use App\Http\Controllers\LegacyCaseController;
@@ -34,6 +35,7 @@ use App\Http\Controllers\ReformationController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RespondentController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\StaffComplaintController;
 use Illuminate\Support\Facades\Route;
 
 // ---- Public: sign-in, password reset, activation, legal pages -----------------
@@ -103,6 +105,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/complaints/case_details.php', [ComplaintController::class, 'caseDetailsAction']);
         Route::get('/complaints/revise.php', [ComplaintController::class, 'revise'])->name('complaints.revise');
         Route::post('/complaints/revise.php', [ComplaintController::class, 'submitRevision']);
+        // Link a complaint encoded at the SDRU office (claim code or confirmed link request).
+        Route::get('/complaints/link.php', [ComplaintLinkController::class, 'show'])->name('complaints.link');
+        Route::post('/complaints/link.php', [ComplaintLinkController::class, 'action']);
     });
 
     // Respondent portal (respondents are student accounts linked to a case).
@@ -134,6 +139,15 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::match(['get', 'post'], '/legacy-cases/show.php', [LegacyCaseController::class, 'show'])->name('legacy_cases.show');
         Route::get('/legacy-cases/show', [LegacyCaseController::class, 'show']);
 
+        // Staff-assisted complaints: new complaints received outside DARIS, encoded by SDRU staff.
+        Route::middleware('role:intake')->group(function () {
+            Route::get('/cases/encode.php', [StaffComplaintController::class, 'create'])->name('cases.encode');
+            Route::post('/cases/encode.php', [StaffComplaintController::class, 'store']);
+            Route::get('/cases/encode_receipt.php', [StaffComplaintController::class, 'receipt'])->name('cases.encode_receipt');
+            Route::get('/cases/encode_revise.php', [StaffComplaintController::class, 'revise'])->name('cases.encode_revise');
+            Route::post('/cases/encode_revise.php', [StaffComplaintController::class, 'submitRevision']);
+        });
+        Route::post('/cases/intake.php', [StaffComplaintController::class, 'intakeAction'])->middleware('role:intake-manage')->name('cases.intake');
     });
 
     // Reports: ReportController enforces the staff roles itself (legacy plain-text denial for other roles).

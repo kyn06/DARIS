@@ -563,6 +563,7 @@
                         <option value="">All Sources</option>
                         <option value="All" {!! selected($filters['case_source'] ?? '', 'All') !!}>Combined (Online + Migrated)</option>
                         <option value="Online Submission" {!! selected($filters['case_source'] ?? '', 'Online Submission') !!}>Online Only</option>
+                        <option value="Staff-Assisted" {!! selected($filters['case_source'] ?? '', 'Staff-Assisted') !!}>Staff-Assisted Only</option>
                         <option value="Legacy" {!! selected($filters['case_source'] ?? '', 'Legacy') !!}>Migrated Only</option>
                     </select>
                 </div>
@@ -631,6 +632,7 @@
             <div class="cards">
             @foreach ([
                 'Total Cases' => 'total_cases',
+                'Pending Verification' => 'pending_verification_cases',
                 'Under Investigation' => 'under_investigation_cases',
                 'Returned for Revision' => 'returned_for_revision_cases',
                 'Rejected' => 'rejected_cases',

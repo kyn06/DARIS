@@ -1,0 +1,430 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Helpers\PersonName;
+use App\Helpers\PhoneNumber;
+use App\Helpers\Security;
+use App\Http\Controllers\Concerns\RevisesComplaints;
+use App\Models\AuditLog;
+use App\Models\CaseRecord;
+use App\Models\Complaint;
+use App\Models\ComplaintAccountLink;
+use App\Models\Notification;
+use App\Models\User;
+use App\Services\ComplaintIntake;
+use App\Services\FileUploadService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\View\View;
+use Throwable;
+
+/**
+ * Staff-assisted complaint submission: SDRU staff encode a NEW complaint that
+ * was received outside DARIS (walk-in, letter, email, referral) on the
+ * complainant's behalf. The complaint enters the regular case workflow as
+ * "Pending Verification" until the SDRU Head verifies it by assigning a
+ * discipline coordinator. The complainant needs no account; they may link one
+ * later through ComplaintAccountLink (claim code or confirmed link request).
+ *
+ * Not to be confused with Migrated Cases (LegacyCaseController), which
+ * digitize historical records.
+ */
+class StaffComplaintController extends Controller
+{
+    use RevisesComplaints;
+
+    /** Choices on the form; Parent/Guardian is a reporter, not a channel. */
+    public const SOURCE_OPTIONS = ['Walk-in', 'Letter', 'Email', 'Parent/Guardian', 'Referral', 'Other'];
+    private const DELIVERY_CHANNELS = ['Walk-in', 'Letter', 'Email', 'Other'];
+    private const REPORTER_RELATIONSHIPS = ['Parent', 'Guardian', 'Referring Office', 'Other'];
+    private const DUPLICATE_WINDOW_DAYS = 60;
+
+    // ---- Encode ------------------------------------------------------------------
+
+    public function create(Request $request): View
+    {
+        $session = $request->session();
+        if (empty($session->get('staff_complaint_token'))) {
+            $session->put('staff_complaint_token', bin2hex(random_bytes(24)));
+        }
+        $old = session('staff_complaint_old', []);
+
+        return view('cases.encode', [
+            'user' => $request->user()->getAttributes(),
+            'errors' => session('staff_complaint_errors', []),
+            'fieldErrors' => session('staff_complaint_field_errors', []),
+            'possibleDuplicates' => session('staff_complaint_duplicates', []),
+            'old' => $old,
+            'submissionToken' => (string) $session->get('staff_complaint_token'),
+            'sourceOptions' => self::SOURCE_OPTIONS,
+            'deliveryChannels' => self::DELIVERY_CHANNELS,
+            'reporterRelationships' => self::REPORTER_RELATIONSHIPS,
+            'oldIncident' => !empty($old['incident_datetime']) ? strtotime($old['incident_datetime']) : false,
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $user = $request->user()->getAttributes();
+        $session = $request->session();
+        $back = redirect()->route('cases.encode');
+        $post = $request->except(['csrf_token', '_token']);
+
+        $submissionToken = (string) $request->input('submission_token', '');
+        $processedTokens = (array) $session->get('processed_staff_complaint_tokens', []);
+        if (isset($processedTokens[$submissionToken])) {
+            return redirect()->to(route('cases.encode_receipt') . '?id=' . (int) $processedTokens[$submissionToken]);
+        }
+        if ($submissionToken === '' || !hash_equals((string) $session->get('staff_complaint_token', ''), $submissionToken)) {
+            return $back->with('staff_complaint_errors', ['This form is outdated. Please review it and submit again.'])->with('staff_complaint_old', $post);
+        }
+
+        $evidence = FileUploadService::normalizeUploadedFiles($request->file('evidence'));
+        $intakeDocuments = array_values(array_filter(FileUploadService::normalizeUploadedFiles($request->file('intake_documents')),
+            fn ($file) => $file->getClientOriginalName() !== ''));
+
+        $validation = ComplaintIntake::validateComplaint($post, $evidence, true);
+        $intake = $this->validateIntake($post);
+        $errors = array_merge($validation['errors'], $intake['errors'], ComplaintIntake::validateEvidenceFiles($intakeDocuments));
+        $fieldErrors = $validation['fields'] + $intake['fields'];
+        if ($errors || $fieldErrors) {
+            return $back->with('staff_complaint_errors', $errors)->with('staff_complaint_field_errors', $fieldErrors)->with('staff_complaint_old', $post);
+        }
+
+        $complainant = ComplaintIntake::complainantRecord($post);
+        $incidentAt = date('Y-m-d H:i:s', strtotime((string) $post['incident_datetime']));
+        $duplicates = $this->possibleDuplicates($complainant, $incidentAt);
+        if ($duplicates && empty($post['confirm_not_duplicate'])) {
+            return $back->with('staff_complaint_errors', ['A similar complaint already exists. Review the case(s) below and confirm this is a separate complaint before submitting.'])
+                ->with('staff_complaint_duplicates', $duplicates)->with('staff_complaint_old', $post);
+        }
+
+        $savedFiles = [];
+        try {
+            if (trim((string) ($post['has_evidence'] ?? '')) === 'yes') {
+                $savedFiles = ComplaintIntake::saveEvidenceFiles($evidence);
+            }
+            $savedFiles = array_merge($savedFiles, ComplaintIntake::saveEvidenceFiles($intakeDocuments, 'intake_document'));
+            $now = now()->format('Y-m-d H:i:s');
+
+            $complaint = [
+                'complaint_title' => 'Staff-Assisted Complaint',
+                'submitted_by_account_id' => null,
+                'encoded_by_account_id' => (int) $user['account_id'],
+            ] + $complainant + [
+                'case_classification' => 'Unclassified',
+                'incident_datetime' => $incidentAt,
+                'incident_location' => trim((string) $post['incident_location']),
+                'complaint_details' => trim((string) $post['complaint_details']),
+                'status' => CaseRecord::STATUS_PENDING_VERIFICATION,
+                'case_source' => CaseRecord::SOURCE_STAFF_ASSISTED,
+            ] + $intake['values'] + [
+                'submitted_at' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+
+            $created = Complaint::createComplaint($complaint, ComplaintIntake::normalizeRespondents($post), ComplaintIntake::normalizeWitnesses($post), $savedFiles, [
+                'action' => 'Complaint Encoded by Staff',
+                'previous_status' => null,
+                'new_status' => CaseRecord::STATUS_PENDING_VERIFICATION,
+                'remarks' => $this->intakeSummary($intake['values']),
+                'created_by_account_id' => (int) $user['account_id'],
+            ]);
+        } catch (Throwable $exception) {
+            FileUploadService::removeSavedFiles($savedFiles);
+            Log::error('[DARIS Staff-Assisted Complaint] ' . get_class($exception) . ': ' . $exception->getMessage());
+
+            return $back->with('staff_complaint_errors', ['Unable to save the complaint. Please try again.'])->with('staff_complaint_old', $post);
+        }
+
+        $complaintId = (int) $created['complaint_id'];
+        $caseNumber = (string) $created['case_number'];
+        $processedTokens[$submissionToken] = $complaintId;
+        $session->put('processed_staff_complaint_tokens', array_slice($processedTokens, -5, null, true));
+        $session->forget('staff_complaint_token');
+
+        // Secondary steps: the complaint itself is already committed.
+        $claimCode = '';
+        $invitedAccount = null;
+        try {
+            $claimCode = ComplaintAccountLink::issueClaimCode($complaintId, (int) $user['account_id']);
+            $invitedAccount = $this->matchingComplainantAccount($created);
+            if ($invitedAccount) {
+                $this->sendLinkRequest($created, $invitedAccount, $user);
+            }
+            Notification::createForHeads('staff_complaint_encoded', 'New Staff-Assisted Complaint',
+                $caseNumber . ' (' . $this->sourceLabel($created) . ') was encoded by ' . PersonName::normalize($user['first_name'] . ' ' . $user['last_name']) . ' and is awaiting your verification.',
+                'cases/show.php?id=' . $complaintId);
+            AuditLog::record($user, 'Staff-Assisted Complaint Encoded', 'Encoded staff-assisted complaint ' . $caseNumber . ' for ' . $created['complainant_name']
+                . ' (' . $this->sourceLabel($created) . ', received ' . date('M d, Y', strtotime((string) $created['received_at'])) . ').'
+                . ($duplicates ? ' Possible duplicate of ' . implode(', ', array_column($duplicates, 'case_number')) . ' acknowledged.' : ''));
+            AuditLog::record($user, 'Complaint Claim Code Issued', 'Issued a complainant claim code for ' . $caseNumber . '.');
+        } catch (Throwable $exception) {
+            Log::error('[DARIS Staff-Assisted Complaint] follow-up for ' . $caseNumber . ' failed: ' . $exception->getMessage());
+        }
+
+        return redirect()->to(route('cases.encode_receipt') . '?id=' . $complaintId)
+            ->with('encode_receipt', ['complaint_id' => $complaintId, 'claim_code' => $claimCode, 'invited' => $invitedAccount !== null]);
+    }
+
+    /** Acknowledgment slip for the complainant; the claim code is shown only once. */
+    public function receipt(Request $request): View|Response
+    {
+        $case = $this->staffAssistedCase((int) $request->query('id', 0));
+        if (!$case) {
+            return response('This staff-assisted complaint was not found.', 404);
+        }
+        $flash = session('encode_receipt');
+        $flash = is_array($flash) && (int) ($flash['complaint_id'] ?? 0) === (int) $case['complaint_id'] ? $flash : null;
+
+        return view('cases.encode_receipt', [
+            'user' => $request->user()->getAttributes(),
+            'case' => $case,
+            'claimCode' => $flash['claim_code'] ?? '',
+            'invited' => (bool) ($flash['invited'] ?? false),
+            'claimCodeValidDays' => ComplaintAccountLink::CLAIM_CODE_VALID_DAYS,
+        ]);
+    }
+
+    // ---- Revise on the complainant's behalf ---------------------------------------
+
+    public function revise(Request $request): View|Response
+    {
+        [$case, $revision, $error] = $this->staffRevisableCase($request);
+        if ($error) {
+            return $error;
+        }
+
+        return $this->revisionPage($request->user()->getAttributes(), $case, $revision);
+    }
+
+    public function submitRevision(Request $request): RedirectResponse|Response
+    {
+        [$case, $revision, $error] = $this->staffRevisableCase($request);
+        if ($error) {
+            return $error;
+        }
+
+        $failure = $this->applyRevision($request, $request->user()->getAttributes(), $case, $revision, route('cases.encode_revise'), true);
+
+        return $failure ?? redirect()->to(route('cases.show') . '?id=' . (int) $case['complaint_id'])
+            ->with('staff_intake_message', 'Revisions submitted on behalf of the complainant. The complaint is back with the SDRU Head for verification.');
+    }
+
+    private function staffRevisableCase(Request $request): array
+    {
+        $case = $this->staffAssistedCase((int) $request->query('id', 0));
+        if (!$case || $case['status'] !== 'Returned for Revision') {
+            return [null, null, response('This complaint is not available for revision.', 403)];
+        }
+        $revision = $this->revisionRequest((int) $case['complaint_id']);
+        if (!$revision) {
+            return [null, null, response('Revision instructions are incomplete. Please ask the SDRU Head to return the complaint again.', 409)];
+        }
+
+        return [$case, $revision, null];
+    }
+
+    // ---- Claim codes and link requests (case page) --------------------------------
+
+    public function intakeAction(Request $request): RedirectResponse|Response
+    {
+        $user = $request->user()->getAttributes();
+        $case = $this->staffAssistedCase((int) $request->query('id', 0));
+        if (!$case) {
+            return response('This staff-assisted complaint was not found.', 404);
+        }
+        $complaintId = (int) $case['complaint_id'];
+        $back = redirect()->to(route('cases.show') . '?id=' . $complaintId . '#case-intake');
+        if (!empty($case['submitted_by_account_id'])) {
+            return $back->with('staff_intake_error', 'The complainant has already linked their DARIS account to this case.');
+        }
+
+        $action = (string) $request->input('intake_action', '');
+        if ($action === 'regenerate_code') {
+            $code = ComplaintAccountLink::issueClaimCode($complaintId, (int) $user['account_id']);
+            AuditLog::record($user, 'Complaint Claim Code Issued', 'Issued a new complainant claim code for ' . $case['case_number'] . ' (any previous code was revoked).');
+
+            return $back->with('staff_intake_claim_code', ['complaint_id' => $complaintId, 'code' => $code]);
+        }
+        if ($action === 'revoke_code') {
+            ComplaintAccountLink::revokeActive($complaintId, ComplaintAccountLink::TYPE_CLAIM_CODE);
+            AuditLog::record($user, 'Complaint Claim Code Revoked', 'Revoked the complainant claim code for ' . $case['case_number'] . '.');
+
+            return $back->with('staff_intake_message', 'The claim code was revoked.');
+        }
+        if ($action === 'send_link_request') {
+            $email = trim((string) $request->input('account_email', ''));
+            $account = $email !== '' ? User::findByEmailInexact($email) : null;
+            if (!$account || ($account['status'] ?? '') !== 'active' || Security::normalizeRole($account['role'] ?? '') !== 'student') {
+                return $back->with('staff_intake_error', 'No active student account uses that email address.');
+            }
+            $this->sendLinkRequest($case, $account, $user);
+
+            return $back->with('staff_intake_message', 'A link request was sent to ' . $account['email'] . '. The case is linked only after the account owner confirms it.');
+        }
+
+        return $back->with('staff_intake_error', 'Invalid action.');
+    }
+
+    // ---- Helpers --------------------------------------------------------------------
+
+    private function staffAssistedCase(int $complaintId): ?array
+    {
+        $case = $complaintId > 0 ? CaseRecord::findCase($complaintId) : null;
+
+        return $case && ($case['case_source'] ?? '') === CaseRecord::SOURCE_STAFF_ASSISTED ? $case : null;
+    }
+
+    /** ['values' => complaints columns, 'errors' => [], 'fields' => []] for the intake section. */
+    private function validateIntake(array $post): array
+    {
+        $fields = [];
+        $errors = [];
+        $source = trim((string) ($post['complaint_source'] ?? ''));
+        if (!in_array($source, self::SOURCE_OPTIONS, true)) {
+            $fields['complaint_source'] = 'Please select how the complaint was received.';
+        }
+
+        $byParent = $source === 'Parent/Guardian';
+        $channel = $byParent ? trim((string) ($post['delivery_channel'] ?? '')) : $source;
+        if ($byParent && !in_array($channel, self::DELIVERY_CHANNELS, true)) {
+            $fields['delivery_channel'] = 'Please select how the parent or guardian delivered the complaint.';
+        }
+        $channelOther = trim((string) ($post['intake_channel_other'] ?? ''));
+        if ($channel === 'Other' && $channelOther === '') {
+            $fields['intake_channel_other'] = 'Please specify how the complaint was received.';
+        }
+        $referringOffice = trim((string) ($post['referring_office'] ?? ''));
+        if ($channel === 'Referral' && $referringOffice === '') {
+            $fields['referring_office'] = 'Please enter the office or person that referred the complaint.';
+        }
+
+        $onBehalf = $byParent || !empty($post['reported_on_behalf']);
+        $reporterName = PersonName::normalize($post['reporter_name'] ?? '');
+        $relationship = trim((string) ($post['reporter_relationship'] ?? ''));
+        $reporterContact = trim((string) ($post['reporter_contact'] ?? ''));
+        if ($onBehalf) {
+            if ($reporterName === '') $fields['reporter_name'] = 'Please enter the name of the person who reported on the complainant\'s behalf.';
+            $allowedRelationships = $byParent ? ['Parent', 'Guardian'] : self::REPORTER_RELATIONSHIPS;
+            if (!in_array($relationship, $allowedRelationships, true)) $fields['reporter_relationship'] = 'Please select the reporter\'s relationship to the complainant.';
+            if ($reporterContact !== '' && !PhoneNumber::isValid($reporterContact, true)) $fields['reporter_contact'] = PhoneNumber::ERROR_MESSAGE;
+        }
+
+        $receivedDate = trim((string) ($post['received_date'] ?? ''));
+        $receivedTime = trim((string) ($post['received_time'] ?? '')) ?: '00:00';
+        $receivedAt = preg_match('/^\d{4}-\d{2}-\d{2}$/', $receivedDate) ? strtotime($receivedDate . ' ' . $receivedTime) : false;
+        if ($receivedAt === false) {
+            $fields['received_date'] = 'Please enter the date SDRU received the complaint.';
+        } elseif ($receivedAt > time()) {
+            $fields['received_date'] = 'The date received cannot be in the future.';
+        } else {
+            $incident = strtotime((string) ($post['incident_datetime'] ?? ''));
+            if ($incident !== false && date('Y-m-d', $receivedAt) < date('Y-m-d', $incident)) {
+                $fields['received_date'] = 'The date received cannot be before the incident date.';
+            }
+        }
+
+        if (empty($post['confirm_read_back'])) {
+            $errors[] = 'Confirm that the encoded details were read back to and confirmed by the complainant (or match the letter/email received).';
+        }
+        if (empty($post['confirm_privacy_notice'])) {
+            $errors[] = 'Confirm that the complainant was informed how DARIS will use their personal information.';
+        }
+
+        return [
+            'errors' => $errors,
+            'fields' => $fields,
+            'values' => [
+                'intake_channel' => $channel,
+                'intake_channel_other' => $channel === 'Other' ? $channelOther : null,
+                'referring_office' => $channel === 'Referral' ? $referringOffice : null,
+                'reported_on_behalf' => $onBehalf ? 1 : 0,
+                'reporter_name' => $onBehalf ? $reporterName : null,
+                'reporter_relationship' => $onBehalf ? $relationship : null,
+                'reporter_contact' => $onBehalf ? (PhoneNumber::normalize($reporterContact) ?? '') : null,
+                'received_at' => $receivedAt !== false ? date('Y-m-d H:i:s', $receivedAt) : null,
+            ],
+        ];
+    }
+
+    /** Recent active complaints from the same complainant about the same incident date. */
+    private function possibleDuplicates(array $complainant, string $incidentAt): array
+    {
+        $email = strtolower(trim((string) $complainant['complainant_email']));
+        $name = strtolower(trim((string) $complainant['complainant_name']));
+        $studentNo = strtolower(trim((string) $complainant['complainant_student_no']));
+
+        return array_map(fn ($row) => (array) $row, DB::select("SELECT complaint_id, case_number, status, case_source, submitted_at
+                FROM complaints
+                WHERE COALESCE(case_source, 'Online Submission') <> 'Legacy'
+                  AND status NOT IN ('Rejected', 'Archived')
+                  AND submitted_at >= ?
+                  AND DATE(incident_datetime) = DATE(?)
+                  AND ((? <> '' AND LOWER(TRIM(complainant_email)) = ?)
+                       OR (? <> '' AND LOWER(TRIM(complainant_student_no)) = ?)
+                       OR LOWER(TRIM(complainant_name)) = ?)
+                ORDER BY submitted_at DESC LIMIT 5", [
+            now()->subDays(self::DUPLICATE_WINDOW_DAYS)->format('Y-m-d H:i:s'), $incidentAt,
+            $email, $email, $studentNo, $studentNo, $name,
+        ]));
+    }
+
+    /** An active student account that matches the recorded email or student number. */
+    private function matchingComplainantAccount(array $case): ?array
+    {
+        $candidates = [];
+        if (trim((string) ($case['complainant_email'] ?? '')) !== '') {
+            $candidates[] = User::findByEmailInexact($case['complainant_email']);
+        }
+        if (trim((string) ($case['complainant_student_no'] ?? '')) !== '') {
+            $candidates[] = User::findActiveByStudentNumber($case['complainant_student_no']);
+        }
+        foreach ($candidates as $account) {
+            if ($account && ($account['status'] ?? '') === 'active' && Security::normalizeRole($account['role'] ?? '') === 'student') {
+                return $account;
+            }
+        }
+
+        return null;
+    }
+
+    private function sendLinkRequest(array $case, array $account, array $actor): void
+    {
+        ComplaintAccountLink::inviteAccount((int) $case['complaint_id'], (int) $account['account_id'], (int) $actor['account_id']);
+        Notification::createForUser((int) $account['account_id'], 'complaint_link_request', 'Confirm Your SDRU Complaint',
+            'The SDRU office recorded complaint ' . $case['case_number'] . ' for you. If you filed it, confirm it to track the case in DARIS. If not, decline the request.',
+            'complaints/link.php');
+        AuditLog::record($actor, 'Complainant Link Request Sent', 'Sent a link request for ' . $case['case_number'] . ' to the DARIS account ' . $account['email'] . '.');
+    }
+
+    private function sourceLabel(array $case): string
+    {
+        $channel = (string) ($case['intake_channel'] ?? '');
+        if ($channel === 'Other' && trim((string) ($case['intake_channel_other'] ?? '')) !== '') {
+            $channel = 'Other: ' . trim((string) $case['intake_channel_other']);
+        }
+
+        return !empty($case['reported_on_behalf']) && in_array($case['reporter_relationship'] ?? '', ['Parent', 'Guardian'], true)
+            ? $channel . ' by ' . strtolower((string) $case['reporter_relationship'])
+            : $channel;
+    }
+
+    private function intakeSummary(array $values): string
+    {
+        $parts = ['Received via ' . $this->sourceLabel($values) . ' on ' . date('M d, Y h:i A', strtotime((string) $values['received_at'])) . '.'];
+        if (!empty($values['referring_office'])) {
+            $parts[] = 'Referred by ' . $values['referring_office'] . '.';
+        }
+        if (!empty($values['reported_on_behalf'])) {
+            $parts[] = 'Reported on the complainant\'s behalf by ' . $values['reporter_name'] . ' (' . $values['reporter_relationship'] . ').';
+        }
+
+        return implode(' ', $parts);
+    }
+}

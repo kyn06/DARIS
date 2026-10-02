@@ -93,6 +93,19 @@
     .case-section-nav { display:flex; gap:8px; overflow-x:auto; padding:10px 0 18px; position:sticky; top:0; z-index:5; background: var(--bg-page, #f5f7f4); }
     .case-section-nav a { white-space:nowrap; padding:7px 10px; border:1px solid var(--border-primary, #dce5da); border-radius:999px; color: var(--text-secondary, #123c1b); background: var(--surface-primary, #fff); text-decoration:none; font-size:12px; }
     .case-section-nav a:hover { background: rgba(26, 157, 0, 0.08); }
+    .intake-heading { align-items:center; display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; margin-bottom:12px; }
+    .intake-heading h2 { margin:0; }
+    .intake-note { align-items:flex-start; background:#fff4d6; border:1px solid #f1d9a0; border-radius:8px; color:#6b4800; display:flex; font-size:13px; gap:10px; margin-bottom:14px; padding:10px 12px; }
+    .intake-link-tools { border-top:1px solid var(--border-primary, #dce5da); margin-top:16px; padding-top:14px; }
+    .intake-link-tools h3 { font-size:14px; margin:0 0 8px; }
+    .intake-link-tools .muted { font-size:12.5px; margin:6px 0 10px; }
+    .intake-actions { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+    .intake-invite label { display:block; font-size:12.5px; margin-bottom:6px; }
+    .intake-invite-row { display:flex; flex-wrap:wrap; gap:8px; }
+    .intake-invite-row input { flex:1 1 220px; min-width:0; }
+    .intake-new-code { background:var(--surface-secondary, #f2f6f1); border:1px dashed var(--accent, #1A9D00); border-radius:8px; font-size:13px; margin-bottom:10px; padding:10px 12px; }
+    .intake-new-code strong { display:block; font-family:ui-monospace, SFMono-Regular, Consolas, monospace; font-size:22px; letter-spacing:.12em; margin-top:4px; }
+    html[data-theme="dark"] .intake-note { background:rgba(255, 196, 64, .12); border-color:rgba(255, 196, 64, .35); color:#ffd47a; }
     .case-content-section { scroll-margin-top:66px; }
     .case-summary-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0 0 18px; }
     .case-summary-item { background: var(--surface-primary, #fff); border:1px solid var(--border-primary, #dce5da); border-radius:10px; padding:12px 14px; }
@@ -133,7 +146,8 @@
         --status-bg: #eaf3fd;
     }
 
-    .status-banner[data-status="returned"] {
+    .status-banner[data-status="returned"],
+    .status-banner[data-status="pending-verification"] {
         --status-color: #936d00;
         --status-bg: #fbf3dd;
     }
@@ -1568,6 +1582,10 @@
                     @else
                     <a href="#case-overview">Overview</a>
 
+                    @if ($isStaffAssisted)
+                        <a href="#case-intake">Intake</a>
+                    @endif
+
                     @if ($isReformationCoordinator)
                         <a href="#case-actions">Reformation Actions</a>
                     @endif
@@ -1713,9 +1731,94 @@
                                 @endif
                                 <div class="case-summary-item"><div class="label">Classification</div><div class="value">{{ $case['case_classification'] ?: 'Unclassified' }}</div></div>
                                 <div class="case-summary-item"><div class="label">{!! $isReformationCoordinator || !empty($case['assigned_reformation_coordinator_account_id']) ? 'Reformation Coordinator' : 'Discipline Coordinator' !!}</div><div class="value">{{ $isReformationCoordinator || !empty($case['assigned_reformation_coordinator_account_id']) ? person_name($case['reformation_coordinator_first_name'], $case['reformation_coordinator_last_name']) : person_name($case['coordinator_first_name'], $case['coordinator_last_name']) }}</div></div>
-                                <div class="case-summary-item"><div class="label">Submitted</div><div class="value">{{ date('M d, Y', strtotime($case['submitted_at'])) }}</div></div>
+                                <div class="case-summary-item"><div class="label">{!! $isStaffAssisted ? 'Encoded' : 'Submitted' !!}</div><div class="value">{{ date('M d, Y', strtotime($case['submitted_at'])) }}</div></div>
                             </div>
                         </section>
+
+                        @if ($isStaffAssisted)
+                        <section class="panel case-content-section intake-panel" id="case-intake">
+                            <div class="intake-heading">
+                                <h2><i class="bi bi-person-workspace"></i> Staff-Assisted Intake</h2>
+                                @if ($canStaffRevise)
+                                    <a class="btn btn-primary" href="{{ route('cases.encode_revise') }}?id={!! (int) $case['complaint_id'] !!}"><i class="bi bi-pencil-square"></i> Revise on Complainant's Behalf</a>
+                                @endif
+                            </div>
+                            @if ($intakeMessage)<div class="alert alert-success">{{ $intakeMessage }}</div>@endif
+                            @if ($intakeError)<div class="alert alert-error">{{ $intakeError }}</div>@endif
+                            @if ($caseStatus === \App\Models\CaseRecord::STATUS_PENDING_VERIFICATION)
+                                <div class="intake-note"><i class="bi bi-hourglass-split"></i>
+                                    <div>This complaint was encoded by SDRU staff and is <strong>awaiting SDRU Head verification</strong>.
+                                    {!! $isHeadViewer ? 'Review the details, then assign a discipline coordinator to verify it and start the investigation, or return or reject it.' : 'The SDRU Head verifies it by assigning a discipline coordinator.' !!}</div>
+                                </div>
+                            @endif
+                            <div class="details-grid">
+                                <div class="detail"><div class="label">Received Via</div><div class="value">{{ case_source_label($case) }}</div></div>
+                                <div class="detail"><div class="label">Date Received</div><div class="value">{{ !empty($case['received_at']) ? date('M d, Y h:i A', strtotime($case['received_at'])) : 'Not recorded' }}</div></div>
+                                <div class="detail"><div class="label">Date Encoded</div><div class="value">{{ date('M d, Y h:i A', strtotime($case['submitted_at'])) }}</div></div>
+                                <div class="detail"><div class="label">Encoded By</div><div class="value">{{ person_name($case['encoded_by_first_name'] ?? '', $case['encoded_by_last_name'] ?? '') }}</div></div>
+                                @if (!empty($case['referring_office']))
+                                <div class="detail"><div class="label">Referred By</div><div class="value">{{ $case['referring_office'] }}</div></div>
+                                @endif
+                                @if (!empty($case['reported_on_behalf']))
+                                <div class="detail"><div class="label">Reported On Behalf By</div><div class="value">{{ $case['reporter_name'] }} ({{ $case['reporter_relationship'] }}){{ !empty($case['reporter_contact']) ? ' · ' . $case['reporter_contact'] : '' }}</div></div>
+                                @endif
+                                <div class="detail"><div class="label">Complainant DARIS Account</div><div class="value">
+                                    @if ($complainantAccount)
+                                        <span class="badge-status active">Linked</span> {{ trim(($complainantAccount['first_name'] ?? '') . ' ' . ($complainantAccount['last_name'] ?? '')) }} · {{ $complainantAccount['email'] ?? '' }}{{ !empty($case['complainant_linked_at']) ? ' · since ' . date('M d, Y', strtotime($case['complainant_linked_at'])) : '' }}
+                                    @else
+                                        Not linked — the complainant does not track this case in DARIS yet.
+                                    @endif
+                                </div></div>
+                            </div>
+
+                            @if ($canManageIntake && !$complainantAccount)
+                            <div class="intake-link-tools">
+                                <h3>Complainant Account Linking</h3>
+                                @if ($newClaimCode !== '')
+                                    <div class="intake-new-code" role="status">
+                                        <div>New claim code — give it to the complainant now. It will not be shown again.</div>
+                                        <strong>{{ $newClaimCode }}</strong>
+                                    </div>
+                                @endif
+                                <p class="muted">
+                                    @if ($activeClaimCode)
+                                        A claim code is active (issued {{ date('M d, Y', strtotime($activeClaimCode['issued_at'])) }}, expires {{ date('M d, Y', strtotime($activeClaimCode['expires_at'])) }}@if ((int) $activeClaimCode['failed_attempts'] > 0), {{ (int) $activeClaimCode['failed_attempts'] }} incorrect attempt(s)@endif).
+                                    @else
+                                        No active claim code. Issue one if the complainant wants to track this case online.
+                                    @endif
+                                    The complainant enters it under <em>My Cases → Link a Complaint</em>; their account must also match the recorded email or student number.
+                                </p>
+                                <div class="intake-actions">
+                                    <form method="POST" action="{{ route('cases.intake') }}?id={!! (int) $case['complaint_id'] !!}" data-no-ajax="true"
+                                        data-confirm="{{ $activeClaimCode ? 'Issue a new claim code? The current code will stop working.' : 'Issue a claim code for this complaint?' }}">
+                                        @darisCsrf
+                                        <button class="btn btn-primary" type="submit" name="intake_action" value="regenerate_code"><i class="bi bi-key"></i> {{ $activeClaimCode ? 'Issue New Claim Code' : 'Issue Claim Code' }}</button>
+                                    </form>
+                                    @if ($activeClaimCode)
+                                    <form method="POST" action="{{ route('cases.intake') }}?id={!! (int) $case['complaint_id'] !!}" data-no-ajax="true" data-confirm="Revoke the claim code? The complainant will not be able to use it.">
+                                        @darisCsrf
+                                        <button class="btn btn-secondary" type="submit" name="intake_action" value="revoke_code"><i class="bi bi-x-circle"></i> Revoke Code</button>
+                                    </form>
+                                    @endif
+                                </div>
+                                <form class="intake-invite" method="POST" action="{{ route('cases.intake') }}?id={!! (int) $case['complaint_id'] !!}" data-no-ajax="true"
+                                    data-confirm="Send a link request to this account? The case is linked only if the account owner confirms it.">
+                                    @darisCsrf
+                                    <label for="intakeAccountEmail">Send a link request to an existing student account (after confirming the complainant's identity)</label>
+                                    <div class="intake-invite-row">
+                                        <input id="intakeAccountEmail" type="email" name="account_email" placeholder="complainant@clsu2.edu.ph" required>
+                                        <button class="btn btn-secondary" type="submit" name="intake_action" value="send_link_request"><i class="bi bi-send"></i> Send Request</button>
+                                    </div>
+                                </form>
+                                @if ($pendingLinkInvites)
+                                    <p class="muted">Waiting for confirmation:
+                                        @foreach ($pendingLinkInvites as $invite){{ $loop->first ? '' : ', ' }}{{ $invite['email'] }} (sent {{ date('M d, Y', strtotime($invite['issued_at'])) }})@endforeach
+                                    </p>
+                                @endif
+                            </div>
+                            @endif
+                        </section>
+                        @endif
 
                         <section class="panel case-content-section" id="complaint-details">
                             <h2>Complaint Details</h2>
@@ -1800,7 +1903,7 @@
                                     <div class="value">{{ $case['incident_location'] }}</div>
                                 </div>
                                 <div class="detail">
-                                    <div class="label">Date Submitted</div>
+                                    <div class="label">{!! $isStaffAssisted ? 'Date Encoded' : 'Date Submitted' !!}</div>
                                     <div class="value">{{ date('M d, Y h:i A', strtotime($case['submitted_at'])) }}                                    </div>
                                 </div>
                                 <div class="detail">
@@ -2653,7 +2756,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 class="btn btn-primary"
                                 id="openForwardModal"
                                 style="width:100%"
-                                {!! ($caseLocked || !$hasLinkedAccounts) ? 'disabled title="' . ($caseLocked ? 'This case is closed.' : 'Add a respondent with an email, or link a respondent account, before forwarding.') . '"' : '' !!}>
+                                {!! ($caseLocked || !$hasLinkedAccounts || $caseStatus === \App\Models\CaseRecord::STATUS_PENDING_VERIFICATION) ? 'disabled title="' . ($caseLocked ? 'This case is closed.' : ($caseStatus === \App\Models\CaseRecord::STATUS_PENDING_VERIFICATION ? 'Verify the complaint (assign a discipline coordinator) before forwarding it to respondents.' : 'Add a respondent with an email, or link a respondent account, before forwarding.')) . '"' : '' !!}>
                                 <i class="bi bi-send"></i> Forward
                             </button>
                             </div>
@@ -2724,7 +2827,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             <div class="case-modal-header">
                 <div>
                     <h3 id="returnModalTitle"><i class="bi bi-arrow-return-left"></i> Return for Revision</h3>
-                    <p>Explain the correction and select every section the student may update.</p>
+                    <p>{!! $isStaffAssisted && !$complainantAccount ? 'Explain the correction and select every section SDRU staff may update with the complainant.' : 'Explain the correction and select every section the student may update.' !!}</p>
                 </div>
                 <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
             </div>
@@ -3552,7 +3655,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             const selectedCoordinator = button.form?.querySelector('select[name="coordinator_account_id"], select[name="reformation_coordinator_account_id"]')?.selectedOptions?.[0]?.textContent?.trim();
             const actionCopy = {
                 reject: ['Reject this complaint?', 'The complaint will be rejected and the complainant will be notified.'],
-                return: ['Return complaint for revision?', 'The complainant will be notified and asked to revise the selected information.'],
+                return: ['Return complaint for revision?', {!! json_encode($isStaffAssisted && !$complainantAccount
+                    ? 'The SDRU staff member who encoded this complaint will be notified to correct the selected information with the complainant.'
+                    : 'The complainant will be notified and asked to revise the selected information.', $jsonEncodeFlags) !!}],
                 assign: ['Assign this case' + (selectedCoordinator ? ` to ${selectedCoordinator}` : '') + '?', 'The selected discipline coordinator will become responsible for handling ' + caseNumber + '.'],
                 assign_reformation: ['Assign this Reformation Coordinator?', 'The selected coordinator will become responsible for the reformation stage of ' + caseNumber + '.'],
                 classify: ['Save this case classification?', 'The selected classification will be recorded for ' + caseNumber + '.'],
@@ -3911,6 +4016,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
     })();
 
     const statusSlugs = {
+        'Pending Verification': 'pending-verification',
         'Under Investigation': 'under-investigation',
         'Returned for Revision': 'returned',
         'Rejected': 'rejected',
@@ -3922,6 +4028,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
         'Archived': 'archived'
     };
     const statusIcons = {
+        'Pending Verification': 'bi-hourglass-split',
         'Under Investigation': 'bi-search',
         'Returned for Revision': 'bi-arrow-return-left',
         'Rejected': 'bi-x-circle',

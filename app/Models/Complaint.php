@@ -82,7 +82,7 @@ class Complaint extends Model
     {
         $rows = self::fetchAll("SELECT
                     COUNT(*) AS total_complaints,
-                    SUM(CASE WHEN status IN ('Under Investigation', 'Returned for Revision') THEN 1 ELSE 0 END) AS pending_cases,
+                    SUM(CASE WHEN status IN ('Pending Verification', 'Under Investigation', 'Returned for Revision') THEN 1 ELSE 0 END) AS pending_cases,
                     SUM(CASE WHEN (status IN ('Under Investigation') OR assigned_coordinator_account_id IS NOT NULL) AND status NOT IN ('Resolved', 'Reformation in Progress', 'Reformation Completed') THEN 1 ELSE 0 END) AS ongoing_cases,
                     SUM(CASE WHEN status IN ('Resolved', 'Reformation in Progress', 'Reformation Completed') THEN 1 ELSE 0 END) AS resolved_cases
                 FROM complaints
@@ -159,7 +159,8 @@ class Complaint extends Model
         }
     }
 
-    public static function createComplaint(array $complaint, array $respondents, array $witnesses, array $evidenceFiles): ?array
+    /** $historyEntry (optional) is written to case_history in the same transaction. */
+    public static function createComplaint(array $complaint, array $respondents, array $witnesses, array $evidenceFiles, ?array $historyEntry = null): ?array
     {
         $dateKey = now()->format('Ymd');
         $lockName = 'sicms_case_number_' . $dateKey;
@@ -170,7 +171,7 @@ class Complaint extends Model
         }
 
         try {
-            return DB::transaction(function () use ($complaint, $respondents, $witnesses, $evidenceFiles, $dateKey) {
+            return DB::transaction(function () use ($complaint, $respondents, $witnesses, $evidenceFiles, $dateKey, $historyEntry) {
                 $now = now()->format('Y-m-d H:i:s');
                 $complaint['case_number'] = self::nextDailyCaseNumber($dateKey);
                 $createdComplaint = static::createRow($complaint);
@@ -229,6 +230,13 @@ class Complaint extends Model
                         'mime_type' => $file['mime_type'],
                         'file_size' => $file['file_size'],
                         'uploaded_at' => $now,
+                    ] + (isset($file['doc_type']) ? ['doc_type' => $file['doc_type']] : []));
+                }
+
+                if ($historyEntry) {
+                    self::createRelatedRecord('case_history', $historyEntry + [
+                        'complaint_id' => $complaintId,
+                        'created_at' => $now,
                     ]);
                 }
 
@@ -239,11 +247,35 @@ class Complaint extends Model
         }
     }
 
-    public static function submitRevision($complaintId, $accountId, array $updates, ?array $respondents, ?array $witnesses, array $evidenceFiles, array $removeEvidenceIds): array
+    /**
+     * The status a returned complaint goes back to once revised: a staff-encoded
+     * complaint that was returned before the Head verified it goes back to
+     * Pending Verification; everything else resumes Under Investigation.
+     */
+    public static function statusAfterRevision($complaintId): string
     {
-        return DB::transaction(function () use ($complaintId, $accountId, $updates, $respondents, $witnesses, $evidenceFiles, $removeEvidenceIds) {
-            $case = static::selectRow('SELECT * FROM complaints WHERE complaint_id = ? AND submitted_by_account_id = ? FOR UPDATE',
-                [(int) $complaintId, (int) $accountId]);
+        $returned = static::selectRow("SELECT previous_status FROM case_history
+                WHERE complaint_id = ? AND new_status = 'Returned for Revision'
+                ORDER BY created_at DESC, history_id DESC LIMIT 1", [(int) $complaintId]);
+
+        return ($returned['previous_status'] ?? '') === CaseRecord::STATUS_PENDING_VERIFICATION
+            ? CaseRecord::STATUS_PENDING_VERIFICATION
+            : 'Under Investigation';
+    }
+
+    /**
+     * Applies a revision. $accountId is the complainant's account; for a
+     * staff-assisted complaint revised by SDRU staff, pass the staff account
+     * and $byStaff = true (the complainant-ownership check is then skipped).
+     */
+    public static function submitRevision($complaintId, $accountId, array $updates, ?array $respondents, ?array $witnesses, array $evidenceFiles, array $removeEvidenceIds, bool $byStaff = false): array
+    {
+        return DB::transaction(function () use ($complaintId, $accountId, $updates, $respondents, $witnesses, $evidenceFiles, $removeEvidenceIds, $byStaff) {
+            $case = $byStaff
+                ? static::selectRow("SELECT * FROM complaints WHERE complaint_id = ? AND case_source = ? FOR UPDATE",
+                    [(int) $complaintId, CaseRecord::SOURCE_STAFF_ASSISTED])
+                : static::selectRow('SELECT * FROM complaints WHERE complaint_id = ? AND submitted_by_account_id = ? FOR UPDATE',
+                    [(int) $complaintId, (int) $accountId]);
 
             if (!$case || $case['status'] !== 'Returned for Revision') {
                 throw new RuntimeException('This complaint is not available for revision.');
@@ -297,10 +329,12 @@ class Complaint extends Model
             $revisedFieldList = array_values(array_unique($revisedFields));
             $now = now()->format('Y-m-d H:i:s');
 
-            $updates['status'] = 'Under Investigation';
+            $restoredStatus = self::statusAfterRevision($complaintId);
+            $updates['status'] = $restoredStatus;
             $updates['updated_at'] = $now;
-            DB::table('complaints')->where('complaint_id', (int) $complaintId)->where('submitted_by_account_id', (int) $accountId)
-                ->where('status', 'Returned for Revision')->update($updates);
+            DB::table('complaints')->where('complaint_id', (int) $complaintId)->where('status', 'Returned for Revision')
+                ->when(!$byStaff, fn ($query) => $query->where('submitted_by_account_id', (int) $accountId))
+                ->update($updates);
 
             if ($respondents !== null) {
                 self::replacePeople('complaint_respondents', $complaintId, $respondents, [
@@ -340,8 +374,10 @@ class Complaint extends Model
                 'complaint_id' => $complaintId,
                 'action' => 'Submitted Revised Complaint',
                 'previous_status' => 'Returned for Revision',
-                'new_status' => 'Under Investigation',
-                'remarks' => 'Student submitted the requested revisions.',
+                'new_status' => $restoredStatus,
+                'remarks' => $byStaff
+                    ? 'SDRU staff submitted the requested revisions on behalf of the complainant.'
+                    : 'Student submitted the requested revisions.',
                 'revision_fields' => $revisedFieldList ? json_encode($revisedFieldList) : null,
                 'assigned_coordinator_account_id' => null,
                 'created_by_account_id' => $accountId,

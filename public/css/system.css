@@ -703,6 +703,7 @@ tbody tr:hover {
 }
 
 .status-pill.status-returned-for-revision,
+.status-pill.status-pending-verification,
 .status-pill.status-pending {
     background: #fff4d6 !important;
     color: #8a5a00 !important;
@@ -1591,6 +1592,7 @@ html[data-theme="dark"] .status-pill.status-under-investigation {
 }
 
 html[data-theme="dark"] .status-pill.status-returned-for-revision,
+html[data-theme="dark"] .status-pill.status-pending-verification,
 html[data-theme="dark"] .status-pill.status-pending {
     background: rgba(242, 190, 90, 0.16) !important;
     color: #ffe2b0 !important;
@@ -2270,7 +2272,8 @@ html[data-theme="dark"] .status-banner[data-status="under-investigation"] {
     --status-bg: rgba(70, 130, 255, 0.16);
 }
 
-html[data-theme="dark"] .status-banner[data-status="returned"] {
+html[data-theme="dark"] .status-banner[data-status="returned"],
+html[data-theme="dark"] .status-banner[data-status="pending-verification"] {
     --status-color: #ffce5c;
     --status-bg: rgba(255, 190, 60, 0.15);
 }

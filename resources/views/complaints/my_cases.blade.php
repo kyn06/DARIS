@@ -30,6 +30,7 @@
         .case-link { color: var(--accent, #146d20); font-weight: 800; text-decoration: none; }
         .status-pill { border-radius: 999px; display: inline-flex; font-size: 11px; font-weight: 800; padding: 6px 9px; white-space: nowrap; }
         .status-under-investigation { background: var(--status-info-bg, #e7f0ff); color: var(--status-info-text, #275ca8); }
+        .status-pending-verification { background: var(--status-warning-bg, #fff5d8); color: var(--status-warning-text, #825e00); }
         .status-returned-for-revision { background: var(--status-warning-bg, #fff5d8); color: var(--status-warning-text, #825e00); }
         .status-resolved { background: var(--status-success-bg, #e5f6e3); color: var(--status-success-text, #157000); }
         .status-reformation-in-progress { background: var(--status-warning-bg, #fff4d6); color: var(--status-warning-text, #8a5a00); }
@@ -60,7 +61,10 @@
             @if ($successMessage)<div class="alert alert-success" role="status">{{ $successMessage }}</div>@endif
             <header class="track-intro">
                 <div><h1>My Complaints</h1><p>Monitor the current status of complaints you have submitted.</p></div>
-                <a class="btn btn-primary" href="{{ route('complaints.create') }}"><i class="bi bi-plus-lg"></i> Submit Complaint</a>
+                <div class="row-actions">
+                    <a class="btn btn-secondary" href="{{ route('complaints.link') }}" title="Track a complaint you filed in person, by letter, or by email at the SDRU office"><i class="bi bi-link-45deg"></i> Link a Complaint</a>
+                    <a class="btn btn-primary" href="{{ route('complaints.create') }}"><i class="bi bi-plus-lg"></i> Submit Complaint</a>
+                </div>
             </header>
 
             <section class="summary-grid" aria-label="Complaint summary">
