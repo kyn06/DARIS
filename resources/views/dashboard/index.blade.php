@@ -7,10 +7,10 @@
     <base href="{{ url('/') }}/">
     <title>Dashboard | DARIS</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
-    <link rel="stylesheet" href="web/views/layout/style.css">
-    <link rel="stylesheet" href="web/views/layout/sidebar.css">
-    <link rel="stylesheet" href="web/views/layout/accounts.css?v=2">
-    <link rel="stylesheet" href="web/views/layout/system.css?v=7">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/accounts.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
     #dashboardFilters {
