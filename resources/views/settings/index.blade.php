@@ -250,19 +250,9 @@
 
                                 <div class="settings-field">
 
-                                    <label for="gender">Gender <span class="required">*</span></label>
+                                    <label for="gender">Sex <span class="required">*</span></label>
 
-                                    <select id="gender" name="gender" required>
-
-                                        <option value="" {!! ($old['gender'] ?? '') === '' ? 'selected' : '' !!}>Select gender</option>
-
-                                        <option value="Male" {!! ($old['gender'] ?? '') === 'Male' ? 'selected' : '' !!}>Male</option>
-
-                                        <option value="Female" {!! ($old['gender'] ?? '') === 'Female' ? 'selected' : '' !!}>Female</option>
-
-                                        <option value="Prefer not to say" {!! ($old['gender'] ?? '') === 'Prefer not to say' ? 'selected' : '' !!}>Prefer not to say</option>
-
-                                    </select>
+                                    <x-forms.sex-select id="gender" name="gender" :value="$old['gender'] ?? ''" :required="true" />
 
                                     {!! field_error_html($fieldErrors, 'gender') !!}
 
@@ -362,31 +352,11 @@
 
                                     <div class="settings-field">
 
-                                        <label for="section">Section <span class="required">*</span></label>
+                                        <label for="section">Year &amp; Section <span class="required">*</span></label>
 
-                                        <select id="section" name="section" required {!! empty($old['course']) ? 'disabled' : '' !!}>
+                                        <x-forms.year-section-input id="section" name="section" :value="$old['section'] ?? ''" :required="true" />
 
-                                            <option value="">Select Section</option>
-
-                                            @foreach (\App\Helpers\Courses::sections() as $yearLabel => $sections)
-
-                                                <optgroup label="{{ $yearLabel }}">
-
-                                                    @foreach ($sections as $sectionOption)
-
-                                                        <option value="{{ $sectionOption }}" {!! ($old['section'] ?? '') === $sectionOption ? 'selected' : '' !!}>
-
-                                                            {{ $sectionOption }}
-
-                                                        </option>
-
-                                                    @endforeach
-
-                                                </optgroup>
-
-                                            @endforeach
-
-                                        </select>
+                                        <small class="settings-hint">{{ \App\Helpers\Courses::SECTION_HINT }}</small>
 
                                         {!! field_error_html($fieldErrors, 'section') !!}
 
@@ -1250,23 +1220,16 @@ $deviceIndex++; endforeach;
 
                 loadPrograms(false);
 
-                section.value = '';
-
-                section.disabled = true;
-
             });
 
-            course.addEventListener('change', function () {
+            // Year & Section is typed and does not depend on the program, so it is kept.
+            section.addEventListener('change', function () {
 
-                section.value = '';
-
-                section.disabled = course.value === '';
+                section.value = section.value.toUpperCase().replace(/\s+/g, ' ').trim();
 
             });
 
             loadPrograms(true);
-
-            section.disabled = course.value === '';
 
         })();
 

@@ -93,6 +93,13 @@
     .case-section-nav { display:flex; gap:8px; overflow-x:auto; padding:10px 0 18px; position:sticky; top:0; z-index:5; background: var(--bg-page, #f5f7f4); }
     .case-section-nav a { white-space:nowrap; padding:7px 10px; border:1px solid var(--border-primary, #dce5da); border-radius:999px; color: var(--text-secondary, #123c1b); background: var(--surface-primary, #fff); text-decoration:none; font-size:12px; }
     .case-section-nav a:hover { background: rgba(26, 157, 0, 0.08); }
+    .person-identity-box { background:var(--surface-secondary, #f2f6f1); border:1px solid var(--border-primary, #dce5da); border-radius:8px; font-size:13px; margin:6px 0 10px; padding:9px 11px; }
+    .person-identity-box.is-unknown { background:#fff8e6; border-color:#f1d9a0; }
+    .person-identity-title { font-weight:700; margin-bottom:4px; }
+    .person-identity-text { line-height:1.55; white-space:normal; }
+    .btn-identify-witness { margin-top:8px; }
+    .identify-witness-description { background:#fff8e6; border:1px solid #f1d9a0; border-radius:8px; font-size:13px; margin-bottom:12px; padding:9px 11px; }
+    html[data-theme="dark"] .person-identity-box.is-unknown, html[data-theme="dark"] .identify-witness-description { background:rgba(255, 196, 64, .12); border-color:rgba(255, 196, 64, .35); }
     .intake-heading { align-items:center; display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; margin-bottom:12px; }
     .intake-heading h2 { margin:0; }
     .intake-note { align-items:flex-start; background:#fff4d6; border:1px solid #f1d9a0; border-radius:8px; color:#6b4800; display:flex; font-size:13px; gap:10px; margin-bottom:14px; padding:10px 12px; }
@@ -1561,7 +1568,7 @@
         .party-chat-actions { grid-template-columns: 1fr; }
     }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=8">
 </head>
 
 <body>
@@ -1760,7 +1767,7 @@
                                 <div class="detail"><div class="label">Referred By</div><div class="value">{{ $case['referring_office'] }}</div></div>
                                 @endif
                                 @if (!empty($case['reported_on_behalf']))
-                                <div class="detail"><div class="label">Reported On Behalf By</div><div class="value">{{ $case['reporter_name'] }} ({{ $case['reporter_relationship'] }}){{ !empty($case['reporter_contact']) ? ' · ' . $case['reporter_contact'] : '' }}</div></div>
+                                <div class="detail"><div class="label">Reported On Behalf By</div><div class="value">{{ $case['reporter_name'] }} ({{ other_label($case['reporter_relationship'] ?? '', $case['reporter_relationship_other'] ?? null) }}){{ !empty($case['reporter_contact']) ? ' · ' . $case['reporter_contact'] : '' }}</div></div>
                                 @endif
                                 <div class="detail"><div class="label">Complainant DARIS Account</div><div class="value">
                                     @if ($complainantAccount)
@@ -1828,8 +1835,8 @@
                                     <div class="value">{{ $case['complainant_name'] }}</div>
                                 </div>
                                 <div class="detail">
-                                    <div class="label">Gender</div>
-                                    <div class="value">{{ $case['complainant_gender'] ?: 'Not provided' }}</div>
+                                    <div class="label">Sex</div>
+                                    <div class="value">{{ \App\Helpers\Sex::display($case['complainant_gender'] ?? '') }}</div>
                                 </div>
                                 <div class="detail">
                                     <div class="label">Age</div>
@@ -1837,7 +1844,7 @@
                                 </div>
                                 <div class="detail">
                                     <div class="label">Complainant Type</div>
-                                    <div class="value">{{ $case['complainant_type'] ?? 'Student' }}</div>
+                                    <div class="value">{{ other_label($case['complainant_type'] ?? 'Student', $case['complainant_type_other'] ?? null) }}</div>
                                 </div>
                                 <div class="detail">
                                     <div class="label">Case Classification</div>
@@ -1881,7 +1888,7 @@
                                 @elseif (($case['complainant_type'] ?? '') === 'Private Individual' && !empty($case['complainant_relationship']))
                                 <div class="detail">
                                     <div class="label">Relationship to CLSU</div>
-                                    <div class="value">{{ $case['complainant_relationship'] }}</div>
+                                    <div class="value">{{ other_label($case['complainant_relationship'] ?? '', $case['complainant_relationship_other'] ?? null) }}</div>
                                 </div>
                                 @elseif (($case['complainant_type'] ?? '') === 'Others')
                                 @if (!empty($case['complainant_affiliation']))<div class="detail">
@@ -1940,21 +1947,27 @@
                             <div class="respondent-details-list">
                                 @php $respondentAccountById = array_column($respondentAccounts, null, 'respondent_id'); @endphp
                                 @foreach ($respondents as $respondent)
-                                @php $rtype = $respondent['respondent_type'] ?? 'Student'; @endphp
+                                @php
+                                    $rtype = $respondent['respondent_type'] ?? 'Student';
+                                    $respondentUnknown = ($respondent['identity_status'] ?? 'known') === 'unknown';
+                                @endphp
                                 <details class="respondent-record">
-                                    <summary>{{ $respondent['full_name'] }} · {{ $rtype }}</summary>
+                                    <summary>{{ person_display_name($respondent) }} · {{ $respondentUnknown ? 'Identity not known' : other_label($rtype, $respondent['respondent_type_other'] ?? null) }}</summary>
                                     <div class="respondent-record-body">
+                                    @include('cases.partials.person-identity', ['person' => $respondent, 'kind' => 'respondent'])
                                     <div class="details-grid">
+                                    @unless ($respondentUnknown)
                                     <div class="detail">
                                         <div class="label">Full Name</div>
                                         <div class="value"><strong>{{ $respondent['full_name'] }}</strong></div>
                                     </div>
                                     <div class="detail">
                                         <div class="label">Respondent Type</div>
-                                        <div class="value">{{ $rtype }}</div>
+                                        <div class="value">{{ other_label($rtype, $respondent['respondent_type_other'] ?? null) }}</div>
                                     </div>
-                                    @if (!empty($respondent['gender']))
-                                    <div class="detail"><div class="label">Gender</div><div class="value">{{ $respondent['gender'] }}</div></div>
+                                    @endunless
+                                    @if (!empty($respondent['gender']) || $respondentUnknown)
+                                    <div class="detail"><div class="label">{{ $respondentUnknown ? 'Observed Sex' : 'Sex' }}</div><div class="value">{{ \App\Helpers\Sex::display($respondent['gender'] ?? '', 'Unknown') }}</div></div>
                                     @endif
                                     @if (!empty($respondent['age']))
                                     <div class="detail"><div class="label">Age</div><div class="value">{{ $respondent['age'] }}</div></div>
@@ -2089,11 +2102,18 @@
                             <h2>Witnesses</h2>
                             <div class="list">
                                 @foreach ($witnesses as $witness)
-                                @php $wtype = $witness['person_type'] ?? 'Private Individual'; @endphp
+                                @php
+                                    $wtype = $witness['person_type'] ?? 'Private Individual';
+                                    $witnessUnknown = ($witness['identity_status'] ?? 'known') === 'unknown';
+                                @endphp
                                 <div class="list-item">
-                                    <strong>{{ $witness['full_name'] }}                                        <span class="muted">({{ $wtype }})</span></strong>
-                                    @if (!empty($witness['gender']))
-                                        <div class="muted">Gender: {{ $witness['gender'] }}</div>
+                                    <strong>{{ person_display_name($witness, 'witness') }} <span class="muted">({{ $witnessUnknown ? 'identity not known' : other_label($wtype, $witness['person_type_other'] ?? null) }})</span></strong>
+                                    @include('cases.partials.person-identity', ['person' => $witness, 'kind' => 'witness'])
+                                    @if (!empty($witness['gender']) || $witnessUnknown)
+                                        <div class="muted">{{ $witnessUnknown ? 'Observed sex' : 'Sex' }}: {{ \App\Helpers\Sex::display($witness['gender'] ?? '', 'Unknown') }}</div>
+                                    @endif
+                                    @if ($witnessUnknown && $canIdentifyWitness)
+                                        <button type="button" class="btn btn-secondary btn-identify-witness" data-identify-witness="{{ (int) $witness['witness_id'] }}"><i class="bi bi-person-check"></i> Identify Witness</button>
                                     @endif
                                     @if (!empty($witness['age']))
                                         <div class="muted">Age: {{ $witness['age'] }}</div>
@@ -2132,7 +2152,7 @@
                                         <details class="respondent-record">
                                             <summary>Statement</summary>
                                             <div class="respondent-record-body">
-                                                <div class="value">{{ $witness['statement'] }}</div>
+                                                <div class="value long-case-text">{!! nl2br(e($witness['statement'])) !!}</div>
                                             </div>
                                         </details>
                                     @endif
@@ -2489,7 +2509,7 @@ $totalSessions = count($reformationRecords);
                                         @endforeach
                                         <option value="Others">Others (specify)</option>
                                     </select>
-                                    <input type="text" name="classification_other" id="caseClassificationOther" placeholder="Specify the case classification" maxlength="100" hidden {!! $caseLocked ? 'disabled' : '' !!}>
+                                    <x-forms.other-specify for="#caseClassification" values="Others" name="classification_other" input-id="caseClassificationOther" label="Case Classification" placeholder="e.g. Unauthorized use of university facilities" />
                                     <button class="btn btn-assign" type="submit" name="case_action" value="classify" {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!} data-swal-action="classify" data-sicms-processing-label="Saving Classification...">Save Classification</button>
                                 </form>
                             </div>
@@ -2729,9 +2749,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                         @endforeach
                                         <option value="Others">Others (specify)</option>
                                     </select>
-                                    <input type="text" name="classification_other" id="caseClassificationOther"
-                                        placeholder="Specify the case classification" autocomplete="off"
-                                        maxlength="100" hidden {!! $caseLocked ? 'disabled' : '' !!}>
+                                    <x-forms.other-specify for="#caseClassification" values="Others" name="classification_other" input-id="caseClassificationOther" label="Case Classification" placeholder="e.g. Unauthorized use of university facilities" />
                                     <button class="btn btn-primary" type="submit" name="case_action" value="classify"
                                         {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}                                        data-swal-action="classify" data-sicms-processing-label="Saving Classification...">Save Classification</button>
                                 </form>
@@ -2853,6 +2871,47 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             </form>
         </div>
     </div>
+
+    @if ($canIdentifyWitness)
+    <div class="case-modal-overlay" id="identifyWitnessModalOverlay" hidden>
+        <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="identifyWitnessTitle">
+            <div class="case-modal-header">
+                <div>
+                    <h3 id="identifyWitnessTitle"><i class="bi bi-person-check"></i> Identify Witness</h3>
+                    <p>Record who the unidentified witness is. Their original identifying description stays on the record.</p>
+                </div>
+                <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
+            </div>
+            <form method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-no-ajax="true">
+                @darisCsrf
+                <input type="hidden" name="witness_id" id="identifyWitnessId" value="">
+                <div class="case-modal-body">
+                    <div class="identify-witness-description" id="identifyWitnessDescription" hidden></div>
+                    <div class="case-update-respondent-grid">
+                        <select name="witness_type" id="identifyWitnessType" required aria-label="Witness type">
+                            <option value="">Witness Type *</option>
+                            @foreach (\App\Services\ComplaintIntake::PERSON_TYPES as $typeOption)<option value="{{ $typeOption }}">{{ $typeOption }}</option>@endforeach
+                        </select>
+                        <x-forms.other-specify for="#identifyWitnessType" values="Other" name="witness_type_other" input-id="identifyWitnessTypeOther" label="Witness Type" placeholder="e.g. Contractor, visitor from another school" />
+                        <input name="witness_name" placeholder="Full Name *" required aria-label="Witness full name">
+                        <x-forms.sex-select name="witness_gender" id="identifyWitnessSex" placeholder="Sex (Optional)" aria-label="Witness sex" />
+                        <input name="witness_age" type="number" min="1" max="120" placeholder="Age (Optional)" aria-label="Witness age">
+                        <input name="witness_student_no" placeholder="Student Number (Optional)" data-identify-types="Student" aria-label="Witness student number">
+                        <input name="witness_course" placeholder="Course / Program (Optional)" data-identify-types="Student" aria-label="Witness course">
+                        <x-forms.year-section-input name="witness_section" data-identify-types="Student" aria-label="Witness year and section (optional)" />
+                        <input name="witness_employee_no" placeholder="Employee Number (Optional)" data-identify-types="Employee" aria-label="Witness employee number">
+                        <input name="witness_contact" placeholder="Contact Number (Optional)" aria-label="Witness contact number">
+                        <input name="witness_email" type="email" placeholder="Email (Optional)" aria-label="Witness email">
+                    </div>
+                </div>
+                <div class="case-modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+                    <button class="btn btn-assign" type="submit" name="case_action" value="identify_witness" data-confirm="Record this witness's identity? The original identifying description will be kept.">Save Identity</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    @endif
 
     <div class="case-modal-overlay" id="assignModalOverlay">
         <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="assignModalTitle">
@@ -3027,7 +3086,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         @endforeach
                     </select>
                     <div id="caseUpdateTypeOtherWrap" hidden>
-                        <label class="case-modal-label" for="caseUpdateTypeOther">Please specify</label>
+                        <label class="case-modal-label" for="caseUpdateTypeOther">Specify Update Type <span class="required">*</span></label>
                         <input id="caseUpdateTypeOther" name="update_type_other" type="text" maxlength="100" placeholder="Specify the update type" disabled>
                     </div>
                     <div id="respondentUpdateFields" hidden>
@@ -3039,6 +3098,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         <option value="{!! (int) $respondent['respondent_id'] !!}" data-respondent="{{ json_encode([
                             'respondent_id' => (int) $respondent['respondent_id'],
                             'respondent_type' => (string) ($respondent['respondent_type'] ?? ''),
+                            'respondent_type_other' => (string) ($respondent['respondent_type_other'] ?? ''),
                             'full_name' => (string) ($respondent['full_name'] ?? ''),
                             'age' => (string) ($respondent['age'] ?? ''),
                             'gender' => (string) ($respondent['gender'] ?? ''),
@@ -3053,13 +3113,14 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             'email' => (string) ($respondent['email'] ?? ''),
                             'address' => (string) ($respondent['address'] ?? ''),
                             'details' => (string) ($respondent['details'] ?? ''),
-                        ], $jsonEncodeFlags) }}">{{ $respondent['full_name'] }} ({{ $respondent['respondent_type'] }})</option>
+                        ], $jsonEncodeFlags) }}">{{ person_display_name($respondent) }} ({{ ($respondent['identity_status'] ?? 'known') === 'unknown' ? 'identity not known; enter their details to identify them' : $respondent['respondent_type'] }})</option>
                         @endforeach
                     </select>
                     @endif
                     <div class="case-update-respondent-grid">
                         <input type="hidden" name="respondent_linked_account_id" value="">
                         <select name="respondent_type"><option value="">Respondent Type *</option><option>Student</option><option>Employee</option><option>Private Individual</option><option>Other</option></select>
+                        <x-forms.other-specify for="[name=respondent_type]" values="Other" name="respondent_type_other" input-id="updateRespondentTypeOther" label="Respondent Type" placeholder="e.g. Contractor, visitor from another school" />
                         <input name="respondent_name" placeholder="Full Name *">
                         <input name="respondent_email" type="email" placeholder="CLSU Email">
                         <div class="update-respondent-field" data-update-respondent-types="Student">
@@ -3073,13 +3134,13 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             <input name="respondent_employee_no" placeholder="Employee Number *">
                         </div>
                         <input name="respondent_age" type="number" min="1" max="120" placeholder="Age (Optional)">
-                        <select name="respondent_gender"><option value="">Gender (Optional)</option><option>Male</option><option>Female</option></select>
+                        <x-forms.sex-select name="respondent_gender" placeholder="Sex (Optional)" aria-label="Respondent sex" />
                         <div class="update-respondent-field" data-update-respondent-types="Student"><input name="respondent_college" placeholder="College (Optional)"></div>
                         <div class="update-respondent-field" data-update-respondent-types="Student"><input name="respondent_course" placeholder="Course / Program (Optional)"></div>
-                        <div class="update-respondent-field" data-update-respondent-types="Student"><input name="respondent_section" placeholder="Section (Optional)"></div>
+                        <div class="update-respondent-field" data-update-respondent-types="Student"><x-forms.year-section-input name="respondent_section" aria-label="Respondent year and section (optional)" /></div>
                         <input name="respondent_contact" placeholder="Contact Number (Optional)">
                         <input name="respondent_address" placeholder="Address (Optional)">
-                        <input name="respondent_details" placeholder="Other Details (Optional)">
+                        <textarea name="respondent_details" rows="2" placeholder="Other Details (Optional)"></textarea>
                     </div>
                     </div>
                     <div id="standardCaseUpdateFields">
@@ -3318,6 +3379,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
         return [
             'respondent_id' => (int) $respondent['respondent_id'],
             'respondent_type' => (string) ($respondent['respondent_type'] ?? ''),
+            'respondent_type_other' => (string) ($respondent['respondent_type_other'] ?? ''),
             'full_name' => (string) ($respondent['full_name'] ?? ''),
             'age' => (string) ($respondent['age'] ?? ''),
             'gender' => (string) ($respondent['gender'] ?? ''),
@@ -3354,6 +3416,8 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 const input = field.querySelector('input');
                 if (input && field.hidden) input.value = '';
             });
+            // "Specify Respondent Type" follows the type, including when filled from a stored respondent.
+            window.DARISOtherSpecify?.syncAll(document.getElementById('updateModalOverlay') || document);
         };
         respondentType?.addEventListener('change', syncRespondentTypeFields);
         syncRespondentTypeFields();
@@ -3387,6 +3451,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
 
         const respondentFieldMap = {
             respondent_name: 'full_name',
+            respondent_type_other: 'respondent_type_other',
             respondent_age: 'age',
             respondent_gender: 'gender',
             respondent_student_no: 'student_no',
@@ -3450,7 +3515,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
         let studentLookupBtn = document.querySelector('[data-find-student]');
         let studentResultsBox = document.querySelector('[data-student-results]');
         let studentNumberField = document.querySelector('[name="respondent_student_no"]');
-        const linkedAccountField = document.querySelector('[name="respondent_linked_account_id"]');
+        let linkedAccountField = document.querySelector('[name="respondent_linked_account_id"]');
 
         const renderStudentResults = accounts => {
             if (!studentResultsBox) return;
@@ -3955,6 +4020,34 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
         });
 
         document.addEventListener('click', event => {
+            const opener = event.target.closest('[data-identify-witness]');
+            if (!opener) return;
+            const overlay = document.getElementById('identifyWitnessModalOverlay');
+            if (!overlay) return;
+            const form = overlay.querySelector('form');
+            form.reset();
+            form.querySelector('#identifyWitnessId').value = opener.dataset.identifyWitness || '';
+            const description = opener.closest('.list-item')?.querySelector('.person-identity-text');
+            const descriptionBox = overlay.querySelector('#identifyWitnessDescription');
+            descriptionBox.textContent = description ? 'Identifying description: ' + description.textContent.trim() : '';
+            descriptionBox.hidden = !description;
+            syncIdentifyWitnessType();
+            setModalOpen(overlay.id, true);
+        });
+
+        function syncIdentifyWitnessType() {
+            const overlay = document.getElementById('identifyWitnessModalOverlay');
+            if (!overlay) return;
+            const type = overlay.querySelector('#identifyWitnessType').value;
+            overlay.querySelectorAll('[data-identify-types]').forEach(control => {
+                const visible = control.dataset.identifyTypes.split(',').includes(type);
+                control.hidden = !visible;
+                control.disabled = !visible;
+            });
+        }
+        document.getElementById('identifyWitnessType')?.addEventListener('change', syncIdentifyWitnessType);
+
+        document.addEventListener('click', event => {
             const closer = event.target.closest('[data-close-modal]');
             if (!closer) return;
             const overlay = closer.closest('.case-modal-overlay');
@@ -4003,7 +4096,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             const caseClassificationOther = document.getElementById('caseClassificationOther');
             if (!caseClassification || !caseClassificationOther) return;
             const isOthers = caseClassification.value === 'Others';
-            caseClassificationOther.hidden = !isOthers;
+            caseClassificationOther.hidden = false;
+            const caseClassificationOtherField = caseClassificationOther.closest('[data-other-specify-field]');
+            if (caseClassificationOtherField) caseClassificationOtherField.hidden = !isOthers || caseClassification.disabled;
             caseClassificationOther.disabled = caseClassification.disabled || !isOthers;
             caseClassificationOther.required = isOthers && !caseClassification.disabled;
         };

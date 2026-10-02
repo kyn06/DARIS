@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\OtherOption;
 use App\Helpers\PersonName;
 use App\Helpers\PhoneNumber;
 use App\Helpers\Security;
@@ -313,6 +314,7 @@ class StaffComplaintController extends Controller
             if ($reporterName === '') $fields['reporter_name'] = 'Please enter the name of the person who reported on the complainant\'s behalf.';
             $allowedRelationships = $byParent ? ['Parent', 'Guardian'] : self::REPORTER_RELATIONSHIPS;
             if (!in_array($relationship, $allowedRelationships, true)) $fields['reporter_relationship'] = 'Please select the reporter\'s relationship to the complainant.';
+            elseif ($error = OtherOption::error($relationship, $post['reporter_relationship_other'] ?? '', 'Relationship to Complainant')) $fields['reporter_relationship_other'] = $error;
             if ($reporterContact !== '' && !PhoneNumber::isValid($reporterContact, true)) $fields['reporter_contact'] = PhoneNumber::ERROR_MESSAGE;
         }
 
@@ -347,6 +349,7 @@ class StaffComplaintController extends Controller
                 'reported_on_behalf' => $onBehalf ? 1 : 0,
                 'reporter_name' => $onBehalf ? $reporterName : null,
                 'reporter_relationship' => $onBehalf ? $relationship : null,
+                'reporter_relationship_other' => $onBehalf ? OtherOption::specified($relationship, $post['reporter_relationship_other'] ?? '') : null,
                 'reporter_contact' => $onBehalf ? (PhoneNumber::normalize($reporterContact) ?? '') : null,
                 'received_at' => $receivedAt !== false ? date('Y-m-d H:i:s', $receivedAt) : null,
             ],
@@ -422,7 +425,7 @@ class StaffComplaintController extends Controller
             $parts[] = 'Referred by ' . $values['referring_office'] . '.';
         }
         if (!empty($values['reported_on_behalf'])) {
-            $parts[] = 'Reported on the complainant\'s behalf by ' . $values['reporter_name'] . ' (' . $values['reporter_relationship'] . ').';
+            $parts[] = 'Reported on the complainant\'s behalf by ' . $values['reporter_name'] . ' (' . OtherOption::label($values['reporter_relationship'], $values['reporter_relationship_other'] ?? null) . ').';
         }
 
         return implode(' ', $parts);

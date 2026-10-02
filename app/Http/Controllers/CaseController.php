@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\UserFacingError;
+use App\Helpers\Courses;
+use App\Helpers\OtherOption;
 use App\Helpers\PersonName;
 use App\Helpers\PhoneNumber;
 use App\Helpers\Security;
+use App\Helpers\Sex;
 use App\Http\Controllers\Concerns\HandlesLegacyRequest;
 use App\Http\Middleware\RequireRole;
 use App\Models\AuditLog;
@@ -23,6 +26,7 @@ use App\Models\ReformationReport;
 use App\Models\User;
 use App\Services\CaseApprovalValidator;
 use App\Services\CaseApprovalWorkflow;
+use App\Services\ComplaintIntake;
 use App\Services\FileUploadService;
 use App\Services\Mailer;
 use App\Services\UserGoogleMailer;
@@ -279,6 +283,8 @@ class CaseController extends Controller
                 && ($viewerRoleKey !== 'coordinator' || $assignedCoordinator)
                 && ($viewerRoleKey !== 'reformation-coordinator' || $assignedReformation),
             'canManageRespondentAccounts' => $canManageRespondentAccounts,
+            'canIdentifyWitness' => in_array($viewerRoleKey, RequireRole::GROUPS['intake-manage'], true)
+                && !in_array($caseStatus, ['Archived', 'Rejected'], true),
             'canDecideCounterStatement' => $isHeadViewer || ($viewerRoleKey === 'coordinator' && $assignedCoordinator),
             'caseLocked' => in_array($caseStatus, ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Archived', 'Rejected'], true),
             'caseRefreshTargets' => $caseRefreshTargets,
@@ -979,7 +985,11 @@ class CaseController extends Controller
                 : $actorAccountId;
 
             $isViewOnlyStaff = in_array($this->roleKey(), ['sdr-staff', 'sdru-staff'], true);
-            $staffAllowedActions = ['classify', 'case_update', 'resolve', 'reopen', 'archive', 'unarchive', 'escalate', 'withdraw_escalation'];
+            $staffAllowedActions = ['classify', 'case_update', 'resolve', 'reopen', 'archive', 'unarchive', 'escalate', 'withdraw_escalation', 'identify_witness'];
+            if ($action === 'identify_witness' && !in_array($this->roleKey(), RequireRole::GROUPS['intake-manage'], true)) {
+                session()->put('case_errors', ['Only SDRU staff or the SDRU Head can record a witness\'s identity.']);
+                $this->redirectTo($this->caseRedirect($complaintId));
+            }
             if ($isViewOnlyStaff && !in_array($action, $staffAllowedActions, true)) {
                 session()->put('case_errors', ['Your role cannot perform this case action.']);
                 $this->redirectTo($this->caseRedirect($complaintId));
@@ -1197,10 +1207,27 @@ class CaseController extends Controller
                     'respondent_course_year' => 'course_year', 'respondent_position' => 'position',
                     'respondent_affiliation' => 'affiliation', 'respondent_contact' => 'contact_info',
                     'respondent_email' => 'email', 'respondent_address' => 'address',
-                    'respondent_details' => 'details',
+                    'respondent_details' => 'details', 'respondent_type_other' => 'respondent_type_other',
                 ];
+                // "Specify Respondent Type" is required for Other (an unchanged historical record may keep it blank).
+                $effectiveType = trim((string) ($this->post['respondent_type'] ?? '')) ?: (string) ($existing['respondent_type'] ?? '');
+                $typeOtherError = OtherOption::error($effectiveType, $this->post['respondent_type_other'] ?? '', 'Respondent Type',
+                    $existing ? [$existing['respondent_type'] ?? '', $existing['respondent_type_other'] ?? ''] : null);
+                if ($typeOtherError) {
+                    session()->put('case_errors', [$typeOtherError]);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+                $this->post['respondent_type_other'] = (string) OtherOption::specified($effectiveType, $this->post['respondent_type_other'] ?? '');
                 $course = trim((string) ($this->post['respondent_course'] ?? ''));
-                $section = trim((string) ($this->post['respondent_section'] ?? ''));
+                $section = Courses::normalizeSection($this->post['respondent_section'] ?? '');
+                if ($section !== '' && !Courses::isValidSection($section)) {
+                    session()->put('case_errors', ['Respondent Year & Section: ' . Courses::SECTION_ERROR]);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+                if (!Sex::isAcceptable($this->post['respondent_gender'] ?? '')) {
+                    session()->put('case_errors', ['Please select Male or Female as the respondent\'s sex.']);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
                 if ($course !== '' || $section !== '') {
                     $this->post['respondent_course_year'] = trim($course . ' | ' . $section, ' |');
                 }
@@ -1213,6 +1240,10 @@ class CaseController extends Controller
                         $changedLabels[] = ucwords(str_replace('_', ' ', $column));
                     }
                 }
+                // Moving away from "Other" clears the old specification.
+                if (!OtherOption::isOther($effectiveType) && trim((string) ($existing['respondent_type_other'] ?? '')) !== '') {
+                    $changes['respondent_type_other'] = '';
+                }
                 if (empty($changes)) {
                     session()->put('case_errors', ['Please provide at least one new respondent detail.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
@@ -1220,6 +1251,7 @@ class CaseController extends Controller
                 if (!$existing) {
                     $newRespondent = [
                         'respondent_type' => $respondentType,
+                        'respondent_type_other' => $this->post['respondent_type_other'] ?: null,
                         'full_name' => $respondentName,
                         'gender' => trim((string) ($this->post['respondent_gender'] ?? '')),
                         'age' => trim((string) ($this->post['respondent_age'] ?? '')),
@@ -1237,7 +1269,10 @@ class CaseController extends Controller
                     ];
                     $respondentId = CaseRecord::createRespondent($complaintId, $newRespondent);
                 } else {
-                    CaseRecord::updateRespondent($respondentId, $complaintId, $changes);
+                    CaseRecord::updateRespondent($respondentId, $complaintId, $changes, $caseActorAccountId);
+                    if (($existing['identity_status'] ?? 'known') === 'unknown' && !empty($changes['full_name'])) {
+                        $changedLabels[] = 'Identity (previously unidentified)';
+                    }
                 }
                 $this->post['details'] = 'Added the following respondent details: ' . implode(', ', $changedLabels) . '.';
                 $this->autoLinkRespondent($complaintId, $respondentId, $caseLabel, (int) ($this->post['respondent_linked_account_id'] ?? 0));
@@ -1398,6 +1433,48 @@ class CaseController extends Controller
                 CaseRecord::assignCoordinator($complaintId, $coordinatorId, $remarks, $caseActorAccountId);
                 AuditLog::record($this->user, 'Case Assignment', 'Assigned coordinator for ' . $caseLabel . '.');
                 session()->put('case_message', 'Coordinator assigned.');
+            } elseif ($action === 'identify_witness') {
+                $witnessId = (int) ($this->post['witness_id'] ?? 0);
+                $type = trim((string) ($this->post['witness_type'] ?? ''));
+                $name = PersonName::normalize($this->post['witness_name'] ?? '');
+                $email = trim((string) ($this->post['witness_email'] ?? ''));
+                $age = trim((string) ($this->post['witness_age'] ?? ''));
+                $contact = PhoneNumber::normalize($this->post['witness_contact'] ?? '');
+                $section = Courses::normalizeSection($this->post['witness_section'] ?? '');
+                $course = Courses::canonical($this->post['witness_course'] ?? '');
+                $errors = [];
+                if (!in_array($type, ComplaintIntake::PERSON_TYPES, true)) $errors[] = 'Please select the witness type.';
+                if ($typeOtherError = OtherOption::error($type, $this->post['witness_type_other'] ?? '', 'Witness Type')) $errors[] = $typeOtherError;
+                if ($name === '') $errors[] = 'Please enter the witness\'s full name.';
+                if (!Sex::isAcceptable($this->post['witness_gender'] ?? '')) $errors[] = 'Please select Male or Female as the witness\'s sex.';
+                if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'Please enter a valid witness email address.';
+                if ($age !== '' && ComplaintIntake::personAge($age) === null) $errors[] = 'Please enter a valid witness age (1 to 120).';
+                if ($contact === null) $errors[] = PhoneNumber::ERROR_MESSAGE;
+                if ($section !== '' && !Courses::isValidSection($section)) $errors[] = 'Witness Year & Section: ' . Courses::SECTION_ERROR;
+                if ($errors) {
+                    session()->put('case_errors', $errors);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+                $isStudent = $type === 'Student';
+                $identified = CaseRecord::identifyWitness($complaintId, $witnessId, [
+                    'person_type' => $type,
+                    'person_type_other' => OtherOption::specified($type, $this->post['witness_type_other'] ?? ''),
+                    'full_name' => $name,
+                    'gender' => Sex::normalize($this->post['witness_gender'] ?? ''),
+                    'age' => ComplaintIntake::personAge($age),
+                    'student_no' => $isStudent ? trim((string) ($this->post['witness_student_no'] ?? '')) : '',
+                    'employee_no' => $type === 'Employee' ? trim((string) ($this->post['witness_employee_no'] ?? '')) : '',
+                    'course_year' => $isStudent ? (Courses::combine($course, $section) ?: trim($course . ' | ' . $section, ' |')) : '',
+                    'year_level' => $isStudent ? Courses::yearLevel($section) : '',
+                    'contact_info' => (string) $contact,
+                    'email' => $email,
+                ], $caseActorAccountId);
+                if (!$identified) {
+                    session()->put('case_errors', ['This witness was not found or has already been identified.']);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+                AuditLog::record($this->user, 'Witness Identified', 'Recorded the identity of a previously unidentified witness (' . $name . ') on ' . $caseLabel . '.');
+                session()->put('case_message', 'Witness identified. The original identifying description was kept on the record.');
             } elseif ($action === 'case_update') {
                 $updateType = trim((string) ($this->post['update_type'] ?? ''));
                 if ($updateType === 'other') {

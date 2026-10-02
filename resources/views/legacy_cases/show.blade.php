@@ -192,7 +192,7 @@
             }
         }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=8">
 </head>
 
 <body>
@@ -326,10 +326,10 @@
                                 </div>
                                 <div class="detail">
                                     <div class="label">Type</div>
-                                    <div class="value">{{ $case['complainant_type'] ?? 'Student' }}</div>
+                                    <div class="value">{{ other_label($case['complainant_type'] ?? 'Student', $case['complainant_type_other'] ?? null) }}</div>
                                 </div>
                                 <div class="detail">
-                                    <div class="label">Gender</div>
+                                    <div class="label">Sex</div>
                                     <div class="value">{{ $case['complainant_gender'] ?: 'Not provided' }}</div>
                                 </div>
                                 @if (($case['complainant_type'] ?? 'Student') === 'Student')
@@ -361,7 +361,7 @@
                                 @elseif (($case['complainant_type'] ?? '') === 'Private Individual')
                                     <div class="detail">
                                         <div class="label">Relationship</div>
-                                        <div class="value">{{ $case['complainant_relationship'] }}</div>
+                                        <div class="value">{{ other_label($case['complainant_relationship'] ?? '', $case['complainant_relationship_other'] ?? null) }}</div>
                                     </div>
                                 @elseif (($case['complainant_type'] ?? '') === 'Others')
                                     <div class="detail">
@@ -393,7 +393,7 @@
                                 @foreach ($respondents as $respondent)
                                     @php $rtype = $respondent['respondent_type'] ?? 'Student'; @endphp
                                     <div class="list-item">
-                                        <strong>{{ $respondent['full_name'] }} <span class="muted">({{ $rtype }})</span></strong>
+                                        <strong>{{ $respondent['full_name'] }} <span class="muted">({{ other_label($rtype, $respondent['respondent_type_other'] ?? null) }})</span></strong>
                                         @if (!empty($respondent['student_no']))<div class="muted">Student Number: {{ $respondent['student_no'] }}</div>@endif
                                         @if (!empty($respondent['employee_no']))<div class="muted">Employee Number: {{ $respondent['employee_no'] }}</div>@endif
                                         @if (!empty($respondent['college']))<div class="muted">College: {{ $respondent['college'] }}</div>@endif
@@ -417,7 +417,7 @@
                                 @foreach ($witnesses as $witness)
                                     @php $wtype = $witness['person_type'] ?? 'Private Individual'; @endphp
                                     <div class="list-item">
-                                        <strong>{{ $witness['full_name'] }} <span class="muted">({{ $wtype }})</span></strong>
+                                        <strong>{{ $witness['full_name'] }} <span class="muted">({{ other_label($wtype, $witness['person_type_other'] ?? null) }})</span></strong>
                                         @if (!empty($witness['student_no']))<div class="muted">Student Number: {{ $witness['student_no'] }}</div>@endif
                                         @if (!empty($witness['contact_info']))<div class="muted">Contact: {{ $witness['contact_info'] }}</div>@endif
                                         @if (!empty($witness['statement']))<div class="value">{{ $witness['statement'] }}</div>@endif

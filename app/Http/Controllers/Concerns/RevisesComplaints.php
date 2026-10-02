@@ -28,60 +28,10 @@ trait RevisesComplaints
         $old = session('revision_old', []);
         $respondents = CaseRecord::getRespondents($complaintId);
         $witnesses = CaseRecord::getWitnesses($complaintId);
-
-        if (!empty($old['respondent_name']) && is_array($old['respondent_name'])) {
-            $respondents = [];
-            foreach ($old['respondent_name'] as $index => $name) {
-                $course = Courses::canonical($old['respondent_course'][$index] ?? '');
-                $section = trim((string) ($old['respondent_section'][$index] ?? ''));
-                $respondents[] = [
-                    'respondent_type' => $old['respondent_type'][$index] ?? 'Student',
-                    'full_name' => $name,
-                    'age' => $old['respondent_age'][$index] ?? '',
-                    'gender' => $old['respondent_gender'][$index] ?? '',
-                    'student_no' => $old['respondent_student_no'][$index] ?? '',
-                    'college' => $old['respondent_college'][$index] ?? '',
-                    'course' => $course,
-                    'section' => $section,
-                    'course_year' => Courses::combine($course, $section),
-                    'employee_no' => $old['respondent_employee_no'][$index] ?? '',
-                    'position' => $old['respondent_position'][$index] ?? '',
-                    'office_department' => $old['respondent_department'][$index] ?? '',
-                    'affiliation' => $old['respondent_affiliation'][$index] ?? '',
-                    'contact_info' => $old['respondent_contact'][$index] ?? '',
-                    'email' => $old['respondent_email'][$index] ?? '',
-                    'address' => $old['respondent_address'][$index] ?? '',
-                    'details' => $old['respondent_details'][$index] ?? '',
-                ];
-            }
-        }
-
-        if (!empty($old['witness_name']) && is_array($old['witness_name'])) {
-            $witnesses = [];
-            foreach ($old['witness_name'] as $index => $name) {
-                $course = Courses::canonical($old['witness_course'][$index] ?? '');
-                $section = trim((string) ($old['witness_section'][$index] ?? ''));
-                $witnesses[] = [
-                    'person_type' => $old['witness_type'][$index] ?? 'Student',
-                    'full_name' => $name,
-                    'age' => $old['witness_age'][$index] ?? '',
-                    'gender' => $old['witness_gender'][$index] ?? '',
-                    'student_no' => $old['witness_student_no'][$index] ?? '',
-                    'college' => $old['witness_college'][$index] ?? '',
-                    'course' => $course,
-                    'section' => $section,
-                    'course_year' => Courses::combine($course, $section),
-                    'employee_no' => $old['witness_employee_no'][$index] ?? '',
-                    'position' => $old['witness_position'][$index] ?? '',
-                    'office_department' => $old['witness_department'][$index] ?? '',
-                    'affiliation' => $old['witness_affiliation'][$index] ?? '',
-                    'contact_info' => $old['witness_contact'][$index] ?? '',
-                    'email' => $old['witness_email'][$index] ?? '',
-                    'address' => $old['witness_address'][$index] ?? '',
-                    'statement' => $old['witness_statement'][$index] ?? '',
-                ];
-            }
-        }
+        // After a failed submit the posted form is shown again; otherwise the stored people.
+        $peopleOld = isset($old['respondent_identity']) || isset($old['respondent_name']) || isset($old['witness_mode'])
+            ? $old
+            : self::peopleAsFormInput($respondents, $witnesses);
 
         $oldIncident = !empty($old['incident_datetime']) ? strtotime($old['incident_datetime']) : strtotime($case['incident_datetime'] ?? '');
 
@@ -91,6 +41,8 @@ trait RevisesComplaints
             'revision' => $revision,
             'respondents' => $respondents,
             'witnesses' => $witnesses,
+            'peopleOld' => $peopleOld,
+            'storedPeople' => ['respondent' => array_column($respondents, null, 'respondent_id'), 'witness' => array_column($witnesses, null, 'witness_id')],
             'evidence' => $this->studentVisibleEvidence($complaintId),
             'errors' => session('revision_errors', []),
             'fieldErrors' => session('revision_field_errors', []),
@@ -122,26 +74,19 @@ trait RevisesComplaints
             }
         }
 
+        // Respondents/witnesses are only replaced when that section was returned for
+        // revision; unknown persons are kept as rows (never as "delete everyone").
         $respondents = null;
         $witnesses = null;
         if (in_array('respondents', $allowed, true)) {
-            if (!empty($post['respondent_unknown'])) {
-                $respondents = [];
-            } else {
-                $respondents = ComplaintIntake::normalizeRespondents($post);
-                if (!$respondents) $errors[] = 'At least one respondent is required.';
-                $errors = array_merge($errors, ComplaintIntake::validateRespondents($post));
-            }
+            $respondents = ComplaintIntake::normalizeRespondents($post);
+            $errors = array_merge($errors, ComplaintIntake::validateRespondents($post));
         }
         if (in_array('witnesses', $allowed, true)) {
-            if (!empty($post['witness_none'])) {
-                $witnesses = [];
-            } else {
-                $witnesses = ComplaintIntake::normalizeWitnesses($post);
-                if (!$witnesses) $errors[] = 'At least one witness is required.';
-                $errors = array_merge($errors, ComplaintIntake::validateWitnesses($post));
-            }
+            $witnesses = ComplaintIntake::normalizeWitnesses($post);
+            $errors = array_merge($errors, ComplaintIntake::validateWitnesses($post));
         }
+        $errors = array_merge($errors, Complaint::protectedPeopleRemovals($complaintId, $respondents, $witnesses));
 
         $newFiles = array_values(array_filter(FileUploadService::normalizeUploadedFiles($request->file('evidence')),
             fn (UploadedFile $file) => $file->getClientOriginalName() !== ''));
@@ -203,6 +148,49 @@ trait RevisesComplaints
             FileUploadService::removeSavedFiles($savedFiles);
             return $back()->with('revision_errors', ['Unable to submit the revised complaint. Please try again.'])->with('revision_old', $post);
         }
+    }
+
+    /** Stored respondents/witnesses in the shape the shared person partials read (as if posted). */
+    public static function peopleAsFormInput(array $respondents, array $witnesses): array
+    {
+        $input = [];
+        foreach (['respondent' => $respondents, 'witness' => $witnesses] as $prefix => $rows) {
+            foreach (array_values($rows) as $index => $row) {
+                $unknown = ($row['identity_status'] ?? 'known') === 'unknown';
+                $program = Courses::split($row['course_year'] ?? '');
+                $values = [
+                    'id' => $row[$prefix . '_id'] ?? '',
+                    'identity' => $unknown ? 'unknown' : 'known',
+                    'description' => $row['identifying_description'] ?? '',
+                    'observed_sex' => $unknown ? ($row['gender'] ?? '') : '',
+                    'type' => $unknown ? '' : ($row[$prefix === 'witness' ? 'person_type' : 'respondent_type'] ?? ''),
+                    'type_other' => $row[$prefix === 'witness' ? 'person_type_other' : 'respondent_type_other'] ?? '',
+                    'name' => $row['full_name'] ?? '',
+                    'age' => $row['age'] ?? '',
+                    // An unknown person's observed sex pre-fills Sex if they are identified on the form.
+                    'gender' => $row['gender'] ?? '',
+                    'student_no' => $row['student_no'] ?? '',
+                    'college' => $row['college'] ?? '',
+                    'course' => $program['course'],
+                    'section' => $program['section'],
+                    'employee_no' => $row['employee_no'] ?? '',
+                    'position' => $row['position'] ?? '',
+                    'department' => $row['office_department'] ?? '',
+                    'affiliation' => $row['affiliation'] ?? '',
+                    'contact' => $row['contact_info'] ?? '',
+                    'email' => $row['email'] ?? '',
+                    'address' => $row['address'] ?? '',
+                    $prefix === 'witness' ? 'statement' : 'details' => $row[$prefix === 'witness' ? 'statement' : 'details'] ?? '',
+                ];
+                foreach ($values as $field => $value) {
+                    $input[$prefix . '_' . $field][$index] = (string) $value;
+                }
+            }
+        }
+        $input['witness_mode'] = !$witnesses ? 'none'
+            : (count(array_filter($witnesses, fn ($row) => ($row['identity_status'] ?? 'known') !== 'unknown')) === 0 ? 'unknown' : 'known');
+
+        return $input;
     }
 
     /** The latest revision request, or null when its instructions are incomplete. */

@@ -187,6 +187,18 @@ class CaseApprovalValidator {
         if (!empty($input['respondent_contact']) && !PhoneNumber::isValid($input['respondent_contact'])) {
             return PhoneNumber::ERROR_MESSAGE;
         }
+        $typeOtherError = \App\Helpers\OtherOption::error($respType, $input['respondent_type_other'] ?? '', 'Respondent Type',
+            $existing ? [$existing['respondent_type'] ?? '', $existing['respondent_type_other'] ?? ''] : null);
+        if ($typeOtherError) {
+            return $typeOtherError;
+        }
+        if (!\App\Helpers\Sex::isAcceptable($input['respondent_gender'] ?? '')) {
+            return 'Please select Male or Female as the respondent\'s sex.';
+        }
+        $sectionInput = trim((string) ($input['respondent_section'] ?? ''));
+        if ($sectionInput !== '' && !\App\Helpers\Courses::isValidSection($sectionInput)) {
+            return 'Respondent Year & Section: ' . \App\Helpers\Courses::SECTION_ERROR;
+        }
         if (!empty($respondents) && !$existing) {
             return 'Please select a valid respondent.';
         }

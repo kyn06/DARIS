@@ -132,7 +132,7 @@ class CaseRecord extends Model
     public static function listCases(array $filters = []): array
     {
         $sql = 'SELECT ' . self::CASE_COLUMNS . ",
-                       (SELECT GROUP_CONCAT(r.full_name ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names
+                       (SELECT GROUP_CONCAT(IF(TRIM(r.full_name) = '', 'Unidentified respondent', r.full_name) ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names
                 " . self::CASE_JOINS . '
                 WHERE 1 = 1';
         $params = [];
@@ -177,7 +177,7 @@ class CaseRecord extends Model
         $dateExpr = 'COALESCE(c.original_case_date, c.submitted_at)';
         $sql = 'SELECT ' . self::CASE_COLUMNS . ",
                        $dateExpr AS effective_date,
-                       (SELECT GROUP_CONCAT(r.full_name ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names
+                       (SELECT GROUP_CONCAT(IF(TRIM(r.full_name) = '', 'Unidentified respondent', r.full_name) ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names
                 " . self::CASE_JOINS . "
                 WHERE c.status = 'Archived'";
         $params = [];
@@ -255,6 +255,7 @@ class CaseRecord extends Model
             return static::insertRow('complaint_respondents', [
                 'complaint_id' => (int) $complaintId,
                 'respondent_type' => $data['respondent_type'] ?? null,
+                'respondent_type_other' => ($data['respondent_type_other'] ?? '') !== '' ? $data['respondent_type_other'] : null,
                 'full_name' => $data['full_name'] ?? null,
                 'gender' => $data['gender'] ?? null,
                 'age' => $age,
@@ -276,19 +277,77 @@ class CaseRecord extends Model
         }
     }
 
-    public static function updateRespondent($respondentId, $complaintId, array $data): bool
+    /**
+     * Updates a respondent's details. When an unidentified respondent is given a
+     * name, they become identified: identity_status 'known', identified_at/by
+     * recorded. Their original identifying description is never changed here.
+     */
+    public static function updateRespondent($respondentId, $complaintId, array $data, $actorAccountId = null): bool
     {
         if (array_key_exists('full_name', $data)) $data['full_name'] = PersonName::normalize($data['full_name']);
-        $allowed = ['respondent_type', 'full_name', 'gender', 'age', 'student_no', 'employee_no', 'college', 'office_department', 'course_year', 'position', 'affiliation', 'contact_info', 'email', 'address', 'details'];
+        $allowed = ['respondent_type', 'respondent_type_other', 'full_name', 'gender', 'age', 'student_no', 'employee_no', 'college', 'office_department', 'course_year', 'position', 'affiliation', 'contact_info', 'email', 'address', 'details'];
         $changes = array_intersect_key($data, array_flip($allowed));
         if (empty($changes)) return false;
 
         try {
+            $existing = static::selectRow('SELECT identity_status FROM complaint_respondents WHERE respondent_id = ? AND complaint_id = ?',
+                [(int) $respondentId, (int) $complaintId]);
+            if ($existing && ($existing['identity_status'] ?? 'known') === 'unknown' && trim((string) ($changes['full_name'] ?? '')) !== '') {
+                $changes += [
+                    'identity_status' => 'known',
+                    'identified_at' => now()->format('Y-m-d H:i:s'),
+                    'identified_by_account_id' => (int) $actorAccountId ?: null,
+                ];
+            }
+
             return DB::table('complaint_respondents')->where('respondent_id', (int) $respondentId)
                 ->where('complaint_id', (int) $complaintId)->update($changes) > 0;
         } catch (Throwable $exception) {
             throw new Exception('Unable to save respondent details.', 0, $exception);
         }
+    }
+
+    /**
+     * Records the identity of a previously unidentified witness. The original
+     * identifying description is kept; a history entry records the change.
+     */
+    public static function identifyWitness($complaintId, $witnessId, array $data, $actorAccountId): bool
+    {
+        $complaintId = (int) $complaintId;
+        $case = self::findCase($complaintId);
+        $witness = static::selectRow('SELECT * FROM complaint_witnesses WHERE witness_id = ? AND complaint_id = ?', [(int) $witnessId, $complaintId]);
+        if (!$case || !$witness || ($witness['identity_status'] ?? 'known') !== 'unknown') {
+            return false;
+        }
+
+        $allowed = ['person_type', 'person_type_other', 'full_name', 'gender', 'age', 'student_no', 'employee_no', 'college', 'course_year', 'year_level',
+            'office_department', 'position', 'affiliation', 'contact_info', 'email', 'address'];
+        $changes = array_intersect_key($data, array_flip($allowed));
+        $changes['full_name'] = PersonName::normalize($changes['full_name'] ?? '');
+        if ($changes['full_name'] === '') {
+            return false;
+        }
+        // Keep the observed sex (and other stored values) unless new ones were given.
+        $changes = array_filter($changes, fn ($value, $column) => $column === 'full_name' || ($value !== '' && $value !== null), ARRAY_FILTER_USE_BOTH);
+
+        return DB::transaction(function () use ($complaintId, $case, $witness, $changes, $actorAccountId) {
+            $now = now()->format('Y-m-d H:i:s');
+            DB::table('complaint_witnesses')->where('witness_id', (int) $witness['witness_id'])->where('complaint_id', $complaintId)
+                ->update($changes + ['identity_status' => 'known', 'identified_at' => $now, 'identified_by_account_id' => (int) $actorAccountId ?: null]);
+
+            self::createHistory([
+                'complaint_id' => $complaintId,
+                'action' => 'Witness Identified',
+                'previous_status' => $case['status'],
+                'new_status' => $case['status'],
+                'remarks' => 'A previously unidentified witness was identified as ' . $changes['full_name'] . '. The original identifying description was kept.',
+                'assigned_coordinator_account_id' => null,
+                'created_by_account_id' => $actorAccountId,
+                'created_at' => $now,
+            ]);
+
+            return true;
+        });
     }
 
     public static function getWitnesses($complaintId): array
@@ -341,7 +400,7 @@ class CaseRecord extends Model
     {
         $dateExpr = 'COALESCE(c.original_case_date, c.submitted_at)';
         $sql = "SELECT c.*, a.first_name AS submitted_by_first_name, a.last_name AS submitted_by_last_name,
-                       (SELECT GROUP_CONCAT(r.full_name ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names
+                       (SELECT GROUP_CONCAT(IF(TRIM(r.full_name) = '', 'Unidentified respondent', r.full_name) ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names
                 FROM complaints c
                 LEFT JOIN accounts a ON c.submitted_by_account_id = a.account_id
                 WHERE c.case_source = 'Legacy'";

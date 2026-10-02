@@ -53,7 +53,7 @@ class Report extends Model {
         $sql = "SELECT c.complaint_id, c.case_number, c.complainant_name, c.case_classification, c.status,
                        c.reformation_completed_at,
                        COALESCE((SELECT MAX(ch.created_at) FROM case_history ch WHERE ch.complaint_id = c.complaint_id AND ch.action = 'Assigned Reformation Coordinator' AND ch.reformation_coordinator_account_id = c.assigned_reformation_coordinator_account_id), c.updated_at) AS assigned_at,
-                       (SELECT GROUP_CONCAT(r.full_name ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names
+                       (SELECT GROUP_CONCAT(IF(TRIM(r.full_name) = '', 'Unidentified respondent', r.full_name) ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names
                 FROM complaints c
                 WHERE c.assigned_reformation_coordinator_account_id = ?
                   AND COALESCE(c.case_source, 'Online Submission') <> 'Legacy'
@@ -65,9 +65,9 @@ class Report extends Model {
     private static function filteredDataset(array $filters) {
         [$where, $params, $types] = self::caseWhere($filters, 'c');
         $sql = "SELECT c.complaint_id, c.case_number, c.submitted_by_account_id,
-                       c.complainant_name, c.complainant_type, c.complainant_gender, c.complainant_college, c.case_classification,
+                       c.complainant_name, c.complainant_type, c.complainant_type_other, c.complainant_gender, c.complainant_college, c.case_classification,
                        c.status, c.assigned_coordinator_account_id, c.submitted_at, c.updated_at,
-                       (SELECT GROUP_CONCAT(r.full_name ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names,
+                       (SELECT GROUP_CONCAT(IF(TRIM(r.full_name) = '', 'Unidentified respondent', r.full_name) ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names,
                        (SELECT GROUP_CONCAT(COALESCE(r.gender, '') ORDER BY r.respondent_id SEPARATOR '|') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_genders,
                        COALESCE((SELECT MAX(ch.created_at) FROM case_history ch WHERE ch.complaint_id = c.complaint_id AND ch.action = 'Assigned Coordinator' AND ch.assigned_coordinator_account_id = c.assigned_coordinator_account_id), c.updated_at) AS assigned_at,
                        TRIM(CONCAT(COALESCE(coordinator.first_name, ''), ' ', COALESCE(coordinator.last_name, ''))) AS coordinator_name,
@@ -80,7 +80,7 @@ class Report extends Model {
                 LEFT JOIN hearings h ON c.complaint_id = h.complaint_id
                 $where
                 GROUP BY c.complaint_id, c.case_number, c.submitted_by_account_id,
-                         c.complainant_name, c.complainant_type, c.complainant_gender, c.complainant_college, c.case_classification,
+                         c.complainant_name, c.complainant_type, c.complainant_type_other, c.complainant_gender, c.complainant_college, c.case_classification,
                          c.status, c.assigned_coordinator_account_id, c.submitted_at, c.updated_at,
                          COALESCE(c.original_case_date, DATE(c.submitted_at)),
                          coordinator.first_name, coordinator.last_name
@@ -155,7 +155,7 @@ class Report extends Model {
                 if (new DateTimeImmutable($hearingDate) > $now) $summary['upcoming_hearings']++;
             }
 
-            $reportRows[] = array_intersect_key($row, array_flip(['complaint_id', 'case_number', 'complainant_name', 'complainant_type', 'complainant_gender', 'complainant_college', 'case_classification', 'status', 'submitted_at', 'updated_at', 'assigned_at', 'coordinator_name', 'respondent_names', 'hearing_count']));
+            $reportRows[] = array_intersect_key($row, array_flip(['complaint_id', 'case_number', 'complainant_name', 'complainant_type', 'complainant_type_other', 'complainant_gender', 'complainant_college', 'case_classification', 'status', 'submitted_at', 'updated_at', 'assigned_at', 'coordinator_name', 'respondent_names', 'hearing_count']));
         }
 
         foreach (self::$caseStatuses as $status) $groups['casesByStatus'][$status] = $summary[$statusKeys[$status]];

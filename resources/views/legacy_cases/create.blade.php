@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="{{ asset('css/complaint-form.css') }}">
     <link rel="stylesheet" href="{{ asset('css/legacy_cases.css') }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=8">
 </head>
 
 <body>
@@ -39,16 +39,23 @@
                 <section class="form-section optional-ask-section">
                     <h2>Available Case Records</h2>
                     <p class="optional-hint">Some historical records may be incomplete. Select what this case has so we only show the parts you need to fill in.</p>
+                    @php
+                        // A restored draft or a failed save keeps its answers, so restored rows stay visible and are submitted.
+                        // Evidence stays "No": uploaded files cannot be restored.
+                        $hasRecords = fn (string $key, string $rowField) => isset($old[$key])
+                            ? $old[$key] === 'yes'
+                            : collect((array) ($old[$rowField] ?? []))->filter(fn ($value) => trim((string) $value) !== '')->isNotEmpty();
+                    @endphp
                     <div class="optional-ask-grid">
                         <div class="optional-ask">
                             <span class="optional-ask-label">Does this case have a respondent?</span>
-                            <label class="radio-inline"><input type="radio" name="has_respondents" value="no" checked> No</label>
-                            <label class="radio-inline"><input type="radio" name="has_respondents" value="yes"> Yes</label>
+                            <label class="radio-inline"><input type="radio" name="has_respondents" value="no" @checked(!$hasRecords('has_respondents', 'respondent_name'))> No</label>
+                            <label class="radio-inline"><input type="radio" name="has_respondents" value="yes" @checked($hasRecords('has_respondents', 'respondent_name'))> Yes</label>
                         </div>
                         <div class="optional-ask">
                             <span class="optional-ask-label">Does this case have a witness?</span>
-                            <label class="radio-inline"><input type="radio" name="has_witnesses" value="no" checked> No</label>
-                            <label class="radio-inline"><input type="radio" name="has_witnesses" value="yes"> Yes</label>
+                            <label class="radio-inline"><input type="radio" name="has_witnesses" value="no" @checked(!$hasRecords('has_witnesses', 'witness_name'))> No</label>
+                            <label class="radio-inline"><input type="radio" name="has_witnesses" value="yes" @checked($hasRecords('has_witnesses', 'witness_name'))> Yes</label>
                         </div>
                         <div class="optional-ask">
                             <span class="optional-ask-label">Does this case have supporting evidence?</span>
@@ -57,8 +64,8 @@
                         </div>
                         <div class="optional-ask">
                             <span class="optional-ask-label">Does this case have hearing records?</span>
-                            <label class="radio-inline"><input type="radio" name="has_hearings" value="no" checked> No</label>
-                            <label class="radio-inline"><input type="radio" name="has_hearings" value="yes"> Yes</label>
+                            <label class="radio-inline"><input type="radio" name="has_hearings" value="no" @checked(!$hasRecords('has_hearings', 'hearing_datetime'))> No</label>
+                            <label class="radio-inline"><input type="radio" name="has_hearings" value="yes" @checked($hasRecords('has_hearings', 'hearing_datetime'))> Yes</label>
                         </div>
                     </div>
                 </section>
@@ -126,17 +133,15 @@
                                 <option value="Others" {!! selected_if($complainantType, 'Others') !!}>Others</option>
                             </select>
                         </div>
+                        <x-forms.other-specify for="#complainantType" values="Others" name="complainant_type_other" label="Complainant Type" input-id="complainantTypeOther"
+                            :value="ov($old, 'complainant_type_other')" :shown="$complainantType === 'Others'" />
                         <div class="field">
                             <label>Complainant Name <span class="required">*</span></label>
                             <input name="complainant_name" value="{{ ov($old, 'complainant_name') }}" required>
                         </div>
                         <div class="field">
-                            <label>Gender</label>
-                            <select name="complainant_gender">
-                                <option value="">Select</option>
-                                <option value="Male" {!! selected_if(ov($old, 'complainant_gender'), 'Male') !!}>Male</option>
-                                <option value="Female" {!! selected_if(ov($old, 'complainant_gender'), 'Female') !!}>Female</option>
-                            </select>
+                            <label>Sex</label>
+                            <x-forms.sex-select name="complainant_gender" :value="ov($old, 'complainant_gender')" />
                         </div>
                         <div class="field">
                             <label>Email</label>
@@ -169,17 +174,8 @@
                             </select>
                         </div>
                         <div class="field complainant-student">
-                            <label>Section</label>
-                            <select name="complainant_section" id="complainantSection">
-                                <option value="">Select Section</option>
-                                @foreach ($migratedSections as $year => $sections)
-                                    <optgroup label="{{ $year }}">
-                                        @foreach ($sections as $section)
-                                            <option value="{{ $section }}" {!! selected_if(ov($old, 'complainant_section'), $section) !!}>{{ $section }}</option>
-                                        @endforeach
-                                    </optgroup>
-                                @endforeach
-                            </select>
+                            <label>Year &amp; Section</label>
+                            <x-forms.year-section-input name="complainant_section" :value="ov($old, 'complainant_section')" id="complainantSection" />
                             <input type="hidden" name="complainant_course_year" value="{{ ov($old, 'complainant_course_year') }}">
                         </div>
                         <div class="field complainant-employee">
@@ -211,14 +207,24 @@
 
                 <section class="form-section" data-has="has_respondents" hidden>
                     <h2>Respondents</h2>
-                    <div id="respondentList"></div>
-                    <button type="button" class="btn btn-secondary add-item" data-template="respondent">Add Respondent</button>
+                    <div id="respondentList" data-legacy-list="respondent">
+                        @foreach (legacy_people_rows('respondent', $old, []) as [$rowKey, $rowPerson, $rowStored])
+                            @include('legacy_cases.partials.person-row', ['kind' => 'respondent', 'key' => $rowKey, 'person' => $rowPerson, 'stored' => $rowStored])
+                        @endforeach
+                    </div>
+                    <template id="legacy-respondent-template">@include('legacy_cases.partials.person-row', ['kind' => 'respondent', 'key' => null])</template>
+                    <button type="button" class="btn btn-secondary" data-legacy-add="respondent">Add Respondent</button>
                 </section>
 
                 <section class="form-section" data-has="has_witnesses" hidden>
                     <h2>Witnesses</h2>
-                    <div id="witnessList"></div>
-                    <button type="button" class="btn btn-secondary add-item" data-template="witness">Add Witness</button>
+                    <div id="witnessList" data-legacy-list="witness">
+                        @foreach (legacy_people_rows('witness', $old, []) as [$rowKey, $rowPerson, $rowStored])
+                            @include('legacy_cases.partials.person-row', ['kind' => 'witness', 'key' => $rowKey, 'person' => $rowPerson, 'stored' => $rowStored])
+                        @endforeach
+                    </div>
+                    <template id="legacy-witness-template">@include('legacy_cases.partials.person-row', ['kind' => 'witness', 'key' => null])</template>
+                    <button type="button" class="btn btn-secondary" data-legacy-add="witness">Add Witness</button>
                 </section>
 
                 <section class="form-section" data-has="has_evidence" hidden>
@@ -281,14 +287,14 @@
         </div>
     </div>
 
+    <script>window.DARIS_PROGRAMS_BY_COLLEGE = {!! json_encode(\App\Helpers\Courses::byCollege(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};</script>
+    <script src="{{ asset('js/legacy-people.js') }}?v=2"></script>
     <script>
         const legacyForm = document.getElementById('legacyCreateForm');
         const coursesByCollege = {!! json_encode(\App\Helpers\Courses::byCollege(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!};
         const sectionsByYear = {!! json_encode($migratedSections, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!};
         const restoredDraft = {!! json_encode($old, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!};
         const templates = {
-            respondent: {!! json_encode(view('legacy_cases.partials.respondent', ['migratedSections' => $migratedSections])->render()) !!},
-            witness: {!! json_encode(view('legacy_cases.partials.witness', ['migratedSections' => $migratedSections])->render()) !!},
             hearing: {!! json_encode(view('legacy_cases.partials.hearing', ['migratedSections' => $migratedSections])->render()) !!}        };
 
         const respondentList = document.getElementById('respondentList');
@@ -301,8 +307,10 @@
                     : btn.dataset.template === 'witness' ? witnessList : hearingList;
                 const wrapper = document.createElement('div');
                 wrapper.innerHTML = templates[btn.dataset.template];
-                target.appendChild(wrapper.firstElementChild);
-                bindTypeVisibility(wrapper.firstElementChild);
+                // Keep a reference: after appendChild the wrapper no longer holds the item.
+                const item = wrapper.firstElementChild;
+                target.appendChild(item);
+                bindTypeVisibility(item);
             });
         });
 
@@ -421,18 +429,14 @@
         function bindStudentDependencies(scope) {
             const college = scope.querySelector('select[name="respondent_college[]"],select[name="witness_college[]"],select[name="complainant_college"]');
             const program = scope.querySelector('select[name="respondent_course[]"],select[name="witness_course[]"],select[name="complainant_course"]');
-            const section = scope.querySelector('select[name="respondent_section[]"],select[name="witness_section[]"],select[name="complainant_section"]');
-            if (!college || !program || !section || college.dataset.dependentBound) return;
+            // Year & Section is typed, so only the program list depends on the college.
+            if (!college || !program || college.dataset.dependentBound) return;
             college.dataset.dependentBound = '1';
             const initialProgram = program.value;
-            const initialSection = section.value;
             const applyCollege = (keep = false) => {
                 replaceOptions(program, coursesByCollege[college.value] || [], 'Select Program', keep ? initialProgram : '');
-                replaceOptions(section, [], 'Select Section');
-                if (keep && initialProgram) replaceSectionOptions(section, initialSection);
             };
             college.addEventListener('change', () => applyCollege(false));
-            program.addEventListener('change', () => program.value ? replaceSectionOptions(section) : replaceOptions(section, [], 'Select Section'));
             applyCollege(true);
         }
         bindStudentDependencies(legacyForm);
@@ -452,8 +456,7 @@
                 bindTypeVisibility(item);
             }
         }
-        restoreDynamic('respondent', respondentList, templates.respondent, 'respondent_name');
-        restoreDynamic('witness', witnessList, templates.witness, 'witness_name');
+        window.DARISLegacyPeople.init(legacyForm);
         restoreDynamic('hearing', hearingList, templates.hearing, 'hearing_datetime');
 
         const classification = document.getElementById('caseClassification');
@@ -531,14 +534,22 @@
             reviewModal.hidden = false;
             document.body.style.overflow = 'hidden';
         });
+        /* Each respondent/witness is reviewed as one entry, with only their own details. */
+        function reviewPeople(title, kind, escape) {
+            const section = document.querySelector(`[data-legacy-list="${kind}"]`)?.closest('[data-has]');
+            if (section?.hidden) return '';
+            const people = window.DARISLegacyPeople.summarize(kind);
+            if (!people.length) return '';
+            return `<section class="review-group"><h3>${escape(title)}</h3><div class="review-group-grid">${people.map((person) => `<div class="review-row" data-review-person="${kind}"><strong>${escape(person.title)}</strong><span>${person.details.map(([label, text]) => `${escape(label)}: ${escape(text)}`).join('<br>')}</span></div>`).join('')}</div></section>`;
+        }
         function escapeHtml(value) { const node = document.createElement('div'); node.textContent = String(value); return node.innerHTML; }
         function buildMigratedReview(form) {
             const groups = [
                 ['Case Information', key => ['case_number','original_case_date','legacy_entry_source','status'].includes(key)],
                 ['Classification & Incident', key => key === 'case_classification' || key === 'custom_classification' || key.startsWith('incident_') || key === 'complaint_details'],
                 ['Complainant Information', key => key.startsWith('complainant_')],
-                ['Respondents', key => key.startsWith('respondent_')],
-                ['Witnesses', key => key.startsWith('witness_')],
+                ['Respondents', () => false],
+                ['Witnesses', () => false],
                 ['Hearings', key => key.startsWith('hearing_')],
                 ['Evidence & Attachments', key => key.startsWith('evidence')],
                 ['Outcome & Other Information', key => ['legacy_outcome','resolution_date','action_taken','remarks_notes'].includes(key)]
@@ -552,6 +563,7 @@
             });
             const pretty = key => ({status:'Historical Case Status',case_number:'Original Case Number',legacy_entry_source:'Source Document',complaint_details:'Case Description',legacy_outcome:'Case Outcome'}[key] || key.replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase()));
             return groups.map(([title, matches]) => {
+                if (title === 'Respondents' || title === 'Witnesses') return reviewPeople(title, title === 'Respondents' ? 'respondent' : 'witness', escapeHtml);
                 const rows = Object.entries(entries).filter(([key]) => matches(key));
                 if (!rows.length) return '';
                 return `<section class="review-group"><h3>${escapeHtml(title)}</h3><div class="review-group-grid">${rows.map(([key,values]) => `<div class="review-row"><strong>${escapeHtml(pretty(key))}</strong><span>${values.map(escapeHtml).join('<br>')}</span></div>`).join('')}</div></section>`;

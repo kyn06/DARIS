@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}">
     <link rel="stylesheet" href="{{ asset('css/cases.css') }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=8">
     <style>
     .case-section-nav { align-items: center; background: var(--bg-page, #f5f7f4); display: flex; gap: 8px; overflow-x: auto; padding: 0 0 16px; position: sticky; top: 0; z-index: 5; margin-top: 10px; }
     .case-section-nav a,
@@ -627,6 +627,7 @@
                 if (names.length === 1) return names[0];
 
                 const surnames = names.map((fullName) => {
+                    if (fullName.startsWith('Unidentified ')) return 'Unidentified';
                     const parts = fullName.trim().split(/\s+/).filter(Boolean);
                     return parts.length ? parts[parts.length - 1] : fullName.trim();
                 });

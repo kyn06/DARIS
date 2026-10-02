@@ -78,3 +78,4 @@ window.SICMS_NOTIFY = {
 };
 </script>
 <script src="{{ asset('js/system.js') }}?v=20260929b" defer></script>
+<script src="{{ asset('js/other-specify.js') }}?v=2" defer></script>

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Case Details | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=8">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -66,9 +66,9 @@
                             <div><div class="label">Classification</div><div class="value">{{ $case['case_classification'] }}</div></div>
                             <div><div class="label">Date Submitted</div><div class="value">{{ date('M d, Y', strtotime($case['submitted_at'])) }}</div></div>
                             <div><div class="label">Current Status</div><div class="value">{{ $case['status'] }}</div></div>
-                            <div><div class="label">Complainant Type</div><div class="value">{{ $case['complainant_type'] ?? 'Student' }}</div></div>
+                            <div><div class="label">Complainant Type</div><div class="value">{{ other_label($case['complainant_type'] ?? 'Student', $case['complainant_type_other'] ?? null) }}</div></div>
                             <div><div class="label">Complainant</div><div class="value">{{ $case['complainant_name'] }}</div></div>
-                            <div><div class="label">Gender</div><div class="value">{{ $case['complainant_gender'] ?: 'Not provided' }}</div></div>
+                            <div><div class="label">Sex</div><div class="value">{{ \App\Helpers\Sex::display($case['complainant_gender'] ?? '') }}</div></div>
                             <div><div class="label">Age</div><div class="value">{{ $case['complainant_age'] ?? 'Not provided' }}</div></div>
                             @if (($case['complainant_type'] ?? 'Student') === 'Student')
                                 <div><div class="label">Student Number</div><div class="value">{{ $case['complainant_student_no'] }}</div></div>
@@ -78,7 +78,7 @@
                                 <div><div class="label">Department</div><div class="value">{{ $case['complainant_department'] }}</div></div>
                                 <div><div class="label">Position</div><div class="value">{{ $case['complainant_position'] }}</div></div>
                             @elseif (($case['complainant_type'] ?? '') === 'Private Individual' && !empty($case['complainant_relationship']))
-                                <div><div class="label">Relationship to CLSU</div><div class="value">{{ $case['complainant_relationship'] }}</div></div>
+                                <div><div class="label">Relationship to CLSU</div><div class="value">{{ other_label($case['complainant_relationship'] ?? '', $case['complainant_relationship_other'] ?? null) }}</div></div>
                             @elseif (($case['complainant_type'] ?? '') === 'Others')
                                 @if (!empty($case['complainant_affiliation']))<div><div class="label">Affiliation / Organization</div><div class="value">{{ $case['complainant_affiliation'] }}</div></div>@endif
                                 @if (!empty($case['complainant_purpose']))<div><div class="label">Relationship or Purpose</div><div class="value">{{ $case['complainant_purpose'] }}</div></div>@endif

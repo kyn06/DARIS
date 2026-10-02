@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Helpers\Colleges;
 use App\Helpers\Courses;
+use App\Helpers\OtherOption;
+use App\Helpers\Sex;
 use App\Helpers\PersonName;
 use App\Helpers\PhoneNumber;
 use App\Helpers\Security;
@@ -802,6 +804,7 @@ class LegacyCaseController extends Controller
             'complaint_title' => $classification,
             'submitted_by_account_id' => (int) $this->user['account_id'],
             'complainant_type' => $complainantType,
+            'complainant_type_other' => OtherOption::specified($complainantType, $post['complainant_type_other'] ?? ''),
             'complainant_name' => PersonName::normalize($post['complainant_name'] ?? ''),
             'complainant_gender' => $this->genderOrNull($post['complainant_gender'] ?? ''),
             'complainant_relationship' => $complainantType === 'Private Individual' ? trim($post['complainant_relationship'] ?? '') : null,
@@ -816,7 +819,7 @@ class LegacyCaseController extends Controller
             'complainant_college' => $isStudent ? trim($post['complainant_college'] ?? '') : null,
             'complainant_course' => $isStudent ? trim($post['complainant_course'] ?? '') : null,
             'complainant_year_level' => $isStudent ? Courses::yearLevel(trim($post['complainant_section'] ?? '')) : '',
-            'complainant_section' => $isStudent ? trim($post['complainant_section'] ?? '') : null,
+            'complainant_section' => $isStudent ? Courses::normalizeSection($post['complainant_section'] ?? '') : null,
             'complainant_course_year' => $isStudent ? trim($post['complainant_course_year'] ?? '') : null,
             'case_classification' => $classification,
             'incident_datetime' => $this->datetimeValue($post['incident_datetime'] ?? ''),
@@ -877,14 +880,29 @@ class LegacyCaseController extends Controller
             $errors[] = PhoneNumber::ERROR_MESSAGE;
         }
 
-        $errors = array_merge($errors, $this->validatePeople($this->post));
+        $storedCase = $isEdit ? LegacyCase::findCase((int) ($post['complaint_id'] ?? 0)) : null;
+        if ($complainantType === 'Others' && ($error = OtherOption::error('Others', $post['complainant_type_other'] ?? '', 'Complainant Type',
+            $storedCase ? [$storedCase['complainant_type'] ?? '', $storedCase['complainant_type_other'] ?? ''] : null))) {
+            $errors[] = $error;
+        }
+        $errors = array_merge($errors, $this->validatePeople($this->post, $storedCase ? (int) $storedCase['complaint_id'] : 0));
         $errors = array_merge($errors, $this->validateUploads($files['evidence'] ?? []));
 
         return $errors;
     }
 
-    private function validatePeople(array $post) {
+    private function validatePeople(array $post, int $storedComplaintId = 0) {
         $errors = [];
+        // Historical rows saved as "Other" without a specification (matched by name) may stay that way.
+        $legacyOther = ['respondent' => [], 'witness' => []];
+        if ($storedComplaintId > 0) {
+            foreach (\Illuminate\Support\Facades\DB::table('complaint_respondents')->where('complaint_id', $storedComplaintId)->where('respondent_type', 'Other')->get() as $row) {
+                if (trim((string) $row->respondent_type_other) === '') $legacyOther['respondent'][strtolower(trim($row->full_name))] = true;
+            }
+            foreach (\Illuminate\Support\Facades\DB::table('complaint_witnesses')->where('complaint_id', $storedComplaintId)->where('person_type', 'Other')->get() as $row) {
+                if (trim((string) $row->person_type_other) === '') $legacyOther['witness'][strtolower(trim($row->full_name))] = true;
+            }
+        }
 
         foreach (($post['respondent_name'] ?? []) as $index => $name) {
             if (trim((string) $name) === '') continue;
@@ -893,6 +911,8 @@ class LegacyCaseController extends Controller
             if (!in_array($type, ['Student', 'Employee', 'Private Individual', 'Other'], true)) {
                 $errors[] = 'Please select a valid respondent type.';
             }
+            $stored = isset($legacyOther['respondent'][strtolower(PersonName::normalize($name))]) ? ['Other', ''] : null;
+            if ($error = OtherOption::error($type, $post['respondent_type_other'][$index] ?? '', 'Respondent Type', $stored)) $errors[] = $error;
             if (!PhoneNumber::isValid($post['respondent_contact'][$index] ?? '')) $errors[] = PhoneNumber::ERROR_MESSAGE;
         }
 
@@ -903,6 +923,8 @@ class LegacyCaseController extends Controller
             if (!in_array($type, ['Student', 'Employee', 'Private Individual', 'Other'], true)) {
                 $errors[] = 'Please select a valid witness type.';
             }
+            $stored = isset($legacyOther['witness'][strtolower(PersonName::normalize($name))]) ? ['Other', ''] : null;
+            if ($error = OtherOption::error($type, $post['witness_type_other'][$index] ?? '', 'Person Type', $stored)) $errors[] = $error;
             if (!PhoneNumber::isValid($post['witness_contact'][$index] ?? '')) $errors[] = PhoneNumber::ERROR_MESSAGE;
         }
 
@@ -1040,11 +1062,12 @@ class LegacyCaseController extends Controller
             $type = trim($post['respondent_type'][$index] ?? '');
             if (!in_array($type, ['Student', 'Employee', 'Private Individual', 'Other'], true)) $type = 'Student';
             $course = trim($post['respondent_course'][$index] ?? '');
-            $section = trim($post['respondent_section'][$index] ?? '');
+            $section = Courses::normalizeSection($post['respondent_section'][$index] ?? '');
             $courseYear = Courses::combine($course, $section);
             if ($courseYear === '' && ($course !== '' || $section !== '')) $courseYear = trim($course . ' | ' . $section, ' |');
             $respondents[] = [
                 'respondent_type' => $type,
+                'respondent_type_other' => OtherOption::specified($type, $post['respondent_type_other'][$index] ?? ''),
                 'full_name' => $name,
                 'gender' => $this->genderOrNull($post['respondent_gender'][$index] ?? ''),
                 'student_no' => trim($post['respondent_student_no'][$index] ?? '') ?: null,
@@ -1069,11 +1092,12 @@ class LegacyCaseController extends Controller
             $type = trim($post['witness_type'][$index] ?? '');
             if (!in_array($type, ['Student', 'Employee', 'Private Individual', 'Other'], true)) $type = 'Student';
             $course = trim($post['witness_course'][$index] ?? '');
-            $section = trim($post['witness_section'][$index] ?? '');
+            $section = Courses::normalizeSection($post['witness_section'][$index] ?? '');
             $courseYear = Courses::combine($course, $section);
             if ($courseYear === '' && ($course !== '' || $section !== '')) $courseYear = trim($course . ' | ' . $section, ' |');
             $witnesses[] = [
                 'person_type' => $type,
+                'person_type_other' => OtherOption::specified($type, $post['witness_type_other'][$index] ?? ''),
                 'full_name' => $name,
                 'gender' => $this->genderOrNull($post['witness_gender'][$index] ?? ''),
                 'student_no' => trim($post['witness_student_no'][$index] ?? '') ?: null,
@@ -1111,9 +1135,12 @@ class LegacyCaseController extends Controller
         return $hearings;
     }
 
+    /* Male/Female, or a value recorded before the Male/Female standard that the form posted back unchanged
+     * (shown as "previously recorded"), so editing a historical record never erases it. */
     private function genderOrNull($value) {
         $value = trim((string) $value);
-        return in_array($value, ['Male', 'Female'], true) ? $value : '';
+        if (Sex::isOption($value)) return $value;
+        return Sex::isLegacy($value) ? mb_substr($value, 0, 20) : '';
     }
 
     private function askYesNo($key, $default = false): bool {

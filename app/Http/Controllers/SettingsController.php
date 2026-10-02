@@ -8,6 +8,7 @@ use App\Helpers\PersonName;
 use App\Helpers\PhoneNumber;
 use App\Helpers\ProfileCompletion;
 use App\Helpers\Security;
+use App\Helpers\Sex;
 use App\Models\LoginSession;
 use App\Models\User;
 use App\Services\BackupService;
@@ -425,8 +426,9 @@ class SettingsController extends Controller
             $fieldErrors['phone_number'][] = PhoneNumber::ERROR_MESSAGE;
             $phone = $phoneInput;
         }
-        if ($gender !== '' && !in_array($gender, ['Male', 'Female', 'Prefer not to say'], true)) {
-            $fieldErrors['gender'][] = 'Please select a valid gender.';
+        // New selections are Male/Female; a previously recorded value (e.g. "Prefer not to say") may be kept unchanged.
+        if (!Sex::isAcceptable($gender, $user['gender'] ?? null)) {
+            $fieldErrors['gender'][] = 'Please select Male or Female.';
         }
 
         if ($isStudent) {
@@ -443,9 +445,9 @@ class SettingsController extends Controller
             if ($course === '') $fieldErrors['course'][] = 'Course is required.';
             elseif (!Courses::belongsToCollege($course, $college)) $fieldErrors['course'][] = 'Please select a course offered by the selected college.';
 
-            $validSections = array_merge(...array_values(Courses::sections()));
-            if ($section === '') $fieldErrors['section'][] = 'Section is required.';
-            elseif (!in_array($section, $validSections, true)) $fieldErrors['section'][] = 'Please select a valid section.';
+            if ($section === '') $fieldErrors['section'][] = 'Year & Section is required.';
+            elseif (!Courses::isValidSection($section)) $fieldErrors['section'][] = Courses::SECTION_ERROR;
+            else $section = Courses::normalizeSection($section);
         }
 
         $errors = [];

@@ -11,7 +11,7 @@ class SicmsReportPdf extends FPDF {
     private $printedAt;
     private $rowIndex = 0;
     private $widths = [32, 36, 20, 36, 24, 40, 49, 30];
-    private $caseHeadings = ['Case Number', 'Student Name', 'Gender', 'Classification', 'Status', 'Coordinator', 'College', 'Submitted Date'];
+    private $caseHeadings = ['Case Number', 'Student Name', 'Sex', 'Classification', 'Status', 'Coordinator', 'College', 'Submitted Date'];
 
     public function __construct($logoPath, $generatedBy, $generatedRole = 'Authorized User') {
         parent::__construct('L', 'mm', 'A4');

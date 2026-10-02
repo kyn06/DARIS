@@ -6,10 +6,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Encode Complaint | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=8">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="{{ asset('css/complaint-form.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('css/person-fields.css') }}?v=1">
+    <script>window.DARIS_PROGRAMS_BY_COLLEGE = {!! json_encode(\App\Helpers\Courses::byCollege(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};</script>
+    <script src="{{ asset('js/person-fields.js') }}?v=2"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
         body { align-items: stretch; justify-content: flex-start; background: var(--bg-page, #f5f7f4); color: var(--text-primary, #172017); padding: 0; }
@@ -118,7 +121,7 @@
                                 {!! field_error_html($fieldErrors, 'delivery_channel') !!}
                             </div>
                             <div class="field" data-intake-show="other">
-                                <label for="intake_channel_other">Specify Source <span class="required">*</span></label>
+                                <label for="intake_channel_other">Specify Complaint Source <span class="required">*</span></label>
                                 <input id="intake_channel_other" name="intake_channel_other" maxlength="255" value="{!! old_value($old, 'intake_channel_other') !!}" placeholder="Example: Phone call to the SDRU office" required>
                                 {!! field_error_html($fieldErrors, 'intake_channel_other') !!}
                             </div>
@@ -155,6 +158,10 @@
                                 </select>
                                 {!! field_error_html($fieldErrors, 'reporter_relationship') !!}
                             </div>
+                            <x-forms.other-specify for="#reporter_relationship" values="Other" name="reporter_relationship_other" label="Relationship to Complainant"
+                                input-id="reporter_relationship_other" :value="$old['reporter_relationship_other'] ?? ''"
+                                :shown="($old['reporter_relationship'] ?? '') === 'Other'" placeholder="e.g. Sibling, aunt, roommate, class adviser" />
+                            {!! field_error_html($fieldErrors, 'reporter_relationship_other') !!}
                             <div class="field" data-intake-show="behalf">
                                 <label for="reporter_contact">Reporter's Contact Number <span class="optional">Optional</span></label>
                                 <input id="reporter_contact" name="reporter_contact" value="{!! old_value($old, 'reporter_contact') !!}" data-sicms-phone>
@@ -177,18 +184,17 @@
                                 </select>
                                 {!! field_error_html($fieldErrors, 'complainant_type') !!}
                             </div>
+                            <x-forms.other-specify class="full" data-complainant-types="Others" name="complainant_type_other" label="Complainant Type" input-id="complainant_type_other"
+                                :value="$old['complainant_type_other'] ?? ''" :shown="$complainantType === 'Others'" placeholder="e.g. Alumni association officer, contractor, visiting researcher" />
+                            {!! field_error_html($fieldErrors, 'complainant_type_other') !!}
                             <div class="field">
                                 <label for="complainant_name">Full Name <span class="required">*</span></label>
                                 <input id="complainant_name" name="complainant_name" value="{!! old_value($old, 'complainant_name') !!}" required>
                                 {!! field_error_html($fieldErrors, 'complainant_name') !!}
                             </div>
                             <div class="field">
-                                <label for="complainant_gender">Gender</label>
-                                <select id="complainant_gender" name="complainant_gender">
-                                    <option value="">Select Gender</option>
-                                    <option value="Male" {!! selected_if($old['complainant_gender'] ?? '', 'Male') !!}>Male</option>
-                                    <option value="Female" {!! selected_if($old['complainant_gender'] ?? '', 'Female') !!}>Female</option>
-                                </select>
+                                <label for="complainant_gender">Sex</label>
+                                <x-forms.sex-select id="complainant_gender" name="complainant_gender" :value="$old['complainant_gender'] ?? ''" />
                                 {!! field_error_html($fieldErrors, 'complainant_gender') !!}
                             </div>
                             <div class="field">
@@ -233,19 +239,9 @@
                                 {!! field_error_html($fieldErrors, 'complainant_course') !!}
                             </div>
                             <div class="field" data-complainant-types="Student" {!! type_field_hidden('Student', $complainantType) !!}>
-                                <label for="complainant_section">Section <span class="required">*</span></label>
-                                <select id="complainant_section" name="complainant_section" required {!! type_field_disabled('Student', $complainantType) !!}>
-                                    <option value="">Select Section</option>
-                                    @foreach (\App\Helpers\Courses::sections() as $year => $sections)
-                                        <optgroup label="{{ $year }}">
-                                            @foreach ($sections as $section)
-                                                <option value="{{ $section }}" {!! selected_if($old['complainant_section'] ?? '', $section) !!}>{{ $section }}</option>
-                                            @endforeach
-                                        </optgroup>
-                                    @endforeach
-                                </select>
+                                <label for="complainant_section">Year &amp; Section <span class="required">*</span></label>
+                                <x-forms.year-section-input id="complainant_section" name="complainant_section" :value="$old['complainant_section'] ?? ''" :required="true" :disabled="!type_visible('Student', $complainantType)" />
                                 {!! field_error_html($fieldErrors, 'complainant_section') !!}
-                                <input id="complainant_course_year" type="hidden" name="complainant_course_year" value="{!! old_value($old, 'complainant_course_year') !!}">
                             </div>
                             <div class="field" data-complainant-types="Private Individual" {!! type_field_hidden('Private Individual', $complainantType) !!}>
                                 <label for="complainant_relationship">Relationship to CLSU <span class="optional">Optional</span></label>
@@ -257,6 +253,9 @@
                                 </select>
                                 {!! field_error_html($fieldErrors, 'complainant_relationship') !!}
                             </div>
+                            <x-forms.other-specify for="#complainant_relationship" values="Other" name="complainant_relationship_other" label="Relationship to CLSU" input-id="complainant_relationship_other"
+                                :value="$old['complainant_relationship_other'] ?? ''" :shown="$complainantType === 'Private Individual' && ($old['complainant_relationship'] ?? '') === 'Other'" placeholder="e.g. Neighbor of the university, former employee" />
+                            {!! field_error_html($fieldErrors, 'complainant_relationship_other') !!}
                             <div class="field" data-complainant-types="Employee" {!! type_field_hidden('Employee', $complainantType) !!}>
                                 <label for="complainant_employee_no">Employee Number <span class="required">*</span></label>
                                 <input id="complainant_employee_no" name="complainant_employee_no" value="{!! old_value($old, 'complainant_employee_no') !!}" required {!! type_field_disabled('Employee', $complainantType) !!}>
@@ -309,32 +308,14 @@
                         </div>
                     </section>
 
-                    <section class="form-section">
-                        <div class="complaint-section-heading"><span><i class="bi bi-people"></i></span><div><h2>Respondent Information</h2><p class="required-note">Required unless the complainant does not know the respondent</p></div></div>
-                        <label class="unknown-toggle"><input id="respondent_unknown" type="checkbox" name="respondent_unknown" value="1" {!! !empty($old['respondent_unknown']) ? 'checked' : '' !!}> <span>The complainant does not know the respondent</span></label>
-                        <div id="respondent-information-fields">
-                            <div id="respondent-list" class="dynamic-list">
-                                @for ($index = 0; $index < count($old['respondent_name'] ?? []); $index++)
-                                    @include('complaints.partials.respondent-item', ['index' => $index, 'old' => $old])
-                                @endfor
-                            </div>
-                            <template id="respondent-item-template">@include('complaints.partials.respondent-item', ['index' => null, 'old' => []])</template>
-                            <div class="dynamic-actions"><button type="button" class="btn-add" data-add-person="respondent"><i class="bi bi-person-plus"></i> Add Respondent</button></div>
-                        </div>
+                    <section class="form-section" id="respondentSection">
+                        <div class="complaint-section-heading"><span><i class="bi bi-people"></i></span><div><h2>Respondent Information</h2><p class="required-note">At least one respondent &mdash; known or unknown</p></div></div>
+                        @include('complaints.partials.people-respondents', ['old' => $old])
                     </section>
 
-                    <section class="form-section">
-                        <div class="complaint-section-heading"><span><i class="bi bi-person-lines-fill"></i></span><div><h2>Witness Information</h2><p class="required-note">Required unless there is no known witness</p></div></div>
-                        <label class="unknown-toggle"><input id="witness_none" type="checkbox" name="witness_none" value="1" {!! !empty($old['witness_none']) ? 'checked' : '' !!}> <span>There is no witness / the complainant does not know the witness</span></label>
-                        <div id="witness-information-fields">
-                            <div id="witness-list" class="dynamic-list">
-                                @for ($index = 0; $index < count($old['witness_name'] ?? []); $index++)
-                                    @include('complaints.partials.witness-item', ['index' => $index, 'old' => $old])
-                                @endfor
-                            </div>
-                            <template id="witness-item-template">@include('complaints.partials.witness-item', ['index' => null, 'old' => []])</template>
-                            <div class="dynamic-actions"><button type="button" class="btn-add" data-add-person="witness"><i class="bi bi-person-plus"></i> Add Witness</button></div>
-                        </div>
+                    <section class="form-section" id="witnessSection">
+                        <div class="complaint-section-heading"><span><i class="bi bi-person-lines-fill"></i></span><div><h2>Witness Information</h2><p class="required-note">Choose No Witness, Known Witness or Unknown Witness</p></div></div>
+                        @include('complaints.partials.people-witnesses', ['old' => $old])
                     </section>
 
                     <section class="form-section">
@@ -379,7 +360,6 @@
     <script>
     (() => {
         const form = document.getElementById('encodeForm');
-        const programsByCollege = {!! json_encode(\App\Helpers\Courses::byCollege(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};
         const source = document.getElementById('complaint_source');
         const delivery = document.getElementById('delivery_channel');
         const onBehalf = document.getElementById('reported_on_behalf');
@@ -388,7 +368,12 @@
         const setGroup = (key, visible) => {
             form.querySelectorAll(`[data-intake-show="${key}"]`).forEach(field => {
                 field.hidden = !visible;
-                field.querySelectorAll('input, select').forEach(control => { control.disabled = !visible; });
+                field.querySelectorAll('input, select').forEach(control => {
+                    // Remember which controls are required, so hidden ones are neither submitted nor required.
+                    if (control.dataset.groupRequired === undefined) control.dataset.groupRequired = control.required ? '1' : '0';
+                    control.disabled = !visible;
+                    control.required = visible && control.dataset.groupRequired === '1';
+                });
             });
         };
 
@@ -413,7 +398,7 @@
                 const visible = field.dataset.complainantTypes.split(',').includes(type);
                 field.hidden = !visible;
                 field.querySelectorAll('input, select').forEach(control => {
-                    if (control.dataset.typeRequired === undefined) control.dataset.typeRequired = control.required ? '1' : '0';
+                    if (control.dataset.typeRequired === undefined) control.dataset.typeRequired = (control.required || control.dataset.required === '1') ? '1' : '0';
                     control.disabled = !visible;
                     control.required = visible && control.dataset.typeRequired === '1';
                 });
@@ -421,55 +406,12 @@
             if (type === 'Student') populatePrograms(document.getElementById('complainant_college'), document.getElementById('complainant_course'), true);
         };
 
-        const populatePrograms = (collegeSelect, courseSelect, preserve) => {
-            if (!collegeSelect || !courseSelect) return;
-            const previous = preserve ? courseSelect.value : '';
-            const programs = programsByCollege[collegeSelect.value] || [];
-            courseSelect.replaceChildren(new Option(programs.length ? 'Select Course/Program' : 'Select a college first', ''));
-            programs.forEach(program => courseSelect.add(new Option(program, program)));
-            courseSelect.disabled = collegeSelect.disabled || programs.length === 0;
-            if (previous && programs.includes(previous)) courseSelect.value = previous;
-        };
+        const populatePrograms = (collegeSelect, courseSelect, preserve) => window.DARISPeople.populatePrograms(collegeSelect, courseSelect, preserve);
 
         const composeDerivedFields = () => {
             const date = document.getElementById('incident_date').value;
             const time = document.getElementById('incident_time').value;
             document.getElementById('incident_datetime').value = date && time ? `${date}T${time}` : '';
-            const course = document.getElementById('complainant_course').value;
-            const section = document.getElementById('complainant_section').value;
-            document.getElementById('complainant_course_year').value = course && section ? `${course} | ${section}` : '';
-            form.querySelectorAll('.respondent-item').forEach(item => {
-                const itemCourse = item.querySelector('[name="respondent_course[]"]')?.value || '';
-                const itemSection = item.querySelector('[name="respondent_section[]"]')?.value || '';
-                const combined = item.querySelector('[name="respondent_course_year[]"]');
-                if (combined) combined.value = itemCourse && itemSection ? `${itemCourse} | ${itemSection}` : '';
-            });
-        };
-
-        const updatePersonFields = (item, kind) => {
-            const type = item.querySelector(`[name="${kind}_type[]"]`)?.value || '';
-            if (!type) return;
-            item.querySelectorAll(`[data-${kind}-types]`).forEach(field => {
-                const visible = field.dataset[kind + 'Types'].split(',').includes(type);
-                field.hidden = !visible;
-                field.querySelectorAll('input, select').forEach(control => { control.disabled = !visible; });
-            });
-            populatePrograms(item.querySelector(`[name="${kind}_college[]"]`), item.querySelector(`[name="${kind}_course[]"]`), true);
-        };
-
-        const toggleNone = (kind) => {
-            const checkbox = document.getElementById(kind === 'respondent' ? 'respondent_unknown' : 'witness_none');
-            const container = document.getElementById(`${kind}-information-fields`);
-            container.hidden = checkbox.checked;
-            container.querySelectorAll('input, select, textarea, button').forEach(control => { control.disabled = checkbox.checked; });
-            if (!checkbox.checked) container.querySelectorAll(`.${kind}-item`).forEach(item => updatePersonFields(item, kind));
-        };
-
-        const addPerson = (kind) => {
-            const list = document.getElementById(`${kind}-list`);
-            list.appendChild(document.getElementById(`${kind}-item-template`).content.cloneNode(true));
-            const items = list.querySelectorAll(`.${kind}-item`);
-            updatePersonFields(items[items.length - 1], kind);
         };
 
         const updateEvidence = () => {
@@ -485,27 +427,8 @@
         document.getElementById('complainant_type').addEventListener('change', updateComplainant);
         document.getElementById('complainant_college').addEventListener('change', event => {
             populatePrograms(event.target, document.getElementById('complainant_course'), false);
-            document.getElementById('complainant_section').value = '';
         });
-        ['respondent', 'witness'].forEach(kind => {
-            const list = document.getElementById(`${kind}-list`);
-            list.addEventListener('change', event => {
-                const item = event.target.closest(`.${kind}-item`);
-                if (!item) return;
-                if (event.target.matches(`[name="${kind}_type[]"]`)) updatePersonFields(item, kind);
-                if (event.target.matches(`[name="${kind}_college[]"]`)) populatePrograms(event.target, item.querySelector(`[name="${kind}_course[]"]`), false);
-            });
-            document.getElementById(kind === 'respondent' ? 'respondent_unknown' : 'witness_none').addEventListener('change', () => toggleNone(kind));
-            list.querySelectorAll(`.${kind}-item`).forEach(item => updatePersonFields(item, kind));
-            if (!list.querySelector('.dynamic-item')) addPerson(kind);
-            toggleNone(kind);
-        });
-        form.addEventListener('click', event => {
-            const add = event.target.closest('[data-add-person]');
-            if (add) addPerson(add.dataset.addPerson);
-            const remove = event.target.closest('.btn-remove');
-            if (remove) remove.closest('.dynamic-item')?.remove();
-        });
+        window.DARISPeople.init(form);
         form.querySelectorAll('input[name="has_evidence"]').forEach(radio => radio.addEventListener('change', updateEvidence));
         form.addEventListener('input', composeDerivedFields);
         form.addEventListener('change', composeDerivedFields);

@@ -469,7 +469,7 @@
             margin-bottom: 16px;
         }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=8">
 </head>
 
 <body>
@@ -611,7 +611,7 @@
                     <p>Selected columns apply only to this PDF export.</p>
                     <div class="pdf-columns-grid" id="pdfColumnsGrid">
                         @foreach ([
-                            'case_number' => 'Case Number', 'student_name' => 'Student Name', 'gender' => 'Gender', 'classification' => 'Classification',
+                            'case_number' => 'Case Number', 'student_name' => 'Student Name', 'gender' => 'Sex', 'classification' => 'Classification',
                             'status' => 'Status', 'coordinator' => 'Coordinator', 'college' => 'College', 'submitted_date' => 'Submitted Date',
                         ] as $key => $label)
                             <label><input type="checkbox" name="pdf_columns" value="{{ $key }}"> {{ $label }}</label>
@@ -716,7 +716,7 @@
                             <th>Case Number</th>
                             <th>Complainant</th>
                             <th>Type</th>
-                            <th>Gender</th>
+                            <th>Sex</th>
                             <th>College</th>
                             <th>Classification</th>
                             <th>Status</th>
@@ -733,7 +733,7 @@
                             <tr>
                                 <td>{{ $row['case_number'] }}</td>
                                 <td>{{ $row['complainant_name'] }}</td>
-                                <td>{{ $row['complainant_type'] ?? 'Student' }}</td>
+                                <td>{{ other_label($row['complainant_type'] ?? 'Student', $row['complainant_type_other'] ?? null) }}</td>
                                 <td>{{ $row['complainant_gender'] ?: 'Not provided' }}</td>
                                 <td>{{ $row['complainant_college'] }}</td>
                                 <td>{{ $row['case_classification'] }}</td>

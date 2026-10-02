@@ -121,7 +121,7 @@
             .dashboard-link { display: none; }
         }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=8">
     <link rel="stylesheet" href="{{ asset('css/messages.css') }}">
 </head>
 

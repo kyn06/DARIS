@@ -28,7 +28,7 @@
         .btn-primary { background: var(--accent, #1A9D00); color: #fff; }
         @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } .header { flex-direction: column; gap: 14px; } }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=8">
     <link rel="stylesheet" href="{{ asset('css/hearings.css') }}">
 </head>
 
