@@ -105,8 +105,8 @@
         </div>
         <div class="field full">
             @if ($isWitness)
-                <label>Statement</label>
-                <textarea name="{{ $name('statement') }}">{{ $v('statement') }}</textarea>
+                <label for="{{ $kind }}-statement-{{ $rowKey }}">Witness Statement</label>
+                <textarea id="{{ $kind }}-statement-{{ $rowKey }}" name="{{ $name('statement') }}" rows="4" placeholder="What the witness saw or heard, as recorded in the case file.">{{ $v('statement') }}</textarea>
             @else
                 <label>Details / Relation to Case</label>
                 <textarea name="{{ $name('details') }}">{{ $v('details') }}</textarea>

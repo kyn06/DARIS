@@ -171,8 +171,7 @@
                         {!! \App\Helpers\Security::csrfField() !!}
                         <input type="hidden" name="case_action" value="upload_counter_evidence">
                         <div class="form-group">
-                            <label for="counter_evidence">Attach Supporting Evidence (pdf, jpg, jpeg, png, docx &middot; max 5MB each)</label>
-                            <input type="file" id="counter_evidence" name="counter_evidence[]" multiple accept=".pdf,.jpg,.jpeg,.png,.docx" data-sicms-size-mb="5" data-sicms-accept-ext=".pdf,.jpg,.jpeg,.png,.docx">
+                            <x-forms.upload-input id="counter_evidence" name="counter_evidence[]" label="Attach Supporting Evidence" label-class="" :multiple="true" />
                         </div>
                         <div><button class="btn btn-remove" type="submit" data-evidence-upload data-sicms-processing-label="Uploading Evidence..." data-sicms-processing-modal="true" style="background:#eef1ee;color:#3f4c3e"><i class="bi bi-paperclip"></i> Attach Files</button></div>
                     </form>
@@ -375,6 +374,6 @@ $counterInfoText = is_array($counterInfo) ? implode(' ', $counterInfo) : (string
     @endif
 })();
 </script>
-<script src="{{ asset('js/system.js') }}?v=20260922b" defer></script>
+<script src="{{ asset('js/system.js') }}?v=20261006b" defer></script>
 </body>
 </html>

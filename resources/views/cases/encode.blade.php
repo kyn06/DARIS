@@ -319,23 +319,17 @@
                     </section>
 
                     <section class="form-section">
-                        <div class="complaint-section-heading"><span><i class="bi bi-paperclip"></i></span><div><h2>Supporting Evidence and Intake Documents</h2><p>PDF, DOCX, JPG, JPEG, or PNG up to 5MB each</p></div></div>
+                        <div class="complaint-section-heading"><span><i class="bi bi-paperclip"></i></span><div><h2>Supporting Evidence</h2><p>Optional. Photos, documents, scanned letters, referral memos, signed intake forms, or links</p></div></div>
                         <div class="field">
-                            <label>Did the complainant submit supporting evidence?</label>
+                            <label>Did the complainant submit supporting evidence or documents?</label>
                             <div class="radio-group">
                                 <label class="radio-item"><input type="radio" name="has_evidence" value="yes" required {!! ($old['has_evidence'] ?? '') === 'yes' ? 'checked' : '' !!}> Yes</label>
                                 <label class="radio-item"><input type="radio" name="has_evidence" value="no" {!! ($old['has_evidence'] ?? '') === 'no' ? 'checked' : '' !!}> No</label>
                             </div>
                         </div>
-                        <div class="field" id="evidenceUploadField" hidden style="margin-top:12px">
-                            <label for="evidence">Evidence Files</label>
-                            <input id="evidence" type="file" name="evidence[]" accept=".pdf,.jpg,.jpeg,.png,.docx" multiple required data-sicms-size-mb="5" data-sicms-accept-ext=".pdf,.jpg,.jpeg,.png,.docx">
-                            <p class="file-note">Scan or photograph paper evidence. Files must be attached again if the form is returned with errors.</p>
-                        </div>
-                        <div class="field" style="margin-top:12px">
-                            <label for="intake_documents">Scanned Letter / Signed Intake Form <span class="optional">Optional</span></label>
-                            <input id="intake_documents" type="file" name="intake_documents[]" accept=".pdf,.jpg,.jpeg,.png,.docx" multiple data-sicms-size-mb="5" data-sicms-accept-ext=".pdf,.jpg,.jpeg,.png,.docx">
-                            <p class="file-note">For example, the complainant's letter, the email printout, the referral memo, or the signed walk-in intake form.</p>
+                        <div id="evidenceUploadField" hidden style="margin-top:12px">
+                            <x-forms.evidence-field label="Supporting Evidence Files" :links="$old['evidence_links'] ?? []" :disabled="true"
+                                help="Include every item received: photos or scans of paper evidence, the complainant's letter, the email printout, the referral memo, or the signed walk-in intake form. Files must be attached again if the form is returned with errors; links are kept." />
                         </div>
                     </section>
 
@@ -414,11 +408,15 @@
             document.getElementById('incident_datetime').value = date && time ? `${date}T${time}` : '';
         };
 
+        const evidenceField = document.querySelector('#evidenceUploadField [data-evidence-field]');
         const updateEvidence = () => {
-            const field = document.getElementById('evidenceUploadField');
             const show = !!form.querySelector('input[name="has_evidence"][value="yes"]:checked');
-            field.hidden = !show;
-            document.getElementById('evidence').disabled = !show;
+            document.getElementById('evidenceUploadField').hidden = !show;
+            if (!window.DARISEvidence) return;
+            window.DARISEvidence.init(evidenceField);
+            if (!show) window.DARISEvidence.clearFiles(evidenceField);
+            window.DARISEvidence.setEnabled(evidenceField, show);
+            window.DARISEvidence.setRequired(evidenceField, show);
         };
 
         source.addEventListener('change', updateIntake);
@@ -435,7 +433,8 @@
 
         updateIntake();
         updateComplainant();
-        updateEvidence();
+        // evidence-field.js is deferred: set the field up once it has loaded.
+        if (window.DARISEvidence) updateEvidence(); else window.addEventListener('DOMContentLoaded', updateEvidence);
         composeDerivedFields();
     })();
     </script>

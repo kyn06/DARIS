@@ -493,7 +493,7 @@
                 </section>
 
                 <section class="form-section">
-                    <div class="complaint-section-heading"><span><i class="bi bi-paperclip"></i></span><div><h2>Supporting Evidence</h2><p>PDF, DOCX, JPG, JPEG, or PNG up to 5MB each</p></div></div>
+                    <div class="complaint-section-heading"><span><i class="bi bi-paperclip"></i></span><div><h2>Supporting Evidence</h2><p>Optional. Photos, documents, screenshots, or links to evidence posted online</p></div></div>
                     <div class="field">
                         <label>Do you have supporting evidence to submit?</label>
                         <div class="radio-group">
@@ -501,13 +501,10 @@
                             <label class="radio-item"><input type="radio" name="has_evidence" value="no" {!! ($old['has_evidence'] ?? '') === 'no' ? 'checked' : '' !!}> No</label>
                         </div>
                     </div>
-                    <div class="field" id="evidenceUploadField" hidden>
-                        <label for="evidence">Upload Files</label>
-                        <input id="evidence" type="file" name="evidence[]" accept=".pdf,.jpg,.jpeg,.png,.docx" multiple required data-sicms-size-mb="5" data-sicms-accept-ext=".pdf,.jpg,.jpeg,.png,.docx">
-                        <p class="file-note">Accepted formats: PDF, JPG, PNG, DOCX. Maximum size: 5MB per file. Please name files using your surname and evidence number, for example: <strong>SURNAME_Evidence_01</strong>.</p>
-                        <p class="draft-evidence-note"><i class="bi bi-info-circle"></i> Selected files are not included in auto-save. Please attach them again before submitting.</p>
-                        <div class="field-error" id="evidenceError" role="alert"></div>
-                        <div class="evidence-list" id="evidenceList"></div>
+                    <div id="evidenceUploadField" hidden>
+                        <x-forms.evidence-field label="Evidence Files" :links="$old['evidence_links'] ?? []" :disabled="true"
+                            help="Tip: name files with your surname and a number, for example SURNAME_Evidence_01. Add at least one file or link." />
+                        <p class="draft-evidence-note"><i class="bi bi-info-circle"></i> Selected files are not included in auto-save (links are). Please attach files again before submitting.</p>
                     </div>
                 </section>
 
@@ -546,9 +543,7 @@ $profileGateMode = 'auto';
         const incidentDate = document.getElementById('incident_date');
         const incidentTime = document.getElementById('incident_time');
         const incidentDatetime = document.getElementById('incident_datetime');
-        const evidenceInput = document.getElementById('evidence');
-        const evidenceList = document.getElementById('evidenceList');
-        const evidenceError = document.getElementById('evidenceError');
+        const evidenceField = document.querySelector('#evidenceUploadField [data-evidence-field]');
         const reviewDialog = document.getElementById('reviewDialog');
         const reviewContent = document.getElementById('reviewContent');
         const certification = document.getElementById('certification');
@@ -747,79 +742,23 @@ $profileGateMode = 'auto';
             composeCourseSections();
         }
 
-        function formatSize(bytes) {
-            if (bytes < 1024) return `${bytes} B`;
-            if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
-            return `${(bytes / 1048576).toFixed(1)} MB`;
-        }
-
         function hasEvidence() {
             const yes = document.querySelector('input[name="has_evidence"][value="yes"]');
             return !!(yes && yes.checked);
         }
 
         function validateEvidence() {
-            if (!hasEvidence()) {
-                evidenceInput.setCustomValidity('');
-                evidenceError.textContent = '';
-                return true;
-            }
-            const allowed = ['pdf', 'jpg', 'jpeg', 'png', 'docx'];
-            const files = Array.from(evidenceInput.files);
-            const invalid = files.find(file => file.size > 5 * 1024 * 1024 || !allowed.includes(file.name.split('.').pop().toLowerCase()));
-            evidenceError.textContent = invalid ? `${invalid.name} must be an accepted file type and no larger than 5MB.` : '';
-            evidenceInput.setCustomValidity('');
-            return !invalid && files.length > 0;
-        }
-
-        function renderEvidence() {
-            const files = Array.from(evidenceInput.files);
-            evidenceList.replaceChildren();
-            files.forEach((file, index) => {
-                const item = document.createElement('div');
-                item.className = 'evidence-item';
-                const details = document.createElement('div');
-                details.innerHTML = '<i class="bi bi-file-earmark"></i>';
-                const text = document.createElement('span');
-                text.textContent = file.name;
-                const size = document.createElement('small');
-                size.textContent = formatSize(file.size);
-                details.append(text, size);
-                const remove = document.createElement('button');
-                remove.type = 'button';
-                remove.className = 'evidence-remove';
-                remove.setAttribute('aria-label', `Remove ${file.name}`);
-                remove.innerHTML = '<i class="bi bi-x-lg"></i>';
-                remove.addEventListener('click', () => {
-                    const transfer = new DataTransfer();
-                    files.filter((unused, fileIndex) => fileIndex !== index).forEach(remaining => transfer.items.add(remaining));
-                    evidenceInput.files = transfer.files;
-                    renderEvidence();
-                    validateEvidence();
-                });
-                item.append(details, remove);
-                evidenceList.appendChild(item);
-            });
-            validateEvidence();
+            return window.DARISEvidence ? window.DARISEvidence.validate(evidenceField) : true;
         }
 
         function updateEvidenceField() {
-            const field = document.getElementById('evidenceUploadField');
             const show = hasEvidence();
-            field.hidden = !show;
-            const controls = field.querySelectorAll('input, select');
-            controls.forEach(control => {
-                if (control.dataset.typeRequired === undefined) {
-                    control.dataset.typeRequired = control.required ? '1' : '0';
-                }
-                control.disabled = !show;
-                control.required = show && control.dataset.typeRequired === '1';
-            });
-            if (!show && evidenceInput.files.length > 0) {
-                evidenceInput.value = '';
-                renderEvidence();
-            }
-            validateEvidence();
+            document.getElementById('evidenceUploadField').hidden = !show;
+            if (!window.DARISEvidence) return;
+            window.DARISEvidence.init(evidenceField);
+            if (!show) window.DARISEvidence.clearFiles(evidenceField);
+            window.DARISEvidence.setEnabled(evidenceField, show);
+            window.DARISEvidence.setRequired(evidenceField, show);
         }
 
         function valueOf(id, fallback = 'Not provided') {
@@ -896,9 +835,11 @@ $profileGateMode = 'auto';
             addReviewGroup('Statements and Other Information', [
                 ['Additional Details / Statements', window.DARISPeople.statements().join('\n') || 'None provided'],
             ]);
-            addReviewGroup('Evidence and Attachments', [
-                ['Supporting Evidence', hasEvidence() ? (Array.from(evidenceInput.files).map(file => file.name).join('\n') || 'Evidence indicated, but no files selected') : 'No evidence attached'],
-            ]);
+            const evidence = hasEvidence() && window.DARISEvidence ? window.DARISEvidence.describe(evidenceField) : { files: [], links: [] };
+            addReviewGroup('Evidence and Attachments', hasEvidence() ? [
+                ['Evidence Files', evidence.files.join('\n') || 'No files attached'],
+                ['Evidence Links', evidence.links.join('\n') || 'No links added'],
+            ] : [['Supporting Evidence', 'No evidence attached']]);
         }
 
         complaintDetails.addEventListener('input', () => { complaintCharacterCount.textContent = complaintDetails.value.length; });
@@ -906,11 +847,11 @@ $profileGateMode = 'auto';
         incidentTime.addEventListener('change', composeIncidentDatetime);
         complainantTypeInput.addEventListener('change', () => updateComplainantFields(false));
         document.getElementById('complainant_college').addEventListener('change', () => syncComplainantPrograms(false));
-        evidenceInput.addEventListener('change', renderEvidence);
         document.querySelectorAll('input[name="has_evidence"]').forEach(radio => {
             radio.addEventListener('change', updateEvidenceField);
         });
-        updateEvidenceField();
+        // evidence-field.js is deferred: set the field up once it has loaded.
+        if (window.DARISEvidence) updateEvidenceField(); else window.addEventListener('DOMContentLoaded', updateEvidenceField);
         certification.addEventListener('change', () => {
             confirmSubmit.disabled = !certification.checked;
         });

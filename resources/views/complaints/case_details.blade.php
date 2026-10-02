@@ -199,7 +199,8 @@ $scheduledHearings = array_values(array_filter($hearings, fn($hearing) => ($hear
                     <section class="panel" id="case-evidence">
                         <h2>Uploaded Evidence</h2>
                         <div class="mini-list">
-                            @if (empty($evidence))<div class="empty-state">No evidence files recorded.</div>@endif
+                            @if (empty($evidence) && empty($evidenceLinks))<div class="empty-state">No evidence recorded.</div>@endif
+                            @foreach ($evidenceLinks as $link)<div class="mini-item"><x-evidence-links :links="[$link]" /><div class="timeline-note">Evidence link · added {{ date('M d, Y', strtotime($link['added_at'])) }}</div></div>@endforeach
                             @foreach ($evidence as $file)<div class="mini-item"><strong><i class="bi bi-paperclip"></i> {{ $file['original_filename'] }}</strong><div class="timeline-note">{{ $file['mime_type'] }} · {{ number_format((int) $file['file_size'] / 1024, 1) }} KB · {{ date('M d, Y', strtotime($file['uploaded_at'])) }}</div><div style="display:flex;gap:7px;margin-top:9px"><a class="btn btn-secondary" target="_blank" href="{{ route('complaints.attachment') }}?id={{ (int) $file['evidence_id'] }}&amp;mode=view">View</a><a class="btn btn-secondary" href="{{ route('complaints.attachment') }}?id={{ (int) $file['evidence_id'] }}&amp;mode=download">Download</a></div></div>@endforeach
                         </div>
                     </section>

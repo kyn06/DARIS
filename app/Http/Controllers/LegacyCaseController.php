@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Helpers\Colleges;
 use App\Helpers\Courses;
+use App\Helpers\EvidenceLinks;
 use App\Helpers\OtherOption;
 use App\Helpers\Sex;
 use App\Helpers\PersonName;
@@ -13,6 +14,7 @@ use App\Http\Controllers\Concerns\HandlesLegacyRequest;
 use App\Models\AuditLog;
 use App\Models\CaseApproval;
 use App\Models\CaseRecord;
+use App\Models\EvidenceLink;
 use App\Models\Hearing;
 use App\Models\LegacyCase;
 use App\Models\LegacyCaseDraft;
@@ -47,15 +49,6 @@ class LegacyCaseController extends Controller
         'Other',
     ];
 
-    private const MAX_FILE_BYTES = 5 * 1024 * 1024;
-    private const ALLOWED_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'];
-    private const ALLOWED_MIME_TYPES = [
-        'application/pdf',
-        'image/jpeg',
-        'image/png',
-        'application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    ];
 
     // ---- HTTP entry points ---------------------------------------------------------
 
@@ -167,6 +160,7 @@ class LegacyCaseController extends Controller
             'respondents' => CaseRecord::getRespondents($complaintId),
             'witnesses' => CaseRecord::getWitnesses($complaintId),
             'evidence' => CaseRecord::getEvidence($complaintId),
+            'evidenceLinks' => EvidenceLink::forComplaint($complaintId),
             'hearings' => Hearing::forComplaint($complaintId),
             'coordinators' => [],
             'canEdit' => LegacyCase::canEdit($this->user),
@@ -206,6 +200,7 @@ class LegacyCaseController extends Controller
             'respondents' => CaseRecord::getRespondents($complaintId),
             'witnesses' => CaseRecord::getWitnesses($complaintId),
             'evidence' => CaseRecord::getEvidence($complaintId),
+            'evidenceLinks' => EvidenceLink::forComplaint($complaintId),
             'hearings' => Hearing::forComplaint($complaintId),
             'canEdit' => true,
             'statuses' => $this->editableStatuses($case),
@@ -561,7 +556,8 @@ class LegacyCaseController extends Controller
                 $hasWitnesses ? $this->normalizeWitnesses($this->post) : [],
                 $evidenceRecords,
                 $hasHearings ? $this->normalizeHearings($this->post) : [],
-                (int) $this->user['account_id']
+                (int) $this->user['account_id'],
+                $hasEvidence ? EvidenceLinks::fromInput($this->post['evidence_links'] ?? [])['urls'] : []
             );
 
             $created['historical_status'] = $historicalStatus;
@@ -673,8 +669,12 @@ class LegacyCaseController extends Controller
 
         $existingEvidenceIds = array_map('intval', array_map(fn($e) => $e['evidence_id'], CaseRecord::getEvidence($complaintId)));
         $removeIds = array_values(array_intersect($existingEvidenceIds, array_map('intval', (array) ($this->post['remove_evidence'] ?? []))));
+        $existingLinkIds = array_map('intval', array_column(EvidenceLink::forComplaint($complaintId), 'link_id'));
+        $removeLinkIds = array_values(array_intersect($existingLinkIds, array_map('intval', (array) ($this->post['remove_evidence_link'] ?? []))));
+        $newLinks = $hasEvidence ? EvidenceLinks::fromInput($this->post['evidence_links'] ?? [])['urls'] : [];
         if (!$hasEvidence) {
             $removeIds = $existingEvidenceIds;
+            $removeLinkIds = $existingLinkIds;
         }
 
         $complaint = $this->caseInput($this->post, 'update');
@@ -697,7 +697,10 @@ class LegacyCaseController extends Controller
                 $evidenceRecords,
                 $removeIds,
                 $hasHearings ? $this->normalizeHearings($this->post) : [],
-                (int) $this->user['account_id']
+                (int) $this->user['account_id'],
+                true,
+                $newLinks,
+                $removeLinkIds
             );
             $this->removeSavedFiles(array_map(fn($path) => ['file_path' => $path], $removedPaths));
 
@@ -775,6 +778,10 @@ class LegacyCaseController extends Controller
             return;
         }
 
+        if ($error = FileUploadService::fileError($file)) {
+            session()->put('legacy_case_errors', [$error]);
+            return;
+        }
         $saved = $this->saveSingle($file, $docType);
         if ($saved === null) {
             session()->put('legacy_case_errors', ['The selected file could not be uploaded.']);
@@ -886,7 +893,9 @@ class LegacyCaseController extends Controller
             $errors[] = $error;
         }
         $errors = array_merge($errors, $this->validatePeople($this->post, $storedCase ? (int) $storedCase['complaint_id'] : 0));
-        $errors = array_merge($errors, $this->validateUploads($files['evidence'] ?? []));
+        if ($this->askYesNo('has_evidence', $isEdit)) {
+            $errors = array_merge($errors, $this->validateUploads($files['evidence'] ?? []), EvidenceLinks::fromInput($post['evidence_links'] ?? [])['errors']);
+        }
 
         return $errors;
     }
@@ -943,107 +952,27 @@ class LegacyCaseController extends Controller
     }
 
     private function validateUploads($files) {
-        $errors = [];
-
-        foreach ($this->uploadedList($files) as $file) {
-            $name = (string) $file->getClientOriginalName();
-            if ($name === '') continue;
-            if ($file->getError() !== UPLOAD_ERR_OK) {
-                $errors[] = $name . ' could not be uploaded.';
-                continue;
-            }
-            if (!$file->isValid()) {
-                $errors[] = $name . ' is not a valid uploaded file.';
-                continue;
-            }
-            if ((int) $file->getSize() > self::MAX_FILE_BYTES) $errors[] = $name . ' exceeds the 5MB file limit.';
-            $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-            if (!in_array($extension, self::ALLOWED_EXTENSIONS, true)) {
-                $errors[] = $name . ' has an invalid file type.';
-                continue;
-            }
-            $mimeType = mime_content_type($file->getPathname());
-            if (!in_array($mimeType, self::ALLOWED_MIME_TYPES, true)) $errors[] = $name . ' has an invalid content type.';
-        }
-
-        return $errors;
+        return FileUploadService::filesErrors($this->uploadedList($files));
     }
 
+    /* Stores the evidence[] uploads under random names; each file keeps the document type chosen for it. */
     private function collectUploads($files) {
-        $saved = [];
-        $uploadDir = FileUploadService::storagePath('storage/evidence');
-
-        if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
-
         $docTypes = (array) ($this->post['evidence_doc_type'] ?? []);
 
-        foreach ($this->uploadedList($files) as $index => $file) {
-            $name = (string) $file->getClientOriginalName();
-            if ($name === '') continue;
-            if (!$file->isValid()) {
-                throw new Exception('Invalid uploaded file.');
-            }
-            $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-            $storedFilename = date('YmdHis') . '_' . bin2hex(random_bytes(12)) . '.' . $extension;
-            $size = (int) $file->getSize();
-            try {
-                $file->move($uploadDir, $storedFilename);
-            } catch (Throwable) {
-                throw new Exception('Unable to save uploaded file.');
-            }
-            $destination = $uploadDir . DIRECTORY_SEPARATOR . $storedFilename;
-            $docType = in_array($docTypes[$index] ?? '', ['supporting', 'resolution'], true) ? $docTypes[$index] : null;
-            $saved[] = [
-                'original_filename' => basename($name),
-                'stored_filename' => $storedFilename,
-                'file_path' => 'storage/evidence/' . $storedFilename,
-                'mime_type' => mime_content_type($destination),
-                'file_size' => $size,
-                'doc_type' => $docType,
-            ];
-        }
-
-        return $saved;
+        return FileUploadService::storeAllLocally($this->uploadedList($files),
+            fn ($index) => in_array($docTypes[$index] ?? '', ['supporting', 'resolution'], true) ? $docTypes[$index] : null);
     }
 
     private function saveSingle(UploadedFile $file, $docType) {
-        if ($file->getError() !== UPLOAD_ERR_OK) return null;
-        if (!$file->isValid()) return null;
-        $name = (string) $file->getClientOriginalName();
-        if ((int) $file->getSize() > self::MAX_FILE_BYTES) {
-            session()->put('legacy_case_errors', $name . ' exceeds the 5MB file limit.');
+        if ($error = FileUploadService::fileError($file)) {
+            session()->put('legacy_case_errors', [$error]);
             return null;
         }
-        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-        if (!in_array($extension, self::ALLOWED_EXTENSIONS, true)) {
-            session()->put('legacy_case_errors', $name . ' has an invalid file type.');
-            return null;
-        }
-        $mimeType = mime_content_type($file->getPathname());
-        if (!in_array($mimeType, self::ALLOWED_MIME_TYPES, true)) {
-            session()->put('legacy_case_errors', $name . ' has an invalid content type.');
-            return null;
-        }
-
-        $uploadDir = FileUploadService::storagePath('storage/evidence');
-        if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
-        $storedFilename = date('YmdHis') . '_' . bin2hex(random_bytes(12)) . '.' . $extension;
-        $size = (int) $file->getSize();
-
         try {
-            $file->move($uploadDir, $storedFilename);
+            return FileUploadService::storeLocally($file, $docType);
         } catch (Throwable) {
             return null;
         }
-
-        return [
-            'original_filename' => basename($name),
-            'stored_filename' => $storedFilename,
-            'file_path' => 'storage/evidence/' . $storedFilename,
-            'mime_type' => $mimeType,
-            'file_size' => $size,
-            'doc_type' => $docType,
-        ];
     }
 
     private function removeSavedFiles(array $files) {

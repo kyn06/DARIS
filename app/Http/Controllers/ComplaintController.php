@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\Courses;
+use App\Helpers\EvidenceLinks;
 use App\Helpers\ProfileCompletion;
 use App\Http\Controllers\Concerns\RevisesComplaints;
 use App\Models\AuditLog;
@@ -10,6 +11,7 @@ use App\Models\CaseRecord;
 use App\Models\Complaint;
 use App\Models\ComplaintDraft;
 use App\Models\CounterStatement;
+use App\Models\EvidenceLink;
 use App\Models\Message;
 use App\Models\Notification;
 use App\Services\ComplaintIntake;
@@ -119,7 +121,8 @@ class ComplaintController extends Controller
         $user = $request->user()->getAttributes();
         $session = $request->session();
         $back = redirect()->route('complaints.create');
-        $post = $request->except(['csrf_token', '_token']);
+        // Typed input only: uploaded files are read separately and cannot be kept in the session.
+        $post = array_diff_key($request->input(), array_flip(['csrf_token', '_token']));
 
         $submissionToken = (string) $request->input('submission_token', '');
         $sessionToken = (string) $session->get('complaint_submission_token', '');
@@ -140,8 +143,10 @@ class ComplaintController extends Controller
         }
 
         $savedFiles = [];
+        $hasEvidence = trim((string) ($post['has_evidence'] ?? '')) === 'yes';
+        $evidenceLinks = $hasEvidence ? EvidenceLinks::fromInput($post['evidence_links'] ?? [])['urls'] : [];
         try {
-            if (trim((string) ($post['has_evidence'] ?? '')) === 'yes') {
+            if ($hasEvidence) {
                 $savedFiles = ComplaintIntake::saveEvidenceFiles($evidence);
             }
             $now = now()->format('Y-m-d H:i:s');
@@ -160,7 +165,8 @@ class ComplaintController extends Controller
                 'updated_at' => $now,
             ];
 
-            $createdComplaint = Complaint::createComplaint($complaint, ComplaintIntake::normalizeRespondents($post), ComplaintIntake::normalizeWitnesses($post), $savedFiles);
+            $createdComplaint = Complaint::createComplaint($complaint, ComplaintIntake::normalizeRespondents($post), ComplaintIntake::normalizeWitnesses($post), $savedFiles,
+                null, $evidenceLinks, (int) $user['account_id']);
 
             $success = 'Complaint submitted successfully. Case Number: ' . $createdComplaint['case_number'];
             $processedTokens[$submissionToken] = $success;
@@ -287,6 +293,7 @@ class ComplaintController extends Controller
             'respondents' => CaseRecord::getRespondents($complaintId),
             'witnesses' => CaseRecord::getWitnesses($complaintId),
             'evidence' => $this->studentVisibleEvidence($complaintId),
+            'evidenceLinks' => EvidenceLink::forComplaint($complaintId),
             'history' => CaseRecord::getHistory($complaintId),
             'hearings' => Complaint::hearingsForStudentCase($complaintId, (int) $user['account_id']),
             'messages' => $messagePeer ? Message::forPair((int) $user['account_id'], (int) $messagePeer['account_id']) : [],

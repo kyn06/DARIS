@@ -420,7 +420,7 @@
                                         <strong>{{ $witness['full_name'] }} <span class="muted">({{ other_label($wtype, $witness['person_type_other'] ?? null) }})</span></strong>
                                         @if (!empty($witness['student_no']))<div class="muted">Student Number: {{ $witness['student_no'] }}</div>@endif
                                         @if (!empty($witness['contact_info']))<div class="muted">Contact: {{ $witness['contact_info'] }}</div>@endif
-                                        @if (!empty($witness['statement']))<div class="value">{{ $witness['statement'] }}</div>@endif
+                                        @if (!empty($witness['statement']))<div class="value" style="white-space:pre-line">{{ $witness['statement'] }}</div>@endif
                                     </div>
                                 @endforeach
                             </div>
@@ -429,9 +429,15 @@
                         <section class="panel" id="legacy-evidence">
                             <h2>Evidence Attachments</h2>
                             <div class="list">
-                                @if (empty($evidence))
+                                @if (empty($evidence) && empty($evidenceLinks))
                                     <div class="muted">No evidence uploaded.</div>
                                 @endif
+                                @foreach ($evidenceLinks as $link)
+                                    <div class="list-item">
+                                        <x-evidence-links :links="[$link]" />
+                                        <div class="muted">Evidence link &middot; added {{ date('M d, Y', strtotime($link['added_at'])) }}</div>
+                                    </div>
+                                @endforeach
                                 @foreach ($evidence as $file)
                                     <div class="list-item">
                                         <strong>{{ $file['original_filename'] }}</strong>
@@ -444,11 +450,13 @@
                                 @endforeach
 
                                 @if ($canEdit && !$awaitingApproval)
-                                    <form class="inline-form" method="POST" enctype="multipart/form-data" action="{{ route('legacy_cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-sicms-validate">
+                                    <form class="inline-form" method="POST" enctype="multipart/form-data" action="{{ route('legacy_cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-sicms-validate>
                                         @darisCsrf
                                         <input type="hidden" name="legacy_action" value="add_evidence">
-                                        <div class="label">Upload additional document</div>
-                                        <input type="file" name="evidence_single" required accept=".pdf,.jpg,.jpeg,.png,.docx" data-sicms-size-mb="5" data-sicms-accept-ext="pdf,jpg,jpeg,png,docx">
+                                        <label class="label" for="legacyEvidenceSingle">Upload additional document</label>
+                                        <p class="muted" id="legacyEvidenceSingleLimits" style="font-size:12px;margin:0 0 6px">Allowed file types: {{ \App\Services\FileUploadService::typesLabel() }}. Maximum size: {{ \App\Services\FileUploadService::MAX_MB }} MB.</p>
+                                        <input type="file" id="legacyEvidenceSingle" name="evidence_single" required accept="{{ \App\Services\FileUploadService::acceptAttribute() }}" aria-describedby="legacyEvidenceSingleLimits"
+                                            data-sicms-size-mb="{{ \App\Services\FileUploadService::MAX_MB }}" data-sicms-accept-ext="{{ \App\Services\FileUploadService::acceptAttribute() }}">
                                         <select name="doc_type">
                                             <option value="supporting">Supporting</option>
                                             <option value="resolution">Resolution</option>

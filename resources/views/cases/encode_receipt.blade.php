@@ -62,6 +62,9 @@
                         <dt>Date Encoded</dt><dd>{{ date('F j, Y g:i A', strtotime($case['submitted_at'])) }}</dd>
                         <dt>Received By</dt><dd>{{ person_name($case['encoded_by_first_name'] ?? '', $case['encoded_by_last_name'] ?? '') }}</dd>
                         <dt>Current Status</dt><dd>{{ $case['status'] }}</dd>
+                        <dt>Evidence Received</dt><dd>{{ $evidenceFileCount || $evidenceLinkCount
+                            ? trim(($evidenceFileCount ? $evidenceFileCount . ' ' . ($evidenceFileCount === 1 ? 'file' : 'files') : '') . ($evidenceFileCount && $evidenceLinkCount ? ', ' : '') . ($evidenceLinkCount ? $evidenceLinkCount . ' ' . ($evidenceLinkCount === 1 ? 'link' : 'links') : ''))
+                            : 'None' }}</dd>
                     </dl>
 
                     @if ($claimCode !== '')

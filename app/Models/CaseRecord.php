@@ -440,9 +440,9 @@ class CaseRecord extends Model
         return DB::table('complaints')->where('case_source', 'Legacy')->distinct()->orderBy('case_classification')->pluck('case_classification')->all();
     }
 
-    public static function createLegacyCase(array $complaint, array $respondents, array $witnesses, array $evidenceFiles, array $hearings, $actorAccountId): ?array
+    public static function createLegacyCase(array $complaint, array $respondents, array $witnesses, array $evidenceFiles, array $hearings, $actorAccountId, array $evidenceLinks = []): ?array
     {
-        return DB::transaction(function () use ($complaint, $respondents, $witnesses, $evidenceFiles, $hearings, $actorAccountId) {
+        return DB::transaction(function () use ($complaint, $respondents, $witnesses, $evidenceFiles, $hearings, $actorAccountId, $evidenceLinks) {
             $now = now()->format('Y-m-d H:i:s');
             $complaint['case_source'] = 'Legacy';
             $complaint['created_at'] = $now;
@@ -458,6 +458,7 @@ class CaseRecord extends Model
             foreach ($evidenceFiles as $file) {
                 static::insertRow('complaint_evidence', array_merge($file, ['complaint_id' => $complaintId, 'uploaded_at' => $now]));
             }
+            EvidenceLink::addMany($complaintId, $evidenceLinks, $actorAccountId);
             foreach ($hearings as $hearing) {
                 static::insertRow('hearings', array_merge($hearing, ['complaint_id' => $complaintId, 'created_at' => $now, 'updated_at' => $now]));
             }
@@ -477,13 +478,13 @@ class CaseRecord extends Model
         });
     }
 
-    public static function updateLegacyCase($complaintId, array $complaint, ?array $respondents, ?array $witnesses, array $evidenceFiles, array $removeEvidenceIds, ?array $hearings, $actorAccountId, $recordHistory = true): array
+    public static function updateLegacyCase($complaintId, array $complaint, ?array $respondents, ?array $witnesses, array $evidenceFiles, array $removeEvidenceIds, ?array $hearings, $actorAccountId, $recordHistory = true, array $newLinks = [], array $removeLinkIds = []): array
     {
         $previousStatus = $complaint['legacy_previous_status'] ?? null;
         $updateRemarks = trim((string) ($complaint['legacy_update_remarks'] ?? '')) ?: null;
         unset($complaint['legacy_previous_status'], $complaint['legacy_update_remarks']);
 
-        return DB::transaction(function () use ($complaintId, $complaint, $respondents, $witnesses, $evidenceFiles, $removeEvidenceIds, $hearings, $actorAccountId, $recordHistory, $previousStatus, $updateRemarks) {
+        return DB::transaction(function () use ($complaintId, $complaint, $respondents, $witnesses, $evidenceFiles, $removeEvidenceIds, $hearings, $actorAccountId, $recordHistory, $previousStatus, $updateRemarks, $newLinks, $removeLinkIds) {
             $now = now()->format('Y-m-d H:i:s');
             $complaint['updated_at'] = $now;
             DB::table('complaints')->where('complaint_id', (int) $complaintId)->where('case_source', 'Legacy')->update($complaint);
@@ -506,6 +507,8 @@ class CaseRecord extends Model
             foreach ($evidenceFiles as $file) {
                 static::insertRow('complaint_evidence', array_merge($file, ['complaint_id' => $complaintId, 'uploaded_at' => $now]));
             }
+            EvidenceLink::removeMany($complaintId, $removeLinkIds);
+            EvidenceLink::addMany($complaintId, $newLinks, $actorAccountId);
 
             if ($hearings !== null) {
                 DB::table('hearings')->where('complaint_id', (int) $complaintId)->delete();

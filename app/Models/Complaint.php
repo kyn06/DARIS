@@ -159,8 +159,11 @@ class Complaint extends Model
         }
     }
 
-    /** $historyEntry (optional) is written to case_history in the same transaction. */
-    public static function createComplaint(array $complaint, array $respondents, array $witnesses, array $evidenceFiles, ?array $historyEntry = null): ?array
+    /**
+     * $historyEntry (optional) is written to case_history in the same transaction;
+     * $evidenceLinks are evidence URLs (already validated), recorded as added by $linksAddedBy.
+     */
+    public static function createComplaint(array $complaint, array $respondents, array $witnesses, array $evidenceFiles, ?array $historyEntry = null, array $evidenceLinks = [], $linksAddedBy = null): ?array
     {
         $dateKey = now()->format('Ymd');
         $lockName = 'sicms_case_number_' . $dateKey;
@@ -171,7 +174,7 @@ class Complaint extends Model
         }
 
         try {
-            return DB::transaction(function () use ($complaint, $respondents, $witnesses, $evidenceFiles, $dateKey, $historyEntry) {
+            return DB::transaction(function () use ($complaint, $respondents, $witnesses, $evidenceFiles, $dateKey, $historyEntry, $evidenceLinks, $linksAddedBy) {
                 $now = now()->format('Y-m-d H:i:s');
                 $complaint['case_number'] = self::nextDailyCaseNumber($dateKey);
                 $createdComplaint = static::createRow($complaint);
@@ -196,6 +199,7 @@ class Complaint extends Model
                         'uploaded_at' => $now,
                     ] + (isset($file['doc_type']) ? ['doc_type' => $file['doc_type']] : []));
                 }
+                EvidenceLink::addMany($complaintId, $evidenceLinks, $linksAddedBy);
 
                 if ($historyEntry) {
                     self::createRelatedRecord('case_history', $historyEntry + [
@@ -231,10 +235,11 @@ class Complaint extends Model
      * Applies a revision. $accountId is the complainant's account; for a
      * staff-assisted complaint revised by SDRU staff, pass the staff account
      * and $byStaff = true (the complainant-ownership check is then skipped).
+     * $newLinks / $removeLinkIds add and remove evidence links.
      */
-    public static function submitRevision($complaintId, $accountId, array $updates, ?array $respondents, ?array $witnesses, array $evidenceFiles, array $removeEvidenceIds, bool $byStaff = false): array
+    public static function submitRevision($complaintId, $accountId, array $updates, ?array $respondents, ?array $witnesses, array $evidenceFiles, array $removeEvidenceIds, bool $byStaff = false, array $newLinks = [], array $removeLinkIds = []): array
     {
-        return DB::transaction(function () use ($complaintId, $accountId, $updates, $respondents, $witnesses, $evidenceFiles, $removeEvidenceIds, $byStaff) {
+        return DB::transaction(function () use ($complaintId, $accountId, $updates, $respondents, $witnesses, $evidenceFiles, $removeEvidenceIds, $byStaff, $newLinks, $removeLinkIds) {
             $case = $byStaff
                 ? static::selectRow("SELECT * FROM complaints WHERE complaint_id = ? AND case_source = ? FOR UPDATE",
                     [(int) $complaintId, CaseRecord::SOURCE_STAFF_ASSISTED])
@@ -283,7 +288,7 @@ class Complaint extends Model
                     $revisedFields[] = 'witnesses';
                 }
 
-                if (in_array('evidence', $requestedFields, true) && ($removeEvidenceIds || $evidenceFiles)) {
+                if (in_array('evidence', $requestedFields, true) && ($removeEvidenceIds || $evidenceFiles || $newLinks || $removeLinkIds)) {
                     $revisedFields[] = 'evidence';
                 }
             }
@@ -325,6 +330,8 @@ class Complaint extends Model
                     'uploaded_at' => $now,
                 ]);
             }
+            EvidenceLink::removeMany($complaintId, $removeLinkIds);
+            EvidenceLink::addMany($complaintId, $newLinks, $accountId);
 
             self::createRelatedRecord('case_history', [
                 'complaint_id' => $complaintId,

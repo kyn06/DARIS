@@ -1780,7 +1780,7 @@ $profileGateMode = 'popup';
     });
 
     </script>
-    <script src="{{ asset('js/system.js') }}?v=20260922a" defer></script>
+    <script src="{{ asset('js/system.js') }}?v=20261006b" defer></script>
 </body>
 
 </html>

@@ -69,8 +69,8 @@
                         </div>
                         <div class="optional-ask">
                             <span class="optional-ask-label">Does this case have supporting evidence?</span>
-                            <label class="radio-inline"><input type="radio" name="has_evidence" value="no" @checked(!$hasRecords('has_evidence', $evidence))> No</label>
-                            <label class="radio-inline"><input type="radio" name="has_evidence" value="yes" @checked($hasRecords('has_evidence', $evidence))> Yes</label>
+                            <label class="radio-inline"><input type="radio" name="has_evidence" value="no" @checked(!$hasRecords('has_evidence', array_merge($evidence, $evidenceLinks)))> No</label>
+                            <label class="radio-inline"><input type="radio" name="has_evidence" value="yes" @checked($hasRecords('has_evidence', array_merge($evidence, $evidenceLinks)))> Yes</label>
                         </div>
                         <div class="optional-ask">
                             <span class="optional-ask-label">Does this case have hearing records?</span>
@@ -213,25 +213,37 @@
 
                 <section class="form-section" data-has="has_evidence" hidden>
                     <h2>Existing Evidence</h2>
+                    @php
+                        $removeFiles = array_map('intval', (array) ($old['remove_evidence'] ?? []));
+                        $removeLinks = array_map('intval', (array) ($old['remove_evidence_link'] ?? []));
+                    @endphp
                     <div class="evidence-manage-list">
                         @foreach ($evidence as $file)
                             <div class="evidence-manage-item">
                                 <label>
-                                    <input type="checkbox" name="remove_evidence[]" value="{!! (int) $file['evidence_id'] !!}">
+                                    <input type="checkbox" name="remove_evidence[]" value="{!! (int) $file['evidence_id'] !!}" data-evidence-name="{{ $file['original_filename'] }}" @checked(in_array((int) $file['evidence_id'], $removeFiles, true))>
                                     Remove
                                 </label>
                                 <span>{{ $file['original_filename'] }}</span>
                                 <span class="muted">({{ ucfirst($file['doc_type'] ?: 'supporting') }})</span>
                             </div>
                         @endforeach
-                        @if (empty($evidence))
+                        @foreach ($evidenceLinks as $link)
+                            <div class="evidence-manage-item">
+                                <label>
+                                    <input type="checkbox" name="remove_evidence_link[]" value="{!! (int) $link['link_id'] !!}" data-evidence-name="{{ $link['url'] }}" @checked(in_array((int) $link['link_id'], $removeLinks, true))>
+                                    Remove
+                                </label>
+                                <x-evidence-links :links="[$link]" />
+                            </div>
+                        @endforeach
+                        @if (empty($evidence) && empty($evidenceLinks))
                             <p class="muted">No existing evidence.</p>
                         @endif
                     </div>
                     <h2 style="margin-top:18px">Add New Evidence</h2>
-                    <div id="newEvidenceList"></div>
-                    <button type="button" class="btn btn-secondary" id="addEvidenceBtn">Add Evidence File</button>
-                    <input type="file" name="evidence[]" id="evidenceInput" multiple accept=".pdf,.jpg,.jpeg,.png,.docx" data-sicms-size-mb="5" data-sicms-accept-ext="pdf,jpg,jpeg,png,docx" style="display:none">
+                    <x-forms.evidence-field id="evidenceInput" label="Evidence Files" :doc-types="true" :links="$old['evidence_links'] ?? []"
+                        help="Mark each new file as Supporting or Resolution." />
                 </section>
 
                 <section class="form-section" data-has="has_hearings" hidden>
@@ -315,24 +327,6 @@
         document.querySelectorAll('.remove-item').forEach((btn) => btn.addEventListener('click', () => btn.closest('.dynamic-item').remove()));
         document.querySelector('.add-hearing').addEventListener('click', () => hearingList.appendChild(blankHearing()));
 
-        const evidenceInput = document.getElementById('evidenceInput');
-        const newEvidenceList = document.getElementById('newEvidenceList');
-        document.getElementById('addEvidenceBtn').addEventListener('click', (e) => { e.preventDefault(); evidenceInput.click(); });
-        evidenceInput.addEventListener('change', () => {
-            newEvidenceList.replaceChildren();
-            Array.from(evidenceInput.files).forEach((file, index) => {
-                const row = document.createElement('div');
-                row.className = 'evidence-manage-item';
-                row.innerHTML = `<span>${file.name}</span>
-                    <select name="evidence_doc_type[${index}]">
-                        <option value="">Document type</option>
-                        <option value="supporting">Supporting</option>
-                        <option value="resolution">Resolution</option>
-                    </select>`;
-                newEvidenceList.appendChild(row);
-            });
-        });
-
         const complainantType = document.getElementById('complainantType');
         const applyComplainantType = () => {
             const type = complainantType.value;
@@ -396,9 +390,12 @@
             });
         }
         function sectionHasContent(key) {
-            if (key === 'has_evidence') return document.querySelector('#newEvidenceList .evidence-manage-item') !== null
-                || document.querySelector('[data-has="has_evidence"] input[type="checkbox"]') !== null;
-            const section = document.querySelector(`[data-has="${key}"]`);
+            if (key === 'has_evidence') {
+                const field = document.querySelector('[data-has="has_evidence"] [data-evidence-field]');
+                const added = field && window.DARISEvidence ? window.DARISEvidence.summarize(field) : { files: [], links: [] };
+                return added.files.length > 0 || added.links.length > 0
+                    || document.querySelector('[data-has="has_evidence"] input[type="checkbox"]') !== null;
+            }            const section = document.querySelector(`[data-has="${key}"]`);
             return section ? section.querySelectorAll('.dynamic-item').length > 0 : false;
         }
         document.querySelectorAll('[name="has_respondents"],[name="has_witnesses"],[name="has_evidence"],[name="has_hearings"]')
@@ -451,15 +448,25 @@
         const revisionReviewContent = document.getElementById('revisionReviewContent');
         let revisionFinalAllowed = false;
         function revisionEscape(value) { const node = document.createElement('div'); node.textContent = String(value); return node.innerHTML; }
-        function buildRevisionReview(form) {
-            const groups = [
+        /* Existing evidence marked for removal (by name) and new files / links. */
+        function revisionEvidence() {
+            const section = document.querySelector('[data-has="has_evidence"]');
+            if (!section || section.hidden) return '';
+            const field = section.querySelector('[data-evidence-field]');
+            const added = field && window.DARISEvidence ? window.DARISEvidence.describe(field) : { files: [], links: [] };
+            const removed = Array.from(section.querySelectorAll('input[name="remove_evidence[]"]:checked, input[name="remove_evidence_link[]"]:checked')).map((box) => box.dataset.evidenceName);
+            const rows = [['New Evidence Files', added.files], ['New Evidence Links', added.links], ['Evidence Marked for Removal', removed]].filter(([, values]) => values.length);
+            if (!rows.length) return '';
+            return `<section class="review-group"><h3>Evidence &amp; Attachments</h3><div class="review-group-grid">${rows.map(([label, values]) => `<div class="review-row" data-review-evidence><strong>${revisionEscape(label)}</strong><span>${values.map(revisionEscape).join('<br>')}</span></div>`).join('')}</div></section>`;
+        }
+        function buildRevisionReview(form) {            const groups = [
                 ['Case Information', key => ['case_number','original_case_date','legacy_entry_source','status'].includes(key)],
                 ['Classification & Incident', key => key === 'case_classification' || key === 'custom_classification' || key.startsWith('incident_') || key === 'complaint_details'],
                 ['Complainant Information', key => key.startsWith('complainant_')],
                 ['Respondents', () => false],
                 ['Witnesses', () => false],
                 ['Hearings', key => key.startsWith('hearing_')],
-                ['Evidence & Attachments', key => key.startsWith('evidence') || key === 'remove_evidence'],
+                ['Evidence & Attachments', () => false],
                 ['Outcome & Other Information', key => ['legacy_outcome','resolution_date','action_taken','remarks_notes','update_remarks'].includes(key)]
             ];
             const entries = {};
@@ -476,6 +483,7 @@
                     const people = window.DARISLegacyPeople.summarize(kind);
                     return people.length ? `<section class="review-group"><h3>${revisionEscape(title)}</h3><div class="review-group-grid">${people.map((person) => `<div class="review-row" data-review-person="${kind}"><strong>${revisionEscape(person.title)}</strong><span>${person.details.map(([label, text]) => `${revisionEscape(label)}: ${revisionEscape(text)}`).join('<br>')}</span></div>`).join('')}</div></section>` : '';
                 }
+                if (title === 'Evidence & Attachments') return revisionEvidence();
                 const rows = Object.entries(entries).filter(([key]) => matches(key));
                 if (!rows.length) return '';
                 return `<section class="review-group"><h3>${revisionEscape(title)}</h3><div class="review-group-grid">${rows.map(([key,values]) => `<div class="review-row"><strong>${revisionEscape(pretty(key))}</strong><span>${values.map(revisionEscape).join('<br>')}</span></div>`).join('')}</div></section>`;

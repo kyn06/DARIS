@@ -14,6 +14,7 @@ use App\Http\Middleware\RequireRole;
 use App\Models\AuditLog;
 use App\Models\CaseApproval;
 use App\Models\CaseRecord;
+use App\Models\EvidenceLink;
 use App\Models\CaseUpdate;
 use App\Models\ComplaintAccountLink;
 use App\Models\CounterStatement;
@@ -303,7 +304,7 @@ class CaseController extends Controller
             'caseHearings' => $caseHearings,
             'hasRespondents' => !empty($viewData['respondents']),
             'hasWitnesses' => !empty($viewData['witnesses']),
-            'hasEvidence' => !empty($viewData['evidence']),
+            'hasEvidence' => !empty($viewData['evidence']) || !empty($viewData['evidenceLinks']),
             'hasCounterStatements' => !empty($viewData['counterStatements']),
             'hasHearings' => !empty($caseHearings),
             'hasTimeline' => !empty($history),
@@ -566,6 +567,7 @@ class CaseController extends Controller
             'respondents' => CaseRecord::getRespondents($complaintId),
             'witnesses' => CaseRecord::getWitnesses($complaintId),
             'evidence' => CaseRecord::getEvidence($complaintId),
+            'evidenceLinks' => EvidenceLink::forComplaint($complaintId),
             'history' => CaseRecord::getHistory($complaintId),
             'coordinators' => CaseRecord::getCoordinators(),
             'reformationCoordinators' => CaseRecord::getCoordinators('reformation-coordinator'),

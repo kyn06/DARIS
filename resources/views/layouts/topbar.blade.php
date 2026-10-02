@@ -77,5 +77,6 @@ window.SICMS_NOTIFY = {
     api: @json(route('api.notifications'))
 };
 </script>
-<script src="{{ asset('js/system.js') }}?v=20260929b" defer></script>
+<script src="{{ asset('js/system.js') }}?v=20261006b" defer></script>
 <script src="{{ asset('js/other-specify.js') }}?v=2" defer></script>
+<script src="{{ asset('js/evidence-field.js') }}?v=3" defer></script>

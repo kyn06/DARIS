@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Helpers\Colleges;
 use App\Helpers\Courses;
+use App\Helpers\EvidenceLinks;
 use App\Helpers\OtherOption;
 use App\Helpers\PersonName;
 use App\Helpers\PhoneNumber;
@@ -115,13 +116,7 @@ class ComplaintIntake
                 ? 'Please indicate whether the complainant submitted supporting evidence.'
                 : 'Please indicate whether you have supporting evidence to submit.';
         }
-        if ($hasEvidenceValue !== 'yes') {
-            $evidence = [];
-        } elseif (!$evidence) {
-            $errors[] = 'At least one supporting evidence file is required.';
-        }
-
-        $errors = array_merge($errors, self::validateRespondents($post), self::validateWitnesses($post), self::validateEvidenceFiles($evidence));
+        $errors = array_merge($errors, self::validateRespondents($post), self::validateWitnesses($post), self::validateSupportingEvidence($post, $evidence));
 
         return ['errors' => $errors, 'fields' => $fieldErrors];
     }
@@ -494,73 +489,39 @@ class ComplaintIntake
     /** @param UploadedFile[] $files */
     public static function validateEvidenceFiles(array $files): array
     {
-        $errors = [];
-        foreach ($files as $file) {
-            $name = (string) $file->getClientOriginalName();
-            if ($name === '') continue;
-
-            if ($file->getError() !== UPLOAD_ERR_OK) {
-                $errors[] = $name . ' could not be uploaded.';
-                continue;
-            }
-            if (!$file->isValid()) {
-                $errors[] = $name . ' is not a valid uploaded file.';
-                continue;
-            }
-            if ((int) $file->getSize() > FileUploadService::MAX_BYTES) {
-                $errors[] = $name . ' exceeds the 5MB file limit.';
-            }
-            if (!in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), FileUploadService::ALLOWED_EXTENSIONS, true)) {
-                $errors[] = $name . ' has an invalid file type.';
-                continue;
-            }
-            if (!in_array(mime_content_type($file->getRealPath()), FileUploadService::ALLOWED_MIME_TYPES, true)) {
-                $errors[] = $name . ' has an invalid file content type.';
-            }
-        }
-
-        return $errors;
+        return FileUploadService::filesErrors($files);
     }
 
     /**
-     * Complaint evidence is always kept in local storage. $docType tags the
-     * rows (e.g. 'intake_document' for a scanned letter or intake form).
+     * Complaint evidence is always kept in local storage, under random file
+     * names (FileUploadService::storeLocally). $docType tags the rows.
      *
      * @param UploadedFile[] $files
      */
     public static function saveEvidenceFiles(array $files, ?string $docType = null): array
     {
-        $uploadDir = FileUploadService::storagePath('storage/evidence');
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
+        return array_map(function (array $saved) {
+            if ($saved['doc_type'] === null) unset($saved['doc_type']);
+            return $saved;
+        }, FileUploadService::storeAllLocally($files, $docType));
+    }
+
+    /**
+     * Supporting evidence of a new complaint: files and/or links. When the
+     * complainant answered "Yes", at least one of them is required.
+     *
+     * @param UploadedFile[] $files
+     */
+    public static function validateSupportingEvidence(array $post, array $files): array
+    {
+        if (trim((string) ($post['has_evidence'] ?? '')) !== 'yes') return [];
+        $links = EvidenceLinks::fromInput($post['evidence_links'] ?? []);
+        $files = array_filter($files, fn (UploadedFile $file) => (string) $file->getClientOriginalName() !== '');
+        $errors = array_merge(FileUploadService::filesErrors($files), $links['errors']);
+        if (!$files && !$links['urls'] && !$links['errors']) {
+            $errors[] = 'Attach at least one supporting evidence file or add an evidence link.';
         }
 
-        $savedFiles = [];
-        foreach ($files as $file) {
-            $name = (string) $file->getClientOriginalName();
-            if ($name === '') continue;
-            if (!$file->isValid()) {
-                throw new Exception('Invalid uploaded file.');
-            }
-
-            $size = (int) $file->getSize();
-            $storedFilename = now()->format('YmdHis') . '_' . bin2hex(random_bytes(12)) . '.' . strtolower(pathinfo($name, PATHINFO_EXTENSION));
-            $file->move($uploadDir, $storedFilename);
-            $destination = $uploadDir . DIRECTORY_SEPARATOR . $storedFilename;
-
-            $saved = [
-                'original_filename' => basename($name),
-                'stored_filename' => $storedFilename,
-                'file_path' => 'storage/evidence/' . $storedFilename,
-                'mime_type' => mime_content_type($destination),
-                'file_size' => $size,
-            ];
-            if ($docType !== null) {
-                $saved['doc_type'] = $docType;
-            }
-            $savedFiles[] = $saved;
-        }
-
-        return $savedFiles;
+        return $errors;
     }
 }

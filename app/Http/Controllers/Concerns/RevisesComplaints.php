@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Helpers\Courses;
+use App\Helpers\EvidenceLinks;
 use App\Models\AuditLog;
 use App\Models\CaseRecord;
 use App\Models\Complaint;
+use App\Models\EvidenceLink;
 use App\Models\Notification;
 use App\Services\ComplaintIntake;
 use App\Services\FileUploadService;
@@ -44,6 +46,7 @@ trait RevisesComplaints
             'peopleOld' => $peopleOld,
             'storedPeople' => ['respondent' => array_column($respondents, null, 'respondent_id'), 'witness' => array_column($witnesses, null, 'witness_id')],
             'evidence' => $this->studentVisibleEvidence($complaintId),
+            'evidenceLinks' => EvidenceLink::forComplaint($complaintId),
             'errors' => session('revision_errors', []),
             'fieldErrors' => session('revision_field_errors', []),
             'old' => $old,
@@ -61,7 +64,8 @@ trait RevisesComplaints
     protected function applyRevision(Request $request, array $user, array $case, array $revision, string $revisePath, bool $byStaff = false): ?RedirectResponse
     {
         $complaintId = (int) $case['complaint_id'];
-        $post = $request->except(['csrf_token', '_token']);
+        // Typed input only: uploaded files are read separately and cannot be kept in the session.
+        $post = array_diff_key($request->input(), array_flip(['csrf_token', '_token']));
         $allowed = $this->allowedRevisionFields($revision);
         $back = fn () => redirect()->to($revisePath . '?id=' . $complaintId);
         $errors = [];
@@ -90,13 +94,23 @@ trait RevisesComplaints
 
         $newFiles = array_values(array_filter(FileUploadService::normalizeUploadedFiles($request->file('evidence')),
             fn (UploadedFile $file) => $file->getClientOriginalName() !== ''));
+        $newLinks = [];
+        $removeLinkIds = [];
         if (in_array('evidence', $allowed, true) && $newFiles) {
             $errors = array_merge($errors, ComplaintIntake::validateEvidenceFiles($newFiles));
         }
         if (in_array('evidence', $allowed, true)) {
-            $existingIds = array_map('intval', array_column(CaseRecord::getEvidence($complaintId), 'evidence_id'));
+            $links = EvidenceLinks::fromInput($post['evidence_links'] ?? []);
+            $errors = array_merge($errors, $links['errors']);
+            $existingLinks = EvidenceLink::forComplaint($complaintId);
+            $existingLinkUrls = array_map('strtolower', array_column($existingLinks, 'url'));
+            $newLinks = array_values(array_filter($links['urls'], fn ($url) => !in_array(strtolower($url), $existingLinkUrls, true)));
+            $removeLinkIds = array_values(array_intersect(array_map('intval', array_column($existingLinks, 'link_id')), array_map('intval', (array) ($post['remove_evidence_link'] ?? []))));
+
+            $existingIds = array_map('intval', array_column($this->studentVisibleEvidence($complaintId), 'evidence_id'));
             $removeIds = array_intersect($existingIds, array_map('intval', (array) ($post['remove_evidence'] ?? [])));
-            if (count($existingIds) - count($removeIds) + count($newFiles) < 1) $errors[] = 'At least one supporting evidence file must remain.';
+            $remaining = count($existingIds) - count($removeIds) + count($newFiles) + count($existingLinks) - count($removeLinkIds) + count($newLinks);
+            if ($remaining < 1) $errors[] = 'At least one supporting evidence file or link must remain.';
         }
 
         if ($errors) {
@@ -124,8 +138,12 @@ trait RevisesComplaints
         $savedFiles = [];
         try {
             if (in_array('evidence', $allowed, true) && $newFiles) $savedFiles = ComplaintIntake::saveEvidenceFiles($newFiles);
-            $removeIds = in_array('evidence', $allowed, true) ? array_map('intval', (array) ($post['remove_evidence'] ?? [])) : [];
-            $removedPaths = Complaint::submitRevision($complaintId, (int) $user['account_id'], $updates, $respondents, $witnesses, $savedFiles, $removeIds, $byStaff);
+            // Only the complaint's own evidence can be removed here (never a counter-statement's files).
+            $removeIds = in_array('evidence', $allowed, true)
+                ? array_values(array_intersect(array_map('intval', array_column($this->studentVisibleEvidence($complaintId), 'evidence_id')), array_map('intval', (array) ($post['remove_evidence'] ?? []))))
+                : [];
+            $removedPaths = Complaint::submitRevision($complaintId, (int) $user['account_id'], $updates, $respondents, $witnesses, $savedFiles, $removeIds, $byStaff,
+                $newLinks, $removeLinkIds);
             foreach ($removedPaths as $path) {
                 FileUploadService::deleteStoredFile((string) $path);
             }

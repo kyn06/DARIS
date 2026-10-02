@@ -41,7 +41,7 @@
                     <p class="optional-hint">Some historical records may be incomplete. Select what this case has so we only show the parts you need to fill in.</p>
                     @php
                         // A restored draft or a failed save keeps its answers, so restored rows stay visible and are submitted.
-                        // Evidence stays "No": uploaded files cannot be restored.
+                        // Evidence is restored when the draft has links; uploaded files cannot be restored.
                         $hasRecords = fn (string $key, string $rowField) => isset($old[$key])
                             ? $old[$key] === 'yes'
                             : collect((array) ($old[$rowField] ?? []))->filter(fn ($value) => trim((string) $value) !== '')->isNotEmpty();
@@ -59,8 +59,8 @@
                         </div>
                         <div class="optional-ask">
                             <span class="optional-ask-label">Does this case have supporting evidence?</span>
-                            <label class="radio-inline"><input type="radio" name="has_evidence" value="no" checked> No</label>
-                            <label class="radio-inline"><input type="radio" name="has_evidence" value="yes"> Yes</label>
+                            <label class="radio-inline"><input type="radio" name="has_evidence" value="no" @checked(!$hasRecords('has_evidence', 'evidence_links'))> No</label>
+                            <label class="radio-inline"><input type="radio" name="has_evidence" value="yes" @checked($hasRecords('has_evidence', 'evidence_links'))> Yes</label>
                         </div>
                         <div class="optional-ask">
                             <span class="optional-ask-label">Does this case have hearing records?</span>
@@ -229,12 +229,8 @@
 
                 <section class="form-section" data-has="has_evidence" hidden>
                     <h2>Evidence / Attachments</h2>
-                    <div id="evidenceList" class="evidence-list"></div>
-                    <div class="evidence-file-row">
-                        <input type="file" name="evidence[]" id="evidenceInput" multiple accept=".pdf,.jpg,.jpeg,.png,.docx" data-sicms-size-mb="5" data-sicms-accept-ext="pdf,jpg,jpeg,png,docx">
-                        <span id="evidenceFileNames"></span>
-                        <button type="button" class="btn btn-secondary add-evidence" id="addEvidenceBtn">Add Evidence File</button>
-                    </div>
+                    <x-forms.evidence-field id="evidenceInput" label="Evidence Files" :doc-types="true" :links="$old['evidence_links'] ?? []"
+                        help="Scans or photos of the case folder: complaint letters, minutes, resolutions, referral memos. Mark each file as Supporting or Resolution. Files are not kept in the draft; links are." />
                 </section>
 
                 <section class="form-section" data-has="has_hearings" hidden>
@@ -343,46 +339,6 @@
         function findTypeSelect(item) {
             return item.querySelector('select[name="respondent_type[]"], select[name="witness_type[]"]');
         }
-
-        const evidenceInput = document.getElementById('evidenceInput');
-        const evidenceFileNames = document.getElementById('evidenceFileNames');
-        const evidenceList = document.getElementById('evidenceList');
-        let evidenceCount = 0;
-
-        function renderEvidence() {
-            const files = Array.from(evidenceInput.files);
-            evidenceList.replaceChildren();
-            evidenceFileNames.textContent = files.map((f) => f.name).join(', ');
-            files.forEach((file, index) => {
-                const row = document.createElement('div');
-                row.className = 'evidence-item';
-                row.innerHTML = `
-                    <span class="evidence-name">${file.name}</span>
-                    <input type="hidden" name="evidence_doc_type[${index}]" value="">
-                    <select data-idx="${index}" class="evidence-doc-type">
-                        <option value="">Document type</option>
-                        <option value="supporting">Supporting</option>
-                        <option value="resolution">Resolution</option>
-                    </select>
-                `;
-                evidenceList.appendChild(row);
-            });
-        }
-
-        evidenceList.addEventListener('change', (e) => {
-            if (e.target.classList.contains('evidence-doc-type')) {
-                const row = e.target.closest('.evidence-item');
-                const idx = e.target.dataset.idx;
-                row.querySelector('input[type="hidden"]').value = e.target.value;
-            }
-        });
-
-        document.getElementById('addEvidenceBtn').addEventListener('click', (e) => {
-            e.preventDefault();
-            evidenceInput.click();
-        });
-        evidenceInput.addEventListener('change', renderEvidence);
-        renderEvidence();
 
         const complainantType = document.getElementById('complainantType');
         const courseSelect = document.getElementById('complainantCourse');
@@ -542,6 +498,15 @@
             if (!people.length) return '';
             return `<section class="review-group"><h3>${escape(title)}</h3><div class="review-group-grid">${people.map((person) => `<div class="review-row" data-review-person="${kind}"><strong>${escape(person.title)}</strong><span>${person.details.map(([label, text]) => `${escape(label)}: ${escape(text)}`).join('<br>')}</span></div>`).join('')}</div></section>`;
         }
+        /* Files (with their document type) and links, from the shared evidence field. */
+        function reviewEvidence(escape) {
+            const field = document.querySelector('[data-has="has_evidence"] [data-evidence-field]');
+            if (!field || field.closest('[data-has]')?.hidden || !window.DARISEvidence) return '';
+            const evidence = window.DARISEvidence.describe(field);
+            const rows = [['Evidence Files', evidence.files], ['Evidence Links', evidence.links]].filter(([, values]) => values.length);
+            if (!rows.length) return '';
+            return `<section class="review-group"><h3>Evidence &amp; Attachments</h3><div class="review-group-grid">${rows.map(([label, values]) => `<div class="review-row" data-review-evidence><strong>${escape(label)}</strong><span>${values.map(escape).join('<br>')}</span></div>`).join('')}</div></section>`;
+        }
         function escapeHtml(value) { const node = document.createElement('div'); node.textContent = String(value); return node.innerHTML; }
         function buildMigratedReview(form) {
             const groups = [
@@ -551,7 +516,7 @@
                 ['Respondents', () => false],
                 ['Witnesses', () => false],
                 ['Hearings', key => key.startsWith('hearing_')],
-                ['Evidence & Attachments', key => key.startsWith('evidence')],
+                ['Evidence & Attachments', () => false],
                 ['Outcome & Other Information', key => ['legacy_outcome','resolution_date','action_taken','remarks_notes'].includes(key)]
             ];
             const entries = {};
@@ -564,6 +529,7 @@
             const pretty = key => ({status:'Historical Case Status',case_number:'Original Case Number',legacy_entry_source:'Source Document',complaint_details:'Case Description',legacy_outcome:'Case Outcome'}[key] || key.replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase()));
             return groups.map(([title, matches]) => {
                 if (title === 'Respondents' || title === 'Witnesses') return reviewPeople(title, title === 'Respondents' ? 'respondent' : 'witness', escapeHtml);
+                if (title === 'Evidence & Attachments') return reviewEvidence(escapeHtml);
                 const rows = Object.entries(entries).filter(([key]) => matches(key));
                 if (!rows.length) return '';
                 return `<section class="review-group"><h3>${escapeHtml(title)}</h3><div class="review-group-grid">${rows.map(([key,values]) => `<div class="review-row"><strong>${escapeHtml(pretty(key))}</strong><span>${values.map(escapeHtml).join('<br>')}</span></div>`).join('')}</div></section>`;

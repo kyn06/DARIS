@@ -182,65 +182,51 @@
 
                         </div>
 
+                        @php
+                            $removeFiles = array_map('intval', (array) ($old['remove_evidence'] ?? []));
+                            $removeLinks = array_map('intval', (array) ($old['remove_evidence_link'] ?? []));
+                        @endphp
                         @if (editable('evidence', $allowed))
 
-                            <div class="existing-evidence">
+                            @if ($evidence || $evidenceLinks)
+                                <div class="existing-evidence">
+                                    @foreach ($evidence as $file)
+                                        <div class="evidence-row">
+                                            <span><i class="bi bi-paperclip" aria-hidden="true"></i> {{ $file['original_filename'] }} ({{ number_format($file['file_size'] / 1024, 1) }} KB)</span>
+                                            <label class="remove-evidence">
+                                                <input type="checkbox" name="remove_evidence[]" value="{{ (int) $file['evidence_id'] }}" @checked(in_array((int) $file['evidence_id'], $removeFiles, true))>
+                                                <span>Remove</span>
+                                            </label>
+                                        </div>
+                                    @endforeach
+                                    @foreach ($evidenceLinks as $link)
+                                        <div class="evidence-row">
+                                            <x-evidence-links :links="[$link]" />
+                                            <label class="remove-evidence">
+                                                <input type="checkbox" name="remove_evidence_link[]" value="{{ (int) $link['link_id'] }}" @checked(in_array((int) $link['link_id'], $removeLinks, true))>
+                                                <span>Remove</span>
+                                            </label>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
 
-                                @foreach ($evidence as $file)
-
-                                    <div class="evidence-row">
-
-                                        <span>
-                                            {{ $file['original_filename'] }} ({{ number_format($file['file_size'] / 1024, 1) }} KB)
-                                        </span>
-
-                                        <label class="remove-evidence">
-
-                                            <input
-                                                type="checkbox"
-                                                name="remove_evidence[]"
-                                                value="{{ (int) $file['evidence_id'] }}"
-                                            >
-
-                                            <span>Remove</span>
-
-                                        </label>
-
-                                    </div>
-
-                                @endforeach
-
-                            </div>
-
-                            <div class="field">
-
-                                <label>Add More Files</label>
-
-                                <input
-                                    type="file"
-                                    name="evidence[]"
-                                    accept=".pdf,.jpg,.jpeg,.png,.docx"
-                                    multiple
-                                >
-
-                            </div>
+                            <x-forms.evidence-field label="Add More Files" :links="$old['evidence_links'] ?? []"
+                                help="Keep at least one file or link. Files must be attached again if the form is returned with errors; links are kept." />
 
                         @else
 
                             <div class="field">
-
-                                <label>Files</label>
-
+                                <label>Files and Links</label>
+                                @if (!$evidence && !$evidenceLinks)
+                                    <p class="muted">No evidence recorded.</p>
+                                @endif
                                 <ul>
-
                                     @foreach ($evidence as $file)
-
                                         <li>{{ $file['original_filename'] }}</li>
-
                                     @endforeach
-
                                 </ul>
-
+                                <x-evidence-links :links="$evidenceLinks" />
                             </div>
 
                         @endif

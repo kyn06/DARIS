@@ -1,0 +1,45 @@
+/* Supporting Evidence field: resources/views/components/forms/evidence-field.blade.php */
+.evidence-field { display: grid; gap: 14px; margin-top: 12px; }
+.evidence-field .field { display: flex; flex-direction: column; gap: 6px; }
+.evidence-field .optional { color: var(--text-muted, #657064); font-size: 11px; font-weight: 600; }
+.evidence-limits {
+    align-items: flex-start; background: var(--surface-inset, #eef6ee); border: 1px solid var(--border-primary, #d7e5d3);
+    border-radius: 8px; color: var(--text-secondary, #2f4a2c); display: flex; font-size: 12.5px; gap: 8px; line-height: 1.45; margin: 0; padding: 8px 10px;
+}
+.evidence-limits i { color: var(--accent, #1a8c2b); margin-top: 1px; }
+.evidence-field input[type="file"] { width: 100%; }
+.evidence-field .file-note { color: var(--text-muted, #657064); font-size: 12px; line-height: 1.45; margin: 0; }
+.evidence-selected { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.evidence-selected:empty { display: none; }
+.evidence-selected-item {
+    align-items: center; background: var(--surface-secondary, #f7faf6); border: 1px solid var(--border-primary, #dce7d9);
+    border-radius: 8px; display: flex; flex-wrap: wrap; gap: 8px; padding: 7px 10px;
+}
+.evidence-selected-item i { color: var(--accent, #1a8c2b); }
+.evidence-selected-name { color: var(--text-primary, #172017); flex: 1 1 160px; font-size: 13px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.evidence-selected-size { color: var(--text-muted, #657064); font-size: 12px; }
+.evidence-selected-item select { flex: 0 0 auto; min-height: 34px !important; padding: 4px 8px !important; width: auto; }
+.evidence-selected-remove, .evidence-link-remove {
+    align-items: center; background: transparent; border: 1px solid var(--status-danger-border, #f0b7b2); border-radius: 6px;
+    color: var(--status-danger-text, #a92c23); cursor: pointer; display: inline-flex; flex: 0 0 auto; height: 32px; justify-content: center; width: 32px;
+}
+.evidence-selected-remove:hover, .evidence-link-remove:hover { background: var(--status-danger-bg, #fff0ef); }
+.evidence-link-list { display: grid; gap: 8px; }
+.evidence-link-row { align-items: center; display: flex; gap: 8px; }
+.evidence-link-row input { flex: 1 1 auto; min-width: 0; }
+.evidence-link-row input.is-invalid { border-color: var(--status-danger-border, #e0867d) !important; }
+.evidence-link-add {
+    align-items: center; align-self: flex-start; background: var(--surface-inset, #eef6ee); border: 1px solid var(--border-primary, #cfe0cb);
+    border-radius: 8px; color: var(--accent, #146d20); cursor: pointer; display: inline-flex; font-size: 13px; font-weight: 700; gap: 6px; padding: 7px 12px;
+}
+.evidence-link-add[hidden] { display: none; }
+.evidence-field button:disabled { cursor: not-allowed; opacity: .55; }
+.evidence-error:empty { display: none; }
+
+/* Evidence links in review screens and case pages */
+.evidence-link-item { align-items: baseline; display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.evidence-link-item a { color: var(--accent, #146d20); font-weight: 600; overflow-wrap: anywhere; word-break: break-word; }
+.evidence-link-host {
+    background: var(--surface-inset, #eef6ee); border-radius: 999px; color: var(--text-secondary, #2f4a2c); font-size: 11px; font-weight: 700; padding: 1px 8px;
+}
+@media (max-width: 560px) { .evidence-selected-item select { flex: 1 1 100%; } }

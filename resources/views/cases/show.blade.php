@@ -2167,6 +2167,7 @@
                                 @foreach ($evidence as $file)
                                 <div class="list-item">
                                     <strong>{{ $file['original_filename'] }}</strong>
+                                    @if (($file['doc_type'] ?? '') === 'intake_document')<span class="badge-status inactive" style="margin-left:6px">Intake document</span>@endif
                                     <div class="muted">{{ $file['mime_type'] }} |
                                         {{ number_format($file['file_size'] / 1024, 1) }} KB |
                                         {{ date('M d, Y', strtotime($file['uploaded_at'])) }}</div>
@@ -2178,6 +2179,17 @@
                                 </div>
                                 @endforeach
                             </div>
+                            @if (!empty($evidenceLinks))
+                            <h3 class="evidence-links-heading" style="font-size:14px;margin:16px 0 8px">Evidence Links</h3>
+                            <div class="list">
+                                @foreach ($evidenceLinks as $link)
+                                <div class="list-item">
+                                    <x-evidence-links :links="[$link]" />
+                                    <div class="muted">Added {{ date('M d, Y', strtotime($link['added_at'])) }}</div>
+                                </div>
+                                @endforeach
+                            </div>
+                            @endif
                         </section>
 
                         @if (!$isReformationCoordinator)
@@ -2361,6 +2373,9 @@ $scheduledHearings = array_values(array_filter($caseHearings, fn($h) => ($h['sta
                                             <a class="btn btn-secondary" target="_blank" href="{{ $attachmentUrl }}?id={!! (int) $file['evidence_id'] !!}&amp;mode=view"><i class="bi bi-paperclip"></i> {{ $file['original_filename'] }}</a>
                                             @endforeach
                                         </div>
+                                        @endif
+                                        @if (!empty($evidenceLinks))
+                                        <div class="update-attachments" style="display:grid;gap:4px"><x-evidence-links :links="$evidenceLinks" /></div>
                                         @endif
                                     </div>
                                 </div>
@@ -3028,8 +3043,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                      <label class="case-modal-label" for="nextSessionDate">Next Session Date (optional)</label>
                      <input id="nextSessionDate" type="date" name="next_session_date">
 
-                     <label class="case-modal-label" for="progressAttachments">Supporting Attachment (optional, max 5MB: PDF, JPG, PNG, DOCX)</label>
-                     <input id="progressAttachments" type="file" name="progress_attachments[]" multiple accept=".pdf,.jpg,.jpeg,.png,.docx" data-sicms-size-mb="5" data-sicms-accept-ext="pdf,jpg,jpeg,png,docx">
+                     <x-forms.upload-input id="progressAttachments" name="progress_attachments[]" label="Supporting Attachments (optional)" :multiple="true" />
                  </div>
                  <div class="case-modal-actions">
                      <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
@@ -3053,8 +3067,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                  <div class="case-modal-body">
                      <label class="case-modal-label" for="reformationReportTitle">Report Title</label>
                     <input id="reformationReportTitle" type="text" name="report_title" maxlength="120" value="Reformation Report" required>
-                    <label class="case-modal-label" for="reformationReportFile">Reformation Report File</label>
-                    <input id="reformationReportFile" type="file" name="reformation_report_file" accept=".pdf,.jpg,.jpeg,.png,.docx" required data-sicms-size-mb="5" data-sicms-accept-ext="pdf,jpg,jpeg,png,docx">
+                    <x-forms.upload-input id="reformationReportFile" name="reformation_report_file" label="Reformation Report File" :required="true" />
                 </div>
                 <div class="case-modal-actions">
                     <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
@@ -3149,10 +3162,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         placeholder="Enter additional details, evidence notes, clarifications, investigation remarks, or administrative information for this case."></textarea>
                     </div>
                     <div id="caseUpdateAttachmentWrap">
-                    <label class="case-modal-label" for="caseUpdateAttachments">Attach Evidence (optional, max 5MB
-                        per file: PDF, JPG, PNG, DOCX)</label>
-                    <input id="caseUpdateAttachments" type="file" name="attachments[]" multiple
-                        accept=".pdf,.jpg,.jpeg,.png,.docx" data-sicms-size-mb="5" data-sicms-accept-ext="pdf,jpg,jpeg,png,docx">
+                    <x-forms.upload-input id="caseUpdateAttachments" name="attachments[]" label="Attach Evidence (optional)" :multiple="true" />
                     </div>
                 </div>
                 <div class="case-modal-actions">

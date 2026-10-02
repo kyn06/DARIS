@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\EvidenceLinks;
 use App\Helpers\OtherOption;
 use App\Helpers\PersonName;
 use App\Helpers\PhoneNumber;
@@ -11,6 +12,7 @@ use App\Models\AuditLog;
 use App\Models\CaseRecord;
 use App\Models\Complaint;
 use App\Models\ComplaintAccountLink;
+use App\Models\EvidenceLink;
 use App\Models\Notification;
 use App\Models\User;
 use App\Services\ComplaintIntake;
@@ -73,7 +75,8 @@ class StaffComplaintController extends Controller
         $user = $request->user()->getAttributes();
         $session = $request->session();
         $back = redirect()->route('cases.encode');
-        $post = $request->except(['csrf_token', '_token']);
+        // Typed input only: uploaded files are read separately and cannot be kept in the session.
+        $post = array_diff_key($request->input(), array_flip(['csrf_token', '_token']));
 
         $submissionToken = (string) $request->input('submission_token', '');
         $processedTokens = (array) $session->get('processed_staff_complaint_tokens', []);
@@ -84,13 +87,12 @@ class StaffComplaintController extends Controller
             return $back->with('staff_complaint_errors', ['This form is outdated. Please review it and submit again.'])->with('staff_complaint_old', $post);
         }
 
+        // One Supporting Evidence field: photos, documents, scanned letters, referral memos, signed intake forms.
         $evidence = FileUploadService::normalizeUploadedFiles($request->file('evidence'));
-        $intakeDocuments = array_values(array_filter(FileUploadService::normalizeUploadedFiles($request->file('intake_documents')),
-            fn ($file) => $file->getClientOriginalName() !== ''));
 
         $validation = ComplaintIntake::validateComplaint($post, $evidence, true);
         $intake = $this->validateIntake($post);
-        $errors = array_merge($validation['errors'], $intake['errors'], ComplaintIntake::validateEvidenceFiles($intakeDocuments));
+        $errors = array_merge($validation['errors'], $intake['errors']);
         $fieldErrors = $validation['fields'] + $intake['fields'];
         if ($errors || $fieldErrors) {
             return $back->with('staff_complaint_errors', $errors)->with('staff_complaint_field_errors', $fieldErrors)->with('staff_complaint_old', $post);
@@ -105,11 +107,12 @@ class StaffComplaintController extends Controller
         }
 
         $savedFiles = [];
+        $hasEvidence = trim((string) ($post['has_evidence'] ?? '')) === 'yes';
+        $evidenceLinks = $hasEvidence ? EvidenceLinks::fromInput($post['evidence_links'] ?? [])['urls'] : [];
         try {
-            if (trim((string) ($post['has_evidence'] ?? '')) === 'yes') {
+            if ($hasEvidence) {
                 $savedFiles = ComplaintIntake::saveEvidenceFiles($evidence);
             }
-            $savedFiles = array_merge($savedFiles, ComplaintIntake::saveEvidenceFiles($intakeDocuments, 'intake_document'));
             $now = now()->format('Y-m-d H:i:s');
 
             $complaint = [
@@ -135,7 +138,7 @@ class StaffComplaintController extends Controller
                 'new_status' => CaseRecord::STATUS_PENDING_VERIFICATION,
                 'remarks' => $this->intakeSummary($intake['values']),
                 'created_by_account_id' => (int) $user['account_id'],
-            ]);
+            ], $evidenceLinks, (int) $user['account_id']);
         } catch (Throwable $exception) {
             FileUploadService::removeSavedFiles($savedFiles);
             Log::error('[DARIS Staff-Assisted Complaint] ' . get_class($exception) . ': ' . $exception->getMessage());
@@ -189,6 +192,8 @@ class StaffComplaintController extends Controller
             'claimCode' => $flash['claim_code'] ?? '',
             'invited' => (bool) ($flash['invited'] ?? false),
             'claimCodeValidDays' => ComplaintAccountLink::CLAIM_CODE_VALID_DAYS,
+            'evidenceFileCount' => count(CaseRecord::getEvidence((int) $case['complaint_id'])),
+            'evidenceLinkCount' => count(EvidenceLink::forComplaint((int) $case['complaint_id'])),
         ]);
     }
 
