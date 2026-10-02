@@ -99,14 +99,14 @@ class DashboardController extends Controller
 
         $summary = array_merge([
             'total_cases' => 0, 'pending_verification_cases' => 0, 'under_investigation_cases' => 0, 'pending_cases' => 0, 'ongoing_cases' => 0,
-            'resolved_cases' => 0, 'reformation_in_progress_cases' => 0, 'reformation_completed_cases' => 0,
+            'resolved_cases' => 0, 'for_reformation_cases' => 0, 'reformation_in_progress_cases' => 0, 'reformation_completed_cases' => 0,
             'archived_cases' => 0, 'scheduled_hearings' => 0, 'total_students' => 0,
         ], $reportData['summary']);
 
         $chartData = [
             'casesByMonth' => $this->chartPayload($reportData['casesByMonth']),
             'casesByStatus' => $this->chartPayload(array_values(array_filter($reportData['casesByStatus'],
-                fn ($row) => !in_array($row['label'], ['Reformation in Progress', 'Reformation Completed'], true)))),
+                fn ($row) => !in_array($row['label'], ['For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed'], true)))),
             'casesByClassification' => $this->chartPayload($reportData['casesByClassification']),
             'casesByCollege' => $this->chartPayload($reportData['casesByCollege']),
             'hearingsByMonth' => $this->chartPayload($reportData['hearingsByMonth']),
@@ -188,7 +188,9 @@ class DashboardController extends Controller
             $completedCount = count(array_filter($coordinatorAssignedCases, fn ($case) => ($case['status'] ?? '') === 'Reformation Completed'));
             $statCards = [
                 ['key' => 'total_cases', 'label' => 'Assigned Reformation Cases', 'value' => $coordinatorAssignedCount, 'icon' => 'bi-folder-check', 'accent' => 'green', 'trend' => 'Forwarded to you for reformation'],
+                ['key' => 'for_reformation_cases', 'label' => 'For Reformation', 'value' => count(array_filter($coordinatorAssignedCases, fn ($case) => ($case['status'] ?? '') === 'For Reformation')), 'icon' => 'bi-hourglass-split', 'accent' => 'amber', 'trend' => 'Assigned, waiting for you to start'],
                 ['key' => 'reformation_in_progress_cases', 'label' => 'Reformation in Progress', 'value' => $inProgressCount, 'icon' => 'bi-arrow-repeat', 'accent' => 'blue', 'trend' => 'Active reformation work'],
+                ['key' => 'awaiting_reformation_approval_cases', 'label' => 'Awaiting Approval', 'value' => count(array_filter($coordinatorAssignedCases, fn ($case) => ($case['status'] ?? '') === \App\Models\CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL)), 'icon' => 'bi-hourglass-split', 'accent' => 'amber', 'trend' => 'Report forwarded to the SDRU Head'],
                 ['key' => 'reformation_completed_cases', 'label' => 'Reformation Completed', 'value' => $completedCount, 'icon' => 'bi-patch-check', 'accent' => 'teal', 'trend' => 'Completed reformation cases'],
             ];
         }

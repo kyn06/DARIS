@@ -30,6 +30,10 @@ class CaseRecord extends Model
     /* Intake status of a staff-encoded complaint until the Head verifies it by
      * assigning a discipline coordinator. */
     const STATUS_PENDING_VERIFICATION = 'Pending Verification';
+    /* The coordinator forwarded the completed Reformation Report; the SDRU Head's approval completes the reformation. */
+    const STATUS_AWAITING_REFORMATION_APPROVAL = 'Awaiting Reformation Approval';
+    /* Calendar days (application timezone) after the Head approves a reformation before the case is archived automatically. */
+    const REFORMATION_AUTO_ARCHIVE_DAYS = 7;
     /* How a staff-assisted complaint reached the SDRU office. */
     const INTAKE_CHANNELS = ['Walk-in', 'Letter', 'Email', 'Referral', 'Other'];
 
@@ -92,6 +96,17 @@ class CaseRecord extends Model
 
     // ---- Case queries ----------------------------------------------------
 
+    /* Once the SDRU Head approves a reformation the case is final and read-only: only archiving it (manually,
+     * before the automatic archive) remains, plus deciding requests already open (they are retired as stale)
+     * and blocking/unblocking a respondent's login. Everything else is refused. */
+    const REFORMATION_COMPLETED_ALLOWED_ACTIONS = ['archive', 'approval_decision', 'toggle_respondent_account'];
+
+    public static function reformationCompletedLockError(string $status, string $action): ?string
+    {
+        if ($status !== 'Reformation Completed' || in_array($action, self::REFORMATION_COMPLETED_ALLOWED_ACTIONS, true)) return null;
+        return 'This reformation is completed and the case is read-only. Only archiving is still available.';
+    }
+
     public static function getStatuses(): array
     {
         return [
@@ -100,7 +115,9 @@ class CaseRecord extends Model
             'Returned for Revision',
             'Rejected',
             'Resolved',
+            'For Reformation',
             'Reformation in Progress',
+            self::STATUS_AWAITING_REFORMATION_APPROVAL,
             'Reformation Completed',
             'Escalated',
             'Archived',
@@ -562,7 +579,7 @@ class CaseRecord extends Model
             $now = now()->format('Y-m-d H:i:s');
             $changes = ['status' => $newStatus, 'updated_at' => $now];
             if ($newStatus === 'Under Investigation'
-                && in_array($case['status'] ?? '', ['Resolved', 'Reformation in Progress', 'Reformation Completed'], true)) {
+                && in_array($case['status'] ?? '', ['Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed'], true)) {
                 $changes += ['assigned_reformation_coordinator_account_id' => null, 'reformation_started_at' => null, 'reformation_completed_at' => null];
             }
             DB::table('complaints')->where('complaint_id', $complaintId)->update($changes);
@@ -961,17 +978,25 @@ class CaseRecord extends Model
         });
     }
 
-    public static function assignReformationCoordinator($complaintId, $coordinatorAccountId, $remarks, $actorAccountId): bool
+    /**
+     * Assigns reformation: the coordinator and the participants the Head selected.
+     * The case becomes "For Reformation"; only the coordinator's Start Reformation
+     * moves it to "Reformation in Progress". Only the coordinator and the selected
+     * participants are notified.
+     */
+    public static function assignReformationCoordinator($complaintId, $coordinatorAccountId, $remarks, $actorAccountId, array $participants = []): bool
     {
         $case = self::findCase($complaintId);
         if (!$case) {
             return false;
         }
 
-        return DB::transaction(function () use ($complaintId, $case, $coordinatorAccountId, $remarks, $actorAccountId) {
+        return DB::transaction(function () use ($complaintId, $case, $coordinatorAccountId, $remarks, $actorAccountId, $participants) {
             $now = now()->format('Y-m-d H:i:s');
+            ReformationParticipant::saveSelection((int) $complaintId, $participants, (int) $actorAccountId, $now);
             DB::table('complaints')->where('complaint_id', (int) $complaintId)->update([
-                'status' => 'Reformation in Progress',
+                'status' => 'For Reformation',
+                'reformation_decision' => 'required',
                 'assigned_reformation_coordinator_account_id' => (int) $coordinatorAccountId,
                 'reformation_started_at' => null,
                 'reformation_referred_at' => $now,
@@ -983,8 +1008,8 @@ class CaseRecord extends Model
                 'complaint_id' => $complaintId,
                 'action' => 'Assigned Reformation Coordinator',
                 'previous_status' => $case['status'],
-                'new_status' => 'Reformation in Progress',
-                'remarks' => $remarks,
+                'new_status' => 'For Reformation',
+                'remarks' => trim(((string) $remarks) . ($participants ? ' Participants: ' . implode(', ', array_map(fn ($p) => $p['full_name'] . ' (' . $p['participant_role'] . ')', $participants)) . '.' : '')),
                 'assigned_coordinator_account_id' => null,
                 'reformation_coordinator_account_id' => $coordinatorAccountId,
                 'created_by_account_id' => $actorAccountId,
@@ -998,6 +1023,32 @@ class CaseRecord extends Model
                 'You were assigned as the reformation coordinator for case ' . $case['case_number'] . '.',
                 'cases/show.php?id=' . $complaintId
             );
+            // Only the selected participants hear about it, each about their own reformation.
+            foreach ($participants as $participant) {
+                if (empty($participant['account_id'])) continue;
+                Notification::createForUser((int) $participant['account_id'], 'reformation_participant_assigned', 'Reformation Program',
+                    'You are included in the reformation program for case ' . $case['case_number'] . '. The assigned reformation coordinator will contact you about your sessions.',
+                    $participant['participant_role'] === ReformationParticipant::RESPONDENT ? 'respondent/case_show.php?id=' . $complaintId : self::caseDetailLink((int) $complaintId));
+            }
+
+            return true;
+        });
+    }
+
+    /** The Head decided that no one needs reformation: the resolved case can proceed toward archival. */
+    public static function markNoReformation($complaintId, $remarks, $actorAccountId): bool
+    {
+        $case = self::findCase($complaintId);
+        if (!$case || ($case['status'] ?? '') !== 'Resolved') return false;
+
+        return DB::transaction(function () use ($complaintId, $case, $remarks, $actorAccountId) {
+            $now = now()->format('Y-m-d H:i:s');
+            DB::table('complaints')->where('complaint_id', (int) $complaintId)->update(['reformation_decision' => 'none', 'updated_at' => $now]);
+            self::createHistory([
+                'complaint_id' => (int) $complaintId, 'action' => 'No Reformation Required', 'previous_status' => $case['status'], 'new_status' => $case['status'],
+                'remarks' => trim((string) $remarks) !== '' ? trim((string) $remarks) : 'The SDRU head determined that no reformation is required. The case may proceed to archival.',
+                'assigned_coordinator_account_id' => null, 'created_by_account_id' => (int) $actorAccountId, 'created_at' => $now,
+            ]);
 
             return true;
         });
@@ -1012,13 +1063,14 @@ class CaseRecord extends Model
         return DB::transaction(function () use ($complaintId, $case, $actorAccountId) {
             $now = now()->format('Y-m-d H:i:s');
             DB::table('complaints')->where('complaint_id', (int) $complaintId)->whereNull('reformation_started_at')
-                ->update(['reformation_started_at' => $now, 'updated_at' => $now]);
+                ->update(['reformation_started_at' => $now, 'status' => 'Reformation in Progress', 'updated_at' => $now]);
+            DB::table('reformation_participants')->where('complaint_id', (int) $complaintId)->where('status', 'Assigned')->update(['status' => 'In Progress']);
 
             self::createHistory([
                 'complaint_id' => (int) $complaintId,
                 'action' => 'Reformation Started',
                 'previous_status' => $case['status'],
-                'new_status' => $case['status'],
+                'new_status' => 'Reformation in Progress',
                 'remarks' => 'The assigned reformation coordinator started the reformation process.',
                 'reformation_coordinator_account_id' => $case['assigned_reformation_coordinator_account_id'],
                 'created_by_account_id' => (int) $actorAccountId,
@@ -1029,7 +1081,7 @@ class CaseRecord extends Model
         });
     }
 
-    public static function markReformationCompleted($complaintId, $actorAccountId): bool
+    public static function markReformationCompleted($complaintId, $actorAccountId, ?string $remarks = null): bool
     {
         $complaintId = (int) $complaintId;
         $case = self::findCase($complaintId);
@@ -1037,7 +1089,7 @@ class CaseRecord extends Model
             return false;
         }
 
-        return DB::transaction(function () use ($complaintId, $case, $actorAccountId) {
+        return DB::transaction(function () use ($complaintId, $case, $actorAccountId, $remarks) {
             $now = now()->format('Y-m-d H:i:s');
             DB::table('complaints')->where('complaint_id', $complaintId)
                 ->update(['status' => 'Reformation Completed', 'reformation_completed_at' => $now, 'updated_at' => $now]);
@@ -1047,7 +1099,7 @@ class CaseRecord extends Model
                 'action' => 'Reformation Completed',
                 'previous_status' => $case['status'],
                 'new_status' => 'Reformation Completed',
-                'remarks' => null,
+                'remarks' => $remarks !== null && trim($remarks) !== '' ? trim($remarks) : null,
                 'assigned_coordinator_account_id' => null,
                 'reformation_coordinator_account_id' => $case['assigned_reformation_coordinator_account_id'] ?? null,
                 'created_by_account_id' => $actorAccountId,
@@ -1117,13 +1169,109 @@ class CaseRecord extends Model
             'Returned for Revision' => 'Returned for Revision',
             'Rejected' => 'Rejected Complaint',
             'Resolved' => 'Resolved Case',
+            'For Reformation' => 'For Reformation',
             'Reformation in Progress' => 'Reformation in Progress',
+            self::STATUS_AWAITING_REFORMATION_APPROVAL => 'Awaiting Reformation Approval',
             'Reformation Completed' => 'Reformation Completed',
             'Escalated' => 'Escalated Case',
             'Archived' => 'Archived Case',
             'Unarchived' => 'Unarchived Case',
             default => 'Updated Status',
         };
+    }
+
+    /* Moves a reformation case between "Reformation in Progress" and "Awaiting Reformation Approval" (the
+     * coordinator forwards the report / the Head returns it), only from the expected status, with one history
+     * entry and the usual status notifications. */
+    public static function setReformationReviewStatus($complaintId, string $fromStatus, string $newStatus, string $historyAction, $remarks, $actorAccountId): bool
+    {
+        $complaintId = (int) $complaintId;
+        $case = self::findCase($complaintId);
+        if (!$case || ($case['status'] ?? '') !== $fromStatus) return false;
+
+        return DB::transaction(function () use ($complaintId, $case, $fromStatus, $newStatus, $historyAction, $remarks, $actorAccountId) {
+            $now = now()->format('Y-m-d H:i:s');
+            $updated = DB::table('complaints')->where('complaint_id', $complaintId)->where('status', $fromStatus)
+                ->update(['status' => $newStatus, 'updated_at' => $now]);
+            if (!$updated) return false;
+
+            self::createHistory([
+                'complaint_id' => $complaintId,
+                'action' => $historyAction,
+                'previous_status' => $fromStatus,
+                'new_status' => $newStatus,
+                'remarks' => $remarks !== null && trim((string) $remarks) !== '' ? trim((string) $remarks) : null,
+                'reformation_coordinator_account_id' => $case['assigned_reformation_coordinator_account_id'] ?? null,
+                'created_by_account_id' => (int) $actorAccountId > 0 ? (int) $actorAccountId : null,
+                'created_at' => $now,
+            ]);
+            self::notifyCaseStatusChanged($case, $newStatus);
+
+            return true;
+        });
+    }
+
+    /* Reformation cases due for automatic archiving: completed (Head-approved) on a calendar day at least
+     * REFORMATION_AUTO_ARCHIVE_DAYS before today, with nothing still open on them: no pending approval, no
+     * scheduled hearing, no counter-statement returned for revision, and not unarchived again after completion. */
+    private static function autoArchiveEligibleSql(): string
+    {
+        return "SELECT c.complaint_id FROM complaints c
+                WHERE c.status = 'Reformation Completed'
+                  AND c.reformation_completed_at IS NOT NULL AND c.reformation_completed_at < ?
+                  AND COALESCE(c.case_source, 'Online Submission') <> 'Legacy'
+                  AND NOT EXISTS (SELECT 1 FROM case_approvals a WHERE a.complaint_id = c.complaint_id AND a.status = 'Pending')
+                  AND NOT EXISTS (SELECT 1 FROM hearings h WHERE h.complaint_id = c.complaint_id AND h.status = 'Scheduled')
+                  AND NOT EXISTS (SELECT 1 FROM counter_statements cs WHERE cs.complaint_id = c.complaint_id AND cs.status = 'Draft' AND cs.revision_requested_at IS NOT NULL)
+                  AND NOT EXISTS (SELECT 1 FROM case_history ch WHERE ch.complaint_id = c.complaint_id AND ch.action = 'Unarchived Case' AND ch.created_at >= c.reformation_completed_at)";
+    }
+
+    /**
+     * Archives completed reformation cases REFORMATION_AUTO_ARCHIVE_DAYS calendar days after the SDRU Head's
+     * approval, in the application timezone (approved on day D -> archived from 00:00 of D + 7). Only the status
+     * changes: records, evidence, reports and history are kept; a history entry, notifications and an audit
+     * entry are written. Idempotent: each case is re-checked under a row lock and archived at most once.
+     * Returns the archived case numbers.
+     */
+    public static function autoArchiveCompletedReformations(?\DateTimeInterface $now = null): array
+    {
+        $timezone = (string) config('app.timezone');
+        $now = $now ? \Illuminate\Support\Carbon::instance($now)->setTimezone($timezone) : now($timezone);
+        $cutoff = $now->copy()->startOfDay()->subDays(self::REFORMATION_AUTO_ARCHIVE_DAYS - 1)->format('Y-m-d H:i:s');
+        $remarks = 'Archived automatically ' . self::REFORMATION_AUTO_ARCHIVE_DAYS . ' days after the SDRU Head approved the reformation.';
+
+        $archived = [];
+        foreach (DB::select(self::autoArchiveEligibleSql(), [$cutoff]) as $row) {
+            $complaintId = (int) $row->complaint_id;
+            $case = DB::transaction(function () use ($complaintId, $cutoff, $now, $remarks) {
+                DB::table('complaints')->where('complaint_id', $complaintId)->lockForUpdate()->first();
+                if (!DB::select(self::autoArchiveEligibleSql() . ' AND c.complaint_id = ?', [$cutoff, $complaintId])) return null;
+                $case = self::findCase($complaintId);
+                $timestamp = $now->format('Y-m-d H:i:s');
+                if (!DB::table('complaints')->where('complaint_id', $complaintId)->where('status', 'Reformation Completed')
+                        ->update(['status' => 'Archived', 'updated_at' => $timestamp])) return null;
+
+                self::createHistory([
+                    'complaint_id' => $complaintId,
+                    'action' => self::actionFromStatus('Archived'),
+                    'previous_status' => 'Reformation Completed',
+                    'new_status' => 'Archived',
+                    'remarks' => $remarks,
+                    'reformation_coordinator_account_id' => $case['assigned_reformation_coordinator_account_id'] ?? null,
+                    'created_by_account_id' => null,
+                    'created_at' => $timestamp,
+                ]);
+                self::notifyCaseStatusChanged($case, 'Archived');
+
+                return $case;
+            });
+            if (!$case) continue;
+
+            AuditLog::record(null, 'Case Archival', 'Automatically archived case ' . $case['case_number'] . ': ' . $remarks);
+            $archived[] = (string) $case['case_number'];
+        }
+
+        return $archived;
     }
 
     public static function unarchiveCase($complaintId, $remarks, $actorAccountId): bool
@@ -1138,7 +1286,7 @@ class CaseRecord extends Model
                 ORDER BY created_at DESC, history_id DESC LIMIT 1", [$complaintId]);
 
         $previousStatus = $historyRow['previous_status'] ?? '';
-        if (!in_array($previousStatus, ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Escalated'], true)) {
+        if (!in_array($previousStatus, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Reformation Completed', 'Escalated'], true)) {
             $previousStatus = 'Resolved';
         }
 

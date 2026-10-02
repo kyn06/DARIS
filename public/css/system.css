@@ -728,7 +728,9 @@ tbody tr:hover {
     color: #7a3ec8 !important;
 }
 
+.status-pill.status-for-reformation,
 .status-pill.status-reformation-in-progress,
+.status-pill.status-awaiting-reformation-approval,
 .status-pill.status-reformation-completed {
     background: #e0f2f0 !important;
     color: #0f6d63 !important;
@@ -1610,7 +1612,9 @@ html[data-theme="dark"] .status-pill.status-escalated {
     color: #e6d2ff !important;
 }
 
+html[data-theme="dark"] .status-pill.status-for-reformation,
 html[data-theme="dark"] .status-pill.status-reformation-in-progress,
+html[data-theme="dark"] .status-pill.status-awaiting-reformation-approval,
 html[data-theme="dark"] .status-pill.status-reformation-completed {
     background: rgba(23, 122, 122, 0.2) !important;
     color: #b6f0ea !important;
@@ -2288,7 +2292,9 @@ html[data-theme="dark"] .status-banner[data-status="resolved"] {
     --status-bg: rgba(70, 190, 90, 0.16);
 }
 
-html[data-theme="dark"] .status-banner[data-status="reformation-in-progress"] {
+html[data-theme="dark"] .status-banner[data-status="for-reformation"],
+html[data-theme="dark"] .status-banner[data-status="reformation-in-progress"],
+html[data-theme="dark"] .status-banner[data-status="awaiting-reformation-approval"] {
     --status-color: #ffc24d;
     --status-bg: rgba(255, 180, 40, 0.15);
 }

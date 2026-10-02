@@ -25,7 +25,7 @@ class DashboardAnalyticsTest extends TestCase
     use DatabaseTransactions;
 
     private const STATUSES = ['Pending Verification', 'Under Investigation', 'Returned for Revision', 'Rejected', 'Resolved',
-        'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Archived'];
+        'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Escalated', 'Archived'];
 
     protected function setUp(): void
     {

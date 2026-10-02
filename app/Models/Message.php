@@ -160,10 +160,68 @@ class Message extends Model
 
             usort($threads, fn ($left, $right) => strcmp((string) ($right['latest_message_at'] ?? ''), (string) ($left['latest_message_at'] ?? '')));
 
-            return $threads;
+            return self::withAvatars($threads);
         } catch (Throwable) {
             return [];
         }
+    }
+
+    public const ARCHIVED_READ_ONLY_MESSAGE = 'This case has been archived. You can still view previous messages, but new messages are no longer allowed.';
+
+    private static array $avatarCache = [];
+
+    /**
+     * A staff <-> student/respondent thread is read-only once every case that connects the two is Archived
+     * (for a coordinator: the cases assigned to them; for the Head and staff: all of the person's cases).
+     * Staff-to-staff threads, and people with no case or any case still active, are unaffected. Computed on
+     * every request, so unarchiving a case reopens its chat; earlier messages are always kept and shown.
+     */
+    public static function isArchivedConversation(array $user, $peerAccountId): bool
+    {
+        $peer = self::findAccount((int) $peerAccountId);
+        if (!$peer) {
+            return false;
+        }
+        $userIsStaff = self::isStaffRole($user['role'] ?? '');
+        if ($userIsStaff === self::isStaffRole($peer['role'] ?? '')) {
+            return false;
+        }
+
+        [$staff, $party] = $userIsStaff ? [$user, $peer] : [$peer, $user];
+        $partyId = (int) $party['account_id'];
+        $sql = "SELECT DISTINCT c.status FROM complaints c
+                WHERE COALESCE(c.case_source, 'Online Submission') <> 'Legacy'
+                  AND (c.submitted_by_account_id = ?
+                       OR EXISTS (SELECT 1 FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id AND r.account_id = ?))";
+        $params = [$partyId, $partyId];
+        if (self::isAssignmentRole($staff['role'] ?? '')) {
+            $sql .= ' AND c.' . self::assignmentColumn($staff['role']) . ' = ?';
+            $params[] = (int) $staff['account_id'];
+        }
+        $statuses = array_column(self::rows($sql, $params), 'status');
+
+        return $statuses !== [] && array_diff($statuses, ['Archived']) === [];
+    }
+
+    /** The account's saved profile picture as an authenticated URL (never the storage path), or null for initials. */
+    public static function avatarUrl($accountId): ?string
+    {
+        $accountId = (int) $accountId;
+        if ($accountId <= 0) {
+            return null;
+        }
+        if (!array_key_exists($accountId, self::$avatarCache)) {
+            $picture = DB::table('accounts')->where('account_id', $accountId)->value('profile_pic');
+            self::$avatarCache[$accountId] = $picture ? profile_pic_url(['account_id' => $accountId, 'profile_pic' => $picture]) : null;
+        }
+
+        return self::$avatarCache[$accountId];
+    }
+
+    /** Adds counterpart_avatar_url to thread / candidate rows. */
+    private static function withAvatars(array $rows): array
+    {
+        return array_map(fn (array $row) => $row + ['counterpart_avatar_url' => self::avatarUrl($row['counterpart_account_id'] ?? 0)], $rows);
     }
 
     public static function newConversationCandidates(array $user): array
@@ -244,7 +302,7 @@ class Message extends Model
                 strtolower($right['counterpart_last_name'] . ' ' . $right['counterpart_first_name'])
             ));
 
-            return $candidates;
+            return self::withAvatars($candidates);
         } catch (Throwable) {
             return [];
         }

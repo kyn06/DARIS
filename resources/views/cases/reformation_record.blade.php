@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=8">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
     <style>
         body { align-items: stretch; background: var(--bg-page, #f5f7f4); color: var(--text-primary, #172017); justify-content: flex-start; padding: 0; }
         .record-page { min-height: 100vh; width: 100%; }

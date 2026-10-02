@@ -172,7 +172,9 @@ class CaseController extends Controller
             'Returned for Revision' => ['slug' => 'returned', 'icon' => 'bi-arrow-return-left'],
             'Rejected' => ['slug' => 'rejected', 'icon' => 'bi-x-circle'],
             'Resolved' => ['slug' => 'resolved', 'icon' => 'bi-check2-circle'],
+            'For Reformation' => ['slug' => 'for-reformation', 'icon' => 'bi-hourglass-split'],
             'Reformation in Progress' => ['slug' => 'reformation-in-progress', 'icon' => 'bi-arrow-repeat'],
+            CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL => ['slug' => 'awaiting-reformation-approval', 'icon' => 'bi-hourglass-split'],
             'Reformation Completed' => ['slug' => 'reformation-completed', 'icon' => 'bi-patch-check'],
             'Escalated' => ['slug' => 'escalated', 'icon' => 'bi-arrow-up-circle'],
             'Archived' => ['slug' => 'archived', 'icon' => 'bi-archive'],
@@ -277,6 +279,8 @@ class CaseController extends Controller
             'caseUpdatedAt' => $case['updated_at'] ?? $case['submitted_at'] ?? null,
             'viewerRoleKey' => $viewerRoleKey,
             'canViewVersions' => \App\Models\SubmissionVersion::canView($this->user, $case),
+            'reformationCandidates' => \App\Models\ReformationParticipant::candidates($case),
+            'reformationParticipants' => \App\Models\ReformationParticipant::forCase((int) $case['complaint_id']),
             'versionCount' => (int) \Illuminate\Support\Facades\DB::table('submission_versions')->where('complaint_id', (int) $case['complaint_id'])->count(),
             'viewOnlyStaffRoles' => $viewOnlyStaffRoles,
             'isViewOnlyStaff' => in_array($viewerRoleKey, $viewOnlyStaffRoles, true),
@@ -289,7 +293,7 @@ class CaseController extends Controller
             'canIdentifyWitness' => in_array($viewerRoleKey, RequireRole::GROUPS['intake-manage'], true)
                 && !in_array($caseStatus, ['Archived', 'Rejected'], true),
             'canDecideCounterStatement' => $isHeadViewer || ($viewerRoleKey === 'coordinator' && $assignedCoordinator),
-            'caseLocked' => in_array($caseStatus, ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Archived', 'Rejected'], true),
+            'caseLocked' => in_array($caseStatus, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Escalated', 'Archived', 'Rejected'], true),
             'caseRefreshTargets' => $caseRefreshTargets,
             'released' => !empty($case['respondent_released_at']),
             'visibility' => CaseRecord::respondentVisibility($complaintId),
@@ -763,15 +767,21 @@ class CaseController extends Controller
             $historyAction = 'Reformation Report Returned';
         }
 
-        CaseRecord::createHistory([
-            'complaint_id' => $complaintId,
-            'action' => $historyAction,
-            'previous_status' => $caseStatus !== '' ? $caseStatus : null,
-            'new_status' => $caseStatus !== '' ? $caseStatus : null,
-            'remarks' => $actionLabel . ' returned by the SDRU Head: ' . $reviewRemarks,
-            'created_by_account_id' => $actorAccountId,
-            'created_at' => date('Y-m-d H:i:s'),
-        ]);
+        // A returned report puts the case back in progress so the coordinator can revise and forward it again.
+        $returnedReport = $actionType === 'reformation_report_submit' && $caseStatus === CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL
+            && CaseRecord::setReformationReviewStatus($complaintId, $caseStatus, 'Reformation in Progress', $historyAction,
+                $actionLabel . ' returned by the SDRU Head: ' . $reviewRemarks, $actorAccountId);
+        if (!$returnedReport) {
+            CaseRecord::createHistory([
+                'complaint_id' => $complaintId,
+                'action' => $historyAction,
+                'previous_status' => $caseStatus !== '' ? $caseStatus : null,
+                'new_status' => $caseStatus !== '' ? $caseStatus : null,
+                'remarks' => $actionLabel . ' returned by the SDRU Head: ' . $reviewRemarks,
+                'created_by_account_id' => $actorAccountId,
+                'created_at' => date('Y-m-d H:i:s'),
+            ]);
+        }
 
         $rejectedPayload = json_decode((string) ($approval['payload'] ?? ''), true);
         if (is_array($rejectedPayload) && !empty($rejectedPayload['_approval_files'])) {
@@ -873,24 +883,34 @@ class CaseController extends Controller
                         throw new UserFacingError($this->alreadyDecidedMessage($approval));
                     }
                     $this->recordApprovalRejection($approval, $complaintId, $reviewRemarks, $actorAccountId);
-                    session()->put('case_message', 'Approval request rejected. No case action was executed.');
+                    session()->put('case_message', ($approval['action_type'] ?? '') === 'reformation_report_submit'
+                        ? 'Reformation Report returned for revision. The coordinator can revise and forward it again.'
+                        : 'Approval request rejected. No case action was executed.');
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
                 $payload = json_decode($approval['payload'], true);
                 if (!is_array($payload)) throw new UserFacingError('Approval request payload is invalid.');
                 if ($approval['action_type'] === 'reformation_report_submit') {
-                    if (!CaseApproval::decide($approvalId, $actorAccountId, 'Approved', $reviewRemarks)) {
-                        throw new UserFacingError('This report submission was already reviewed.');
-                    }
+                    // Approving the forwarded report completes the reformation (no separate closure request).
+                    // requireActionableApproval() has just re-run the submit checks, incl. every participant Completed.
+                    \Illuminate\Support\Facades\DB::transaction(function () use ($approvalId, $actorAccountId, $reviewRemarks, $complaintId) {
+                        if (!CaseApproval::decide($approvalId, $actorAccountId, 'Approved', $reviewRemarks)) {
+                            throw new UserFacingError('This report submission was already reviewed.');
+                        }
+                        if (!CaseRecord::markReformationCompleted($complaintId, $actorAccountId,
+                                'Reformation Report approved by the SDRU Head.' . ($reviewRemarks !== '' ? ' Remarks: ' . $reviewRemarks : ''))) {
+                            throw new UserFacingError('The reformation could not be marked as completed.');
+                        }
+                    });
                     Notification::createForUser(
                         (int) $approval['requested_by_account_id'],
-                        'reformation_report_reviewed',
-                        'Reformation Report Reviewed',
-                        'The SDRU Head reviewed the Reformation Report for case ' . $approval['case_number'] . '. You may now request case closure.',
+                        'reformation_report_approved',
+                        'Reformation Report Approved',
+                        'The SDRU Head approved the Reformation Report for case ' . $approval['case_number'] . '. The reformation is now completed.',
                         'cases/show.php?id=' . $complaintId
                     );
-                    AuditLog::record($this->user, 'Reformation Report Reviewed', 'Reviewed the submitted Reformation Report for ' . $approval['case_number'] . '.');
-                    session()->put('case_message', 'Reformation Report marked as reviewed. The coordinator can now request case closure.');
+                    AuditLog::record($this->user, 'Reformation Report Approved', 'Approved the Reformation Report and completed the reformation for ' . $approval['case_number'] . '.');
+                    session()->put('case_message', 'Reformation Report approved. The case is now Reformation Completed.');
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
                 if (str_starts_with($approval['action_type'], 'hearing_')) {
@@ -969,7 +989,12 @@ class CaseController extends Controller
             $case = CaseRecord::findCase($complaintId);
             $caseLabel = $case['case_number'] ?? ('Case #' . $complaintId);
             $caseStatus = $case['status'] ?? '';
-            $isClosed = in_array($caseStatus, ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Archived'], true);
+            $isClosed = in_array($caseStatus, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Escalated', 'Archived'], true);
+
+            if ($lockError = CaseRecord::reformationCompletedLockError((string) $caseStatus, (string) $action)) {
+                session()->put('case_errors', [$lockError]);
+                $this->redirectTo($this->caseRedirect($complaintId));
+            }
 
             if ($approvalExecution) {
                 $approvalAccessError = $this->approvalExecutionAccessError($approval, $case, $action);
@@ -1060,8 +1085,14 @@ class CaseController extends Controller
                 $this->redirectTo($this->caseRedirect($complaintId));
             }
 
-            if ($action === 'reformation_start' && $caseStatus !== 'Reformation in Progress') {
+            // Only the assigned reformation coordinator starts reformation (For Reformation -> Reformation in Progress).
+            if ($action === 'reformation_start' && !($caseStatus === 'For Reformation' || ($caseStatus === 'Reformation in Progress' && empty($case['reformation_started_at'])))) {
                 session()->put('case_errors', ['Reformation can only be started for a case formally assigned to reformation.']);
+                $this->redirectTo($this->caseRedirect($complaintId));
+            }
+            if ($action === 'reformation_start' && ($this->roleKey() !== 'reformation-coordinator'
+                    || (int) ($case['assigned_reformation_coordinator_account_id'] ?? 0) !== (int) ($this->user['account_id'] ?? 0))) {
+                session()->put('case_errors', ['Only the assigned reformation coordinator can start reformation.']);
                 $this->redirectTo($this->caseRedirect($complaintId));
             }
             if ($action === 'reformation_activity' && $caseStatus !== 'Reformation in Progress') {
@@ -1083,7 +1114,7 @@ class CaseController extends Controller
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
             }
-            if ($action === 'reformation_report_upload' && !in_array($caseStatus, ['Resolved', 'Reformation in Progress'], true)) {
+            if ($action === 'reformation_report_upload' && !in_array($caseStatus, ['Resolved', 'For Reformation', 'Reformation in Progress'], true)) {
                 session()->put('case_errors', ['A reformation report can only be uploaded while the case is resolved or in progress.']);
                 $this->redirectTo($this->caseRedirect($complaintId));
             }
@@ -1141,6 +1172,14 @@ class CaseController extends Controller
                     'A coordinator submitted "' . ($approval['action_label'] ?? ucwords(str_replace('_', ' ', $action))) . '" for case ' . $caseLabel . ' and is waiting for your review.',
                     'cases/show.php?id=' . $complaintId . '&approval_id=' . (int) ($approval['approval_id'] ?? 0)
                 );
+                $forwardedReport = $action === 'reformation_report_submit' && $caseStatus === 'Reformation in Progress'
+                    && CaseRecord::setReformationReviewStatus($complaintId, $caseStatus, CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL,
+                        'Reformation Report Submitted', trim((string) ($payload['remarks'] ?? '')) ?: null, $actorAccountId);
+                if ($forwardedReport) {
+                    AuditLog::record($this->user, 'Reformation Report Submitted', 'Forwarded the Reformation Report to the SDRU Head for ' . $caseLabel . '. Status: ' . CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL . '.');
+                    session()->put('case_message', 'Reformation Report forwarded to the SDRU Head. The case is now ' . CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL . '.');
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
                 if (in_array($action, ['reformation_report_submit', 'reformation_closure'], true)) {
                     $historyAction = $action === 'reformation_report_submit' ? 'Reformation Report Submitted' : 'Reformation Closure Requested';
                     CaseRecord::createHistory([
@@ -1392,7 +1431,7 @@ class CaseController extends Controller
             } elseif ($action === 'archive') {
                 $isAjax = ($this->request->header('X-Requested-With', '')) === 'XMLHttpRequest';
 
-                if (!in_array($case['status'] ?? '', ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true)) {
+                if (!in_array($case['status'] ?? '', ['Resolved', 'For Reformation', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true)) {
                     if ($isAjax && !$approvalExecution) {
                         $this->jsonExit(['success' => false, 'errors' => ['Only resolved, escalated, or rejected cases can be archived.']]);
                     }
@@ -1418,7 +1457,7 @@ class CaseController extends Controller
                 AuditLog::record($this->user, 'Case Unarchival', 'Returned archived case ' . $caseLabel . ' to active cases.');
                 session()->put('case_message', 'Case unarchived and returned to active cases.');
             } elseif ($action === 'reopen') {
-                if (!in_array(($case['status'] ?? ''), ['Resolved', 'Reformation in Progress', 'Reformation Completed'], true)) {
+                if (!in_array(($case['status'] ?? ''), ['Resolved', 'For Reformation', 'Reformation in Progress', 'Reformation Completed'], true)) {
                     session()->put('case_errors', ['Only resolved cases can be opened again.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
@@ -1545,6 +1584,20 @@ class CaseController extends Controller
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
 
+                // Who needs reformation, from the people on the case (None / Complainant / Respondent(s) / Both).
+                $reformationChoice = (string) ($this->post['reformation_needed'] ?? '');
+                [$reformationParticipants, $participantError] = \App\Models\ReformationParticipant::fromSelection($case, $reformationChoice, (array) ($this->post['reformation_respondents'] ?? []));
+                if ($participantError !== null) {
+                    session()->put('case_errors', [$participantError]);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+                if ($reformationChoice === 'none') {
+                    CaseRecord::markNoReformation($complaintId, $remarks, $caseActorAccountId);
+                    AuditLog::record($this->user, 'Reformation Assignment', 'Recorded that no reformation is required for ' . $caseLabel . '.');
+                    session()->put('case_message', 'Recorded: no reformation required. The case can proceed to archival.');
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+
                 $reformationCoordinators = CaseRecord::getCoordinators('reformation-coordinator');
                 $coordinatorId = (int) ($this->post['reformation_coordinator_account_id'] ?? 0);
                 $hasReformationRole = $coordinatorId > 0 && in_array($coordinatorId, array_column($reformationCoordinators, 'account_id'), true);
@@ -1554,9 +1607,10 @@ class CaseController extends Controller
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
 
-                CaseRecord::assignReformationCoordinator($complaintId, $coordinatorId, $remarks, $caseActorAccountId);
-                AuditLog::record($this->user, 'Reformation Assignment', 'Assigned reformation coordinator for ' . $caseLabel . '.');
-                session()->put('case_message', 'Reformation coordinator assigned.');
+                CaseRecord::assignReformationCoordinator($complaintId, $coordinatorId, $remarks, $caseActorAccountId, $reformationParticipants);
+                AuditLog::record($this->user, 'Reformation Assignment', 'Assigned reformation coordinator for ' . $caseLabel . ' (participants: '
+                    . implode(', ', array_map(fn ($p) => $p['full_name'] . ' - ' . $p['participant_role'], $reformationParticipants)) . ').');
+                session()->put('case_message', 'Reformation assigned. The case is now For Reformation until the coordinator starts it.');
             } elseif ($action === 'reformation_start') {
                 if (!empty($case['reformation_started_at'])) {
                     session()->put('case_message', 'Reformation has already been started for this case.');
@@ -1578,10 +1632,21 @@ class CaseController extends Controller
                 $progressStatus = trim((string) ($this->post['progress_status'] ?? ''));
                 $remarks = trim((string) ($this->post['remarks'] ?? ''));
                 $nextSessionDate = trim((string) ($this->post['next_session_date'] ?? ''));
-                $nextSessionDate = $nextSessionDate !== '' ? $nextSessionDate : null;
+                $nextSessionDate = $nextSessionDate !== '' && $progressStatus !== 'Completed' ? $nextSessionDate : null;
 
                 $allowedAttendance = ['Attended', 'Absent', 'Excused', 'Rescheduled'];
                 $allowedProgressStatuses = ['Pending', 'Ongoing', 'Completed'];
+
+                // With participants, every session is recorded for one of them (progress and outcome are per person).
+                $caseParticipants = \App\Models\ReformationParticipant::forCase((int) $complaintId);
+                $sessionParticipantId = null;
+                if ($caseParticipants) {
+                    $sessionParticipantId = (int) ($this->post['participant_id'] ?? 0);
+                    if (!in_array($sessionParticipantId, array_map('intval', array_column($caseParticipants, 'participant_id')), true)) {
+                        session()->put('case_errors', ['Please select the participant this session or activity is for.']);
+                        $this->redirectTo($this->caseRedirect($complaintId));
+                    }
+                }
 
                 if ($activityName === '') {
                     session()->put('case_errors', ['Please provide the activity or intervention type.']);
@@ -1620,7 +1685,7 @@ class CaseController extends Controller
 
                     $savedFiles = $hasAttachments ? FileUploadService::saveToEvidence($this->files['progress_attachments'], (int) ($this->user['account_id'] ?? 0)) : [];
                 }
-                ReformationRecord::add($complaintId, $caseActorAccountId, $activityName, $progressDate, $attendance, $progressStatus, $remarks, $nextSessionDate, $savedFiles);
+                ReformationRecord::add($complaintId, $caseActorAccountId, $activityName, $progressDate, $attendance, $progressStatus, $remarks, $nextSessionDate, $savedFiles, $sessionParticipantId);
                 Notification::createForHeads(
                     'reformation_progress_updated',
                     'Reformation Progress Updated',
@@ -1659,6 +1724,10 @@ class CaseController extends Controller
                     session()->put('case_errors', ['Only an active reformation case can be closed.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
+                if ($participantError = \App\Models\ReformationParticipant::incompleteError((int) $complaintId)) {
+                    session()->put('case_errors', [$participantError]);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
                 CaseRecord::markReformationCompleted($complaintId, $caseActorAccountId);
                 AuditLog::record($this->user, 'Reformation Closure Approved', 'Approved final closure of reformation for ' . $caseLabel . '.');
                 session()->put('case_message', 'Case closure approved. Reformation is now complete.');
@@ -1677,6 +1746,10 @@ class CaseController extends Controller
                 $existingActivities = ReformationRecord::forCase($complaintId);
                 if (empty($existingActivities)) {
                     session()->put('case_errors', ['At least one reformation activity must be recorded before completion.']);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+                if ($participantError = \App\Models\ReformationParticipant::incompleteError((int) $complaintId)) {
+                    session()->put('case_errors', [$participantError]);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
 
@@ -2129,7 +2202,7 @@ class CaseController extends Controller
             } elseif ($action === 'proceed_counter_statement' || $action === 'forward_counter_statement') {
                 $caseRecord = CaseRecord::findCase($complaintId);
                 $caseState = (string) ($caseRecord['status'] ?? '');
-                if ($caseState !== '' && in_array($caseState, ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Archived'], true)) {
+                if ($caseState !== '' && in_array($caseState, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Escalated', 'Archived'], true)) {
                     throw new Exception('This case is already resolved and can no longer proceed to investigation.');
                 }
                 $this->counterStatementDecision(

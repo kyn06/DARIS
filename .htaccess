@@ -1,0 +1,18 @@
+# Only public/ may be reached over the web.
+#
+# Development servers (e.g. XAMPP) often serve this whole project folder, which
+# would expose .env, storage/ (logs, private evidence, backups), vendor/ and the
+# source code. Requests outside public/ are refused here. On a correctly
+# configured server the document root is public/ and this file is never used.
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^$ %{REQUEST_URI}public/ [R=302,L]
+    RewriteRule ^public(/|$) - [L]
+    RewriteRule ^ - [F,L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>

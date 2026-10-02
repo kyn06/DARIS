@@ -405,7 +405,7 @@ if (!function_exists('progress_steps')) {
     function progress_steps($status): array
     {
         if ($status === 'Pending Verification') return ['Pending Verification', 'Under Investigation', 'Resolved'];
-        if ($status === 'Reformation in Progress' || $status === 'Reformation Completed') return ['Under Investigation', 'Resolved', $status];
+        if (in_array($status, ['For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed'], true)) return ['Under Investigation', 'Resolved', $status];
         if ($status === 'Returned for Revision') return ['Under Investigation', 'Returned for Revision'];
         if ($status === 'Rejected') return ['Under Investigation', 'Rejected'];
         if ($status === 'Escalated') return ['Under Investigation', 'Escalated'];
@@ -417,8 +417,8 @@ if (!function_exists('stage_done')) {
     function stage_done($status, $stage): bool
     {
         if ($status === 'Pending Verification') return $stage === 'Pending Verification';
-        if (in_array($status, ['Reformation in Progress', 'Reformation Completed'], true)) {
-            if ($stage === 'Reformation in Progress') return true;
+        if (in_array($status, ['For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed'], true)) {
+            if ($stage === 'Reformation in Progress' || $stage === 'Awaiting Reformation Approval') return true;
             if ($stage === 'Reformation Completed') return $status === 'Reformation Completed';
             return in_array($stage, ['Under Investigation', 'Resolved'], true);
         }

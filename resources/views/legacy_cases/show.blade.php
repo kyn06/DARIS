@@ -192,7 +192,7 @@
             }
         }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=8">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
 </head>
 
 <body>

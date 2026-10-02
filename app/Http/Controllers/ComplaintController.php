@@ -48,7 +48,7 @@ class ComplaintController extends Controller
         'Hazing',
     ];
 
-    private const STATUSES = ['Pending Verification', 'Under Investigation', 'Returned for Revision', 'Rejected', 'Resolved', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Archived'];
+    private const STATUSES = ['Pending Verification', 'Under Investigation', 'Returned for Revision', 'Rejected', 'Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Escalated', 'Archived'];
 
     // ---- Submit complaint ------------------------------------------------------
 
@@ -323,6 +323,7 @@ class ComplaintController extends Controller
             // Internal SDRU notes never reach the complainant's page; only official remarks (decision) do.
             'history' => array_map(fn (array $entry) => array_diff_key($entry, ['remarks' => true, 'official_remarks' => true]), CaseRecord::getHistory($complaintId)),
             'decision' => CaseRecord::latestDecision($case),
+            'myReformation' => \App\Models\ReformationParticipant::ownSummary($complaintId, (int) $user['account_id']),
             'hearings' => Complaint::hearingsForStudentCase($complaintId, (int) $user['account_id']),
             'messages' => $messagePeer ? Message::forPair((int) $user['account_id'], (int) $messagePeer['account_id']) : [],
             'messageReceiver' => $messagePeer,

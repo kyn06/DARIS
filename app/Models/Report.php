@@ -20,7 +20,7 @@ class Report extends Model {
 
     protected $table = 'complaints';
     protected $primaryKey = 'complaint_id';
-    private static $caseStatuses = ['Pending Verification', 'Under Investigation', 'Returned for Revision', 'Rejected', 'Resolved', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Archived'];
+    private static $caseStatuses = ['Pending Verification', 'Under Investigation', 'Returned for Revision', 'Rejected', 'Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Escalated', 'Archived'];
 
     public static function getDashboardData(array $filters = [], $includeOptions = true) {
         $data = self::analyticsFromDataset(self::filteredDataset($filters));
@@ -37,7 +37,7 @@ class Report extends Model {
 
         $result = [];
         foreach ($rows as $row) {
-            if (in_array($row['status'] ?? '', ['Reformation in Progress', 'Reformation Completed'], true)) {
+            if (in_array($row['status'] ?? '', ['For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed'], true)) {
                 $row['status'] = 'Resolved';
             }
             $result[] = array_intersect_key($row, array_flip([
@@ -57,7 +57,7 @@ class Report extends Model {
                 FROM complaints c
                 WHERE c.assigned_reformation_coordinator_account_id = ?
                   AND COALESCE(c.case_source, 'Online Submission') <> 'Legacy'
-                  AND c.status IN ('Reformation in Progress', 'Reformation Completed')
+                  AND c.status IN ('For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed')
                 ORDER BY COALESCE(c.reformation_completed_at, c.updated_at) DESC, c.updated_at DESC";
         return self::fetchAll($sql, [(int) $coordinatorAccountId], 'i');
     }
@@ -96,7 +96,9 @@ class Report extends Model {
             'returned_for_revision_cases' => 0,
             'rejected_cases' => 0,
             'resolved_cases' => 0,
+            'for_reformation_cases' => 0,
             'reformation_in_progress_cases' => 0,
+            'awaiting_reformation_approval_cases' => 0,
             'reformation_completed_cases' => 0,
             'escalated_cases' => 0,
             'archived_cases' => 0,
@@ -118,7 +120,9 @@ class Report extends Model {
             'Returned for Revision' => 'returned_for_revision_cases',
             'Rejected' => 'rejected_cases',
             'Resolved' => 'resolved_cases',
+            'For Reformation' => 'for_reformation_cases',
             'Reformation in Progress' => 'reformation_in_progress_cases',
+            'Awaiting Reformation Approval' => 'awaiting_reformation_approval_cases',
             'Reformation Completed' => 'reformation_completed_cases',
             'Escalated' => 'escalated_cases',
             'Archived' => 'archived_cases',
@@ -129,7 +133,7 @@ class Report extends Model {
         foreach ($rows as $row) {
             $row['complainant_college'] = Colleges::canonical($row['complainant_college']);
             if (isset($statusKeys[$row['status']])) $summary[$statusKeys[$row['status']]]++;
-            if (in_array($row['status'], ['Resolved', 'Reformation in Progress', 'Reformation Completed'], true)) $summary['resolved_cases'] += $row['status'] === 'Resolved' ? 0 : 1;
+            if (in_array($row['status'], ['Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed'], true)) $summary['resolved_cases'] += $row['status'] === 'Resolved' ? 0 : 1;
             if (in_array($row['status'], ['Pending Verification', 'Under Investigation', 'Returned for Revision'], true)) $summary['pending_cases']++;
             if ($row['status'] === 'Under Investigation' || (!empty($row['assigned_coordinator_account_id']) && !in_array($row['status'], ['Resolved', 'Archived'], true))) $summary['ongoing_cases']++;
             if (($row['complainant_type'] ?? 'Student') === 'Student' && !empty($row['submitted_by_account_id'])) $students[(int) $row['submitted_by_account_id']] = true;
@@ -293,9 +297,11 @@ class Report extends Model {
         $sql = "SELECT
                     COUNT(*) AS total_cases,
                     SUM(CASE WHEN c.status IN ('Pending Verification', 'Under Investigation', 'Returned for Revision') THEN 1 ELSE 0 END) AS pending_cases,
-                    SUM(CASE WHEN (c.status IN ('Under Investigation') OR c.assigned_coordinator_account_id IS NOT NULL) AND c.status NOT IN ('Resolved', 'Reformation in Progress', 'Reformation Completed') THEN 1 ELSE 0 END) AS ongoing_cases,
-                    SUM(CASE WHEN c.status IN ('Resolved', 'Reformation in Progress', 'Reformation Completed') THEN 1 ELSE 0 END) AS resolved_cases,
+                    SUM(CASE WHEN (c.status IN ('Under Investigation') OR c.assigned_coordinator_account_id IS NOT NULL) AND c.status NOT IN ('Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed') THEN 1 ELSE 0 END) AS ongoing_cases,
+                    SUM(CASE WHEN c.status IN ('Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed') THEN 1 ELSE 0 END) AS resolved_cases,
+                    SUM(CASE WHEN c.status = 'For Reformation' THEN 1 ELSE 0 END) AS for_reformation_cases,
                     SUM(CASE WHEN c.status = 'Reformation in Progress' THEN 1 ELSE 0 END) AS reformation_in_progress_cases,
+                    SUM(CASE WHEN c.status = 'Awaiting Reformation Approval' THEN 1 ELSE 0 END) AS awaiting_reformation_approval_cases,
                     SUM(CASE WHEN c.status = 'Reformation Completed' THEN 1 ELSE 0 END) AS reformation_completed_cases,
                     SUM(CASE WHEN c.status = 'Archived' THEN 1 ELSE 0 END) AS archived_cases
                 FROM complaints c
@@ -466,11 +472,11 @@ class Report extends Model {
                     SUM(CASE WHEN c.status = 'Under Investigation' THEN 1 ELSE 0 END) AS under_investigation_cases,
                     SUM(CASE WHEN c.status = 'Returned for Revision' THEN 1 ELSE 0 END) AS returned_for_revision_cases,
                     SUM(CASE WHEN c.status = 'Rejected' THEN 1 ELSE 0 END) AS rejected_cases,
-                    SUM(CASE WHEN c.status IN ('Resolved', 'Reformation in Progress', 'Reformation Completed') THEN 1 ELSE 0 END) AS resolved_cases,
+                    SUM(CASE WHEN c.status IN ('Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed') THEN 1 ELSE 0 END) AS resolved_cases,
                     SUM(CASE WHEN c.status = 'Escalated' THEN 1 ELSE 0 END) AS escalated_cases,
                     SUM(CASE WHEN c.status = 'Archived' THEN 1 ELSE 0 END) AS archived_cases,
                     SUM(CASE WHEN c.status IN ('Pending Verification', 'Under Investigation', 'Returned for Revision') THEN 1 ELSE 0 END) AS pending_cases,
-                    SUM(CASE WHEN (c.status = 'Under Investigation' OR (c.assigned_coordinator_account_id IS NOT NULL AND c.status NOT IN ('Resolved', 'Reformation in Progress', 'Reformation Completed', 'Archived'))) THEN 1 ELSE 0 END) AS ongoing_cases
+                    SUM(CASE WHEN (c.status = 'Under Investigation' OR (c.assigned_coordinator_account_id IS NOT NULL AND c.status NOT IN ('Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Archived'))) THEN 1 ELSE 0 END) AS ongoing_cases
              FROM complaints c
              $where",
             $params,
@@ -679,7 +685,7 @@ class Report extends Model {
 
         if (($filters['report_scope'] ?? '') === 'reformation') {
             $where[] = "$alias.assigned_reformation_coordinator_account_id IS NOT NULL";
-            $where[] = "$alias.status IN ('Reformation in Progress', 'Reformation Completed')";
+            $where[] = "$alias.status IN ('For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed')";
         }
 
         if (!empty($filters['date_from'])) {

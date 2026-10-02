@@ -82,13 +82,13 @@ class CaseApprovalValidator {
         if ($status === 'Rejected' && $action !== 'archive') {
             return 'This case has been rejected and can no longer be modified except for archiving.';
         }
-        if ($action === 'archive' && !in_array($status, ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true)) {
+        if ($action === 'archive' && !in_array($status, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true)) {
             return 'Only resolved, escalated, or rejected cases can be archived.';
         }
         if ($action === 'unarchive' && $status !== 'Archived') {
             return 'Only archived cases can be returned to active cases.';
         }
-        if ($action === 'reopen' && !in_array($status, ['Resolved', 'Reformation in Progress', 'Reformation Completed'], true)) {
+        if ($action === 'reopen' && !in_array($status, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Reformation Completed'], true)) {
             return 'Only resolved cases can be opened again.';
         }
         if ($action === 'case_update') {
@@ -125,7 +125,10 @@ class CaseApprovalValidator {
             }
         }
         if (in_array($action, ['reformation_report_submit', 'reformation_completed'], true)) {
-            if ($status !== 'Reformation in Progress') {
+            $allowed = $action === 'reformation_report_submit'
+                ? ['Reformation in Progress', CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL]
+                : ['Reformation in Progress'];
+            if (!in_array($status, $allowed, true)) {
                 return 'Reformation can only be completed once the case is in progress.';
             }
             if (empty(ReformationReport::forCase($complaintId))) {
@@ -134,9 +137,11 @@ class CaseApprovalValidator {
             if (empty(ReformationRecord::forCase($complaintId))) {
                 return 'At least one reformation activity must be recorded before completion.';
             }
+            if ($error = \App\Models\ReformationParticipant::incompleteError((int) $complaintId)) return $error;
         }
         if ($action === 'reformation_closure') {
             if ($status !== 'Reformation in Progress') return 'Only an active reformation case can be submitted for closure.';
+            if ($error = \App\Models\ReformationParticipant::incompleteError((int) $complaintId)) return $error;
             $reportReview = CaseApproval::findLatestForCaseAction($complaintId, 'reformation_report_submit');
             if (!$reportReview || ($reportReview['status'] ?? '') !== 'Approved') {
                 return 'Case closure is available only after the SDRU Head has reviewed the submitted Reformation Report.';

@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
     <link rel="stylesheet" href="{{ asset('css/accounts.css') }}?v=2">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=8">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
     #dashboardFilters {
@@ -682,7 +682,9 @@ $respondentStatCards = [
                 'Under Investigation' => 4,
                 'Returned for Revision' => 3,
                 'Hearing Scheduled' => 5, 'Hearing Completed' => 5,
+                'For Reformation' => 5,
                 'Reformation in Progress' => 5,
+                'Awaiting Reformation Approval' => 5,
                 'Resolved' => 6, 'Reformation Completed' => 6, 'Archived' => 6, 'Escalated' => 6, 'Rejected' => 6,
             ];
             $respondentProgressCases = [];

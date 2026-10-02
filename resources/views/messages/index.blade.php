@@ -113,6 +113,17 @@
         .modal-confirm { background: var(--danger, #b3261e); color: #fff; }
         .modal-confirm:hover { background: #99201a; }
         .hidden { display: none; }
+        /* Profile pictures (authenticated URL); initials only when there is none or it fails to load. */
+        .avatar.has-photo { background: transparent; overflow: hidden; padding: 0; }
+        .avatar.has-photo img { border-radius: 50%; display: block; height: 100%; object-fit: cover; width: 100%; }
+        .avatar.small { flex: 0 0 30px; font-size: 11px; height: 30px; width: 30px; }
+        .message-row.incoming { align-items: flex-end; gap: 8px; }
+        /* Conversation of an archived case: history stays readable, composing is disabled. */
+        .composer.read-only { grid-template-columns: 1fr; }
+        .composer.read-only .message-input, .composer.read-only .send-btn, .composer.read-only .recipient-note { display: none; }
+        .archived-chat-notice { align-items: center; background: #fff4d6; border: 1px solid #f0dca6; border-radius: 10px; color: #6b4a00; display: flex; font-size: 13px; gap: 10px; line-height: 1.45; padding: 11px 14px; }
+        .archived-chat-notice i { font-size: 17px; }
+        html[data-theme="dark"] .archived-chat-notice { background: rgba(255, 180, 40, 0.12); border-color: rgba(255, 194, 77, 0.35); color: #ffd98a; }
         @media (max-width: 1400px) {
             .messenger-shell { grid-template-columns: 1fr; height: auto; min-height: 100vh; max-width: 100%; }
             .conversation-sidebar { border-bottom: 1px solid #dce5da; border-right: 0; max-height: 42vh; }
@@ -121,7 +132,7 @@
             .dashboard-link { display: none; }
         }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=8">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
     <link rel="stylesheet" href="{{ asset('css/messages.css') }}">
 </head>
 
@@ -182,7 +193,11 @@ $person = conversation_person($conversation);
                             data-conversation-id="{{ (int) $conversation['counterpart_account_id'] }}"
                             data-role="{{ $conversation['counterpart_role'] }}"
                             data-search="{{ strtolower($person['name'] . ' ' . $person['role']) }}">
+                            @if (!empty($conversation['counterpart_avatar_url']))
+                            <span class="avatar has-photo" data-initials="{{ initials($person['name']) }}"><img src="{{ $conversation['counterpart_avatar_url'] }}" alt="" loading="lazy"></span>
+                            @else
                             <span class="avatar">{{ initials($person['name']) }}</span>
+                            @endif
                             <span class="conversation-main">
                                 <span class="name">{{ $person['name'] }}</span>
                                 <span class="role">{{ $person['role'] }}</span>
@@ -239,6 +254,7 @@ $person = conversation_person($conversation);
                 <textarea class="message-input" id="messageInput" name="message" rows="2" placeholder="Write a message" disabled></textarea>
                 <button class="send-btn" id="sendButton" type="submit" title="Send message" aria-label="Send message" disabled><i class="bi bi-send-fill"></i></button>
                 <div class="recipient-note" id="recipientNote">Select a conversation to start messaging.</div>
+                <div class="archived-chat-notice hidden" id="archivedChatNotice" role="status"><i class="bi bi-archive" aria-hidden="true"></i><span>{{ $readOnlyMessage }}</span></div>
             </form>
         </section>
     </div>
@@ -269,6 +285,7 @@ $person = conversation_person($conversation);
         let selectedRecipient = {!! json_encode($recipient, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!};
         let selectedCases = {!! json_encode($caseGroups, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!};
         let selectedIsStaff = {!! $isStaffPeer ? 'true' : 'false' !!};
+        let selectedReadOnly = {!! !empty($readOnly) ? 'true' : 'false' !!};
         let messages = {!! json_encode($messages, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!};
 
         const conversationList = document.getElementById('conversationList');
@@ -284,6 +301,7 @@ $person = conversation_person($conversation);
         const recipientInput = document.getElementById('recipientInput');
         const recipientNote = document.getElementById('recipientNote');
         const sendButton = document.getElementById('sendButton');
+        const archivedChatNotice = document.getElementById('archivedChatNotice');
         const deleteModal = document.getElementById('deleteModal');
         const deleteModalText = document.getElementById('deleteModalText');
         const deleteCancel = document.getElementById('deleteCancel');
@@ -331,6 +349,31 @@ $person = conversation_person($conversation);
             const words = String(name || 'SD').trim().split(/\s+/);
             return `${words[0]?.[0] || 'S'}${words[1]?.[0] || ''}`.toUpperCase();
         }
+
+        // The person's saved profile picture, or their initials when they have none.
+        function avatarMarkup(url, name, extraClass = '') {
+            const classes = `avatar${extraClass ? ' ' + extraClass : ''}`;
+            if (url) {
+                return `<span class="${classes} has-photo" data-initials="${escapeHtml(initials(name))}"><img src="${escapeHtml(url)}" alt="" loading="lazy"></span>`;
+            }
+            return `<span class="${classes}">${escapeHtml(initials(name))}</span>`;
+        }
+
+        function setAvatar(element, url, name) {
+            element.classList.toggle('has-photo', Boolean(url));
+            element.dataset.initials = initials(name);
+            element.innerHTML = url ? `<img src="${escapeHtml(url)}" alt="" loading="lazy">` : escapeHtml(initials(name));
+        }
+
+        // A picture that cannot load falls back to initials.
+        document.addEventListener('error', event => {
+            const img = event.target;
+            if (img?.tagName === 'IMG' && img.parentElement?.classList.contains('has-photo')) {
+                const holder = img.parentElement;
+                holder.classList.remove('has-photo');
+                holder.textContent = holder.dataset.initials || '';
+            }
+        }, true);
 
         function parseDate(value) {
             return new Date(String(value || '').replace(' ', 'T'));
@@ -421,7 +464,7 @@ $person = conversation_person($conversation);
                 return `
                     <div class="conversation-item">
                         <button class="conversation-card ${isActive ? 'active' : ''}" type="button" data-conversation-id="${escapeHtml(threadId)}" data-role="${escapeHtml(conversation.counterpart_role)}" data-search="${escapeHtml(searchable)}">
-                            <span class="avatar">${escapeHtml(initials(person.name))}</span>
+                            ${avatarMarkup(conversation.counterpart_avatar_url, person.name)}
                             <span class="conversation-main">
                                 <span class="name">${escapeHtml(person.name)}</span>
                                 <span class="role">${escapeHtml(person.role)}</span>
@@ -482,7 +525,7 @@ $person = conversation_person($conversation);
                 }
             }
 
-            chatAvatar.textContent = initials(name);
+            setAvatar(chatAvatar, selectedRecipient && Number(selectedRecipient.account_id) > 0 ? selectedRecipient.avatar_url : (conversations.find(item => String(item.counterpart_account_id) === String(selectedConversationId))?.counterpart_avatar_url), name);
             chatName.textContent = name;
             chatRole.textContent = roleText;
         }
@@ -518,7 +561,7 @@ $person = conversation_person($conversation);
             }
 
             threadInfoBtn.disabled = false;
-            infoAvatar.textContent = initials(person.name);
+            setAvatar(infoAvatar, selectedRecipient?.avatar_url || conversation?.counterpart_avatar_url, person.name);
             infoName.textContent = person.name;
             infoRole.textContent = selectedRecipient
                 ? `${normalizeRole(selectedRecipient.role)}${selectedRecipient.email ? ' · ' + selectedRecipient.email : ''}`
@@ -569,8 +612,12 @@ $person = conversation_person($conversation);
 
         function syncComposerState() {
             const hasConversation = Number(recipientInput.value) > 0;
-            const canSend = hasConversation && messageInput.value.trim() !== '';
-            messageInput.disabled = !hasConversation;
+            const readOnly = hasConversation && selectedReadOnly;
+            const canSend = hasConversation && !readOnly && messageInput.value.trim() !== '';
+            messageForm.classList.toggle('read-only', readOnly);
+            archivedChatNotice.classList.toggle('hidden', !readOnly);
+            if (readOnly) messageInput.value = '';
+            messageInput.disabled = !hasConversation || readOnly;
             sendButton.disabled = !canSend;
         }
 
@@ -624,6 +671,7 @@ $person = conversation_person($conversation);
                 return `
                     ${separator}
                     <div class="message-row ${isOutgoing ? 'outgoing' : 'incoming'}">
+                        ${isOutgoing ? '' : avatarMarkup(selectedRecipient?.avatar_url, `${message.sender_first_name || ''} ${message.sender_last_name || ''}`, 'small')}
                         <div class="bubble-wrap">
                             <div class="message-bubble">${escapeHtml(message.message)}</div>
                             <div class="message-time">${escapeHtml(messageTime(message.created_at))}${receipt}</div>
@@ -661,6 +709,7 @@ $person = conversation_person($conversation);
             selectedRecipient = data.conversation.recipient;
             selectedCases = data.conversation.caseGroups || { complaints: [], involving_me: [] };
             selectedIsStaff = Boolean(data.conversation.isStaffPeer);
+            selectedReadOnly = Boolean(data.conversation.readOnly);
             messages = data.conversation.messages;
             conversations = data.conversations;
             complaintId.value = 0;
@@ -827,6 +876,7 @@ $person = conversation_person($conversation);
                     selectedRecipient = null;
                     selectedCases = { complaints: [], involving_me: [] };
                     selectedIsStaff = false;
+                    selectedReadOnly = false;
                     messages = [];
                     recipientInput.value = '';
                     complaintId.value = 0;
@@ -859,6 +909,11 @@ $person = conversation_person($conversation);
 
         messageForm.addEventListener('submit', async event => {
             event.preventDefault();
+
+            if (selectedReadOnly) {
+                syncComposerState();
+                return;
+            }
 
             if (!selectedConversationId || recipientInput.value === '') {
                 recipientNote.textContent = 'Please select a conversation before sending a message.';
@@ -894,6 +949,12 @@ $person = conversation_person($conversation);
                 } catch (parseError) {
                     recipientNote.textContent = `Could not send message (server error ${response.status}).`;
                     recipientNote.classList.add('recipient-error');
+                    return;
+                }
+
+                if (data.readOnly) {
+                    selectedReadOnly = true;
+                    renderAll();
                     return;
                 }
 
@@ -967,7 +1028,7 @@ $person = conversation_person($conversation);
 
                 return `
                     <button class="candidate-item" type="button" data-thread-id="${String(candidate.counterpart_account_id)}">
-                        <span class="avatar">${escapeHtml(initials(name))}</span>
+                        ${avatarMarkup(candidate.counterpart_avatar_url, name)}
                         <span>
                             <span class="candidate-name">${escapeHtml(name)}</span>
                             <span class="candidate-meta">${escapeHtml(candidateMeta(candidate))}</span>
@@ -1092,7 +1153,8 @@ $person = conversation_person($conversation);
                 let threadChanged = false;
 
                 if (selectedConversationId && data.conversation && data.conversation.recipient) {
-                    threadChanged = JSON.stringify(data.conversation.messages) !== lastMessagesSnapshot;
+                    threadChanged = JSON.stringify(data.conversation.messages) !== lastMessagesSnapshot
+                        || Boolean(data.conversation.readOnly) !== selectedReadOnly;
                 }
 
                 if (!conversationsChanged && !candidatesChanged && !threadChanged) {

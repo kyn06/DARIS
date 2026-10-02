@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
     <link rel="stylesheet" href="{{ asset('css/cases.css') }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=8">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
     <style>
     .case-section-nav { align-items: center; background: var(--bg-page, #f5f7f4); display: flex; gap: 8px; overflow-x: auto; padding: 0 0 16px; position: sticky; top: 0; z-index: 5; margin-top: 10px; }
     .case-section-nav a,
@@ -313,7 +313,7 @@
             <nav class="case-section-nav" aria-label="Case management sections">
                 @if ($viewerRoleKey === 'reformation-coordinator')
                     <button class="status-filter" type="button" data-status="" title="Show all reformation cases">All Cases</button>
-                    @foreach (['Reformation in Progress', 'Reformation Completed'] as $status)
+                    @foreach (['For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed'] as $status)
                         <button class="status-filter" type="button" data-status="{{ $status }}" title="Filter by {{ $status }}">{{ $status }}</button>
                     @endforeach
                     <button class="status-filter" type="button" data-case-source="migrated" title="Show migrated cases only">Migrated Cases</button>
