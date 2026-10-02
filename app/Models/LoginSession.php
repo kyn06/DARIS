@@ -34,9 +34,15 @@ class LoginSession extends Model
 
     public static function touchSession($sessionId): bool
     {
-        DB::table('login_sessions')->where('session_id', (string) $sessionId)->whereNull('revoked_at')
-            ->update(['last_seen_at' => now()->format('Y-m-d H:i:s')]);
-        return true;
+        try {
+            DB::table('login_sessions')->where('session_id', (string) $sessionId)->whereNull('revoked_at')
+                ->update(['last_seen_at' => now()->format('Y-m-d H:i:s')]);
+            return true;
+        } catch (Throwable) {
+            // Session activity tracking is best effort; a read-only session table
+            // must not prevent the Settings page from loading.
+            return false;
+        }
     }
 
     public static function ensureCurrent($accountId, $sessionId, $userAgent, $ipAddress): bool
