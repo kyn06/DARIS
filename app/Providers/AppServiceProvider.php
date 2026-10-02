@@ -11,7 +11,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // Keep application helpers available when Composer's generated file list is stale.
+        require_once app_path('Support/helpers.php');
     }
 
     public function boot(): void
