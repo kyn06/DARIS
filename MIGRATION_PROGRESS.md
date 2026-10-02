@@ -1,8 +1,8 @@
 # DARIS → Laravel migration progress
 
 Legacy source: `C:\xampp\htdocs\DARIS` (native PHP). Target: `C:\xampp\htdocs\daris-laravel` (Laravel 12).
-Branch `kassy`: checkpoints `148343d` (module migration) and `9b23c2d` (schema migration, cleanup, regression), not pushed.
-Uncommitted: dashboard stylesheet fix (UAT U1) and documentation updates since `9b23c2d`.
+Branch `kassy` checkpoints, none pushed: `148343d` (module migration), `9b23c2d` (schema migration, cleanup, regression) and
+**`88159a3` (latest: dashboard stylesheet fix U1, UAT log, stabilization checklist)**.
 
 ## Approach used
 - **URLs and route names match legacy** (`/cases/show.php?id=`, `cases.show`, `auth.login`, …), so links stored in
@@ -434,13 +434,32 @@ Review basis: both progress docs, git state, route/middleware listing, route-nam
 | # | Item | Type |
 |---|---|---|
 | E1 | Commit the dashboard stylesheet fix (U1) and the doc updates. They are uncommitted on `kassy`. | git |
-| E2 | Local `.env` points at the **original** DARIS DB (`127.0.0.1:3307/daris`) with real SMTP (`smtp.gmail.com`): running the app without overrides writes to the real data and sends real email. Point development at a copy and use `MAIL_MAILER=log`. | config |
+| E2 | ~~Local `.env` points at the original DARIS DB with real SMTP.~~ **Done 2026-10-02**, see "Development environment isolation (E2)". | config |
 | E3 | Production `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=warning`, new `APP_KEY`, remove `GOOGLE_TESTING_DOMAINS` (gmail.com is test-only), `SESSION_SECURE_COOKIE=true` under HTTPS, keep `GOOGLE_VERIFY_SSL` on. | config |
 | E4 | Pending manual verification: Google sign-in, Calendar connection, Meet event create/update/delete; real email delivery (invitation, resend, password reset, hearing reminders); deployment rehearsal on a copy of the production DB. | verify |
 | E5 | Scheduler cron (`schedule:run` every minute) so hearing reminders run. | deploy |
 | E6 | Copy legacy uploads (evidence, profile pictures, message attachments), backups and `GeoLite2-City.mmdb` into `storage/app` (they are git-ignored); fixes U2 broken avatars. | deploy |
 | E7 | Record the owner's six-role manual UAT results in the UAT table (C1–C6 still "pending") and log any issues found. | docs |
 | E8 | Clear the dev `storage/logs/laravel.log`: the mail log driver wrote 8 activation and password-reset links into it during testing (they are test-DB tokens, but the log should not be shared). | housekeeping |
+
+**Development environment isolation (E2), done 2026-10-02**
+- New database `daris_dev` on XAMPP MySQL (127.0.0.1:3307): a copy of the isolated `daris_uat` (DARIS dump + both migrations, UAT test
+  password on every account). Created with the owner's approval; the original `daris` was not read for it and was never written.
+- New MySQL user `daris_dev` (`@localhost`, `@127.0.0.1`) with `ALL` on `daris_dev.*` only; its random password exists only in `.env`.
+- `.env` (local, git-ignored): `DB_DATABASE=daris_dev`, `DB_USERNAME=daris_dev`, `MAIL_MAILER=log` (SMTP settings kept but unused);
+  `APP_KEY` unchanged (hash compared); `config:clear` + `cache:clear` run. Production settings not changed.
+- **Verified with the real `.env` (no overrides):** effective connection mysql / 127.0.0.1 / 3307 / `daris_dev` / user `daris_dev`,
+  mail driver `log`; live session `DATABASE()=daris_dev`, `CURRENT_USER()=daris_dev@localhost`. MySQL refuses the dev user SELECT,
+  UPDATE and ALTER on `daris.*`, `USE daris` and `CREATE DATABASE`. End-to-end password-reset request through the app: email written to
+  `storage/logs/laravel.log` (outbound log `delivered: true` = handed to the log driver), token stored in `daris_dev`, original `daris`
+  row unchanged. XAMPP Apache (`http://localhost/daris-laravel/public`) uses the same `.env`.
+- **Residual paths to real email (only by deliberate action):** (1) if a staff user connects Google in this dev environment, case
+  forwarding can send through the Gmail API and hearings can create real Calendar invitations (no Google tokens are stored in `daris_dev`
+  today); (2) the MySQL `root` account (no password, used by phpMyAdmin) can still change the original `daris`. Neither is used by the app.
+- **Server issue found (pre-existing, not caused by this work):** on XAMPP MySQL, `CHECK TABLE mysql.proxies_priv` reports **Corrupt**
+  (Aria error 176). This made `FLUSH PRIVILEGES` fail; `mysql.db` and `mysql.roles_mapping` show size warnings. It
+  may stop MySQL from starting next time it restarts. Recommended (needs the owner's approval): back up `C:\xampp\mysql\data\mysql`, then
+  `REPAIR TABLE mysql.proxies_priv` (system schema only, does not touch `daris`).
 
 **B. Recommended hardening (small, low risk)**
 | # | Item |
