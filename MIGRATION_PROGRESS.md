@@ -1,7 +1,8 @@
 # DARIS → Laravel migration progress
 
 Legacy source: `C:\xampp\htdocs\DARIS` (native PHP). Target: `C:\xampp\htdocs\daris-laravel` (Laravel 12).
-Branch `kassy`: checkpoint commit `148343d` (not pushed). The final-phase changes (migration 000002, cleanup, docs) are not yet committed.
+Branch `kassy`: checkpoints `148343d` (module migration) and `9b23c2d` (schema migration, cleanup, regression), not pushed.
+Uncommitted: dashboard stylesheet fix (UAT U1) and documentation updates since `9b23c2d`.
 
 ## Approach used
 - **URLs and route names match legacy** (`/cases/show.php?id=`, `cases.show`, `auth.login`, …), so links stored in
@@ -378,11 +379,93 @@ If the scratchpads are gone, recreate as needed:
    includes → `@include('layouts.*')`, relative URLs → `route()`, classes fully qualified); controller converter
    (`port_controller.php`) produced `CaseController`. These would need to be rewritten if more conversions are wanted.
 
+## User Acceptance Test (UAT), started 2026-10-02 — email/password login
+Google sign-in, Google Calendar connection and Meet events remain **Pending Manual Verification** (skipped for now at the owner's request).
+
+**Environment (isolated):** fresh database `daris_uat` on the throwaway MariaDB (port 3399), imported from the DARIS dump, migrated with
+`php artisan migrate` (both DARIS migrations ran cleanly on the fresh copy), one known UAT password set on every account of this copy only.
+Laravel UAT server `http://localhost:8100` (`DB_PORT=3399 DB_DATABASE=daris_uat MAIL_MAILER=log`): emails are written to
+`storage/logs/laravel.log`, not sent. The original DARIS database is not used.
+
+**Accounts:** complainant `jasmine.delacruz@sicms.local`; Head `ricardo.santos@sicms.local`; SDRU staff `carmen.garcia@sicms.local`;
+coordinator `maria.cruz@sicms.local`; reformation coordinator `reform@sicms.local`; respondent (student) `mark.villanueva@sicms.local`
+and a respondent-role account created during the test.
+
+**Registration note:** self-registration is closed in legacy and Laravel alike (`create_acc.php` → "New account registration is closed").
+Student accounts come from Google sign-in (pending) or existing records; the Head can create only staff roles.
+
+### UAT results
+| # | Role / module | Scenario | Result | Notes |
+|---|---|---|---|---|
+| C1 | Complainant | Registration page closed message | pending | |
+| C2 | Complainant | Login / dashboard / logout | pending | |
+| C3 | Complainant | Account settings (profile, picture, password) | pending | |
+| C4 | Complainant | Complaint submission (validation, draft, submit) | pending | |
+| C5 | Complainant | Evidence uploads (valid, too large, wrong type, fake image) | pending | |
+| C6 | Complainant | Case tracking (My Cases, details, notifications) | pending | |
+
+### UAT issues found
+| # | Severity | Module | Description | Status |
+|---|---|---|---|---|
+| U1 | High | Dashboard (all 6 roles) | Dashboard unstyled: `style.css`, `sidebar.css`, `accounts.css?v=2`, `system.css?v=7` returned 404 | **Fixed and verified** (see below) |
+| U2 | Low (data) | Sidebar avatar | Head (account 2) and reformation coordinator (31) show a broken profile picture: their `profile_pic` rows point to files that exist neither in legacy `storage/profile_pics` nor in Laravel `storage/app/profile_pics` (not included with the dump). Legacy shows the same broken image. | Open: copy the real files when deploying (Final phase §5 step 5); no code change |
+
+**U1 root cause:** `resources/views/dashboard/index.blade.php` kept legacy's relative links `web/views/layout/*.css`. Legacy served the
+dashboard from the DARIS root (`index.php`), where that path exists. In Laravel the page sets `<base href="{{ url('/') }}/">`, so the
+links resolved to `/web/views/layout/style.css` etc.; Laravel serves the stylesheets from `public/css/`, and `/web/views/...` is the
+legacy-redirect route, which has no target for CSS, hence 404. Every other view already used `asset('css/...')`. The earlier
+legacy-vs-Laravel HTML comparisons normalised every `href` to `URL`, so this difference was hidden; the asset check below now covers it.
+- **Fix (one file):** the four links → `{{ asset('css/style.css') }}`, `{{ asset('css/sidebar.css') }}`, `{{ asset('css/accounts.css') }}?v=2`,
+  `{{ asset('css/system.css') }}?v=7` (same files and cache-busting values; the `public/css` copies are identical to legacy apart from line endings).
+- **Wider check:** all Blade views scanned for relative `href`/`src`/`action`/`fetch` and CSS `url()` paths. No other occurrence; the only `<base>` tag is
+  on the dashboard, and the dashboard has no other relative URLs.
+- **Verified (UAT server, all six roles):** 54 authenticated pages (dashboard, notifications, settings, messages, cases, case page, archived,
+  hearings, reports, accounts, audit logs, legacy cases, reformation record, complainant and respondent pages) plus 5 public pages: every
+  same-origin stylesheet / script / image returns 200 with the correct content type, and no relative asset URLs remain. Headless Chrome after a real form login,
+  per role: all CSS responses 200; `style.css` 124 rules, `sidebar.css` 65, `accounts.css` 169, `system.css` 344 loaded; computed styles applied
+  (Poppins font, sidebar flex column with gradient, page background `rgb(244,247,242)` light → `rgb(13,20,17)` dark); desktop (1366 px) and
+  mobile (390 px) screenshots render the styled dashboard.
+
+## Post-migration stabilization checklist (review 2026-10-02, nothing implemented yet)
+Review basis: both progress docs, git state, route/middleware listing, route-name and asset-reference scans, `composer audit`
+(no advisories), `php artisan test`, and probes on the isolated UAT server. Original DARIS project and database untouched.
+
+**A. Essential (before production)**
+| # | Item | Type |
+|---|---|---|
+| E1 | Commit the dashboard stylesheet fix (U1) and the doc updates. They are uncommitted on `kassy`. | git |
+| E2 | Local `.env` points at the **original** DARIS DB (`127.0.0.1:3307/daris`) with real SMTP (`smtp.gmail.com`): running the app without overrides writes to the real data and sends real email. Point development at a copy and use `MAIL_MAILER=log`. | config |
+| E3 | Production `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `LOG_LEVEL=warning`, new `APP_KEY`, remove `GOOGLE_TESTING_DOMAINS` (gmail.com is test-only), `SESSION_SECURE_COOKIE=true` under HTTPS, keep `GOOGLE_VERIFY_SSL` on. | config |
+| E4 | Pending manual verification: Google sign-in, Calendar connection, Meet event create/update/delete; real email delivery (invitation, resend, password reset, hearing reminders); deployment rehearsal on a copy of the production DB. | verify |
+| E5 | Scheduler cron (`schedule:run` every minute) so hearing reminders run. | deploy |
+| E6 | Copy legacy uploads (evidence, profile pictures, message attachments), backups and `GeoLite2-City.mmdb` into `storage/app` (they are git-ignored); fixes U2 broken avatars. | deploy |
+| E7 | Record the owner's six-role manual UAT results in the UAT table (C1–C6 still "pending") and log any issues found. | docs |
+| E8 | Clear the dev `storage/logs/laravel.log`: the mail log driver wrote 8 activation and password-reset links into it during testing (they are test-DB tokens, but the log should not be shared). | housekeeping |
+
+**B. Recommended hardening (small, low risk)**
+| # | Item |
+|---|---|
+| H1 | Set `'serve' => false` on the `local` disk: Laravel registers `GET/PUT /storage/{path}` over `storage/app/private` (backups). Requests are signature-checked (unsigned GET/PUT → 403, verified) and DARIS never issues signed storage URLs, so the route is unused surface. |
+| H2 | Pin CDN versions (`chart.js` has no version, `sweetalert2@11` is major-only) and add SRI or self-host. Bootstrap, Icons, SweetAlert, Chart.js and Cropper all depend on jsdelivr availability. |
+| H3 | Replace the default `tests/Feature/ExampleTest.php` (fails: `/` redirects to login) with DARIS smoke tests (login per role, role denials, key pages, asset 200s) built from `sweep.sh`/`smoke.sh`/`assetcheck.sh`. |
+| H4 | DARIS-styled 404/419/500 pages. Only `errors/403` and `case-not-found` exist, so with `APP_DEBUG=false` visitors see Laravel's generic pages. |
+| H5 | Remove the unused `Schema` import from `LegacyCaseController` (cosmetic). |
+
+**C. Optional enhancements (after go-live)**
+| # | Item |
+|---|---|
+| O1 | `forward_case_to_respondent` account search: backend only, with no UI in legacy or Laravel. Either add a UI or retire it (Link Existing Account covers the need). |
+| O2 | Legacy bug kept: `CaseApproval::description()` never lists attachments. |
+| O3 | Queue outbound mail (`QUEUE_CONNECTION=sync` makes requests wait on SMTP); needs a queue worker. |
+| O4 | Content-Security-Policy header (pages use many inline scripts, so a nonce-based policy needs view changes). |
+| O5 | Longer-term refactors (inline CSS/JS → bundled assets, Eloquent models / Form Requests): not needed for stability. |
+
 ## Exact next steps
-1. Commit the final-phase changes on `kassy` (not pushed).
+1. Owner reviews the stabilization checklist above; then E1 (commit), E2, E7, E8.
 2. Manual browser test with a real Google account: sign-in, Calendar connect, hearing Meet event create/update/delete.
-3. Real email delivery check and a deployment rehearsal on a copy of the production database (Final phase §5–6).
-4. Only after 2–3 pass: declare the migration production-ready.
+3. Real email delivery check and a deployment rehearsal on a copy of the production database (Final phase §5–6, E3, E5, E6).
+4. Hardening items H1–H5 as approved.
+5. Only after 2–3 pass: declare the migration production-ready.
 
 Regression scripts (scratchpad `...\cba50b17-...\scratchpad`): `sweep.sh` (six-role legacy-vs-Laravel page sweep → `sweep.out`),
 `smoke.sh` (post-cleanup workflow smoke test).
