@@ -84,9 +84,7 @@ class LayoutComposer
         $accountId = (int) ($user['account_id'] ?? 0);
         $recentNotifications = $accountId ? Notification::recentForUser($accountId, 5) : [];
         foreach ($recentNotifications as &$notification) {
-            $notification['destination'] = !empty($notification['link'])
-                ? url(Notification::resolveLink($notification['link'], $user))
-                : route('notifications.index');
+            $notification['destination'] = Notification::destinationUrl($notification, $user);
         }
         unset($notification);
 

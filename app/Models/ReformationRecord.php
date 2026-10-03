@@ -50,12 +50,14 @@ class ReformationRecord extends Model
              ORDER BY uploaded_at DESC, evidence_id DESC', [(int) $recordId]);
     }
 
-    public static function add($complaintId, $coordinatorAccountId, $activityName, $progressDate, $attendance, $progressStatus, $remarks, $nextSessionDate, array $files): int
+    /** $participantId: the reformation participant this session is for (their progress is updated). */
+    public static function add($complaintId, $coordinatorAccountId, $activityName, $progressDate, $attendance, $progressStatus, $remarks, $nextSessionDate, array $files, ?int $participantId = null): int
     {
-        return DB::transaction(function () use ($complaintId, $coordinatorAccountId, $activityName, $progressDate, $attendance, $progressStatus, $remarks, $nextSessionDate, $files) {
+        return DB::transaction(function () use ($complaintId, $coordinatorAccountId, $activityName, $progressDate, $attendance, $progressStatus, $remarks, $nextSessionDate, $files, $participantId) {
             $createdAt = now()->format('Y-m-d H:i:s');
             $recordId = static::insertRow('reformation_records', [
                 'complaint_id' => (int) $complaintId,
+                'participant_id' => $participantId,
                 'coordinator_account_id' => (int) $coordinatorAccountId,
                 'activity' => trim((string) $activityName) !== '' ? $activityName : 'Reformation Session',
                 'progress_date' => trim((string) $progressDate) !== '' ? $progressDate : now()->format('Y-m-d'),
@@ -65,6 +67,7 @@ class ReformationRecord extends Model
                 'next_session_date' => trim((string) $nextSessionDate) !== '' ? $nextSessionDate : null,
                 'created_at' => $createdAt,
             ]);
+            if ($participantId) ReformationParticipant::recordProgress($participantId, (string) $progressStatus, (string) $remarks);
 
             foreach ($files as $file) {
                 DB::table('complaint_evidence')->insert([

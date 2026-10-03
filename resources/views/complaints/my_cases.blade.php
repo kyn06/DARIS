@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Track My Cases | DARIS</title>
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
         body { align-items: stretch; background: var(--bg-page, #f5f7f4); color: var(--text-primary, #172017); display: block; justify-content: flex-start; padding: 0; }
@@ -30,9 +30,10 @@
         .case-link { color: var(--accent, #146d20); font-weight: 800; text-decoration: none; }
         .status-pill { border-radius: 999px; display: inline-flex; font-size: 11px; font-weight: 800; padding: 6px 9px; white-space: nowrap; }
         .status-under-investigation { background: var(--status-info-bg, #e7f0ff); color: var(--status-info-text, #275ca8); }
+        .status-pending-verification { background: var(--status-warning-bg, #fff5d8); color: var(--status-warning-text, #825e00); }
         .status-returned-for-revision { background: var(--status-warning-bg, #fff5d8); color: var(--status-warning-text, #825e00); }
         .status-resolved { background: var(--status-success-bg, #e5f6e3); color: var(--status-success-text, #157000); }
-        .status-reformation-in-progress { background: var(--status-warning-bg, #fff4d6); color: var(--status-warning-text, #8a5a00); }
+        .status-for-reformation, .status-reformation-in-progress, .status-awaiting-reformation-approval { background: var(--status-warning-bg, #fff4d6); color: var(--status-warning-text, #8a5a00); }
         .status-reformation-completed { background: var(--status-success-bg, #e1f6ef); color: var(--status-success-text, #087f5b); }
         .status-escalated { background: var(--status-warning-bg, #fdeee3); color: var(--status-warning-text, #c2410c); }
         .status-rejected { background: var(--status-danger-bg, #fff0ef); color: var(--status-danger-text, #a92c23); }
@@ -49,7 +50,8 @@
         .pagination-buttons button { min-width: 34px; }
         .loading { opacity: .55; pointer-events: none; }
         @media (max-width: 900px) { .summary-grid { grid-template-columns: repeat(2, 1fr); } .filter-panel { grid-template-columns: 1fr 1fr; } .filter-panel .field:first-child { grid-column: 1 / -1; } }
-        @media (max-width: 560px) { .track-wrap { padding: 16px; } .track-intro { align-items: flex-start; flex-direction: column; } .summary-grid, .filter-panel { grid-template-columns: 1fr; } .filter-panel .field:first-child { grid-column: auto; } .filter-actions { align-items: stretch; } }    </style>
+        @media (max-width: 560px) { .track-wrap { padding: 16px; } .track-intro { align-items: flex-start; flex-direction: column; } .summary-grid, .filter-panel { grid-template-columns: 1fr; } .filter-panel .field:first-child { grid-column: auto; } .filter-actions { align-items: stretch; } }        .sdru-remarks-line { color: var(--text-muted, #5f6f5c); font-size: 12px; line-height: 1.4; margin-top: 4px; max-width: 320px; overflow-wrap: anywhere; }
+    </style>
 </head>
 <body>
 <div class="dashboard-shell">
@@ -60,7 +62,10 @@
             @if ($successMessage)<div class="alert alert-success" role="status">{{ $successMessage }}</div>@endif
             <header class="track-intro">
                 <div><h1>My Complaints</h1><p>Monitor the current status of complaints you have submitted.</p></div>
-                <a class="btn btn-primary" href="{{ route('complaints.create') }}"><i class="bi bi-plus-lg"></i> Submit Complaint</a>
+                <div class="row-actions">
+                    <a class="btn btn-secondary" href="{{ route('complaints.link') }}" title="Track a complaint you filed in person, by letter, or by email at the SDRU office"><i class="bi bi-link-45deg"></i> Link a Complaint</a>
+                    <a class="btn btn-primary" href="{{ route('complaints.create') }}"><i class="bi bi-plus-lg"></i> Submit Complaint</a>
+                </div>
             </header>
 
             <section class="summary-grid" aria-label="Complaint summary">
@@ -136,7 +141,7 @@ $profileGateMode = 'auto';
         const totalPages = Math.max(1, Math.ceil(cases.length / perPage));
         currentPage = Math.min(currentPage, totalPages);
         const pageCases = cases.slice((currentPage - 1) * perPage, currentPage * perPage);
-        rows.innerHTML = pageCases.map(item => `<tr><td><a class="case-link" href="${CASE_DETAILS_URL}?id=${item.id}">${escapeHtml(item.case_number)}</a></td><td>${escapeHtml(item.complainant_type)}</td><td>${escapeHtml(item.classification)}</td><td>${escapeHtml(item.submitted)}</td><td><span class="status-pill status-${statusClass(item.status)}">${escapeHtml(item.status)}</span></td><td>${escapeHtml(item.updated)}</td><td><div class="row-actions">${item.status === 'Returned for Revision' ? '<a class="btn btn-secondary" href="' + REVISION_URL + '?id=' + item.id + '"><i class="bi bi-pencil-square"></i> Revise Complaint</a>' : ''}<a class="btn btn-primary" href="${CASE_DETAILS_URL}?id=${item.id}"><i class="bi bi-eye"></i> View Details</a></div></td></tr>`).join('');
+        rows.innerHTML = pageCases.map(item => `<tr><td><a class="case-link" href="${CASE_DETAILS_URL}?id=${item.id}">${escapeHtml(item.case_number)}</a></td><td>${escapeHtml(item.complainant_type)}</td><td>${escapeHtml(item.classification)}</td><td>${escapeHtml(item.submitted)}</td><td><span class="status-pill status-${statusClass(item.status)}">${escapeHtml(item.status)}</span>${item.sdru_remarks ? `<div class="sdru-remarks-line"><strong>SDRU remarks:</strong> ${escapeHtml(item.sdru_remarks)}</div>` : ''}</td><td>${escapeHtml(item.updated)}</td><td><div class="row-actions">${item.status === 'Returned for Revision' ? '<a class="btn btn-secondary" href="' + REVISION_URL + '?id=' + item.id + '"><i class="bi bi-pencil-square"></i> Revise Complaint</a>' : ''}<a class="btn btn-primary" href="${CASE_DETAILS_URL}?id=${item.id}"><i class="bi bi-eye"></i> View Details</a></div></td></tr>`).join('');
         emptyState.hidden = cases.length > 0;
         const filtersActive = Boolean(document.getElementById('search').value || document.getElementById('status').value || document.getElementById('year').value);
         document.getElementById('emptyMessage').textContent = filtersActive

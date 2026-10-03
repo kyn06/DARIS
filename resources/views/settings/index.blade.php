@@ -8,15 +8,15 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Settings - DARIS</title>
+    <title>Settings | DARIS</title>
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css">
 
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=restore-20260930f">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
 
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=restore-20260930f">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
 
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=restore-20260930f">
 
@@ -250,19 +250,9 @@
 
                                 <div class="settings-field">
 
-                                    <label for="gender">Gender <span class="required">*</span></label>
+                                    <label for="gender">Sex <span class="required">*</span></label>
 
-                                    <select id="gender" name="gender" required>
-
-                                        <option value="" {!! ($old['gender'] ?? '') === '' ? 'selected' : '' !!}>Select gender</option>
-
-                                        <option value="Male" {!! ($old['gender'] ?? '') === 'Male' ? 'selected' : '' !!}>Male</option>
-
-                                        <option value="Female" {!! ($old['gender'] ?? '') === 'Female' ? 'selected' : '' !!}>Female</option>
-
-                                        <option value="Prefer not to say" {!! ($old['gender'] ?? '') === 'Prefer not to say' ? 'selected' : '' !!}>Prefer not to say</option>
-
-                                    </select>
+                                    <x-forms.sex-select id="gender" name="gender" :value="$old['gender'] ?? ''" :required="true" />
 
                                     {!! field_error_html($fieldErrors, 'gender') !!}
 
@@ -277,6 +267,22 @@
                                 <textarea id="address" name="address" rows="3" placeholder="Enter your address">{{ $old['address'] ?? '' }}</textarea>
 
                             </div>
+
+                            @if ($isStudent)
+
+                                <div class="settings-field">
+
+                                    <label for="birthday">Birthday / Date of Birth <span class="required">*</span></label>
+
+                                    <input type="date" id="birthday" name="birthday" value="{{ $old['birthday'] ?? '' }}" max="{{ date('Y-m-d') }}" required>
+
+                                    <span class="settings-field-note">Cannot be a future date. Your age on complaints is calculated from it.</span>
+
+                                    {!! field_error_html($fieldErrors, 'birthday') !!}
+
+                                </div>
+
+                            @endif
 
                         </div>
 
@@ -358,51 +364,15 @@
 
                                 </div>
 
-                                <div class="settings-field-row">
+                                <div class="settings-field">
 
-                                    <div class="settings-field">
+                                    <label for="section">Year &amp; Section <span class="required">*</span></label>
 
-                                        <label for="section">Section <span class="required">*</span></label>
+                                    <x-forms.year-section-input id="section" name="section" :value="$old['section'] ?? ''" :required="true" />
 
-                                        <select id="section" name="section" required {!! empty($old['course']) ? 'disabled' : '' !!}>
+                                    <small class="settings-hint">{{ \App\Helpers\Courses::SECTION_HINT }}</small>
 
-                                            <option value="">Select Section</option>
-
-                                            @foreach (\App\Helpers\Courses::sections() as $yearLabel => $sections)
-
-                                                <optgroup label="{{ $yearLabel }}">
-
-                                                    @foreach ($sections as $sectionOption)
-
-                                                        <option value="{{ $sectionOption }}" {!! ($old['section'] ?? '') === $sectionOption ? 'selected' : '' !!}>
-
-                                                            {{ $sectionOption }}
-
-                                                        </option>
-
-                                                    @endforeach
-
-                                                </optgroup>
-
-                                            @endforeach
-
-                                        </select>
-
-                                        {!! field_error_html($fieldErrors, 'section') !!}
-
-                                    </div>
-
-                                    <div class="settings-field">
-
-                                        <label for="birthday">Birthday / Date of Birth <span class="required">*</span></label>
-
-                                        <input type="date" id="birthday" name="birthday" value="{{ $old['birthday'] ?? '' }}" max="{{ date('Y-m-d') }}" required>
-
-                                        <span class="settings-field-note">Cannot be a future date.</span>
-
-                                        {!! field_error_html($fieldErrors, 'birthday') !!}
-
-                                    </div>
+                                    {!! field_error_html($fieldErrors, 'section') !!}
 
                                 </div>
 
@@ -1250,23 +1220,16 @@ $deviceIndex++; endforeach;
 
                 loadPrograms(false);
 
-                section.value = '';
-
-                section.disabled = true;
-
             });
 
-            course.addEventListener('change', function () {
+            // Year & Section is typed and does not depend on the program, so it is kept.
+            section.addEventListener('change', function () {
 
-                section.value = '';
-
-                section.disabled = course.value === '';
+                section.value = section.value.toUpperCase().replace(/\s+/g, ' ').trim();
 
             });
 
             loadPrograms(true);
-
-            section.disabled = course.value === '';
 
         })();
 

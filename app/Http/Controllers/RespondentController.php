@@ -32,6 +32,7 @@ class RespondentController extends Controller
         'Escalated Case' => 'Case Escalated',
         'Archived Case' => 'Case Archived',
         'Unarchived Case' => 'Case Reopened',
+        'For Reformation' => 'For Reformation',
         'Reformation in Progress' => 'Reformation in Progress',
         'Reformation Completed' => 'Reformation Completed',
         'Counter-Statement Submitted' => 'Counter-Statement Submitted',
@@ -84,6 +85,8 @@ class RespondentController extends Controller
         if ($caseActive && (!$statement || $statement['status'] !== 'Submitted')) {
             $statement = CounterStatement::ensureDraft($complaintId, (int) $link['respondent_id'], (int) $user['account_id']);
         }
+        // The respondent sees the official reason for a returned statement, never the internal SDRU note.
+        if (is_array($statement)) unset($statement['revision_internal_notes'], $statement['revision_requested_by_account_id']);
 
         $caseStatus = $case['status'] ?? '';
         $finalStatuses = ['Resolved', 'Reformation Completed', 'Archived', 'Rejected', 'Escalated'];
@@ -102,9 +105,10 @@ class RespondentController extends Controller
             'counterErrors' => session('counter_errors', []),
             'counterInfo' => session('counter_info', []),
             'hearings' => Hearing::forComplaint($complaintId),
-            'timeline' => CaseRecord::respondentHistory($complaintId, (int) $user['account_id']),
+            'timeline' => array_map(fn (array $event) => array_diff_key($event, ['remarks' => true, 'official_remarks' => true]), CaseRecord::respondentHistory($complaintId, (int) $user['account_id'])),
             'caseActive' => $caseActive,
             'statementDraft' => $statement && ($statement['status'] ?? '') === 'Draft',
+            'myReformation' => \App\Models\ReformationParticipant::ownSummary($complaintId, (int) $user['account_id']),
             'pageTitle' => 'Case Details',
             'caseStatus' => $caseStatus,
             'isStudentAccount' => $isStudentAccount,

@@ -46,6 +46,14 @@ class Notification extends Model
      * some rows were saved with the application base already attached, so both are
      * normalized here instead of rewriting historical rows.
      */
+    /** Where clicking a notification takes this user (its page, or the notification list when it has no link). */
+    public static function destinationUrl(array $notification, $account = null): string
+    {
+        $path = !empty($notification['link']) ? self::resolveLink($notification['link'], $account) : '';
+
+        return $path !== '' ? url($path) : route('notifications.index');
+    }
+
     public static function resolveLink($link, $account = null): string
     {
         $path = trim((string) $link);

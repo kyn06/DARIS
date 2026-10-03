@@ -107,6 +107,46 @@ class Courses {
         ];
     }
 
+    /* ---- Year & Section (typed) -------------------------------------------
+     * Students type their own Year & Section, e.g. "BSIT 4-2", "DVM 6-1",
+     * "4-2" or "3A": an optional program abbreviation, a year level 1-6, and a
+     * section of 1-4 letters/digits. Values are stored in the canonical form
+     * "[PROGRAM ]Y-S" (e.g. "BSIT 4-2", "3-A"). Values stored before this
+     * standard are never rewritten; they are displayed as recorded.
+     */
+    public const SECTION_MAX_LENGTH = 30;
+    public const SECTION_PLACEHOLDER = 'e.g. 4-2, 4-A or 4-BSIT2';
+    public const SECTION_HINT = 'Type your year level (1–6), then your section, e.g. 4-2, 4-A, 4-BSIT2 or BSIT 4-2. The hyphen is added for you.';
+    public const SECTION_ERROR = 'Enter Year & Section as a year level from 1 to 6 and a section, e.g. 4-2, 4-A, 4-BSIT2 or BSIT 4-2.';
+    /* Browser-side check matching sectionParts() (case-insensitive via the v flag is not portable, so both cases are listed). */
+    public const SECTION_HTML_PATTERN = '\s*(?:[A-Za-z]{2,10}(?:\s+[A-Za-z]{2,6})?\s*)?[1-6]\s*-?\s*[A-Za-z0-9]{1,10}\s*';
+
+    /** [program, year, section] for a typed value, or null if it is not a valid Year & Section. */
+    private static function sectionParts($value): ?array {
+        $value = strtoupper(trim(preg_replace('/\s+/', ' ', (string) $value)));
+        if ($value === '' || strlen($value) > self::SECTION_MAX_LENGTH) return null;
+        if (!preg_match('/^(?:([A-Z]{2,10}(?: [A-Z]{2,6})?) ?)?([1-6]) ?-? ?([A-Z0-9]{1,10})$/', $value, $matches)) return null;
+        return [$matches[1] ?? '', (int) $matches[2], $matches[3]];
+    }
+
+    public static function isValidSection($section) {
+        return self::sectionParts($section) !== null;
+    }
+
+    /** Canonical form of a valid Year & Section; an invalid value is returned trimmed and unchanged. */
+    public static function normalizeSection($section) {
+        $parts = self::sectionParts($section);
+        if ($parts === null) return trim((string) $section);
+        [$program, $year, $code] = $parts;
+        return ($program !== '' ? $program . ' ' : '') . $year . '-' . $code;
+    }
+
+    public static function yearLevel($section) {
+        $parts = self::sectionParts($section);
+        return $parts ? (self::yearOptions()[$parts[1]] ?? '') : '';
+    }
+
+    /** Former fixed list (years 1-6, sections 1-7); kept for callers that still group by year. */
     public static function sections() {
         $groups = [];
         foreach (self::yearOptions() as $year => $label) {
@@ -115,35 +155,19 @@ class Courses {
         return $groups;
     }
 
-    public static function yearLevel($section) {
-        if (!self::containsSection($section)) return '';
-        $labels = self::yearOptions();
-        return $labels[(int) explode('-', (string) $section)[0]] ?? '';
-    }
-
-    public static function isValidSection($section) {
-        return self::containsSection($section);
-    }
-
+    /** "Course | Section" -> [course, section]. The section is returned as stored, valid or not. */
     public static function split($value) {
         $parts = array_map('trim', explode('|', (string) $value, 2));
         return [
             'course' => in_array(self::canonical($parts[0] ?? ''), self::all(), true) ? self::canonical($parts[0] ?? '') : '',
-            'section' => self::containsSection($parts[1] ?? '') ? $parts[1] : '',
+            'section' => $parts[1] ?? '',
         ];
     }
 
     public static function combine($course, $section) {
         $course = self::canonical($course);
-        return in_array($course, self::all(), true) && self::containsSection($section)
-            ? $course . ' | ' . $section
+        return in_array($course, self::all(), true) && self::isValidSection($section)
+            ? $course . ' | ' . self::normalizeSection($section)
             : '';
-    }
-
-    private static function containsSection($section) {
-        foreach (self::sections() as $sections) {
-            if (in_array($section, $sections, true)) return true;
-        }
-        return false;
     }
 }

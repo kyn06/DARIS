@@ -19,7 +19,7 @@ class ReformationProgressPdf extends FPDF {
         $this->SetMargins(14, 13, 14);
         $this->SetAutoPageBreak(true, 19);
         $this->AliasNbPages();
-        $this->SetTitle('Reformation Progress and Completion Report');
+        $this->SetTitle('DARIS Reformation Progress and Completion Report');
         $this->SetAuthor($generatedBy);
     }
 

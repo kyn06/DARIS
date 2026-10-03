@@ -72,3 +72,15 @@ Artisan::command('daris:hearing-reminders', function () {
 })->purpose('Send reminders for hearings starting in about 24 hours');
 
 Schedule::command('daris:hearing-reminders')->hourly();
+
+/*
+ * Archives completed reformation cases seven calendar days (application timezone) after the SDRU Head
+ * approved them, unless something is still open on the case (see CaseRecord::autoArchiveCompletedReformations).
+ * Only the status changes; nothing is deleted. Runs hourly and is idempotent, so a missed run catches up.
+ */
+Artisan::command('daris:archive-completed-reformations', function () {
+    $archived = CaseRecord::autoArchiveCompletedReformations();
+    $this->line('Reformation cases archived: ' . count($archived) . ($archived ? ' (' . implode(', ', $archived) . ')' : ''));
+})->purpose('Archive reformation cases seven days after the SDRU Head approved them');
+
+Schedule::command('daris:archive-completed-reformations')->hourly()->timezone(config('app.timezone'));

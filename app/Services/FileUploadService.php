@@ -7,10 +7,14 @@ use Illuminate\Http\UploadedFile;
 use Throwable;
 
 /**
- * Validation and storage of evidence/attachment uploads.
+ * Validation and storage of evidence/attachment uploads: the one set of
+ * rules every evidence field uses (complaint forms, revisions, migrated
+ * cases, case updates, counter-statements, reformation records).
  *
- * Rules (unchanged from the original system): PDF, JPG/JPEG, PNG or DOCX,
- * checked by extension AND sniffed content type, 5 MB each.
+ * Rules: PDF, DOCX, JPG/JPEG or PNG, checked by extension AND sniffed content
+ * type, 5 MB each, at most MAX_FILES per submission. Stored files get a random
+ * name (random_bytes) with the extension of their actual content; the name
+ * the user chose is kept only as original_filename (display metadata).
  *
  * Files go to the uploader's Google Drive when it is connected, otherwise to
  * the private evidence folder. Paths are recorded in the database in their
@@ -19,7 +23,14 @@ use Throwable;
  */
 class FileUploadService
 {
-    public const ALLOWED_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'docx'];
+    public const ALLOWED_EXTENSIONS = ['pdf', 'docx', 'jpg', 'jpeg', 'png'];
+    /** Sniffed content type => the extension a stored file gets. */
+    public const EXTENSION_BY_MIME = [
+        'application/pdf' => 'pdf',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+    ];
     public const ALLOWED_MIME_TYPES = [
         'application/pdf',
         'image/jpeg',
@@ -27,6 +38,169 @@ class FileUploadService
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     ];
     public const MAX_BYTES = 5 * 1024 * 1024;
+    public const MAX_MB = 5;
+    /** Files per submission (PHP's max_file_uploads is 20; post_max_size bounds the total). */
+    public const MAX_FILES = 10;
+
+    /** "PDF, DOCX, JPG, JPEG or PNG" */
+    public static function typesLabel(): string
+    {
+        $types = array_map('strtoupper', self::ALLOWED_EXTENSIONS);
+        $last = array_pop($types);
+
+        return implode(', ', $types) . ' or ' . $last;
+    }
+
+    /** The accept="" attribute: ".pdf,.docx,.jpg,.jpeg,.png" */
+    public static function acceptAttribute(): string
+    {
+        return implode(',', array_map(fn ($extension) => '.' . $extension, self::ALLOWED_EXTENSIONS));
+    }
+
+    /** Total upload size a single form post can carry, in MB (PHP's post_max_size minus room for the form). */
+    public static function maxTotalMb(): int
+    {
+        $postMax = self::iniBytes((string) ini_get('post_max_size'));
+        $total = $postMax > 0 ? intdiv($postMax, 1024 * 1024) - 2 : self::MAX_FILES * self::MAX_MB;
+
+        return max(self::MAX_MB, min($total, self::MAX_FILES * self::MAX_MB));
+    }
+
+    private static function iniBytes(string $value): int
+    {
+        $value = trim($value);
+        $number = (int) $value;
+
+        return match (strtolower(substr($value, -1))) {
+            'g' => $number * 1024 ** 3,
+            'm' => $number * 1024 ** 2,
+            'k' => $number * 1024,
+            default => $number,
+        };
+    }
+
+    /** The error for one upload, or null when it may be stored. */
+    public static function fileError(UploadedFile $file): ?string
+    {
+        $name = self::displayName((string) $file->getClientOriginalName());
+        if ($file->getError() === UPLOAD_ERR_INI_SIZE || $file->getError() === UPLOAD_ERR_FORM_SIZE) {
+            return $name . ' is larger than ' . self::MAX_MB . ' MB.';
+        }
+        if ($file->getError() !== UPLOAD_ERR_OK) return $name . ' could not be uploaded.';
+        if (!$file->isValid()) return $name . ' is not a valid uploaded file.';
+        if ((int) $file->getSize() > self::MAX_BYTES) return $name . ' is larger than ' . self::MAX_MB . ' MB.';
+        if (!in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), self::ALLOWED_EXTENSIONS, true)) {
+            return $name . ' is not an allowed file type. Allowed: ' . self::typesLabel() . '.';
+        }
+        if (self::detectedExtension($file->getRealPath() ?: $file->getPathname()) === null) {
+            return $name . ' does not contain a ' . self::typesLabel() . ' file.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Errors for a whole multi-file field: each file's own error plus the
+     * per-submission count and total size limits.
+     */
+    public static function filesErrors($files): array
+    {
+        $files = array_values(array_filter(self::normalizeUploadedFiles($files), fn (UploadedFile $file) => (string) $file->getClientOriginalName() !== ''));
+        $errors = [];
+        if (count($files) > self::MAX_FILES) {
+            $errors[] = 'You can attach up to ' . self::MAX_FILES . ' files at a time.';
+        }
+        $total = array_sum(array_map(fn (UploadedFile $file) => (int) $file->getSize(), $files));
+        if ($total > self::maxTotalMb() * 1024 * 1024) {
+            $errors[] = 'The selected files add up to more than ' . self::maxTotalMb() . ' MB. Please attach fewer or smaller files.';
+        }
+        foreach ($files as $file) {
+            if ($error = self::fileError($file)) $errors[] = $error;
+        }
+
+        return $errors;
+    }
+
+    /** The extension matching a file's sniffed content, or null when the content is not allowed. */
+    public static function detectedExtension(string $path): ?string
+    {
+        $mimeType = is_file($path) ? mime_content_type($path) : false;
+
+        return $mimeType !== false ? (self::EXTENSION_BY_MIME[$mimeType] ?? null) : null;
+    }
+
+    /** A random file name (128 bits from random_bytes) with the given extension. */
+    public static function secureFilename(string $extension): string
+    {
+        return bin2hex(random_bytes(16)) . '.' . strtolower($extension);
+    }
+
+    /** The client file name kept as display metadata: no path, no control characters, at most 255 characters. */
+    public static function displayName(string $name): string
+    {
+        $name = basename(str_replace('\\', '/', $name));
+        $name = trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', '', $name));
+        if ($name === '') return 'file';
+        if (mb_strlen($name) <= 255) return $name;
+        $extension = pathinfo($name, PATHINFO_EXTENSION);
+
+        return mb_substr(pathinfo($name, PATHINFO_FILENAME), 0, 254 - mb_strlen($extension)) . '.' . $extension;
+    }
+
+    /**
+     * Moves a validated upload into the private evidence folder under a
+     * random name and returns its metadata row.
+     */
+    public static function storeLocally(UploadedFile $file, ?string $docType = null): array
+    {
+        if ($error = self::fileError($file)) {
+            throw new Exception($error);
+        }
+        $uploadDir = self::storagePath('storage/evidence');
+        if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
+            throw new Exception('Unable to create the evidence directory.');
+        }
+
+        $extension = self::detectedExtension($file->getRealPath() ?: $file->getPathname());
+        $originalName = self::displayName((string) $file->getClientOriginalName());
+        do {
+            $storedFilename = self::secureFilename($extension);
+        } while (is_file($uploadDir . DIRECTORY_SEPARATOR . $storedFilename));
+        $file->move($uploadDir, $storedFilename);
+        $destination = $uploadDir . DIRECTORY_SEPARATOR . $storedFilename;
+
+        return [
+            'original_filename' => $originalName,
+            'stored_filename' => $storedFilename,
+            'file_path' => 'storage/evidence/' . $storedFilename,
+            'mime_type' => mime_content_type($destination),
+            'file_size' => (int) filesize($destination),
+            'doc_type' => $docType,
+        ];
+    }
+
+    /**
+     * Stores several uploads locally; if one fails, the ones already stored are removed.
+     *
+     * @param UploadedFile[]|UploadedFile|array $files
+     * @param callable|string|null $docType a doc_type for every file, or fn (int|string $index): ?string
+     */
+    public static function storeAllLocally($files, $docType = null): array
+    {
+        $files = $files instanceof UploadedFile ? [$files] : (array) $files;
+        $saved = [];
+        try {
+            foreach ($files as $index => $file) {
+                if (!$file instanceof UploadedFile || (string) $file->getClientOriginalName() === '') continue;
+                $saved[] = self::storeLocally($file, is_callable($docType) ? $docType($index) : $docType);
+            }
+        } catch (Throwable $exception) {
+            self::removeSavedFiles($saved);
+            throw $exception;
+        }
+
+        return $saved;
+    }
 
     /** Absolute path for a stored relative path such as "storage/evidence/x.pdf". */
     public static function storagePath(string $relativePath): string
@@ -76,35 +250,7 @@ class FileUploadService
 
     public static function validateFiles($files): array
     {
-        $errors = [];
-
-        foreach (self::normalizeUploadedFiles($files) as $file) {
-            $name = (string) $file->getClientOriginalName();
-            if ($name === '') {
-                continue;
-            }
-            if ($file->getError() !== UPLOAD_ERR_OK) {
-                $errors[] = $name . ' could not be uploaded.';
-                continue;
-            }
-            if (!$file->isValid()) {
-                $errors[] = $name . ' is not a valid uploaded file.';
-                continue;
-            }
-            if ((int) $file->getSize() > self::MAX_BYTES) {
-                $errors[] = $name . ' exceeds the 5MB file limit.';
-                continue;
-            }
-            if (!in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), self::ALLOWED_EXTENSIONS, true)) {
-                $errors[] = $name . ' has an invalid file type.';
-                continue;
-            }
-            if (!in_array(mime_content_type($file->getRealPath()), self::ALLOWED_MIME_TYPES, true)) {
-                $errors[] = $name . ' has an invalid file content type.';
-            }
-        }
-
-        return $errors;
+        return self::filesErrors($files);
     }
 
     /** Stores evidence uploads and returns the metadata rows to record. */
@@ -121,36 +267,21 @@ class FileUploadService
 
         try {
             foreach (self::normalizeUploadedFiles($files) as $file) {
-                $name = (string) $file->getClientOriginalName();
-                if ($name === '') {
+                if ((string) $file->getClientOriginalName() === '') {
                     continue;
                 }
-                if ($file->getError() !== UPLOAD_ERR_OK) {
-                    throw new Exception('The uploaded file could not be read.');
-                }
-                if ((int) $file->getSize() > self::MAX_BYTES) {
-                    throw new Exception('The uploaded file exceeds the 5MB file limit.');
-                }
-
-                $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-                if (!in_array($extension, self::ALLOWED_EXTENSIONS, true)) {
-                    throw new Exception('The uploaded file has an invalid file type.');
-                }
-                if (!$file->isValid()) {
-                    throw new Exception('Invalid uploaded file.');
-                }
-
-                $tmpName = $file->getRealPath();
-                $mimeType = mime_content_type($tmpName);
-                if (!in_array($mimeType, self::ALLOWED_MIME_TYPES, true)) {
-                    throw new Exception('The uploaded file has an invalid file content type.');
+                if ($error = self::fileError($file)) {
+                    throw new Exception($error);
                 }
 
                 if ($driveEnabled) {
-                    $driveFile = $drive->upload($tmpName, basename($name), $mimeType);
+                    $tmpName = $file->getRealPath();
+                    $mimeType = mime_content_type($tmpName);
+                    // Drive gets a random name too; the user's file name stays display metadata only.
+                    $driveFile = $drive->upload($tmpName, self::secureFilename((string) self::detectedExtension($tmpName)), $mimeType);
                     if ($driveFile) {
                         $savedFiles[] = [
-                            'original_filename' => basename($name),
+                            'original_filename' => self::displayName((string) $file->getClientOriginalName()),
                             'stored_filename' => '',
                             'file_path' => '',
                             'mime_type' => $mimeType,
@@ -163,16 +294,9 @@ class FileUploadService
                     }
                 }
 
-                $storedFilename = now()->format('YmdHis') . '_' . bin2hex(random_bytes(12)) . '.' . $extension;
-                $file->move($uploadDir, $storedFilename);
-                $destination = $uploadDir . DIRECTORY_SEPARATOR . $storedFilename;
-
-                $savedFiles[] = [
-                    'original_filename' => basename($name),
-                    'stored_filename' => $storedFilename,
-                    'file_path' => 'storage/evidence/' . $storedFilename,
-                    'mime_type' => mime_content_type($destination),
-                    'file_size' => (int) filesize($destination),
+                $saved = self::storeLocally($file);
+                unset($saved['doc_type']);
+                $savedFiles[] = $saved + [
                     'storage_provider' => 'local',
                     'drive_file_id' => null,
                     'drive_web_view_link' => null,

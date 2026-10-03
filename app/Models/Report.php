@@ -20,7 +20,7 @@ class Report extends Model {
 
     protected $table = 'complaints';
     protected $primaryKey = 'complaint_id';
-    private static $caseStatuses = ['Under Investigation', 'Returned for Revision', 'Rejected', 'Resolved', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Archived'];
+    private static $caseStatuses = ['Pending Verification', 'Under Investigation', 'Returned for Revision', 'Rejected', 'Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Escalated', 'Archived'];
 
     public static function getDashboardData(array $filters = [], $includeOptions = true) {
         $data = self::analyticsFromDataset(self::filteredDataset($filters));
@@ -37,7 +37,7 @@ class Report extends Model {
 
         $result = [];
         foreach ($rows as $row) {
-            if (in_array($row['status'] ?? '', ['Reformation in Progress', 'Reformation Completed'], true)) {
+            if (in_array($row['status'] ?? '', ['For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed'], true)) {
                 $row['status'] = 'Resolved';
             }
             $result[] = array_intersect_key($row, array_flip([
@@ -53,11 +53,11 @@ class Report extends Model {
         $sql = "SELECT c.complaint_id, c.case_number, c.complainant_name, c.case_classification, c.status,
                        c.reformation_completed_at,
                        COALESCE((SELECT MAX(ch.created_at) FROM case_history ch WHERE ch.complaint_id = c.complaint_id AND ch.action = 'Assigned Reformation Coordinator' AND ch.reformation_coordinator_account_id = c.assigned_reformation_coordinator_account_id), c.updated_at) AS assigned_at,
-                       (SELECT GROUP_CONCAT(r.full_name ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names
+                       (SELECT GROUP_CONCAT(IF(TRIM(r.full_name) = '', 'Unidentified respondent', r.full_name) ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names
                 FROM complaints c
                 WHERE c.assigned_reformation_coordinator_account_id = ?
                   AND COALESCE(c.case_source, 'Online Submission') <> 'Legacy'
-                  AND c.status IN ('Reformation in Progress', 'Reformation Completed')
+                  AND c.status IN ('For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed')
                 ORDER BY COALESCE(c.reformation_completed_at, c.updated_at) DESC, c.updated_at DESC";
         return self::fetchAll($sql, [(int) $coordinatorAccountId], 'i');
     }
@@ -65,9 +65,9 @@ class Report extends Model {
     private static function filteredDataset(array $filters) {
         [$where, $params, $types] = self::caseWhere($filters, 'c');
         $sql = "SELECT c.complaint_id, c.case_number, c.submitted_by_account_id,
-                       c.complainant_name, c.complainant_type, c.complainant_gender, c.complainant_college, c.case_classification,
+                       c.complainant_name, c.complainant_type, c.complainant_type_other, c.complainant_gender, c.complainant_college, c.case_classification,
                        c.status, c.assigned_coordinator_account_id, c.submitted_at, c.updated_at,
-                       (SELECT GROUP_CONCAT(r.full_name ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names,
+                       (SELECT GROUP_CONCAT(IF(TRIM(r.full_name) = '', 'Unidentified respondent', r.full_name) ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names,
                        (SELECT GROUP_CONCAT(COALESCE(r.gender, '') ORDER BY r.respondent_id SEPARATOR '|') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_genders,
                        COALESCE((SELECT MAX(ch.created_at) FROM case_history ch WHERE ch.complaint_id = c.complaint_id AND ch.action = 'Assigned Coordinator' AND ch.assigned_coordinator_account_id = c.assigned_coordinator_account_id), c.updated_at) AS assigned_at,
                        TRIM(CONCAT(COALESCE(coordinator.first_name, ''), ' ', COALESCE(coordinator.last_name, ''))) AS coordinator_name,
@@ -80,7 +80,7 @@ class Report extends Model {
                 LEFT JOIN hearings h ON c.complaint_id = h.complaint_id
                 $where
                 GROUP BY c.complaint_id, c.case_number, c.submitted_by_account_id,
-                         c.complainant_name, c.complainant_type, c.complainant_gender, c.complainant_college, c.case_classification,
+                         c.complainant_name, c.complainant_type, c.complainant_type_other, c.complainant_gender, c.complainant_college, c.case_classification,
                          c.status, c.assigned_coordinator_account_id, c.submitted_at, c.updated_at,
                          COALESCE(c.original_case_date, DATE(c.submitted_at)),
                          coordinator.first_name, coordinator.last_name
@@ -91,11 +91,14 @@ class Report extends Model {
     private static function analyticsFromDataset(array $rows) {
         $summary = [
             'total_cases' => count($rows),
+            'pending_verification_cases' => 0,
             'under_investigation_cases' => 0,
             'returned_for_revision_cases' => 0,
             'rejected_cases' => 0,
             'resolved_cases' => 0,
+            'for_reformation_cases' => 0,
             'reformation_in_progress_cases' => 0,
+            'awaiting_reformation_approval_cases' => 0,
             'reformation_completed_cases' => 0,
             'escalated_cases' => 0,
             'archived_cases' => 0,
@@ -110,12 +113,16 @@ class Report extends Model {
         $students = [];
         $groups = ['casesByMonth' => [], 'casesByYear' => [], 'casesByClassification' => [], 'casesByStatus' => [], 'casesByCollege' => [], 'casesByCoordinator' => [], 'casesBySex' => [], 'respondentsBySex' => [], 'hearingsByMonth' => []];
         $reportRows = [];
+        // One summary key per entry in self::$caseStatuses (casesByStatus reads them all).
         $statusKeys = [
+            'Pending Verification' => 'pending_verification_cases',
             'Under Investigation' => 'under_investigation_cases',
             'Returned for Revision' => 'returned_for_revision_cases',
             'Rejected' => 'rejected_cases',
             'Resolved' => 'resolved_cases',
+            'For Reformation' => 'for_reformation_cases',
             'Reformation in Progress' => 'reformation_in_progress_cases',
+            'Awaiting Reformation Approval' => 'awaiting_reformation_approval_cases',
             'Reformation Completed' => 'reformation_completed_cases',
             'Escalated' => 'escalated_cases',
             'Archived' => 'archived_cases',
@@ -126,8 +133,8 @@ class Report extends Model {
         foreach ($rows as $row) {
             $row['complainant_college'] = Colleges::canonical($row['complainant_college']);
             if (isset($statusKeys[$row['status']])) $summary[$statusKeys[$row['status']]]++;
-            if (in_array($row['status'], ['Resolved', 'Reformation in Progress', 'Reformation Completed'], true)) $summary['resolved_cases'] += $row['status'] === 'Resolved' ? 0 : 1;
-            if (in_array($row['status'], ['Under Investigation', 'Returned for Revision'], true)) $summary['pending_cases']++;
+            if (in_array($row['status'], ['Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed'], true)) $summary['resolved_cases'] += $row['status'] === 'Resolved' ? 0 : 1;
+            if (in_array($row['status'], ['Pending Verification', 'Under Investigation', 'Returned for Revision'], true)) $summary['pending_cases']++;
             if ($row['status'] === 'Under Investigation' || (!empty($row['assigned_coordinator_account_id']) && !in_array($row['status'], ['Resolved', 'Archived'], true))) $summary['ongoing_cases']++;
             if (($row['complainant_type'] ?? 'Student') === 'Student' && !empty($row['submitted_by_account_id'])) $students[(int) $row['submitted_by_account_id']] = true;
             $summary['scheduled_hearings'] += (int) $row['scheduled_hearing_count'];
@@ -152,7 +159,7 @@ class Report extends Model {
                 if (new DateTimeImmutable($hearingDate) > $now) $summary['upcoming_hearings']++;
             }
 
-            $reportRows[] = array_intersect_key($row, array_flip(['complaint_id', 'case_number', 'complainant_name', 'complainant_type', 'complainant_gender', 'complainant_college', 'case_classification', 'status', 'submitted_at', 'updated_at', 'assigned_at', 'coordinator_name', 'respondent_names', 'hearing_count']));
+            $reportRows[] = array_intersect_key($row, array_flip(['complaint_id', 'case_number', 'complainant_name', 'complainant_type', 'complainant_type_other', 'complainant_gender', 'complainant_college', 'case_classification', 'status', 'submitted_at', 'updated_at', 'assigned_at', 'coordinator_name', 'respondent_names', 'hearing_count']));
         }
 
         foreach (self::$caseStatuses as $status) $groups['casesByStatus'][$status] = $summary[$statusKeys[$status]];
@@ -289,10 +296,12 @@ class Report extends Model {
         [$where, $params, $types] = self::caseWhere($filters, 'c');
         $sql = "SELECT
                     COUNT(*) AS total_cases,
-                    SUM(CASE WHEN c.status IN ('Under Investigation', 'Returned for Revision') THEN 1 ELSE 0 END) AS pending_cases,
-                    SUM(CASE WHEN (c.status IN ('Under Investigation') OR c.assigned_coordinator_account_id IS NOT NULL) AND c.status NOT IN ('Resolved', 'Reformation in Progress', 'Reformation Completed') THEN 1 ELSE 0 END) AS ongoing_cases,
-                    SUM(CASE WHEN c.status IN ('Resolved', 'Reformation in Progress', 'Reformation Completed') THEN 1 ELSE 0 END) AS resolved_cases,
+                    SUM(CASE WHEN c.status IN ('Pending Verification', 'Under Investigation', 'Returned for Revision') THEN 1 ELSE 0 END) AS pending_cases,
+                    SUM(CASE WHEN (c.status IN ('Under Investigation') OR c.assigned_coordinator_account_id IS NOT NULL) AND c.status NOT IN ('Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed') THEN 1 ELSE 0 END) AS ongoing_cases,
+                    SUM(CASE WHEN c.status IN ('Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed') THEN 1 ELSE 0 END) AS resolved_cases,
+                    SUM(CASE WHEN c.status = 'For Reformation' THEN 1 ELSE 0 END) AS for_reformation_cases,
                     SUM(CASE WHEN c.status = 'Reformation in Progress' THEN 1 ELSE 0 END) AS reformation_in_progress_cases,
+                    SUM(CASE WHEN c.status = 'Awaiting Reformation Approval' THEN 1 ELSE 0 END) AS awaiting_reformation_approval_cases,
                     SUM(CASE WHEN c.status = 'Reformation Completed' THEN 1 ELSE 0 END) AS reformation_completed_cases,
                     SUM(CASE WHEN c.status = 'Archived' THEN 1 ELSE 0 END) AS archived_cases
                 FROM complaints c
@@ -443,7 +452,7 @@ class Report extends Model {
             'years' => self::singleColumn("SELECT DISTINCT YEAR(COALESCE(original_case_date, DATE(submitted_at))) AS report_year FROM complaints ORDER BY report_year ASC"),
             'classifications' => self::singleColumn("SELECT DISTINCT case_classification FROM complaints WHERE case_classification IS NOT NULL AND case_classification <> '' ORDER BY case_classification"),
             'colleges' => Colleges::all(),
-            'case_sources' => ['Online Submission', 'Legacy'],
+            'case_sources' => ['Online Submission', 'Staff-Assisted', 'Legacy'],
             'sexes' => ['Male', 'Female', 'Other', 'Unspecified'],
             'year_levels' => array_values(Courses::yearOptions()),
             'departments' => self::singleColumn("SELECT DISTINCT complainant_course FROM complaints WHERE complainant_course IS NOT NULL AND TRIM(complainant_course) <> '' ORDER BY complainant_course"),
@@ -459,14 +468,15 @@ class Report extends Model {
         [$where, $params, $types] = self::caseWhere($filters, 'c');
         $summary = self::fetchOne(
             "SELECT COUNT(*) AS total_cases,
+                    SUM(CASE WHEN c.status = 'Pending Verification' THEN 1 ELSE 0 END) AS pending_verification_cases,
                     SUM(CASE WHEN c.status = 'Under Investigation' THEN 1 ELSE 0 END) AS under_investigation_cases,
                     SUM(CASE WHEN c.status = 'Returned for Revision' THEN 1 ELSE 0 END) AS returned_for_revision_cases,
                     SUM(CASE WHEN c.status = 'Rejected' THEN 1 ELSE 0 END) AS rejected_cases,
-                    SUM(CASE WHEN c.status IN ('Resolved', 'Reformation in Progress', 'Reformation Completed') THEN 1 ELSE 0 END) AS resolved_cases,
+                    SUM(CASE WHEN c.status IN ('Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed') THEN 1 ELSE 0 END) AS resolved_cases,
                     SUM(CASE WHEN c.status = 'Escalated' THEN 1 ELSE 0 END) AS escalated_cases,
                     SUM(CASE WHEN c.status = 'Archived' THEN 1 ELSE 0 END) AS archived_cases,
-                    SUM(CASE WHEN c.status IN ('Under Investigation', 'Returned for Revision') THEN 1 ELSE 0 END) AS pending_cases,
-                    SUM(CASE WHEN (c.status = 'Under Investigation' OR (c.assigned_coordinator_account_id IS NOT NULL AND c.status NOT IN ('Resolved', 'Reformation in Progress', 'Reformation Completed', 'Archived'))) THEN 1 ELSE 0 END) AS ongoing_cases
+                    SUM(CASE WHEN c.status IN ('Pending Verification', 'Under Investigation', 'Returned for Revision') THEN 1 ELSE 0 END) AS pending_cases,
+                    SUM(CASE WHEN (c.status = 'Under Investigation' OR (c.assigned_coordinator_account_id IS NOT NULL AND c.status NOT IN ('Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Archived'))) THEN 1 ELSE 0 END) AS ongoing_cases
              FROM complaints c
              $where",
             $params,
@@ -675,7 +685,7 @@ class Report extends Model {
 
         if (($filters['report_scope'] ?? '') === 'reformation') {
             $where[] = "$alias.assigned_reformation_coordinator_account_id IS NOT NULL";
-            $where[] = "$alias.status IN ('Reformation in Progress', 'Reformation Completed')";
+            $where[] = "$alias.status IN ('For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed')";
         }
 
         if (!empty($filters['date_from'])) {
@@ -831,6 +841,6 @@ class Report extends Model {
 
     private static function caseSource($value) {
         $value = trim((string) $value);
-        return in_array($value, ['Online Submission', 'Legacy', 'All'], true) ? $value : '';
+        return in_array($value, ['Online Submission', 'Staff-Assisted', 'Legacy', 'All'], true) ? $value : '';
     }
 }

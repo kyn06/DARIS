@@ -1,0 +1,29 @@
+/* Respondent / witness editors (complaints/partials/person-item.blade.php). */
+.people-editor .form-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.people-editor .field { display: flex; flex-direction: column; gap: 6px; }
+.people-editor .field.full { grid-column: 1 / -1; }
+.people-editor .dynamic-list { display: flex; flex-direction: column; gap: 12px; }
+.people-editor .dynamic-item { background: var(--surface-secondary, #fbfdfb); border: 1px solid var(--border-primary, #dce5da); border-radius: 8px; padding: 14px; }
+.people-editor .dynamic-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
+.people-editor .btn-add, .people-editor .btn-remove { border: 0; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 14px; }
+.people-editor .btn-add { background: rgba(26, 157, 0, 0.08); color: var(--text-secondary, #123c1b); padding: 10px 14px; }
+.people-editor .btn-remove { background: var(--status-danger-bg, #fff5f5); color: var(--status-danger-text, #b42318); padding: 9px 12px; }
+@media (max-width: 760px) { .people-editor .form-grid { grid-template-columns: 1fr; } }
+.people-help { color: var(--text-muted, #536052); font-size: 12.5px; line-height: 1.55; margin: 4px 0 12px; }
+.person-item { display: flex; flex-direction: column; gap: 12px; }
+.person-item [hidden] { display: none !important; }
+.person-identity { border-bottom: 1px dashed var(--border-primary, #dce5da); padding-bottom: 10px; }
+.person-identity-label { color: var(--text-muted, #536052); display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.person-item .radio-group, .people-editor .radio-group { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.person-item .radio-item, .people-editor .radio-item { align-items: center; display: inline-flex; font-size: 14px; gap: 7px; }
+.person-item .radio-item input, .people-editor .radio-item input { accent-color: var(--accent, #1f6f43); height: 16px; margin: 0; width: 16px; }
+.person-item textarea { min-height: 96px; resize: vertical; }
+.person-identified-note { background: var(--surface-accent, #eaf5e8); border: 1px solid var(--border-primary, #dce5da); border-radius: 8px; color: var(--text-secondary, #123c1b); font-size: 13px; padding: 10px 12px; }
+.person-original-description { color: var(--text-muted, #536052); margin-top: 6px; white-space: normal; }
+.people-editor .witness-mode { margin-top: 4px; }
+.people-editor .dynamic-actions { flex-wrap: wrap; }
+.people-readonly { display: grid; gap: 10px; }
+.people-readonly-item { background: var(--surface-secondary, #f7faf6); border: 1px solid var(--border-primary, #dce5da); border-radius: 8px; font-size: 13px; padding: 10px 12px; }
+.people-readonly-item strong { display: block; margin-bottom: 2px; }
+.people-readonly-item .muted { color: var(--text-muted, #536052); }
+@media (max-width: 560px) { .person-item .radio-group, .people-editor .radio-group { flex-direction: column; gap: 8px; } }

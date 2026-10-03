@@ -11,7 +11,7 @@ class SicmsReportPdf extends FPDF {
     private $printedAt;
     private $rowIndex = 0;
     private $widths = [32, 36, 20, 36, 24, 40, 49, 30];
-    private $caseHeadings = ['Case Number', 'Student Name', 'Gender', 'Classification', 'Status', 'Coordinator', 'College', 'Submitted Date'];
+    private $caseHeadings = ['Case Number', 'Student Name', 'Sex', 'Classification', 'Status', 'Coordinator', 'College', 'Submitted Date'];
 
     public function __construct($logoPath, $generatedBy, $generatedRole = 'Authorized User') {
         parent::__construct('L', 'mm', 'A4');
@@ -94,6 +94,7 @@ class SicmsReportPdf extends FPDF {
         $this->sectionTitle('Executive Summary');
         $labels = [
             'total_cases' => 'Total Cases',
+            'pending_verification_cases' => 'Pending Verification',
             'under_investigation_cases' => 'Under Investigation',
             'returned_for_revision_cases' => 'Returned for Revision',
             'rejected_cases' => 'Rejected',
@@ -201,6 +202,7 @@ class SicmsReportPdf extends FPDF {
             'total_cases' => 'Total Cases',
             'pending_cases' => 'Pending',
             'ongoing_cases' => 'Ongoing',
+            'pending_verification_cases' => 'Pending Verification',
             'under_investigation_cases' => 'Under Investigation',
             'returned_for_revision_cases' => 'Returned for Revision',
             'rejected_cases' => 'Rejected',

@@ -8,7 +8,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Login</title>
+    <title>Log In | DARIS</title>
     @if ($justLoggedOut)
     <script>
         // Marks this browser as signed out. A protected page restored from the
@@ -29,7 +29,7 @@
     </script>
     @endif
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <style>
 :root {
     --sicms-green-950: #0b2f16;
@@ -73,9 +73,14 @@ body::before {
     filter: drop-shadow(0 4px 12px rgba(0, 0, 0, .25));
 }
 
-.org-name {
+.org-name,
+.auth-brand {
     color: #fff;
     text-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+}
+
+.auth-system-name {
+    text-shadow: 0 2px 10px rgba(0, 0, 0, .35);
 }
 
 .form-wrap {
@@ -529,7 +534,7 @@ html[data-theme="dark"] .sdruchat-avatar {
     </style>
     @include('layouts.theme-init')
     <script src="{{ asset('js/theme.js') }}?v=20260926a" defer></script>
-    <link rel="stylesheet" href="{{ asset('css/responsive.css') }}?v=20260928a">
+    <link rel="stylesheet" href="{{ asset('css/responsive.css') }}?v=20261006a">
 </head>
 
 <body style="--login-bg: url('{{ asset('assets/bg_login1.jpg') }}?v=20260930a')">
@@ -556,8 +561,7 @@ html[data-theme="dark"] .sdruchat-avatar {
         </div>
     </div>
 
-    <img class="seal" src="{{ asset('assets/clsulogo.png') }}" alt="clsu logo">
-    <p class="org-name">Office of Student Affairs - Student<br>Discipline and Reformation Unit</p>
+    @include('auth.partials.brand')
     <form class="form-wrap" action="{{ route('auth.login') }}" method="POST">
         @darisCsrf
 

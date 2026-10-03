@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $case['case_number'] ?? 'Case Details' }} | DARIS</title>
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
@@ -25,7 +25,7 @@
         .status-under-investigation { background: var(--status-info-bg, #e7f0ff); color: var(--status-info-text, #275ca8); }
         .status-returned-for-revision { background: var(--status-warning-bg, #fff5d8); color: var(--status-warning-text, #825e00); }
         .status-resolved { background: var(--status-success-bg, #e5f6e3); color: var(--status-success-text, #157000); }
-        .status-reformation-in-progress { background: var(--status-warning-bg, #fff4d6); color: var(--status-warning-text, #8a5a00); }
+        .status-for-reformation, .status-reformation-in-progress, .status-awaiting-reformation-approval { background: var(--status-warning-bg, #fff4d6); color: var(--status-warning-text, #8a5a00); }
         .status-reformation-completed { background: var(--status-success-bg, #e1f6ef); color: var(--status-success-text, #087f5b); }
         .status-escalated { background: var(--status-warning-bg, #fdeee3); color: var(--status-warning-text, #c2410c); }
         .status-rejected { background: var(--status-danger-bg, #fff0ef); color: var(--status-danger-text, #a92c23); }
@@ -132,8 +132,16 @@
             </section>
             @endif
 
+            @if (!empty($myReformation))@include('partials.my-reformation', ['reformation' => $myReformation])@endif
             <section class="panel" id="counter-statement">
                 <h2><i class="bi bi-pencil-square"></i> My Counter-Statement</h2>
+                @if ($statementDraft && !empty($statement['revision_requested_at']))
+                    @include('partials.sdru-decision', ['decision' => [
+                        'action' => 'Returned for Revision', 'date' => $statement['revision_requested_at'],
+                        'remarks' => (string) ($statement['revision_official_remarks'] ?? ''), 'fields' => [],
+                        'next_step' => 'Update your counter-statement as described above and submit it again. Your earlier submission is kept on record.',
+                    ]])
+                @endif
                 @if ($caseActive && $statementDraft)
                     <p class="muted" style="font-size:12px;margin:0 0 8px">Your statement is saved as a draft until you submit it to the SDRU.</p>
                     <form class="action-form" id="counterStatementForm" method="POST" action="{{ route('respondent.case_show') }}?id={{ (int) $complaintId }}" data-sicms-validate>
@@ -171,8 +179,7 @@
                         {!! \App\Helpers\Security::csrfField() !!}
                         <input type="hidden" name="case_action" value="upload_counter_evidence">
                         <div class="form-group">
-                            <label for="counter_evidence">Attach Supporting Evidence (pdf, jpg, jpeg, png, docx &middot; max 5MB each)</label>
-                            <input type="file" id="counter_evidence" name="counter_evidence[]" multiple accept=".pdf,.jpg,.jpeg,.png,.docx" data-sicms-size-mb="5" data-sicms-accept-ext=".pdf,.jpg,.jpeg,.png,.docx">
+                            <x-forms.upload-input id="counter_evidence" name="counter_evidence[]" label="Attach Supporting Evidence" label-class="" :multiple="true" />
                         </div>
                         <div><button class="btn btn-remove" type="submit" data-evidence-upload data-sicms-processing-label="Uploading Evidence..." data-sicms-processing-modal="true" style="background:#eef1ee;color:#3f4c3e"><i class="bi bi-paperclip"></i> Attach Files</button></div>
                     </form>
@@ -375,6 +382,6 @@ $counterInfoText = is_array($counterInfo) ? implode(' ', $counterInfo) : (string
     @endif
 })();
 </script>
-<script src="{{ asset('js/system.js') }}?v=20260922b" defer></script>
+<script src="{{ asset('js/system.js') }}?v=20261006b" defer></script>
 </body>
 </html>

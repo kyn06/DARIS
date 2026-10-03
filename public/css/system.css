@@ -703,6 +703,7 @@ tbody tr:hover {
 }
 
 .status-pill.status-returned-for-revision,
+.status-pill.status-pending-verification,
 .status-pill.status-pending {
     background: #fff4d6 !important;
     color: #8a5a00 !important;
@@ -727,7 +728,9 @@ tbody tr:hover {
     color: #7a3ec8 !important;
 }
 
+.status-pill.status-for-reformation,
 .status-pill.status-reformation-in-progress,
+.status-pill.status-awaiting-reformation-approval,
 .status-pill.status-reformation-completed {
     background: #e0f2f0 !important;
     color: #0f6d63 !important;
@@ -1591,6 +1594,7 @@ html[data-theme="dark"] .status-pill.status-under-investigation {
 }
 
 html[data-theme="dark"] .status-pill.status-returned-for-revision,
+html[data-theme="dark"] .status-pill.status-pending-verification,
 html[data-theme="dark"] .status-pill.status-pending {
     background: rgba(242, 190, 90, 0.16) !important;
     color: #ffe2b0 !important;
@@ -1608,7 +1612,9 @@ html[data-theme="dark"] .status-pill.status-escalated {
     color: #e6d2ff !important;
 }
 
+html[data-theme="dark"] .status-pill.status-for-reformation,
 html[data-theme="dark"] .status-pill.status-reformation-in-progress,
+html[data-theme="dark"] .status-pill.status-awaiting-reformation-approval,
 html[data-theme="dark"] .status-pill.status-reformation-completed {
     background: rgba(23, 122, 122, 0.2) !important;
     color: #b6f0ea !important;
@@ -2270,7 +2276,8 @@ html[data-theme="dark"] .status-banner[data-status="under-investigation"] {
     --status-bg: rgba(70, 130, 255, 0.16);
 }
 
-html[data-theme="dark"] .status-banner[data-status="returned"] {
+html[data-theme="dark"] .status-banner[data-status="returned"],
+html[data-theme="dark"] .status-banner[data-status="pending-verification"] {
     --status-color: #ffce5c;
     --status-bg: rgba(255, 190, 60, 0.15);
 }
@@ -2285,7 +2292,9 @@ html[data-theme="dark"] .status-banner[data-status="resolved"] {
     --status-bg: rgba(70, 190, 90, 0.16);
 }
 
-html[data-theme="dark"] .status-banner[data-status="reformation-in-progress"] {
+html[data-theme="dark"] .status-banner[data-status="for-reformation"],
+html[data-theme="dark"] .status-banner[data-status="reformation-in-progress"],
+html[data-theme="dark"] .status-banner[data-status="awaiting-reformation-approval"] {
     --status-color: #ffc24d;
     --status-bg: rgba(255, 180, 40, 0.15);
 }
@@ -2696,4 +2705,9 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
     .status-banner {
         break-inside: avoid;
     }
+}
+/* "Specify …" fields for Other/Others choices (components/forms/other-specify.blade.php).
+   Form layouts give .field display:flex/grid, which would override the hidden attribute. */
+[data-other-specify-field][hidden] {
+    display: none !important;
 }

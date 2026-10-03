@@ -18,12 +18,12 @@ class ProfileCompletion {
             'first_name' => 'First name',
             'last_name' => 'Last name',
             'phone_number' => 'Phone number',
-            'gender' => 'Gender',
+            'gender' => 'Sex',
             'address' => 'Address',
             'student_number' => 'Student number',
             'college' => 'College',
             'course' => 'Course',
-            'section' => 'Section',
+            'section' => 'Year & Section',
             'birthday' => 'Birthday',
         ];
     }
@@ -47,8 +47,8 @@ class ProfileCompletion {
         if ($course !== '' && !Courses::belongsToCollege($course, $college) && !in_array('Course', $missing, true)) {
             $missing[] = 'Course';
         }
-        if ($section !== '' && !Courses::isValidSection($section) && !in_array('Section', $missing, true)) {
-            $missing[] = 'Section';
+        if ($section !== '' && !Courses::isValidSection($section) && !in_array('Year & Section', $missing, true)) {
+            $missing[] = 'Year & Section';
         }
 
         if ((string) ($user['auth_provider'] ?? '') === 'google' && empty($user['password_hash'])) {

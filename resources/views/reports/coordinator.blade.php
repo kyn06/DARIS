@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reports | DARIS</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
         body { align-items: stretch; background: var(--bg-page, #f5f7f4); color: var(--text-primary, #172017); display: block; justify-content: flex-start; padding: 0; }
@@ -469,7 +469,7 @@
             margin-bottom: 16px;
         }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
 </head>
 
 <body>
@@ -481,7 +481,7 @@
     <main class="wrap">
         <section class="print-report-header">
             <div class="print-brand">
-                <img src="{{ asset('assets/clsulogo.png') }}" alt="SICMS logo">
+                <img src="{{ asset('assets/clsulogo.png') }}" alt="CLSU logo">
                 <div><strong>Discipline and Reformation Information System</strong><h1>DARIS Reports and Dashboard Analytics</h1></div>
             </div>
             <p>Generated {{ date('F d, Y h:i A') }} by {{ trim($user['first_name'] . ' ' . $user['last_name']) }}</p>
@@ -563,6 +563,7 @@
                         <option value="">All Sources</option>
                         <option value="All" {!! selected($filters['case_source'] ?? '', 'All') !!}>Combined (Online + Migrated)</option>
                         <option value="Online Submission" {!! selected($filters['case_source'] ?? '', 'Online Submission') !!}>Online Only</option>
+                        <option value="Staff-Assisted" {!! selected($filters['case_source'] ?? '', 'Staff-Assisted') !!}>Staff-Assisted Only</option>
                         <option value="Legacy" {!! selected($filters['case_source'] ?? '', 'Legacy') !!}>Migrated Only</option>
                     </select>
                 </div>
@@ -610,7 +611,7 @@
                     <p>Selected columns apply only to this PDF export.</p>
                     <div class="pdf-columns-grid" id="pdfColumnsGrid">
                         @foreach ([
-                            'case_number' => 'Case Number', 'student_name' => 'Student Name', 'gender' => 'Gender', 'classification' => 'Classification',
+                            'case_number' => 'Case Number', 'student_name' => 'Student Name', 'gender' => 'Sex', 'classification' => 'Classification',
                             'status' => 'Status', 'coordinator' => 'Coordinator', 'college' => 'College', 'submitted_date' => 'Submitted Date',
                         ] as $key => $label)
                             <label><input type="checkbox" name="pdf_columns" value="{{ $key }}"> {{ $label }}</label>
@@ -631,6 +632,7 @@
             <div class="cards">
             @foreach ([
                 'Total Cases' => 'total_cases',
+                'Pending Verification' => 'pending_verification_cases',
                 'Under Investigation' => 'under_investigation_cases',
                 'Returned for Revision' => 'returned_for_revision_cases',
                 'Rejected' => 'rejected_cases',
@@ -714,7 +716,7 @@
                             <th>Case Number</th>
                             <th>Complainant</th>
                             <th>Type</th>
-                            <th>Gender</th>
+                            <th>Sex</th>
                             <th>College</th>
                             <th>Classification</th>
                             <th>Status</th>
@@ -731,7 +733,7 @@
                             <tr>
                                 <td>{{ $row['case_number'] }}</td>
                                 <td>{{ $row['complainant_name'] }}</td>
-                                <td>{{ $row['complainant_type'] ?? 'Student' }}</td>
+                                <td>{{ other_label($row['complainant_type'] ?? 'Student', $row['complainant_type_other'] ?? null) }}</td>
                                 <td>{{ $row['complainant_gender'] ?: 'Not provided' }}</td>
                                 <td>{{ $row['complainant_college'] }}</td>
                                 <td>{{ $row['case_classification'] }}</td>

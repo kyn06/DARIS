@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Notifications | DARIS</title>
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
         body { align-items: stretch; background: var(--bg-page, #f4f7f2); color: var(--text-primary, #172017); display: block; justify-content: flex-start; padding: 0; }
@@ -83,7 +83,7 @@
 
                 <div id="notificationList" data-notification-open>
                 @if (empty($notifications))
-                    <div class="empty-state"><i class="bi bi-bell-slash"></i><h2>No notifications yet</h2><p>Updates related to your SICMS activity will appear here.</p></div>
+                    <div class="empty-state"><i class="bi bi-bell-slash"></i><h2>No notifications yet</h2><p>Updates about your cases and activity in DARIS will appear here.</p></div>
                 @endif
 
                 @foreach ($notifications as $notification)

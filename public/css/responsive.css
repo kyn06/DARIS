@@ -111,7 +111,7 @@
     }
 
     .brand-title {
-        font-size: 15px;
+        font-size: 21px;
     }
 
     .nav-link {
@@ -442,6 +442,18 @@
 
     .org-name {
         font-size: 21px;
+    }
+
+    .auth-system-name {
+        font-size: 44px;
+    }
+
+    .auth-system-full-name {
+        font-size: 13px;
+    }
+
+    .auth-brand .org-name {
+        font-size: 14px;
     }
 
     .form-wrap {

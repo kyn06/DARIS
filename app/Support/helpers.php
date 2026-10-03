@@ -219,6 +219,118 @@ if (!function_exists('case_show_url')) {
     }
 }
 
+if (!function_exists('case_source_label')) {
+    /** "Online", "Migrated", or "Staff-Assisted · Walk-in" for case lists and badges. */
+    function case_source_label(array $case): string
+    {
+        $source = (string) ($case['case_source'] ?? '');
+        if (strcasecmp($source, 'Legacy') === 0) return 'Migrated';
+        if ($source !== 'Staff-Assisted') return 'Online';
+
+        $channel = trim((string) ($case['intake_channel'] ?? ''));
+        if ($channel === 'Other' && trim((string) ($case['intake_channel_other'] ?? '')) !== '') {
+            $channel = trim((string) $case['intake_channel_other']);
+        }
+
+        return $channel !== '' ? 'Staff-Assisted · ' . $channel : 'Staff-Assisted';
+    }
+}
+
+if (!function_exists('source_slug')) {
+    /** 'online', 'staff-assisted' or 'legacy' (source badge styling). */
+    function source_slug(array $case): string
+    {
+        $source = strtolower(str_replace(' ', '-', (string) ($case['case_source'] ?? '')));
+        return in_array($source, ['staff-assisted', 'legacy'], true) ? $source : 'online';
+    }
+}
+
+if (!function_exists('legacy_people_rows')) {
+    /**
+     * Rows for legacy_cases/partials/person-row: [key, form values, stored row|null].
+     * Posted values (a failed submit or a saved draft) win over the stored rows;
+     * both keyed (respondent_name[n3]) and older list-style (respondent_name[0]) posts work.
+     */
+    function legacy_people_rows(string $kind, array $old, array $storedRows): array
+    {
+        $isWitness = $kind === 'witness';
+        $storedByName = [];
+        foreach ($storedRows as $row) {
+            $storedByName[strtolower(trim((string) ($row['full_name'] ?? '')))] = $row;
+        }
+
+        $rows = [];
+        if (isset($old[$kind . '_name']) && is_array($old[$kind . '_name'])) {
+            $fields = ['type', 'type_other', 'name', 'gender', 'student_no', 'college', 'course', 'section', 'employee_no',
+                'department', 'position', 'affiliation', 'contact', $isWitness ? 'statement' : 'details'];
+            foreach (array_keys($old[$kind . '_name']) as $key) {
+                $person = [];
+                foreach ($fields as $field) {
+                    $person[$field] = (string) ($old[$kind . '_' . $field][$key] ?? '');
+                }
+                if ($person['section'] === '' && !empty($old[$kind . '_course_year'][$key])) {
+                    $person['section'] = \App\Helpers\Courses::split($old[$kind . '_course_year'][$key])['section'];
+                }
+                $rows[] = [(string) $key, $person, $storedByName[strtolower(trim($person['name']))] ?? null];
+            }
+
+            return $rows;
+        }
+
+        foreach (array_values($storedRows) as $index => $row) {
+            $courseYear = trim((string) ($row['course_year'] ?? ''));
+            $program = \App\Helpers\Courses::split($courseYear);
+            if (!str_contains($courseYear, '|')) {
+                // Saved without one of the parts: "3-A" (section only) or "BS Agribusiness" (course only).
+                $program = \App\Helpers\Courses::isValidSection($courseYear)
+                    ? ['course' => '', 'section' => $courseYear]
+                    : ['course' => $courseYear, 'section' => ''];
+            } elseif ($program['course'] === '') {
+                $program['course'] = trim(explode('|', $courseYear)[0]);
+            }
+            $rows[] = ['s' . $index, [
+                'type' => $row[$isWitness ? 'person_type' : 'respondent_type'] ?? '',
+                'type_other' => $row[$isWitness ? 'person_type_other' : 'respondent_type_other'] ?? '',
+                'name' => $row['full_name'] ?? '',
+                'gender' => $row['gender'] ?? '',
+                'student_no' => $row['student_no'] ?? '',
+                'college' => $row['college'] ?? '',
+                'course' => $program['course'],
+                'section' => $program['section'],
+                'employee_no' => $row['employee_no'] ?? '',
+                'department' => $row['office_department'] ?? '',
+                'position' => $row['position'] ?? '',
+                'affiliation' => $row['affiliation'] ?? '',
+                'contact' => $row['contact_info'] ?? '',
+                $isWitness ? 'statement' : 'details' => $row[$isWitness ? 'statement' : 'details'] ?? '',
+            ], $row];
+        }
+
+        return $rows;
+    }
+}
+
+if (!function_exists('other_label')) {
+    /** "Others: Alumni association" for an Other/Others choice with a specification; otherwise the choice itself. */
+    function other_label($choice, $specified = null, string $empty = ''): string
+    {
+        return \App\Helpers\OtherOption::label($choice, $specified, $empty);
+    }
+}
+
+if (!function_exists('person_display_name')) {
+    /** A respondent/witness name, or "Unidentified respondent/witness" for an unknown person. */
+    function person_display_name(array $person, string $kind = 'respondent'): string
+    {
+        $name = trim((string) ($person['full_name'] ?? ''));
+        if ($name !== '') return $name;
+
+        return ($person['identity_status'] ?? '') === 'unknown' || $name === ''
+            ? 'Unidentified ' . ($kind === 'witness' ? 'witness' : 'respondent')
+            : $name;
+    }
+}
+
 if (!function_exists('respondents_label')) {
     /** One respondent: full name; several: their surnames. */
     function respondents_label(array $case): string
@@ -231,6 +343,7 @@ if (!function_exists('respondents_label')) {
         if (count($names) === 1) return $names[0];
 
         $surnames = array_map(function ($fullName) {
+            if (str_starts_with($fullName, 'Unidentified ')) return 'Unidentified';
             $parts = preg_split('/\s+/', trim($fullName), -1, PREG_SPLIT_NO_EMPTY);
             return $parts ? end($parts) : trim($fullName);
         }, $names);
@@ -291,7 +404,8 @@ if (!function_exists('timeline_person')) {
 if (!function_exists('progress_steps')) {
     function progress_steps($status): array
     {
-        if ($status === 'Reformation in Progress' || $status === 'Reformation Completed') return ['Under Investigation', 'Resolved', $status];
+        if ($status === 'Pending Verification') return ['Pending Verification', 'Under Investigation', 'Resolved'];
+        if (in_array($status, ['For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed'], true)) return ['Under Investigation', 'Resolved', $status];
         if ($status === 'Returned for Revision') return ['Under Investigation', 'Returned for Revision'];
         if ($status === 'Rejected') return ['Under Investigation', 'Rejected'];
         if ($status === 'Escalated') return ['Under Investigation', 'Escalated'];
@@ -302,8 +416,9 @@ if (!function_exists('progress_steps')) {
 if (!function_exists('stage_done')) {
     function stage_done($status, $stage): bool
     {
-        if (in_array($status, ['Reformation in Progress', 'Reformation Completed'], true)) {
-            if ($stage === 'Reformation in Progress') return true;
+        if ($status === 'Pending Verification') return $stage === 'Pending Verification';
+        if (in_array($status, ['For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed'], true)) {
+            if ($stage === 'Reformation in Progress' || $stage === 'Awaiting Reformation Approval') return true;
             if ($stage === 'Reformation Completed') return $status === 'Reformation Completed';
             return in_array($stage, ['Under Investigation', 'Resolved'], true);
         }
@@ -492,6 +607,9 @@ if (!function_exists('case_payload')) {
             'submitted' => date('M d, Y', strtotime($case['submitted_at'])),
             'updated' => date('M d, Y h:i A', strtotime($case['updated_at'])),
             'status' => $case['status'],
+            // Official SDRU remarks for a returned / rejected case (never internal notes).
+            'sdru_remarks' => in_array($case['status'] ?? '', ['Returned for Revision', 'Rejected'], true)
+                ? (string) (\App\Models\CaseRecord::latestDecision($case)['remarks'] ?? '') : '',
         ];
     }
 }

@@ -7,10 +7,10 @@
     <base href="{{ url('/') }}/">
     <title>Dashboard | DARIS</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
     <link rel="stylesheet" href="{{ asset('css/accounts.css') }}?v=2">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
     #dashboardFilters {
@@ -613,7 +613,7 @@
                 <div>
                     <div class="welcome-label">Welcome back, {{ $displayName }}</div>
                     <h1 class="page-title">
-                        {!! $isCoordinator ? ($isReformationCoordinator ? 'Reformation Coordinator Workspace' : 'Discipline Coordinator Workspace') : ($isRespondent ? 'Respondent Portal' : 'SDRU Case Management Dashboard') !!}</h1>
+                        {!! $isCoordinator ? ($isReformationCoordinator ? 'Reformation Coordinator Workspace' : 'Discipline Coordinator Workspace') : ($isRespondent ? 'Respondent Portal' : 'DARIS Dashboard') !!}</h1>
                 </div>
 
                 <div class="topbar-actions">
@@ -629,7 +629,7 @@
                             <span class="badge">{{ (int) $unreadNotificationCount }}</span>
                             @endif
                         </summary>
-                        <div class="dropdown-menu">
+                        <div class="dropdown-menu" data-notification-open>
                             @if (empty($recentNotifications))
                             <div class="notification-item">
                                 <span class="notification-icon"><i class="bi bi-bell-slash"></i></span>
@@ -642,7 +642,8 @@
 
                             @foreach ($recentNotifications as $notification)
                             <a class="notification-item{{ (int) $notification['is_read'] === 0 ? ' unread' : '' }}"
-                                href="{{ route('notifications.index') }}">
+                                href="{{ $notification['destination'] }}" data-notification-id="{{ (int) $notification['notification_id'] }}"
+                                data-unread="{{ (int) $notification['is_read'] === 0 ? '1' : '0' }}" data-destination="{{ $notification['destination'] }}">
                                 <span class="notification-icon"><i class="bi bi-info-circle"></i></span>
                                 <span>
                                     <span class="notification-title">{{ $notification['title'] }}</span>
@@ -681,7 +682,9 @@ $respondentStatCards = [
                 'Under Investigation' => 4,
                 'Returned for Revision' => 3,
                 'Hearing Scheduled' => 5, 'Hearing Completed' => 5,
+                'For Reformation' => 5,
                 'Reformation in Progress' => 5,
+                'Awaiting Reformation Approval' => 5,
                 'Resolved' => 6, 'Reformation Completed' => 6, 'Archived' => 6, 'Escalated' => 6, 'Rejected' => 6,
             ];
             $respondentProgressCases = [];
@@ -783,10 +786,12 @@ $respondentStepState = $respondentStepIndex + 1 < $respondentCurrentStep ? 'is-d
             <section class="dashboard-grid" style="margin-bottom:18px">
                 <section class="panel">
                     <div class="section-title"><i class="bi bi-bell"></i> Recent Updates</div>
-                    <div class="activity-list">
+                    <div class="activity-list" data-notification-open>
                         @if (empty($recentNotifications))<div class="empty-state">You have no notifications yet.</div>@endif
                         @foreach ($recentNotifications as $respondentNotification)
-                        <a class="notification-item" href="{{ route('notifications.index') }}">
+                        <a class="notification-item{{ (int) $respondentNotification['is_read'] === 0 ? ' unread' : '' }}"
+                                href="{{ $respondentNotification['destination'] }}" data-notification-id="{{ (int) $respondentNotification['notification_id'] }}"
+                                data-unread="{{ (int) $respondentNotification['is_read'] === 0 ? '1' : '0' }}" data-destination="{{ $respondentNotification['destination'] }}">
                             <span class="notification-icon"><i class="bi bi-info-circle"></i></span>
                             <span><span class="notification-title">{{ $respondentNotification['title'] }}</span><span class="notification-message">{{ $respondentNotification['message'] }}</span><span class="notification-time">{{ format_time_ago($respondentNotification['created_at']) }}</span></span>
                         </a>
@@ -1780,7 +1785,8 @@ $profileGateMode = 'popup';
     });
 
     </script>
-    <script src="{{ asset('js/system.js') }}?v=20260922a" defer></script>
+    <script>window.SICMS_NOTIFY = { csrf: @json(csrf_token()), api: @json(route('api.notifications')) };</script>
+    <script src="{{ asset('js/system.js') }}?v=20261006b" defer></script>
 </body>
 
 </html>

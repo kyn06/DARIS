@@ -26,6 +26,7 @@ class MessageController extends Controller
         'cases' => [],
         'caseGroups' => ['complaints' => [], 'involving_me' => []],
         'isStaffPeer' => false,
+        'readOnly' => false,
     ];
 
     public function index(Request $request): View|JsonResponse
@@ -56,6 +57,8 @@ class MessageController extends Controller
             'cases' => $conversation['cases'],
             'caseGroups' => $conversation['caseGroups'] ?? ['complaints' => [], 'involving_me' => []],
             'isStaffPeer' => $conversation['isStaffPeer'],
+            'readOnly' => $conversation['readOnly'] ?? false,
+            'readOnlyMessage' => Message::ARCHIVED_READ_ONLY_MESSAGE,
             'canStartConversation' => Message::canStartConversations($user),
         ]);
     }
@@ -76,6 +79,11 @@ class MessageController extends Controller
         }
 
         $peer = Message::isValidMessagingPeer($user, $receiverId);
+        if ($peer && Message::isArchivedConversation($user, $receiverId)) {
+            return $isAjax
+                ? response()->json(['success' => false, 'readOnly' => true, 'message' => Message::ARCHIVED_READ_ONLY_MESSAGE], 403)
+                : response(Message::ARCHIVED_READ_ONLY_MESSAGE, 403);
+        }
         if ($message === '' || $receiverId <= 0 || !$peer) {
             if ($isAjax) {
                 return response()->json(['success' => false, 'message' => 'Please select a valid recipient and enter a message.'], 422);
@@ -206,8 +214,12 @@ class MessageController extends Controller
         $isStaffPeer = Message::isStaffRole($counterpart['role']);
         $caseGroups = $isStaffPeer ? ['complaints' => [], 'involving_me' => []] : Message::caseGroupsForPeer($counterpartId);
 
+        // The picture is exposed only through its authenticated URL, never the stored path.
+        $counterpart['avatar_url'] = Message::avatarUrl($counterpartId);
+
         return [
             'recipient' => $counterpart,
+            'readOnly' => Message::isArchivedConversation($user, $counterpartId),
             'messages' => Message::forPair((int) $user['account_id'], $counterpartId),
             'cases' => array_merge($caseGroups['complaints'], $caseGroups['involving_me']),
             'caseGroups' => $caseGroups,

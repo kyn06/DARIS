@@ -165,7 +165,9 @@
             || phoneControl(control)
             || dataset.sicmsMatch !== undefined
             || dataset.sicmsSizeMb !== undefined
-            || dataset.sicmsAcceptExt !== undefined;
+            || dataset.sicmsAcceptExt !== undefined
+            || dataset.sicmsMaxFiles !== undefined
+            || dataset.sicmsTotalMb !== undefined;
     };
 
     const todayLocal = () => {
@@ -221,6 +223,9 @@
         }
         if (validity.badInput) {
             return `Please enter a valid value for the ${lowerFirst(label)}.`;
+        }
+        if (validity.customError) {
+            return control.validationMessage;
         }
         return '';
     };
@@ -294,12 +299,22 @@
                 .split(',')
                 .map((ext) => ext.trim().toLowerCase().replace(/^\./, ''))
                 .filter(Boolean);
+            const maxFiles = Number(rules.sicmsMaxFiles) || 0;
+            const totalMb = Number(rules.sicmsTotalMb) || 0;
+            if (maxFiles && control.files.length > maxFiles) {
+                return validationError(control, `You can attach up to ${maxFiles} files at a time.`);
+            }
+            if (totalMb && Array.from(control.files).reduce((sum, file) => sum + file.size, 0) > totalMb * 1024 * 1024) {
+                return validationError(control, `The selected files add up to more than ${totalMb} MB. Please attach fewer or smaller files.`);
+            }
+            // Same wording as the server (FileUploadService) and the evidence field.
+            const typesLabel = accepted.map((ext) => ext.toUpperCase()).join(', ').replace(/, ([^,]+)$/, ' or $1');
             for (const file of control.files) {
-                if (maxMb && file.size > maxMb * 1024 * 1024) {
-                    return validationError(control, `${file.name} is larger than ${maxMb}MB. Please choose a smaller file.`);
-                }
                 if (accepted.length && !accepted.includes((file.name.split('.').pop() || '').toLowerCase())) {
-                    return validationError(control, `${file.name} has an invalid file type. Allowed: ${String(rules.sicmsAcceptExt || '')}`);
+                    return validationError(control, `${file.name} is not an allowed file type. Allowed: ${typesLabel}.`);
+                }
+                if (maxMb && file.size > maxMb * 1024 * 1024) {
+                    return validationError(control, `${file.name} is larger than ${maxMb} MB.`);
                 }
             }
         }

@@ -55,7 +55,7 @@ class CaseApprovalWorkflow {
     }
 
     public static function closedStatuses() {
-        return ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Archived'];
+        return ['Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Escalated', 'Archived'];
     }
 
     public static function actionsBlockedWhenClosed() {
@@ -144,6 +144,10 @@ class CaseApprovalWorkflow {
             : null;
         if ($accessError !== null) {
             return self::reason(self::codeForCaseStatus($caseStatus, $accessError), $accessError);
+        }
+
+        if ($lockError = CaseRecord::reformationCompletedLockError($caseStatus, $actionType)) {
+            return self::reason('case_closed', $lockError);
         }
 
         if (str_starts_with($actionType, 'hearing_')) {
@@ -282,6 +286,16 @@ class CaseApprovalWorkflow {
         if (!$updated) return false;
 
         self::discardStagedFiles($approval);
+
+        if (($approval['action_type'] ?? '') === 'reformation_report_submit' && $caseStatus === CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL) {
+            try {
+                CaseRecord::setReformationReviewStatus($complaintId, $caseStatus, 'Reformation in Progress', 'Reformation Report Returned',
+                    'The forwarded Reformation Report is no longer actionable: ' . $reason['message'], $actorAccountId);
+                $caseStatus = 'Reformation in Progress';
+            } catch (Throwable $exception) {
+                Log::error('SICMS reformation status could not be restored for approval #' . $approvalId . ': ' . $exception->getMessage());
+            }
+        }
 
         if ($complaintId > 0) {
             try {

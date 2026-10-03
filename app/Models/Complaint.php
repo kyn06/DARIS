@@ -82,9 +82,9 @@ class Complaint extends Model
     {
         $rows = self::fetchAll("SELECT
                     COUNT(*) AS total_complaints,
-                    SUM(CASE WHEN status IN ('Under Investigation', 'Returned for Revision') THEN 1 ELSE 0 END) AS pending_cases,
-                    SUM(CASE WHEN (status IN ('Under Investigation') OR assigned_coordinator_account_id IS NOT NULL) AND status NOT IN ('Resolved', 'Reformation in Progress', 'Reformation Completed') THEN 1 ELSE 0 END) AS ongoing_cases,
-                    SUM(CASE WHEN status IN ('Resolved', 'Reformation in Progress', 'Reformation Completed') THEN 1 ELSE 0 END) AS resolved_cases
+                    SUM(CASE WHEN status IN ('Pending Verification', 'Under Investigation', 'Returned for Revision') THEN 1 ELSE 0 END) AS pending_cases,
+                    SUM(CASE WHEN (status IN ('Under Investigation') OR assigned_coordinator_account_id IS NOT NULL) AND status NOT IN ('Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed') THEN 1 ELSE 0 END) AS ongoing_cases,
+                    SUM(CASE WHEN status IN ('Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed') THEN 1 ELSE 0 END) AS resolved_cases
                 FROM complaints
                 WHERE submitted_by_account_id = ?", [(int) $accountId]);
         $row = $rows[0] ?? [];
@@ -159,7 +159,11 @@ class Complaint extends Model
         }
     }
 
-    public static function createComplaint(array $complaint, array $respondents, array $witnesses, array $evidenceFiles): ?array
+    /**
+     * $historyEntry (optional) is written to case_history in the same transaction;
+     * $evidenceLinks are evidence URLs (already validated), recorded as added by $linksAddedBy.
+     */
+    public static function createComplaint(array $complaint, array $respondents, array $witnesses, array $evidenceFiles, ?array $historyEntry = null, array $evidenceLinks = [], $linksAddedBy = null): ?array
     {
         $dateKey = now()->format('Ymd');
         $lockName = 'sicms_case_number_' . $dateKey;
@@ -170,54 +174,18 @@ class Complaint extends Model
         }
 
         try {
-            return DB::transaction(function () use ($complaint, $respondents, $witnesses, $evidenceFiles, $dateKey) {
+            return DB::transaction(function () use ($complaint, $respondents, $witnesses, $evidenceFiles, $dateKey, $historyEntry, $evidenceLinks, $linksAddedBy) {
                 $now = now()->format('Y-m-d H:i:s');
                 $complaint['case_number'] = self::nextDailyCaseNumber($dateKey);
                 $createdComplaint = static::createRow($complaint);
                 $complaintId = $createdComplaint['complaint_id'];
 
                 foreach ($respondents as $respondent) {
-                    self::createRelatedRecord('complaint_respondents', [
-                        'complaint_id' => $complaintId,
-                        'respondent_type' => $respondent['respondent_type'],
-                        'full_name' => $respondent['full_name'],
-                        'gender' => $respondent['gender'] ?? '',
-                        'age' => $respondent['age'] ?? null,
-                        'student_no' => $respondent['student_no'],
-                        'employee_no' => $respondent['employee_no'],
-                        'college' => $respondent['college'],
-                        'office_department' => $respondent['office_department'],
-                        'course_year' => $respondent['course_year'],
-                        'position' => $respondent['position'],
-                        'affiliation' => $respondent['affiliation'],
-                        'contact_info' => $respondent['contact_info'],
-                        'email' => $respondent['email'] ?? '',
-                        'address' => $respondent['address'] ?? '',
-                        'details' => $respondent['details'],
-                        'created_at' => $now,
-                    ]);
+                    self::createRelatedRecord('complaint_respondents', ['complaint_id' => $complaintId] + self::personRow($respondent, self::RESPONDENT_COLUMNS) + ['created_at' => $now]);
                 }
 
                 foreach ($witnesses as $witness) {
-                    self::createRelatedRecord('complaint_witnesses', [
-                        'complaint_id' => $complaintId,
-                        'person_type' => $witness['person_type'],
-                        'full_name' => $witness['full_name'],
-                        'gender' => $witness['gender'] ?? '',
-                        'age' => $witness['age'] ?? null,
-                        'student_no' => $witness['student_no'],
-                        'contact_info' => $witness['contact_info'],
-                        'email' => $witness['email'] ?? '',
-                        'address' => $witness['address'] ?? '',
-                        'statement' => $witness['statement'],
-                        'employee_no' => $witness['employee_no'],
-                        'college' => $witness['college'],
-                        'office_department' => $witness['office_department'],
-                        'position' => $witness['position'],
-                        'affiliation' => $witness['affiliation'] ?? '',
-                        'course_year' => $witness['course_year'],
-                        'created_at' => $now,
-                    ]);
+                    self::createRelatedRecord('complaint_witnesses', ['complaint_id' => $complaintId] + self::personRow($witness, self::WITNESS_COLUMNS) + ['created_at' => $now]);
                 }
 
                 foreach ($evidenceFiles as $file) {
@@ -229,6 +197,16 @@ class Complaint extends Model
                         'mime_type' => $file['mime_type'],
                         'file_size' => $file['file_size'],
                         'uploaded_at' => $now,
+                    ] + (isset($file['doc_type']) ? ['doc_type' => $file['doc_type']] : []));
+                }
+                EvidenceLink::addMany($complaintId, $evidenceLinks, $linksAddedBy);
+                SubmissionVersion::record(SubmissionVersion::COMPLAINT, (int) $complaintId, (int) $complaintId,
+                    (int) ($complaint['submitted_by_account_id'] ?? 0) ?: ((int) ($complaint['encoded_by_account_id'] ?? 0) ?: null), null, $now);
+
+                if ($historyEntry) {
+                    self::createRelatedRecord('case_history', $historyEntry + [
+                        'complaint_id' => $complaintId,
+                        'created_at' => $now,
                     ]);
                 }
 
@@ -239,21 +217,49 @@ class Complaint extends Model
         }
     }
 
-    public static function submitRevision($complaintId, $accountId, array $updates, ?array $respondents, ?array $witnesses, array $evidenceFiles, array $removeEvidenceIds): array
+    /**
+     * The status a returned complaint goes back to once revised: a staff-encoded
+     * complaint that was returned before the Head verified it goes back to
+     * Pending Verification; everything else resumes Under Investigation.
+     */
+    public static function statusAfterRevision($complaintId): string
     {
-        return DB::transaction(function () use ($complaintId, $accountId, $updates, $respondents, $witnesses, $evidenceFiles, $removeEvidenceIds) {
-            $case = static::selectRow('SELECT * FROM complaints WHERE complaint_id = ? AND submitted_by_account_id = ? FOR UPDATE',
-                [(int) $complaintId, (int) $accountId]);
+        $returned = static::selectRow("SELECT previous_status FROM case_history
+                WHERE complaint_id = ? AND new_status = 'Returned for Revision'
+                ORDER BY created_at DESC, history_id DESC LIMIT 1", [(int) $complaintId]);
+
+        return ($returned['previous_status'] ?? '') === CaseRecord::STATUS_PENDING_VERIFICATION
+            ? CaseRecord::STATUS_PENDING_VERIFICATION
+            : 'Under Investigation';
+    }
+
+    /**
+     * Applies a revision. $accountId is the complainant's account; for a
+     * staff-assisted complaint revised by SDRU staff, pass the staff account
+     * and $byStaff = true (the complainant-ownership check is then skipped).
+     * $newLinks / $removeLinkIds add and remove evidence links.
+     */
+    public static function submitRevision($complaintId, $accountId, array $updates, ?array $respondents, ?array $witnesses, array $evidenceFiles, array $removeEvidenceIds, bool $byStaff = false, array $newLinks = [], array $removeLinkIds = []): array
+    {
+        return DB::transaction(function () use ($complaintId, $accountId, $updates, $respondents, $witnesses, $evidenceFiles, $removeEvidenceIds, $byStaff, $newLinks, $removeLinkIds) {
+            $case = $byStaff
+                ? static::selectRow("SELECT * FROM complaints WHERE complaint_id = ? AND case_source = ? FOR UPDATE",
+                    [(int) $complaintId, CaseRecord::SOURCE_STAFF_ASSISTED])
+                : static::selectRow('SELECT * FROM complaints WHERE complaint_id = ? AND submitted_by_account_id = ? FOR UPDATE',
+                    [(int) $complaintId, (int) $accountId]);
 
             if (!$case || $case['status'] !== 'Returned for Revision') {
                 throw new RuntimeException('This complaint is not available for revision.');
             }
+            SubmissionVersion::ensureBaseline(SubmissionVersion::COMPLAINT, (int) $complaintId, (int) $complaintId,
+                (int) ($case['submitted_by_account_id'] ?? 0) ?: ((int) ($case['encoded_by_account_id'] ?? 0) ?: null), $case['submitted_at'] ?? null);
 
             $revisedFields = [];
             try {
                 $revisionRequest = CaseRecord::getLatestRevisionRequest($complaintId);
                 $requestedFields = (array) ($revisionRequest['revision_fields'] ?? []);
             } catch (Throwable) {
+                $revisionRequest = null;
                 $requestedFields = [];
             }
 
@@ -277,19 +283,17 @@ class Complaint extends Model
                     $revisedFields[] = 'incident_time';
                 }
 
-                if ($respondents !== null && in_array('respondents', $requestedFields, true)) {
-                    $fields = ['respondent_type', 'full_name', 'gender', 'student_no', 'employee_no', 'college', 'office_department', 'course_year', 'position', 'affiliation', 'contact_info', 'details', 'age', 'email', 'address'];
-                    $stored = array_map(static fn (array $row) => self::trimmedFields($row, $fields), CaseRecord::getRespondents($complaintId));
-                    if (self::peopleChanged($respondents, $stored)) $revisedFields[] = 'respondents';
+                if ($respondents !== null && in_array('respondents', $requestedFields, true)
+                    && self::peopleChanged($respondents, CaseRecord::getRespondents($complaintId), self::RESPONDENT_COLUMNS)) {
+                    $revisedFields[] = 'respondents';
                 }
 
-                if ($witnesses !== null && in_array('witnesses', $requestedFields, true)) {
-                    $fields = ['person_type', 'full_name', 'gender', 'student_no', 'contact_info', 'statement', 'employee_no', 'college', 'office_department', 'position', 'affiliation', 'course_year', 'age', 'email', 'address'];
-                    $stored = array_map(static fn (array $row) => self::trimmedFields($row, $fields), CaseRecord::getWitnesses($complaintId));
-                    if (self::peopleChanged($witnesses, $stored)) $revisedFields[] = 'witnesses';
+                if ($witnesses !== null && in_array('witnesses', $requestedFields, true)
+                    && self::peopleChanged($witnesses, CaseRecord::getWitnesses($complaintId), self::WITNESS_COLUMNS)) {
+                    $revisedFields[] = 'witnesses';
                 }
 
-                if (in_array('evidence', $requestedFields, true) && ($removeEvidenceIds || $evidenceFiles)) {
+                if (in_array('evidence', $requestedFields, true) && ($removeEvidenceIds || $evidenceFiles || $newLinks || $removeLinkIds)) {
                     $revisedFields[] = 'evidence';
                 }
             }
@@ -297,31 +301,27 @@ class Complaint extends Model
             $revisedFieldList = array_values(array_unique($revisedFields));
             $now = now()->format('Y-m-d H:i:s');
 
-            $updates['status'] = 'Under Investigation';
+            $restoredStatus = self::statusAfterRevision($complaintId);
+            $updates['status'] = $restoredStatus;
             $updates['updated_at'] = $now;
-            DB::table('complaints')->where('complaint_id', (int) $complaintId)->where('submitted_by_account_id', (int) $accountId)
-                ->where('status', 'Returned for Revision')->update($updates);
+            DB::table('complaints')->where('complaint_id', (int) $complaintId)->where('status', 'Returned for Revision')
+                ->when(!$byStaff, fn ($query) => $query->where('submitted_by_account_id', (int) $accountId))
+                ->update($updates);
 
             if ($respondents !== null) {
-                self::replacePeople('complaint_respondents', $complaintId, $respondents, [
-                    'respondent_type', 'full_name', 'gender', 'age', 'student_no', 'employee_no', 'college',
-                    'office_department', 'course_year', 'position', 'affiliation', 'contact_info', 'email', 'address', 'details',
-                ]);
+                self::syncPeople('complaint_respondents', 'respondent_id', $complaintId, $respondents, self::RESPONDENT_COLUMNS, (int) $accountId);
             }
 
             if ($witnesses !== null) {
-                self::replacePeople('complaint_witnesses', $complaintId, $witnesses, [
-                    'person_type', 'full_name', 'gender', 'age', 'student_no', 'contact_info', 'email', 'address',
-                    'statement', 'employee_no', 'college', 'office_department', 'position', 'affiliation', 'course_year',
-                ]);
+                self::syncPeople('complaint_witnesses', 'witness_id', $complaintId, $witnesses, self::WITNESS_COLUMNS, (int) $accountId);
             }
 
+            // Evidence taken out of this version stays stored (marked removed): earlier versions still reference it.
             $removedPaths = [];
             if ($removeEvidenceIds) {
-                $query = DB::table('complaint_evidence')->where('complaint_id', (int) $complaintId)
-                    ->whereIn('evidence_id', array_map('intval', $removeEvidenceIds));
-                $removedPaths = (clone $query)->pluck('file_path')->all();
-                $query->delete();
+                DB::table('complaint_evidence')->where('complaint_id', (int) $complaintId)->whereNull('removed_at')
+                    ->whereIn('evidence_id', array_map('intval', $removeEvidenceIds))
+                    ->update(['removed_at' => now()->format('Y-m-d H:i:s'), 'removed_by_account_id' => (int) $accountId]);
             }
 
             foreach ($evidenceFiles as $file) {
@@ -335,55 +335,154 @@ class Complaint extends Model
                     'uploaded_at' => $now,
                 ]);
             }
+            EvidenceLink::removeMany($complaintId, $removeLinkIds);
+            EvidenceLink::addMany($complaintId, $newLinks, $accountId);
 
             self::createRelatedRecord('case_history', [
                 'complaint_id' => $complaintId,
                 'action' => 'Submitted Revised Complaint',
                 'previous_status' => 'Returned for Revision',
-                'new_status' => 'Under Investigation',
-                'remarks' => 'Student submitted the requested revisions.',
+                'new_status' => $restoredStatus,
+                'remarks' => $byStaff
+                    ? 'SDRU staff submitted the requested revisions on behalf of the complainant.'
+                    : 'Student submitted the requested revisions.',
                 'revision_fields' => $revisedFieldList ? json_encode($revisedFieldList) : null,
                 'assigned_coordinator_account_id' => null,
                 'created_by_account_id' => $accountId,
                 'created_at' => $now,
             ]);
 
+            SubmissionVersion::record(SubmissionVersion::COMPLAINT, (int) $complaintId, (int) $complaintId, (int) $accountId, $revisionRequest ? [
+                'requested_by_account_id' => (int) ($revisionRequest['created_by_account_id'] ?? 0) ?: null,
+                'requested_by' => trim(($revisionRequest['actor_first_name'] ?? '') . ' ' . ($revisionRequest['actor_last_name'] ?? '')),
+                'requested_at' => $revisionRequest['created_at'] ?? null,
+                'official_remarks' => $revisionRequest['remarks'] ?? '',
+                'fields' => $requestedFields,
+                'revised_fields' => $revisedFieldList,
+                'by_staff' => $byStaff,
+            ] : null, $now);
+
             return $removedPaths;
         });
     }
 
-    private static function trimmedFields(array $row, array $fields): array
+    // ---- Respondent / witness rows ------------------------------------------------
+
+    /* Columns a complaint form writes for each person. Columns outside these
+     * lists (account links, invitations, release dates, identification
+     * details) are managed by the case workflow and are never touched here. */
+    public const RESPONDENT_COLUMNS = ['identity_status', 'identifying_description', 'respondent_type', 'respondent_type_other', 'full_name', 'gender', 'age',
+        'student_no', 'employee_no', 'college', 'office_department', 'course_year', 'year_level', 'position', 'affiliation',
+        'contact_info', 'email', 'address', 'details'];
+    public const WITNESS_COLUMNS = ['identity_status', 'identifying_description', 'person_type', 'person_type_other', 'full_name', 'gender', 'age',
+        'student_no', 'contact_info', 'email', 'address', 'statement', 'employee_no', 'college', 'office_department', 'position',
+        'affiliation', 'course_year', 'year_level'];
+
+    private static function personRow(array $person, array $columns): array
     {
-        $out = [];
-        foreach ($fields as $field) {
-            $out[$field] = trim((string) ($row[$field] ?? ''));
+        $row = [];
+        foreach ($columns as $column) {
+            $row[$column] = match ($column) {
+                'identity_status' => ($person[$column] ?? '') === 'unknown' ? 'unknown' : 'known',
+                'age' => ($person['age'] ?? '') === '' || $person['age'] === null ? null : (int) $person['age'],
+                'identifying_description', 'respondent_type_other', 'person_type_other' => ($person[$column] ?? '') === '' ? null : $person[$column],
+                default => (string) ($person[$column] ?? ''),
+            };
         }
-        return $out;
+
+        return $row;
     }
 
-    private static function replacePeople(string $table, $complaintId, array $rows, array $columns): void
+    /**
+     * Rows a revision may not remove: respondents already linked to an
+     * account (or released/invited) and persons SDRU has identified.
+     * Returns user-facing messages, empty when the removal is allowed.
+     */
+    public static function protectedPeopleRemovals($complaintId, ?array $respondents, ?array $witnesses): array
     {
-        DB::table($table)->where('complaint_id', (int) $complaintId)->delete();
-
-        foreach ($rows as $row) {
-            $data = ['complaint_id' => $complaintId];
-            foreach ($columns as $column) $data[$column] = $row[$column] ?? '';
-            $data['created_at'] = now()->format('Y-m-d H:i:s');
-            self::createRelatedRecord($table, $data);
-        }
-    }
-
-    private static function peopleChanged(array $newRows, array $oldRows): bool
-    {
-        $normalize = static function (array $rows): array {
-            $normalized = [];
-            foreach ($rows as $row) {
-                foreach ($row as $key => $value) {
-                    $row[$key] = is_scalar($value) ? (string) $value : '';
+        $messages = [];
+        foreach ([
+            ['complaint_respondents', 'respondent_id', $respondents, 'respondent'],
+            ['complaint_witnesses', 'witness_id', $witnesses, 'witness'],
+        ] as [$table, $key, $rows, $noun]) {
+            if ($rows === null) continue;
+            $kept = array_filter(array_map(fn ($row) => (int) ($row[$key] ?? 0), $rows));
+            foreach (DB::table($table)->where('complaint_id', (int) $complaintId)->get() as $stored) {
+                $stored = (array) $stored;
+                if (in_array((int) $stored[$key], $kept, true)) continue;
+                $linked = $noun === 'respondent' && (!empty($stored['account_id']) || !empty($stored['released_at']) || !empty($stored['invited_at']));
+                if ($linked || !empty($stored['identified_at'])) {
+                    $label = trim((string) $stored['full_name']) !== '' ? $stored['full_name'] : 'an unidentified ' . $noun;
+                    $messages[] = ucfirst($noun) . ' ' . $label . ' is already part of the SDRU case record and cannot be removed in a revision. Ask the SDRU office if this information is wrong.';
                 }
-                ksort($row);
-                $normalized[] = $row;
             }
+        }
+
+        return $messages;
+    }
+
+    /**
+     * Applies revised respondents/witnesses in place: existing rows (matched by
+     * id) are updated, new rows inserted, and only rows the revision removed are
+     * deleted. Identifying descriptions are never discarded: a known row keeps
+     * the stored description, and a row whose identity was learned during the
+     * revision is recorded as identified.
+     */
+    private static function syncPeople(string $table, string $key, $complaintId, array $rows, array $columns, int $actorAccountId): void
+    {
+        $complaintId = (int) $complaintId;
+        $now = now()->format('Y-m-d H:i:s');
+        $stored = [];
+        foreach (DB::table($table)->where('complaint_id', $complaintId)->lockForUpdate()->get() as $row) {
+            $stored[(int) $row->{$key}] = (array) $row;
+        }
+
+        $keptIds = [];
+        foreach ($rows as $row) {
+            $id = (int) ($row[$key] ?? 0);
+            $data = self::personRow($row, $columns);
+            $existing = $stored[$id] ?? null;
+
+            if (!$existing) {
+                self::createRelatedRecord($table, ['complaint_id' => $complaintId] + $data + ['created_at' => $now]);
+                continue;
+            }
+
+            $keptIds[] = $id;
+            $storedDescription = trim((string) ($existing['identifying_description'] ?? ''));
+            if (!empty($existing['identified_at'])) {
+                // Already identified by SDRU: identity and the original description are fixed.
+                $data['identity_status'] = 'known';
+                $data['identifying_description'] = $existing['identifying_description'];
+            } elseif ($data['identity_status'] === 'known') {
+                if ($storedDescription !== '') $data['identifying_description'] = $existing['identifying_description'];
+                if (($existing['identity_status'] ?? 'known') === 'unknown') {
+                    $data += ['identified_at' => $now, 'identified_by_account_id' => $actorAccountId ?: null];
+                    // Keep the observed sex unless a sex was chosen for the now-known person.
+                    if ($data['gender'] === '' && trim((string) ($existing['gender'] ?? '')) !== '') $data['gender'] = $existing['gender'];
+                }
+            }
+            DB::table($table)->where($key, $id)->where('complaint_id', $complaintId)->update($data);
+        }
+
+        $removedIds = array_diff(array_keys($stored), $keptIds);
+        if ($removedIds && self::protectedPeopleRemovals($complaintId, $table === 'complaint_respondents' ? $rows : null, $table === 'complaint_witnesses' ? $rows : null)) {
+            throw new RuntimeException('A person already on the SDRU case record cannot be removed in a revision.');
+        }
+        if ($removedIds) {
+            DB::table($table)->where('complaint_id', $complaintId)->whereIn($key, $removedIds)->delete();
+        }
+    }
+
+    private static function peopleChanged(array $newRows, array $oldRows, array $columns): bool
+    {
+        $normalize = static function (array $rows) use ($columns): array {
+            $normalized = array_map(static function (array $row) use ($columns) {
+                $values = array_map(static fn ($value) => trim((string) $value), self::personRow($row, $columns));
+                // A known person's original description is kept by syncPeople, so it is not a revision.
+                if ($values['identity_status'] === 'known') $values['identifying_description'] = '';
+                return $values;
+            }, $rows);
             usort($normalized, static fn ($a, $b) => strcmp((string) json_encode($a), (string) json_encode($b)));
             return $normalized;
         };

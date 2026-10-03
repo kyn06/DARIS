@@ -5,11 +5,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Case Management | DARIS</title>
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
     <link rel="stylesheet" href="{{ asset('css/cases.css') }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
     <style>
     .case-section-nav { align-items: center; background: var(--bg-page, #f5f7f4); display: flex; gap: 8px; overflow-x: auto; padding: 0 0 16px; position: sticky; top: 0; z-index: 5; margin-top: 10px; }
     .case-section-nav a,
@@ -21,6 +21,9 @@
     .case-section-nav .status-filter { cursor: pointer; }
     .case-section-nav .status-filter.is-active { background: var(--accent, #1A9D00); border-color: var(--accent, #1A9D00); color: #fff; font-weight: 700; }
     .case-list-section { scroll-margin-top: 58px; }
+    .source-badge { background: var(--surface-secondary, #f2f6f1); border: 1px solid var(--border-primary, #dce5da); border-radius: 999px; color: var(--text-secondary, #123c1b); display: inline-block; font-size: 11.5px; padding: 3px 9px; white-space: nowrap; }
+    .source-badge[data-source="staff-assisted"] { background: #fff4d6; border-color: #f1d9a0; color: #7a5200; }
+    html[data-theme="dark"] .source-badge[data-source="staff-assisted"] { background: rgba(255, 196, 64, .14); border-color: rgba(255, 196, 64, .35); color: #ffd47a; }
     .case-list-section .row-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 6px; }
     .case-list-section .row-actions .btn { align-items: center; display: inline-flex; font-size: 12px; justify-content: center; min-height: 34px; padding: 7px 10px; white-space: nowrap; }
     #caseFilters {
@@ -280,6 +283,7 @@
                                 <select id="case_source" name="case_source">
                                     <option value="">All case sources</option>
                                     <option value="online" {!! ($filters['case_source'] ?? '') === 'online' ? 'selected' : '' !!}>Online</option>
+                                    <option value="staff_assisted" {!! ($filters['case_source'] ?? '') === 'staff_assisted' ? 'selected' : '' !!}>Staff-Assisted</option>
                                     <option value="migrated" {!! in_array($filters['case_source'] ?? '', ['migrated', 'legacy'], true) ? 'selected' : '' !!}>Migrated</option>
                                 </select>
                             </div>
@@ -309,7 +313,7 @@
             <nav class="case-section-nav" aria-label="Case management sections">
                 @if ($viewerRoleKey === 'reformation-coordinator')
                     <button class="status-filter" type="button" data-status="" title="Show all reformation cases">All Cases</button>
-                    @foreach (['Reformation in Progress', 'Reformation Completed'] as $status)
+                    @foreach (['For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed'] as $status)
                         <button class="status-filter" type="button" data-status="{{ $status }}" title="Filter by {{ $status }}">{{ $status }}</button>
                     @endforeach
                     <button class="status-filter" type="button" data-case-source="migrated" title="Show migrated cases only">Migrated Cases</button>
@@ -336,6 +340,7 @@
                                 <th>Complainant Name</th>
                                 <th>Respondent</th>
                                 <th>Classification</th>
+                                <th>Source</th>
                                 <th>Status</th>
                                 <th>Date Submitted</th>
                                 <th>Actions</th>
@@ -351,6 +356,7 @@
                                     <td>{{ $case['complainant_name'] }}</td>
                                     <td>{{ respondents_label($case) }}</td>
                                     <td>{{ $case['case_classification'] }}</td>
+                                    <td><span class="source-badge" data-source="{{ source_slug($case) }}">{{ case_source_label($case) }}</span></td>
                                     <td><button class="status status-filter" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ $case['status'] }}</button></td>
                                     <td>{{ case_display_date($case) }}</td>
                                     <td>
@@ -368,9 +374,12 @@
             @if (!$migratedView && !in_array($viewerRoleKey, ['coordinator', 'reformation-coordinator'], true))
             <section class="table-panel case-list-section" id="online-cases">
                     <div class="table-heading table-heading-row">
-                        <h2><i class="bi {!! $filters['status'] === 'Archived' ? 'bi-archive' : 'bi-globe2' !!}" id="caseTableIcon"></i> <span id="caseTableHeading">{!! $filters['status'] === 'Archived' ? 'Archived Cases' : 'Online Cases' !!}</span></h2>
+                        <h2><i class="bi {!! $filters['status'] === 'Archived' ? 'bi-archive' : 'bi-globe2' !!}" id="caseTableIcon"></i> <span id="caseTableHeading">{!! $filters['status'] === 'Archived' ? 'Archived Cases' : 'Complaint Cases' !!}</span></h2>
+                        @if ($canEncodeComplaint)
+                            <a class="btn btn-primary" href="{{ route('cases.encode') }}" title="Encode a new complaint received at the SDRU office (walk-in, letter, email, referral)"><i class="bi bi-pencil-square"></i> Encode Complaint</a>
+                        @endif
                     </div>
-                    <div class="empty-state" id="caseEmptyState" {!! empty($cases) ? '' : 'hidden' !!}>{!! $filters['status'] === 'Archived' ? 'No archived cases found.' : 'No online cases found.' !!}</div>
+                    <div class="empty-state" id="caseEmptyState" {!! empty($cases) ? '' : 'hidden' !!}>{!! $filters['status'] === 'Archived' ? 'No archived cases found.' : 'No complaint cases found.' !!}</div>
                     <table id="caseTable" data-legacy-show-url="{{ route('legacy_cases.show') }}" {!! empty($cases) ? 'hidden' : '' !!}>
                         <thead>
                             <tr>
@@ -378,6 +387,7 @@
                                 <th>Complainant Name</th>
                                 <th>Respondent</th>
                                 <th>Classification</th>
+                                <th>Source</th>
                                 <th>Status</th>
                                 <th>Date Submitted</th>
                                 <th>Actions</th>
@@ -393,6 +403,7 @@
                                     <td>{{ $case['complainant_name'] }}</td>
                                     <td>{{ respondents_label($case) }}</td>
                                     <td>{{ $case['case_classification'] }}</td>
+                                    <td><span class="source-badge" data-source="{{ source_slug($case) }}">{{ case_source_label($case) }}</span></td>
                                     <td><button class="status status-filter" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ $case['status'] }}</button></td>
                                     <td>{{ case_display_date($case) }}</td>
                                     <td>
@@ -473,6 +484,7 @@
                             <th>Complainant Name</th>
                             <th>Respondent</th>
                             <th>Classification</th>
+                            <th>Source</th>
                             <th>Status</th>
                             <th>Date Submitted</th>
                             <th>Actions</th>
@@ -488,6 +500,7 @@
                                 <td>{{ $case['complainant_name'] }}</td>
                                 <td>{{ respondents_label($case) }}</td>
                                 <td>{{ $case['case_classification'] }}</td>
+                                <td><span class="source-badge" data-source="{{ source_slug($case) }}">{{ case_source_label($case) }}</span></td>
                                 <td><span class="status">{{ $case['status'] }}</span></td>
                                 <td>{{ case_display_date($case) }}</td>
                                 <td>
@@ -592,7 +605,7 @@
             const updateTableHeadings = () => {
                 const archived = archivedFilterActive();
 
-                if (caseTableHeading) caseTableHeading.textContent = archived ? 'Archived Cases' : 'Online Cases';
+                if (caseTableHeading) caseTableHeading.textContent = archived ? 'Archived Cases' : 'Complaint Cases';
                 if (caseTableIcon) caseTableIcon.className = `bi ${archived ? 'bi-archive' : 'bi-globe2'}`;
                 if (assignedTableHeading) {
                     assignedTableHeading.textContent = archived
@@ -614,6 +627,7 @@
                 if (names.length === 1) return names[0];
 
                 const surnames = names.map((fullName) => {
+                    if (fullName.startsWith('Unidentified ')) return 'Unidentified';
                     const parts = fullName.trim().split(/\s+/).filter(Boolean);
                     return parts.length ? parts[parts.length - 1] : fullName.trim();
                 });
@@ -662,6 +676,29 @@
                 row.appendChild(cell);
             };
 
+            /* Mirrors case_source_label() / source_slug() in app/Support/helpers.php. */
+            const appendSourceCell = (row, item) => {
+                const source = String(item.case_source || '');
+                let label = 'Online';
+                let slug = 'online';
+                if (source.toLowerCase() === 'legacy') {
+                    label = 'Migrated';
+                    slug = 'legacy';
+                } else if (source === 'Staff-Assisted') {
+                    let channel = String(item.intake_channel || '').trim();
+                    if (channel === 'Other' && String(item.intake_channel_other || '').trim()) channel = String(item.intake_channel_other).trim();
+                    label = channel ? `Staff-Assisted · ${channel}` : 'Staff-Assisted';
+                    slug = 'staff-assisted';
+                }
+                const cell = document.createElement('td');
+                const badge = document.createElement('span');
+                badge.className = 'source-badge';
+                badge.dataset.source = slug;
+                appendHighlightedText(badge, label);
+                cell.appendChild(badge);
+                row.appendChild(cell);
+            };
+
             const appendBadgeCell = (row, value) => {
                 const cell = document.createElement('td');
                 if (value) {
@@ -691,6 +728,7 @@
                     appendCell(row, item.complainant_name);
                     appendCell(row, respondentsLabel(item));
                     appendCell(row, item.case_classification);
+                    appendSourceCell(row, item);
                     appendStatusCell(row, item.status);
                     appendCell(row, caseDate(item));
                     const actionsCell = document.createElement('td');
@@ -711,7 +749,7 @@
                 emptyState.hidden = hasCases;
                 emptyState.textContent = archivedFilterActive()
                     ? 'No archived cases found.'
-                    : 'No online cases found.';
+                    : 'No complaint cases found.';
             };
 
             const renderAssigned = (cases) => {
@@ -730,6 +768,7 @@
                     appendCell(row, item.complainant_name);
                     appendCell(row, respondentsLabel(item));
                     appendCell(row, item.case_classification);
+                    appendSourceCell(row, item);
                     appendStatusCell(row, item.status);
                     appendCell(row, caseDate(item));
                     const actionsCell = document.createElement('td');
@@ -816,6 +855,7 @@
                     appendCell(row, item.complainant_name);
                     appendCell(row, respondentsLabel(item));
                     appendCell(row, item.case_classification);
+                    appendSourceCell(row, item);
                     appendStatusCell(row, item.status);
                     appendCell(row, caseDate(item));
                     const actionsCell = document.createElement('td');
@@ -953,7 +993,7 @@
 
             document.querySelectorAll('#caseTableBody td, #assignedCaseTableBody td, #migratedCaseTableBody td, #archivedCaseTableBody td').forEach((cell) => {
                 if (cell.querySelector('.row-actions')) return;
-                const target = cell.querySelector('.case-link, .status-filter') || cell;
+                const target = cell.querySelector('.case-link, .status-filter, .source-badge') || cell;
                 const value = target.textContent;
                 target.replaceChildren();
                 appendHighlightedText(target, value);

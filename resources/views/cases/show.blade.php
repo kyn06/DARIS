@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Case Details | DARIS</title>
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
@@ -93,6 +93,26 @@
     .case-section-nav { display:flex; gap:8px; overflow-x:auto; padding:10px 0 18px; position:sticky; top:0; z-index:5; background: var(--bg-page, #f5f7f4); }
     .case-section-nav a { white-space:nowrap; padding:7px 10px; border:1px solid var(--border-primary, #dce5da); border-radius:999px; color: var(--text-secondary, #123c1b); background: var(--surface-primary, #fff); text-decoration:none; font-size:12px; }
     .case-section-nav a:hover { background: rgba(26, 157, 0, 0.08); }
+    .person-identity-box { background:var(--surface-secondary, #f2f6f1); border:1px solid var(--border-primary, #dce5da); border-radius:8px; font-size:13px; margin:6px 0 10px; padding:9px 11px; }
+    .person-identity-box.is-unknown { background:#fff8e6; border-color:#f1d9a0; }
+    .person-identity-title { font-weight:700; margin-bottom:4px; }
+    .person-identity-text { line-height:1.55; white-space:normal; }
+    .btn-identify-witness { margin-top:8px; }
+    .identify-witness-description { background:#fff8e6; border:1px solid #f1d9a0; border-radius:8px; font-size:13px; margin-bottom:12px; padding:9px 11px; }
+    html[data-theme="dark"] .person-identity-box.is-unknown, html[data-theme="dark"] .identify-witness-description { background:rgba(255, 196, 64, .12); border-color:rgba(255, 196, 64, .35); }
+    .intake-heading { align-items:center; display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; margin-bottom:12px; }
+    .intake-heading h2 { margin:0; }
+    .intake-note { align-items:flex-start; background:#fff4d6; border:1px solid #f1d9a0; border-radius:8px; color:#6b4800; display:flex; font-size:13px; gap:10px; margin-bottom:14px; padding:10px 12px; }
+    .intake-link-tools { border-top:1px solid var(--border-primary, #dce5da); margin-top:16px; padding-top:14px; }
+    .intake-link-tools h3 { font-size:14px; margin:0 0 8px; }
+    .intake-link-tools .muted { font-size:12.5px; margin:6px 0 10px; }
+    .intake-actions { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+    .intake-invite label { display:block; font-size:12.5px; margin-bottom:6px; }
+    .intake-invite-row { display:flex; flex-wrap:wrap; gap:8px; }
+    .intake-invite-row input { flex:1 1 220px; min-width:0; }
+    .intake-new-code { background:var(--surface-secondary, #f2f6f1); border:1px dashed var(--accent, #1A9D00); border-radius:8px; font-size:13px; margin-bottom:10px; padding:10px 12px; }
+    .intake-new-code strong { display:block; font-family:ui-monospace, SFMono-Regular, Consolas, monospace; font-size:22px; letter-spacing:.12em; margin-top:4px; }
+    html[data-theme="dark"] .intake-note { background:rgba(255, 196, 64, .12); border-color:rgba(255, 196, 64, .35); color:#ffd47a; }
     .case-content-section { scroll-margin-top:66px; }
     .case-summary-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:0 0 18px; }
     .case-summary-item { background: var(--surface-primary, #fff); border:1px solid var(--border-primary, #dce5da); border-radius:10px; padding:12px 14px; }
@@ -133,7 +153,8 @@
         --status-bg: #eaf3fd;
     }
 
-    .status-banner[data-status="returned"] {
+    .status-banner[data-status="returned"],
+    .status-banner[data-status="pending-verification"] {
         --status-color: #936d00;
         --status-bg: #fbf3dd;
     }
@@ -148,7 +169,7 @@
         --status-bg: #e6f5e0;
     }
 
-    .status-banner[data-status="reformation-in-progress"] {
+    .status-banner[data-status="for-reformation"], .status-banner[data-status="reformation-in-progress"], .status-banner[data-status="awaiting-reformation-approval"] {
         --status-color: #8a5a00;
         --status-bg: #fff4d6;
     }
@@ -894,6 +915,14 @@
     button.reformation-quick-action:disabled > .bi-chevron-right { color: #62735c; }
     .reformation-session-helper{background:#f4faf2;border:1px solid #cfe1cb;border-radius:9px;color:#526451;font-size:12px;line-height:1.5;margin:0 0 10px;padding:10px 12px}.reformation-session-helper i{color:#157000;margin-right:5px}
     .reformation-submit-form { margin: 9px 0 0; }
+    .reformation-action-group { border-top: 1px solid #e3ebe1; margin-top: 14px; padding-top: 12px; }
+    .reformation-action-group > .reformation-submit-form { margin-top: 0; }
+    .reformation-group-title { color: #384638; font-size: 12px; letter-spacing: .05em; margin: 0 0 9px; text-transform: uppercase; }
+    .reformation-chat-actions { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+    .reformation-chat-actions .reformation-quick-action { min-height: 52px; }
+    a.reformation-quick-action { text-decoration: none; }
+    .reformation-quick-action .action-copy { flex: 1 1 auto; min-width: 0; }
+    a.reformation-quick-action-secondary:hover { background: #f4faf2; border-color: #157000; color: #123c1b; transform: translateY(-1px); }
     .reformation-submit-form .reformation-quick-action { background: #157000; border-color: #157000; color: #fff; }
     .reformation-submit-form .reformation-quick-action:hover:not(:disabled) { background: #0f5a00; border-color: #0f5a00; }
 
@@ -938,6 +967,11 @@
     html[data-theme="dark"] .reformation-reports-title h3 { color: var(--text-primary) !important; }
     html[data-theme="dark"] .reformation-reports-title span { background: rgba(255, 255, 255, 0.08) !important; color: var(--text-muted) !important; }
     html[data-theme="dark"] .reformation-reports { border-color: var(--border-primary) !important; }
+    html[data-theme="dark"] .reformation-action-group { border-color: var(--border-primary) !important; }
+    html[data-theme="dark"] .reformation-group-title { color: var(--text-primary) !important; }
+    html[data-theme="dark"] a.reformation-quick-action-secondary { background: var(--surface-primary) !important; border-color: var(--border-primary) !important; color: var(--text-primary) !important; }
+    html[data-theme="dark"] a.reformation-quick-action-secondary:hover { background: var(--surface-secondary) !important; border-color: #2e9442 !important; }
+    html[data-theme="dark"] a.reformation-quick-action-secondary .action-icon { background: rgba(46,148,66,.18) !important; color: #7fd18e !important; }
     html[data-theme="dark"] .reformation-action-header {
         background: linear-gradient(135deg, #123c1b 0%, #1b5a29 100%) !important;
         border-bottom-color: var(--border-primary) !important;
@@ -1547,7 +1581,7 @@
         .party-chat-actions { grid-template-columns: 1fr; }
     }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
 </head>
 
 <body>
@@ -1567,6 +1601,10 @@
                     @if ($hasTimeline)<a href="#case-timeline">Timeline</a>@endif
                     @else
                     <a href="#case-overview">Overview</a>
+
+                    @if ($isStaffAssisted)
+                        <a href="#case-intake">Intake</a>
+                    @endif
 
                     @if ($isReformationCoordinator)
                         <a href="#case-actions">Reformation Actions</a>
@@ -1628,12 +1666,17 @@
                         <div class="approval-summary">{{ \App\Models\CaseApproval::description($pendingApproval) }}</div>
                         <form class="action-form approval-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
                             @darisCsrf
-                            <textarea name="review_remarks" placeholder="Optional review note"></textarea>
+                            <textarea name="review_remarks" placeholder="{{ ($pendingApproval['action_type'] ?? '') === 'reformation_report_submit' ? 'Review remarks (required when returning for revision)' : 'Optional review note' }}"></textarea>
                             <div class="approval-actions">
                                 <input type="hidden" name="approval_id" value="{!! (int) $pendingApproval['approval_id'] !!}">
                                 <input type="hidden" name="case_action" value="approval_decision">
+                                @if (($pendingApproval['action_type'] ?? '') === 'reformation_report_submit')
+                                <button class="btn btn-resolve" type="submit" name="approval_decision" value="approve" data-swal-action="approval_decision" data-swal-confirm="Approve the Reformation Report? The case becomes Reformation Completed and is archived automatically {{ \App\Models\CaseRecord::REFORMATION_AUTO_ARCHIVE_DAYS }} days later."><i class="bi bi-check-lg"></i> Approve Report</button>
+                                <button class="btn btn-reject" type="submit" name="approval_decision" value="reject" data-swal-action="approval_decision" data-swal-confirm="Return the Reformation Report for revision? The case stays in progress so the coordinator can revise and forward it again."><i class="bi bi-arrow-return-left"></i> Return for Revision</button>
+                                @else
                                 <button class="btn btn-resolve" type="submit" name="approval_decision" value="approve" data-swal-action="approval_decision" data-swal-confirm="Approve this coordinator action? It will be applied to the case now."><i class="bi bi-check-lg"></i> Approve Action</button>
                                 <button class="btn btn-reject" type="submit" name="approval_decision" value="reject" data-swal-action="approval_decision" data-swal-confirm="Reject this coordinator action? It will not be applied to the case."><i class="bi bi-x-lg"></i> Reject Action</button>
+                                @endif
                             </div>
                         </form>
                     </section>
@@ -1713,9 +1756,94 @@
                                 @endif
                                 <div class="case-summary-item"><div class="label">Classification</div><div class="value">{{ $case['case_classification'] ?: 'Unclassified' }}</div></div>
                                 <div class="case-summary-item"><div class="label">{!! $isReformationCoordinator || !empty($case['assigned_reformation_coordinator_account_id']) ? 'Reformation Coordinator' : 'Discipline Coordinator' !!}</div><div class="value">{{ $isReformationCoordinator || !empty($case['assigned_reformation_coordinator_account_id']) ? person_name($case['reformation_coordinator_first_name'], $case['reformation_coordinator_last_name']) : person_name($case['coordinator_first_name'], $case['coordinator_last_name']) }}</div></div>
-                                <div class="case-summary-item"><div class="label">Submitted</div><div class="value">{{ date('M d, Y', strtotime($case['submitted_at'])) }}</div></div>
+                                <div class="case-summary-item"><div class="label">{!! $isStaffAssisted ? 'Encoded' : 'Submitted' !!}</div><div class="value">{{ date('M d, Y', strtotime($case['submitted_at'])) }}</div></div>
                             </div>
                         </section>
+
+                        @if ($isStaffAssisted)
+                        <section class="panel case-content-section intake-panel" id="case-intake">
+                            <div class="intake-heading">
+                                <h2><i class="bi bi-person-workspace"></i> Staff-Assisted Intake</h2>
+                                @if ($canStaffRevise)
+                                    <a class="btn btn-primary" href="{{ route('cases.encode_revise') }}?id={!! (int) $case['complaint_id'] !!}"><i class="bi bi-pencil-square"></i> Revise on Complainant's Behalf</a>
+                                @endif
+                            </div>
+                            @if ($intakeMessage)<div class="alert alert-success">{{ $intakeMessage }}</div>@endif
+                            @if ($intakeError)<div class="alert alert-error">{{ $intakeError }}</div>@endif
+                            @if ($caseStatus === \App\Models\CaseRecord::STATUS_PENDING_VERIFICATION)
+                                <div class="intake-note"><i class="bi bi-hourglass-split"></i>
+                                    <div>This complaint was encoded by SDRU staff and is <strong>awaiting SDRU Head verification</strong>.
+                                    {!! $isHeadViewer ? 'Review the details, then assign a discipline coordinator to verify it and start the investigation, or return or reject it.' : 'The SDRU Head verifies it by assigning a discipline coordinator.' !!}</div>
+                                </div>
+                            @endif
+                            <div class="details-grid">
+                                <div class="detail"><div class="label">Received Via</div><div class="value">{{ case_source_label($case) }}</div></div>
+                                <div class="detail"><div class="label">Date Received</div><div class="value">{{ !empty($case['received_at']) ? date('M d, Y h:i A', strtotime($case['received_at'])) : 'Not recorded' }}</div></div>
+                                <div class="detail"><div class="label">Date Encoded</div><div class="value">{{ date('M d, Y h:i A', strtotime($case['submitted_at'])) }}</div></div>
+                                <div class="detail"><div class="label">Encoded By</div><div class="value">{{ person_name($case['encoded_by_first_name'] ?? '', $case['encoded_by_last_name'] ?? '') }}</div></div>
+                                @if (!empty($case['referring_office']))
+                                <div class="detail"><div class="label">Referred By</div><div class="value">{{ $case['referring_office'] }}</div></div>
+                                @endif
+                                @if (!empty($case['reported_on_behalf']))
+                                <div class="detail"><div class="label">Reported On Behalf By</div><div class="value">{{ $case['reporter_name'] }} ({{ other_label($case['reporter_relationship'] ?? '', $case['reporter_relationship_other'] ?? null) }}){{ !empty($case['reporter_contact']) ? ' · ' . $case['reporter_contact'] : '' }}</div></div>
+                                @endif
+                                <div class="detail"><div class="label">Complainant DARIS Account</div><div class="value">
+                                    @if ($complainantAccount)
+                                        <span class="badge-status active">Linked</span> {{ trim(($complainantAccount['first_name'] ?? '') . ' ' . ($complainantAccount['last_name'] ?? '')) }} · {{ $complainantAccount['email'] ?? '' }}{{ !empty($case['complainant_linked_at']) ? ' · since ' . date('M d, Y', strtotime($case['complainant_linked_at'])) : '' }}
+                                    @else
+                                        Not linked — the complainant does not track this case in DARIS yet.
+                                    @endif
+                                </div></div>
+                            </div>
+
+                            @if ($canManageIntake && !$complainantAccount)
+                            <div class="intake-link-tools">
+                                <h3>Complainant Account Linking</h3>
+                                @if ($newClaimCode !== '')
+                                    <div class="intake-new-code" role="status">
+                                        <div>New claim code — give it to the complainant now. It will not be shown again.</div>
+                                        <strong>{{ $newClaimCode }}</strong>
+                                    </div>
+                                @endif
+                                <p class="muted">
+                                    @if ($activeClaimCode)
+                                        A claim code is active (issued {{ date('M d, Y', strtotime($activeClaimCode['issued_at'])) }}, expires {{ date('M d, Y', strtotime($activeClaimCode['expires_at'])) }}@if ((int) $activeClaimCode['failed_attempts'] > 0), {{ (int) $activeClaimCode['failed_attempts'] }} incorrect attempt(s)@endif).
+                                    @else
+                                        No active claim code. Issue one if the complainant wants to track this case online.
+                                    @endif
+                                    The complainant enters it under <em>My Cases → Link a Complaint</em>; their account must also match the recorded email or student number.
+                                </p>
+                                <div class="intake-actions">
+                                    <form method="POST" action="{{ route('cases.intake') }}?id={!! (int) $case['complaint_id'] !!}" data-no-ajax="true"
+                                        data-confirm="{{ $activeClaimCode ? 'Issue a new claim code? The current code will stop working.' : 'Issue a claim code for this complaint?' }}">
+                                        @darisCsrf
+                                        <button class="btn btn-primary" type="submit" name="intake_action" value="regenerate_code"><i class="bi bi-key"></i> {{ $activeClaimCode ? 'Issue New Claim Code' : 'Issue Claim Code' }}</button>
+                                    </form>
+                                    @if ($activeClaimCode)
+                                    <form method="POST" action="{{ route('cases.intake') }}?id={!! (int) $case['complaint_id'] !!}" data-no-ajax="true" data-confirm="Revoke the claim code? The complainant will not be able to use it.">
+                                        @darisCsrf
+                                        <button class="btn btn-secondary" type="submit" name="intake_action" value="revoke_code"><i class="bi bi-x-circle"></i> Revoke Code</button>
+                                    </form>
+                                    @endif
+                                </div>
+                                <form class="intake-invite" method="POST" action="{{ route('cases.intake') }}?id={!! (int) $case['complaint_id'] !!}" data-no-ajax="true"
+                                    data-confirm="Send a link request to this account? The case is linked only if the account owner confirms it.">
+                                    @darisCsrf
+                                    <label for="intakeAccountEmail">Send a link request to an existing student account (after confirming the complainant's identity)</label>
+                                    <div class="intake-invite-row">
+                                        <input id="intakeAccountEmail" type="email" name="account_email" placeholder="complainant@clsu2.edu.ph" required>
+                                        <button class="btn btn-secondary" type="submit" name="intake_action" value="send_link_request"><i class="bi bi-send"></i> Send Request</button>
+                                    </div>
+                                </form>
+                                @if ($pendingLinkInvites)
+                                    <p class="muted">Waiting for confirmation:
+                                        @foreach ($pendingLinkInvites as $invite){{ $loop->first ? '' : ', ' }}{{ $invite['email'] }} (sent {{ date('M d, Y', strtotime($invite['issued_at'])) }})@endforeach
+                                    </p>
+                                @endif
+                            </div>
+                            @endif
+                        </section>
+                        @endif
 
                         <section class="panel case-content-section" id="complaint-details">
                             <h2>Complaint Details</h2>
@@ -1725,8 +1853,8 @@
                                     <div class="value">{{ $case['complainant_name'] }}</div>
                                 </div>
                                 <div class="detail">
-                                    <div class="label">Gender</div>
-                                    <div class="value">{{ $case['complainant_gender'] ?: 'Not provided' }}</div>
+                                    <div class="label">Sex</div>
+                                    <div class="value">{{ \App\Helpers\Sex::display($case['complainant_gender'] ?? '') }}</div>
                                 </div>
                                 <div class="detail">
                                     <div class="label">Age</div>
@@ -1734,7 +1862,7 @@
                                 </div>
                                 <div class="detail">
                                     <div class="label">Complainant Type</div>
-                                    <div class="value">{{ $case['complainant_type'] ?? 'Student' }}</div>
+                                    <div class="value">{{ other_label($case['complainant_type'] ?? 'Student', $case['complainant_type_other'] ?? null) }}</div>
                                 </div>
                                 <div class="detail">
                                     <div class="label">Case Classification</div>
@@ -1778,7 +1906,7 @@
                                 @elseif (($case['complainant_type'] ?? '') === 'Private Individual' && !empty($case['complainant_relationship']))
                                 <div class="detail">
                                     <div class="label">Relationship to CLSU</div>
-                                    <div class="value">{{ $case['complainant_relationship'] }}</div>
+                                    <div class="value">{{ other_label($case['complainant_relationship'] ?? '', $case['complainant_relationship_other'] ?? null) }}</div>
                                 </div>
                                 @elseif (($case['complainant_type'] ?? '') === 'Others')
                                 @if (!empty($case['complainant_affiliation']))<div class="detail">
@@ -1800,7 +1928,7 @@
                                     <div class="value">{{ $case['incident_location'] }}</div>
                                 </div>
                                 <div class="detail">
-                                    <div class="label">Date Submitted</div>
+                                    <div class="label">{!! $isStaffAssisted ? 'Date Encoded' : 'Date Submitted' !!}</div>
                                     <div class="value">{{ date('M d, Y h:i A', strtotime($case['submitted_at'])) }}                                    </div>
                                 </div>
                                 <div class="detail">
@@ -1837,21 +1965,27 @@
                             <div class="respondent-details-list">
                                 @php $respondentAccountById = array_column($respondentAccounts, null, 'respondent_id'); @endphp
                                 @foreach ($respondents as $respondent)
-                                @php $rtype = $respondent['respondent_type'] ?? 'Student'; @endphp
+                                @php
+                                    $rtype = $respondent['respondent_type'] ?? 'Student';
+                                    $respondentUnknown = ($respondent['identity_status'] ?? 'known') === 'unknown';
+                                @endphp
                                 <details class="respondent-record">
-                                    <summary>{{ $respondent['full_name'] }} · {{ $rtype }}</summary>
+                                    <summary>{{ person_display_name($respondent) }} · {{ $respondentUnknown ? 'Identity not known' : other_label($rtype, $respondent['respondent_type_other'] ?? null) }}</summary>
                                     <div class="respondent-record-body">
+                                    @include('cases.partials.person-identity', ['person' => $respondent, 'kind' => 'respondent'])
                                     <div class="details-grid">
+                                    @unless ($respondentUnknown)
                                     <div class="detail">
                                         <div class="label">Full Name</div>
                                         <div class="value"><strong>{{ $respondent['full_name'] }}</strong></div>
                                     </div>
                                     <div class="detail">
                                         <div class="label">Respondent Type</div>
-                                        <div class="value">{{ $rtype }}</div>
+                                        <div class="value">{{ other_label($rtype, $respondent['respondent_type_other'] ?? null) }}</div>
                                     </div>
-                                    @if (!empty($respondent['gender']))
-                                    <div class="detail"><div class="label">Gender</div><div class="value">{{ $respondent['gender'] }}</div></div>
+                                    @endunless
+                                    @if (!empty($respondent['gender']) || $respondentUnknown)
+                                    <div class="detail"><div class="label">{{ $respondentUnknown ? 'Observed Sex' : 'Sex' }}</div><div class="value">{{ \App\Helpers\Sex::display($respondent['gender'] ?? '', 'Unknown') }}</div></div>
                                     @endif
                                     @if (!empty($respondent['age']))
                                     <div class="detail"><div class="label">Age</div><div class="value">{{ $respondent['age'] }}</div></div>
@@ -1986,11 +2120,18 @@
                             <h2>Witnesses</h2>
                             <div class="list">
                                 @foreach ($witnesses as $witness)
-                                @php $wtype = $witness['person_type'] ?? 'Private Individual'; @endphp
+                                @php
+                                    $wtype = $witness['person_type'] ?? 'Private Individual';
+                                    $witnessUnknown = ($witness['identity_status'] ?? 'known') === 'unknown';
+                                @endphp
                                 <div class="list-item">
-                                    <strong>{{ $witness['full_name'] }}                                        <span class="muted">({{ $wtype }})</span></strong>
-                                    @if (!empty($witness['gender']))
-                                        <div class="muted">Gender: {{ $witness['gender'] }}</div>
+                                    <strong>{{ person_display_name($witness, 'witness') }} <span class="muted">({{ $witnessUnknown ? 'identity not known' : other_label($wtype, $witness['person_type_other'] ?? null) }})</span></strong>
+                                    @include('cases.partials.person-identity', ['person' => $witness, 'kind' => 'witness'])
+                                    @if (!empty($witness['gender']) || $witnessUnknown)
+                                        <div class="muted">{{ $witnessUnknown ? 'Observed sex' : 'Sex' }}: {{ \App\Helpers\Sex::display($witness['gender'] ?? '', 'Unknown') }}</div>
+                                    @endif
+                                    @if ($witnessUnknown && $canIdentifyWitness)
+                                        <button type="button" class="btn btn-secondary btn-identify-witness" data-identify-witness="{{ (int) $witness['witness_id'] }}"><i class="bi bi-person-check"></i> Identify Witness</button>
                                     @endif
                                     @if (!empty($witness['age']))
                                         <div class="muted">Age: {{ $witness['age'] }}</div>
@@ -2029,7 +2170,7 @@
                                         <details class="respondent-record">
                                             <summary>Statement</summary>
                                             <div class="respondent-record-body">
-                                                <div class="value">{{ $witness['statement'] }}</div>
+                                                <div class="value long-case-text">{!! nl2br(e($witness['statement'])) !!}</div>
                                             </div>
                                         </details>
                                     @endif
@@ -2044,6 +2185,7 @@
                                 @foreach ($evidence as $file)
                                 <div class="list-item">
                                     <strong>{{ $file['original_filename'] }}</strong>
+                                    @if (($file['doc_type'] ?? '') === 'intake_document')<span class="badge-status inactive" style="margin-left:6px">Intake document</span>@endif
                                     <div class="muted">{{ $file['mime_type'] }} |
                                         {{ number_format($file['file_size'] / 1024, 1) }} KB |
                                         {{ date('M d, Y', strtotime($file['uploaded_at'])) }}</div>
@@ -2055,6 +2197,17 @@
                                 </div>
                                 @endforeach
                             </div>
+                            @if (!empty($evidenceLinks))
+                            <h3 class="evidence-links-heading" style="font-size:14px;margin:16px 0 8px">Evidence Links</h3>
+                            <div class="list">
+                                @foreach ($evidenceLinks as $link)
+                                <div class="list-item">
+                                    <x-evidence-links :links="[$link]" />
+                                    <div class="muted">Added {{ date('M d, Y', strtotime($link['added_at'])) }}</div>
+                                </div>
+                                @endforeach
+                            </div>
+                            @endif
                         </section>
 
                         @if (!$isReformationCoordinator)
@@ -2110,6 +2263,8 @@ $statementAttachments = \App\Models\CounterStatement::attachments((int) $stateme
                                         @darisCsrf
                                         <input type="hidden" name="case_action" value="request_counter_revision">
                                         <input type="hidden" name="counter_statement_id" value="{!! (int) $statement['counter_statement_id'] !!}">
+                                        <textarea name="official_remarks" required aria-label="Official remarks to the respondent" placeholder="Official remarks to the respondent: what to correct before resubmitting (shown to them)"></textarea>
+                                        <textarea name="internal_notes" aria-label="Internal SDRU note" placeholder="Internal SDRU note (optional, never shown to the respondent)" style="margin-top:6px"></textarea>
                                         <button class="btn btn-archive" type="submit" data-swal-confirm="Return this counter-statement to the respondent for revision?"><i class="bi bi-arrow-counterclockwise"></i> Request Revision</button>
                                     </form>
                                     @endif
@@ -2239,6 +2394,9 @@ $scheduledHearings = array_values(array_filter($caseHearings, fn($h) => ($h['sta
                                             @endforeach
                                         </div>
                                         @endif
+                                        @if (!empty($evidenceLinks))
+                                        <div class="update-attachments" style="display:grid;gap:4px"><x-evidence-links :links="$evidenceLinks" /></div>
+                                        @endif
                                     </div>
                                 </div>
                                 @if (empty($updates))
@@ -2272,7 +2430,7 @@ $scheduledHearings = array_values(array_filter($caseHearings, fn($h) => ($h['sta
                         @php
 $outcomeText = trim((string) ($case['outcome'] ?? ''));
                         $resolutionMeta = null;
-                        if ($outcomeText !== '' && in_array($caseStatus, ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Archived'], true)) {
+                        if ($outcomeText !== '' && in_array($caseStatus, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Archived'], true)) {
                             foreach ($history as $historyItem) {
                                 if (($historyItem['new_status'] ?? '') === 'Resolved') {
                                     $resolutionMeta = $historyItem;
@@ -2282,7 +2440,7 @@ $outcomeText = trim((string) ($case['outcome'] ?? ''));
                         }
 @endphp
                         <div class="case-slot" id="case-outcome-slot">
-                            @if ($outcomeText !== '' && in_array($caseStatus, ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Archived'], true))
+                            @if ($outcomeText !== '' && in_array($caseStatus, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Archived'], true))
                             <section class="panel case-outcome-panel">
                                 <h2><i class="bi bi-check2-circle"></i> Outcome / Resolution</h2>
                                 @if ($resolutionMeta)
@@ -2321,6 +2479,23 @@ $totalSessions = count($reformationRecords);
                             @php $hasReformationCoordinator = (int) ($case['assigned_reformation_coordinator_account_id'] ?? 0) > 0; @endphp
 
                             <!-- Compact Reformation Overview -->
+                            @if (!empty($reformationParticipants))
+                            <section class="panel" id="reformation-participants">
+                                <h2><i class="bi bi-people"></i> Reformation Participants</h2>
+                                <div class="list">
+                                    @foreach ($reformationParticipants as $participant)
+                                    <div class="list-item">
+                                        <strong>{{ $participant['full_name'] }}</strong> <span class="muted">· {{ ucfirst($participant['participant_role']) }}</span>
+                                        <span class="badge-status {{ $participant['status'] === 'Completed' ? 'active' : 'inactive' }}" style="margin-left:6px">{{ $participant['status'] }}</span>
+                                        <div class="muted">Assigned by {{ person_name($participant['assigned_by_first_name'] ?? '', $participant['assigned_by_last_name'] ?? '') ?: 'SDRU Head' }} on {{ date('M d, Y', strtotime($participant['assigned_at'])) }}@if (!empty($participant['completed_at'])) · completed {{ date('M d, Y', strtotime($participant['completed_at'])) }}@endif</div>
+                                        @if (!empty($participant['outcome']))<div class="muted">Outcome: {{ $participant['outcome'] }}</div>@endif
+                                    </div>
+                                    @endforeach
+                                </div>
+                            </section>
+                            @elseif (($case['reformation_decision'] ?? '') === 'none')
+                            <section class="panel"><h2><i class="bi bi-check2-circle"></i> Reformation</h2><p class="muted">The SDRU head determined that no reformation is required. The case may proceed to archival.</p></section>
+                            @endif
                             @if ($hasReformationCoordinator)
                             <section class="panel">
                                 <div class="reformation-overview-head"><div><h2><i class="bi bi-activity"></i> Reformation Overview</h2><p>At-a-glance progress for this reformation program.</p></div></div>
@@ -2331,7 +2506,7 @@ $totalSessions = count($reformationRecords);
                                     </div>
                                     <div class="reformation-metric">
                                         <span>Start Date</span>
-                                        <strong>{{ date('M d, Y', strtotime($reformationStartDate)) }}</strong>
+                                        <strong>{{ !empty($case['reformation_started_at']) ? date('M d, Y', strtotime($case['reformation_started_at'])) : 'Not started' }}</strong>
                                     </div>
                                     <div class="reformation-metric">
                                         <span>Status</span>
@@ -2364,7 +2539,9 @@ $totalSessions = count($reformationRecords);
                     </div>
 
                     <aside>
-                        @php $caseStatus = $case['status'] ?? $caseStatus; @endphp
+                        @php $caseStatus = $case['status'] ?? $caseStatus;
+                            // Head-approved reformation: read-only; only archiving remains (enforced in CaseController too).
+                            $reformationLocked = $caseStatus === 'Reformation Completed'; @endphp
                         @if ($isViewOnlyStaff)
                         <section class="panel case-content-section case-action-panel" id="case-actions">
                             <div class="case-action-header">
@@ -2375,6 +2552,9 @@ $totalSessions = count($reformationRecords);
                                 <a class="btn case-chat-action" href="{{ route('messages.index') }}{!! $messageReceiver ? '?conversation_id=' . (int) ($messageReceiver['account_id'] ?? 0) : '' !!}"><i class="bi bi-chat-dots"></i> Chat</a>
                             </div>
                             <div class="case-action-body">
+                            @if ($reformationLocked)
+                            @include('partials.reformation-locked-actions')
+                            @else
                             <div class="case-action-group">
                                 <h3 class="case-action-label">Case Classification</h3>
                                 <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true">
@@ -2386,7 +2566,7 @@ $totalSessions = count($reformationRecords);
                                         @endforeach
                                         <option value="Others">Others (specify)</option>
                                     </select>
-                                    <input type="text" name="classification_other" id="caseClassificationOther" placeholder="Specify the case classification" maxlength="100" hidden {!! $caseLocked ? 'disabled' : '' !!}>
+                                    <x-forms.other-specify for="#caseClassification" values="Others" name="classification_other" input-id="caseClassificationOther" label="Case Classification" placeholder="e.g. Unauthorized use of university facilities" />
                                     <button class="btn btn-assign" type="submit" name="case_action" value="classify" {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!} data-swal-action="classify" data-sicms-processing-label="Saving Classification...">Save Classification</button>
                                 </form>
                             </div>
@@ -2406,7 +2586,7 @@ $totalSessions = count($reformationRecords);
                                         @if ($caseStatus === 'Archived')
                                             <button class="btn btn-archive" type="submit" name="case_action" value="unarchive" data-swal-confirm="Unarchive this case? Its previous status will be restored.">Unarchive Case</button>
                                         @else
-                                            <button class="btn btn-archive" type="submit" name="case_action" value="archive" {!! in_array($caseStatus, ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true) ? 'data-swal-confirm="Archive this case? It will be moved to Archived Cases."' : 'disabled title="Available once the case is Resolved, Escalated, or Rejected."' !!}>Archive Case</button>
+                                            <button class="btn btn-archive" type="submit" name="case_action" value="archive" {!! in_array($caseStatus, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true) ? 'data-swal-confirm="Archive this case? It will be moved to Archived Cases."' : 'disabled title="Available once the case is Resolved, Escalated, or Rejected."' !!}>Archive Case</button>
                                         @endif
                                     </div>
                                 </form>
@@ -2416,6 +2596,7 @@ $totalSessions = count($reformationRecords);
                                     <button class="btn btn-escalate" type="submit" name="case_action" value="{!! $caseStatus === 'Escalated' ? 'withdraw_escalation' : 'escalate' !!}" {!! ($caseStatus === 'Under Investigation') ? 'data-swal-confirm="Mark this case as escalated?"' : (($caseStatus === 'Escalated') ? 'data-swal-confirm="Withdraw the escalation?"' : 'disabled title="Available once the case is Under Investigation."') !!}><i class="bi {!! $caseStatus === 'Escalated' ? 'bi-arrow-counterclockwise' : 'bi-arrow-up-circle' !!}"></i> {!! $caseStatus === 'Escalated' ? 'Withdraw Escalation' : 'Mark as Escalated' !!}</button>
                                 </form>
                             </div>
+                            @endif
                             </div>
                         </section>
                         @elseif ($isReformationCoordinator)
@@ -2442,34 +2623,34 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             $reportReviewed = ($latestReportReview['status'] ?? '') === 'Approved';
                             $closurePending = ($latestClosureReview['status'] ?? '') === 'Pending';
                             $closureReturned = ($latestClosureReview['status'] ?? '') === 'Rejected';
-                            $reformationPendingApproval = $reportReviewPending || $closurePending
+                            $awaitingReformationApproval = $caseStatus === \App\Models\CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL;
+                            $reformationCompleted = !empty($case['reformation_completed_at']);
+                            $reformationPendingApproval = $reportReviewPending || $closurePending || $awaitingReformationApproval
                                 || (($requesterApprovalState['actionable'] ?? false)
                                     && ($pendingApprovalForRequester['action_type'] ?? '') === 'reformation_completed');
                             $canStartReformation = $canManageCase
-                                && $caseStatus === 'Reformation in Progress'
+                                && in_array($caseStatus, ['For Reformation', 'Reformation in Progress'], true)
                                 && !in_array($caseStatus, ['Rejected', 'Archived', 'Reformation Completed'], true)
                                 && !$reformationPendingApproval;
                             $reformationStarted = !empty($case['reformation_started_at']);
                             $canPerformReformation = $canStartReformation && $reformationStarted && (!$reportReviewed || $closureReturned);
                             $hasReformationActivities = !empty($reformationRecords);
                             $hasReformationReport = !empty($reformationReports);
-                            $reformationStageIndex = !empty($case['reformation_completed_at']) ? 4
-                                : (($reportReviewed || $closurePending) ? 4
-                                : (($reportReviewPending || $hasReformationReport) ? 3
+                            // Assigned -> Started -> Activities -> Report (forward it) -> Approved (Head) -> completed.
+                            $reformationStageIndex = $reformationCompleted ? 5
+                                : (($reportReviewPending || $closurePending || $awaitingReformationApproval) ? 4
+                                : ($hasReformationReport ? 3
                                 : ($hasReformationActivities ? 2
                                 : ($reformationStarted ? 1 : 0))));
-                            $recommendedTitle = !$reformationStarted ? 'Start Reformation'
-                                : (!$hasReformationActivities ? 'Record the First Activity'
-                                : (!$hasReformationReport ? 'Complete the Reformation Report'
-                                : ($reportReviewPending ? 'Awaiting Head Review'
-                                : ($reportReviewed && !$closurePending && empty($case['reformation_completed_at']) ? 'Request Case Closure'
-                                : ($closurePending ? 'Awaiting Closure Decision' : 'Reformation Completed')))));
+                            $recommendedTitle = ['Start Reformation', 'Record the First Activity', 'Complete the Reformation Report',
+                                'Forward the Report to the SDRU Head', 'Awaiting SDRU Head Approval', 'Reformation Completed'][$reformationStageIndex];
                             $recommendedHelp = [
                                 'Review the case and formally begin the assigned reformation process.',
                                 'Continue the intervention and document attendance, progress, and next steps.',
                                 'Upload the required final report after the activities are complete.',
-                                $reportReviewPending ? 'The report is awaiting SDRU Head review. Actions are temporarily locked.' : 'Send the completed activity record and report to the SDRU Head for review.',
-                                $closurePending ? 'The closure request is awaiting the SDRU Head decision.' : ($reportReviewed && empty($case['reformation_completed_at']) ? 'The report was reviewed. Submit the final closure request.' : 'The SDRU Head approved the case closure.'),
+                                'Forward the completed activity record and report to the SDRU Head for approval.',
+                                'The report is awaiting SDRU Head approval. Actions are locked until the Head approves it or returns it for revision.',
+                                'The SDRU Head approved the reformation. The case is archived automatically ' . \App\Models\CaseRecord::REFORMATION_AUTO_ARCHIVE_DAYS . ' days after approval.',
                             ][$reformationStageIndex];
                             $respondentChatAccountId = 0;
                             foreach ($respondentAccounts as $respondentAccount) {
@@ -2481,7 +2662,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             $complainantChatAccountId = (int) ($case['submitted_by_account_id'] ?? 0);
 @endphp
                             <div class="reformation-progress" aria-label="Reformation progress">
-                                @foreach (['Assigned', 'Started', 'Activities', 'Report', 'Reviewed'] as $stepIndex => $stepLabel)
+                                @foreach (['Assigned', 'Started', 'Activities', 'Report', 'Approved'] as $stepIndex => $stepLabel)
                                 <div class="reformation-step {!! $stepIndex < $reformationStageIndex ? 'done' : ($stepIndex === $reformationStageIndex ? 'active' : '') !!}">{{ $stepLabel }}</div>
                                 @endforeach
                             </div>
@@ -2500,7 +2681,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             </div>
                             @endif
 
-                            @if (!$reformationStarted && $canStartReformation)
+                            @if (!$reformationStarted && $canStartReformation && $isReformationCoordinator && (int) ($case['assigned_reformation_coordinator_account_id'] ?? 0) === (int) ($user['account_id'] ?? 0))
                             <form class="action-form reformation-submit-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
                                 @darisCsrf
                                 <button class="btn reformation-quick-action" type="submit" name="case_action" value="reformation_start" data-swal-confirm="Start reformation for this case?">
@@ -2510,57 +2691,78 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 </button>
                             </form>
                             @else
-                            <p class="reformation-session-helper"><i class="bi bi-info-circle"></i>Use <strong>Add Reformation Session</strong> after each intervention or meeting to record the date, attendance, activity, progress, observations, and next scheduled step.</p>
-                            <div class="reformation-quick-actions">
-                                <button type="button" class="btn reformation-quick-action" id="openReformationActivityModal"
-                                    {!! $canPerformReformation ? '' : 'disabled title="' . ($reformationPendingApproval ? 'Reformation completion is pending SDRU Head approval.' : 'Reformation actions require an in-progress reformation case.') . '"' !!}>
-                                    <span class="action-icon"><i class="bi bi-journal-plus"></i></span>
-                                    <span class="action-copy"><strong>Add Reformation Session</strong><small>Record attendance, progress, notes, and the next schedule.</small></span>
-                                    <i class="bi bi-chevron-right"></i>
-                                </button>
-                                <button type="button" class="btn reformation-quick-action" id="openReformationReportModal"
-                                    {!! $canPerformReformation ? '' : 'disabled title="' . ($reformationPendingApproval ? 'Reformation completion is pending SDRU Head approval.' : 'Reformation actions require an in-progress reformation case.') . '"' !!}>
-                                    <span class="action-icon"><i class="bi bi-cloud-arrow-up"></i></span>
-                                    <span class="action-copy"><strong>Upload Reformation Report</strong><small>Add the final or supporting report to the case record.</small></span>
-                                    <i class="bi bi-chevron-right"></i>
-                                </button>
-                            </div>
-
-                            <div class="party-chat-actions" aria-label="Case communication actions">
-                                @if ($respondentChatAccountId > 0)<a class="btn btn-primary" href="{{ route('messages.index') }}?conversation_id={!! $respondentChatAccountId !!}"><i class="bi bi-chat-dots"></i> Chat with Respondent</a>@endif
-                                @if ($complainantChatAccountId > 0)<a class="btn btn-primary" href="{{ route('messages.index') }}?conversation_id={!! $complainantChatAccountId !!}"><i class="bi bi-chat-dots"></i> Chat with Complainant</a>@endif
+                            @if (!$reformationCompleted || $hasReformationActivities || $hasReformationReport)
+                            <div class="reformation-action-group" aria-label="Session actions">
+                                <h3 class="reformation-group-title">Sessions</h3>
+                                @unless ($reformationCompleted)
+                                <p class="reformation-session-helper"><i class="bi bi-info-circle"></i>Use <strong>Add Reformation Session</strong> after each intervention or meeting to record the date, attendance, activity, progress, observations, and next scheduled step.</p>
+                                @endunless
+                                <div class="reformation-quick-actions">
+                                    @unless ($reformationCompleted)
+                                    <button type="button" class="btn reformation-quick-action" id="openReformationActivityModal"
+                                        {!! $canPerformReformation ? '' : 'disabled title="' . ($reformationPendingApproval ? 'Reformation completion is pending SDRU Head approval.' : 'Reformation actions require an in-progress reformation case.') . '"' !!}>
+                                        <span class="action-icon"><i class="bi bi-journal-plus"></i></span>
+                                        <span class="action-copy"><strong>Add Reformation Session</strong><small>Record attendance, progress, notes, and the next schedule.</small></span>
+                                        <i class="bi bi-chevron-right"></i>
+                                    </button>
+                                    @endunless
+                                    @if ($hasReformationActivities || $hasReformationReport)
+                                    @unless ($reformationCompleted)
+                                    <button type="button" class="btn reformation-quick-action" id="openReformationReportModal"
+                                        {!! $canPerformReformation ? '' : 'disabled title="' . ($reformationPendingApproval ? 'Reformation completion is pending SDRU Head approval.' : 'Reformation actions require an in-progress reformation case.') . '"' !!}>
+                                        <span class="action-icon"><i class="bi bi-cloud-arrow-up"></i></span>
+                                        <span class="action-copy"><strong>Upload Reformation Report</strong><small>Add the final or supporting report to the case record.</small></span>
+                                        <i class="bi bi-chevron-right"></i>
+                                    </button>
+                                    @endunless
+                                    <a class="btn reformation-quick-action reformation-quick-action-secondary" target="_blank" rel="noopener" href="{{ route('cases.reformation_pdf') }}?id={!! (int)$complaintId !!}&amp;csrf_token={{ \App\Helpers\Security::csrfToken() }}">
+                                        <span class="action-icon"><i class="bi bi-file-earmark-pdf"></i></span>
+                                        <span class="action-copy"><strong>Download PDF / Print</strong><small>Open the reformation record as a printable PDF.</small></span>
+                                        <i class="bi bi-box-arrow-up-right"></i>
+                                    </a>
+                                    @endif
+                                </div>
                             </div>
                             @endif
 
-                            @if ($reformationStarted && $hasReformationActivities && $hasReformationReport && !$reportReviewed && !$reportReviewPending && empty($case['reformation_completed_at']))
+                            @if ($respondentChatAccountId > 0 || $complainantChatAccountId > 0)
+                            <div class="reformation-action-group" aria-label="Case communication actions">
+                                <h3 class="reformation-group-title">Communication</h3>
+                                <div class="reformation-quick-actions reformation-chat-actions">
+                                    @if ($respondentChatAccountId > 0)<a class="btn reformation-quick-action reformation-quick-action-secondary" href="{{ route('messages.index') }}?conversation_id={!! $respondentChatAccountId !!}"><span class="action-icon"><i class="bi bi-chat-dots"></i></span><span class="action-copy"><strong>Chat with Respondent</strong></span><i class="bi bi-chevron-right"></i></a>@endif
+                                    @if ($complainantChatAccountId > 0)<a class="btn reformation-quick-action reformation-quick-action-secondary" href="{{ route('messages.index') }}?conversation_id={!! $complainantChatAccountId !!}"><span class="action-icon"><i class="bi bi-chat-dots"></i></span><span class="action-copy"><strong>Chat with Complainant</strong></span><i class="bi bi-chevron-right"></i></a>@endif
+                                </div>
+                            </div>
+                            @endif
+                            @endif
+
+                            @php $participantsPending = $reformationStarted && empty($case['reformation_completed_at']) ? \App\Models\ReformationParticipant::incompleteError((int) $case['complaint_id']) : null; @endphp
+                            @if ($participantsPending)
+                            <p class="muted reformation-pending-note" data-participants-pending role="status" style="border-left:3px solid var(--status-warning-text,#b7791f);padding:6px 10px;margin:8px 0">
+                                <i class="bi bi-hourglass-split" aria-hidden="true"></i> Forwarding the report to the SDRU Head opens once every participant has completed reformation. {{ $participantsPending }}
+                            </p>
+                            @endif
+                            {{-- Forwarding the report is the last coordinator step: the Head's approval completes the reformation. --}}
+                            @if ($reformationStarted && $hasReformationActivities && $hasReformationReport && $caseStatus === 'Reformation in Progress' && !$reportReviewPending && !$closurePending && !$reformationCompleted)
+                            @php $canForwardReport = $canStartReformation && $reformationStarted && !$participantsPending; @endphp
+                            <div class="reformation-action-group" aria-label="Head review">
+                            <h3 class="reformation-group-title">Head Review</h3>
                             <form class="action-form reformation-submit-form" method="POST"
                                 action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
                                 @darisCsrf
                                 <button class="btn reformation-quick-action" type="submit" name="case_action" value="reformation_report_submit"
-                                    {!! $canPerformReformation ? 'data-swal-confirm="Submit the Reformation Report to the SDRU Head?"' : 'disabled title="Submission requires an active reformation case without a pending review."' !!}>
+                                    {!! $canForwardReport ? 'data-swal-confirm="Forward the Reformation Report to the SDRU Head? The case will be Awaiting Reformation Approval until the Head decides."' : 'disabled title="' . ($participantsPending ? 'Every participant must complete reformation first.' : 'Forwarding requires an active reformation case without a pending review.') . '"' !!}>
                                     <span class="action-icon"><i class="bi bi-send-check"></i></span>
-                                    <span class="action-copy"><strong>Submit Report to SDRU Head</strong><small>Lock the current report for formal Head review.</small></span>
+                                    <span class="action-copy"><strong>Forward Report to SDRU Head</strong><small>The Head approves it to complete the reformation, or returns it for revision.</small></span>
                                     <i class="bi bi-chevron-right"></i>
                                 </button>
                             </form>
-                            @endif
-
-                            @if ($reportReviewed && !$closurePending && empty($case['reformation_completed_at']))
-                            <form class="action-form reformation-submit-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
-                                @darisCsrf
-                                <input type="hidden" name="remarks" value="Reformation Report reviewed; requesting final case closure.">
-                                <button class="btn reformation-quick-action" type="submit" name="case_action" value="reformation_closure" data-swal-confirm="Request final case closure? The SDRU Head must approve this request.">
-                                    <span class="action-icon"><i class="bi bi-lock-fill"></i></span>
-                                    <span class="action-copy"><strong>Request Case Closure</strong><small>The reviewed report will be submitted for the Head's final closure decision.</small></span>
-                                    <i class="bi bi-chevron-right"></i>
-                                </button>
-                            </form>
+                            </div>
                             @endif
 
                             @if (!empty($reformationReports))
                             <div class="reformation-reports">
                                 <div class="reformation-reports-title"><h3>Uploaded Reports</h3><span>{!! count($reformationReports) !!}</span></div>
-                                @if ($isReformationCoordinator || $isHeadViewer)<a class="btn btn-secondary" style="align-items:center;display:flex;gap:6px;justify-content:center;margin-bottom:9px;width:100%;" target="_blank" rel="noopener" href="{{ route('cases.reformation_pdf') }}?id={!! (int)$complaintId !!}&amp;csrf_token={{ \App\Helpers\Security::csrfToken() }}"><i class="bi bi-file-earmark-pdf"></i> Generate Reformation PDF</a>@endif
                                 @foreach ($reformationReports as $report)
                                 <div class="reformation-report-item">
                                     <i class="bi bi-file-earmark-text"></i>
@@ -2595,6 +2797,8 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             <p class="muted" style="margin-bottom:10px"><i class="bi bi-lock-fill"></i> This case is
                                 not assigned to you, so its details and staff actions are unavailable.
                             </p>
+                            @elseif ($reformationLocked)
+                            @include('partials.reformation-locked-actions')
                             @else
                             @if ($caseLocked)<p class="muted" style="margin-bottom:10px"><i
                                     class="bi bi-lock-fill"></i> This case is closed. Only archiving remains available.
@@ -2605,7 +2809,8 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 <form class="action-form" method="POST"
                                     action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
                                     @darisCsrf
-                                    <textarea name="remarks" placeholder="Remarks / notes..."></textarea>
+                                    <textarea name="remarks" aria-label="Official reason shown to the complainant" placeholder="Official reason for rejecting (shown to the complainant)"></textarea>
+                                    <textarea name="internal_notes" aria-label="Internal SDRU note" placeholder="Internal SDRU note (optional, never shown to the complainant)"></textarea>
                                     <button class="btn btn-reject" type="submit" name="case_action" value="reject"
                                         {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}                                        data-swal-confirm="Reject this complaint? This action changes its workflow status.">Reject</button>
                                 </form>
@@ -2626,9 +2831,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                         @endforeach
                                         <option value="Others">Others (specify)</option>
                                     </select>
-                                    <input type="text" name="classification_other" id="caseClassificationOther"
-                                        placeholder="Specify the case classification" autocomplete="off"
-                                        maxlength="100" hidden {!! $caseLocked ? 'disabled' : '' !!}>
+                                    <x-forms.other-specify for="#caseClassification" values="Others" name="classification_other" input-id="caseClassificationOther" label="Case Classification" placeholder="e.g. Unauthorized use of university facilities" />
                                     <button class="btn btn-primary" type="submit" name="case_action" value="classify"
                                         {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}                                        data-swal-action="classify" data-sicms-processing-label="Saving Classification...">Save Classification</button>
                                 </form>
@@ -2640,7 +2843,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 <button type="button" class="btn btn-primary" id="openAssignModal"
                                     {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}><i class="bi bi-person-plus"></i> Assign to Discipline Coordinator</button>
                                 @if ($isHeadViewer)
-                                @if (in_array($caseStatus, ['Resolved', 'Reformation in Progress', 'Reformation Completed'], true))
+                                @if (in_array($caseStatus, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Reformation Completed'], true))
                                 <button type="button" class="btn btn-primary" id="openAssignReformationModal"><i class="bi bi-arrow-repeat"></i> Assign to Reformation Coordinator</button>
                                 @else
                                 <button type="button" class="btn btn-primary" disabled title="A case must be resolved first."><i class="bi bi-arrow-repeat"></i> Assign to Reformation Coordinator</button>
@@ -2653,7 +2856,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 class="btn btn-primary"
                                 id="openForwardModal"
                                 style="width:100%"
-                                {!! ($caseLocked || !$hasLinkedAccounts) ? 'disabled title="' . ($caseLocked ? 'This case is closed.' : 'Add a respondent with an email, or link a respondent account, before forwarding.') . '"' : '' !!}>
+                                {!! ($caseLocked || !$hasLinkedAccounts || $caseStatus === \App\Models\CaseRecord::STATUS_PENDING_VERIFICATION) ? 'disabled title="' . ($caseLocked ? 'This case is closed.' : ($caseStatus === \App\Models\CaseRecord::STATUS_PENDING_VERIFICATION ? 'Verify the complaint (assign a discipline coordinator) before forwarding it to respondents.' : 'Add a respondent with an email, or link a respondent account, before forwarding.')) . '"' : '' !!}>
                                 <i class="bi bi-send"></i> Forward
                             </button>
                             </div>
@@ -2674,7 +2877,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                                 data-swal-confirm="Unarchive this case? Its previous status will be restored.">Unarchive Case</button>
                                         @else
                                             <button class="btn btn-archive" type="submit" name="case_action" value="archive"
-                                                {!! in_array($caseStatus, ['Resolved', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true) ? 'data-swal-confirm="Archive this case? It will be moved to Archived Cases."' : 'disabled title="Available once the case is Resolved, Escalated, or Rejected."' !!}>Archive Case</button>
+                                                {!! in_array($caseStatus, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true) ? 'data-swal-confirm="Archive this case? It will be moved to Archived Cases."' : 'disabled title="Available once the case is Resolved, Escalated, or Rejected."' !!}>Archive Case</button>
                                         @endif
                                     </div>
                                 </form>
@@ -2693,6 +2896,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
 
                         <section class="panel case-content-section" id="case-timeline" {!! $hasTimeline ? '' : 'hidden' !!}>
                             <h2>Timeline</h2>
+                            @if ($canViewVersions && $versionCount > 0)
+                                <a class="btn btn-secondary" style="margin:-4px 0 10px" href="{{ route('cases.versions') }}?id={!! (int) $case['complaint_id'] !!}"><i class="bi bi-clock-history"></i> View Previous Versions ({{ $versionCount }})</a>
+                            @endif
                             <div class="timeline-scroll">
                             @foreach ($timelineItems as $item)
                             <div class="timeline-item">
@@ -2709,6 +2915,10 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 @else
                                     <div class="value">{{ timeline_person($item) }}</div>
                                 @endif
+                                @if (!empty($item['official_remarks']))
+                                    <div class="muted" style="margin-top:4px"><strong>Official remarks:</strong> {!! nl2br(e($item['official_remarks'])) !!}</div>
+                                    @if (!empty($item['remarks']))<div class="muted"><strong>Internal note (SDRU only):</strong> {!! nl2br(e($item['remarks'])) !!}</div>@endif
+                                @endif
                             </div>
                             @endforeach
                             </div>
@@ -2724,7 +2934,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             <div class="case-modal-header">
                 <div>
                     <h3 id="returnModalTitle"><i class="bi bi-arrow-return-left"></i> Return for Revision</h3>
-                    <p>Explain the correction and select every section the student may update.</p>
+                    <p>{!! $isStaffAssisted && !$complainantAccount ? 'Explain the correction and select every section SDRU staff may update with the complainant.' : 'Explain the correction and select every section the student may update.' !!}</p>
                 </div>
                 <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
             </div>
@@ -2732,9 +2942,11 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true" data-ajax-close="#returnModalOverlay">
                 @darisCsrf
                 <div class="case-modal-body">
-                    <label class="case-modal-label" for="revisionInstructions">Revision Guide / Instructions</label>
-                    <textarea id="revisionInstructions" name="remarks" placeholder="Explain what the complainant needs to correct"
+                    <label class="case-modal-label" for="revisionInstructions">Official remarks to the complainant <span class="muted">(shown to them)</span></label>
+                    <textarea id="revisionInstructions" name="remarks" placeholder="Explain what the complainant needs to correct before resubmitting"
                         required></textarea>
+                    <label class="case-modal-label" for="returnInternalNotes">Internal SDRU note <span class="muted">(optional, never shown to the complainant)</span></label>
+                    <textarea id="returnInternalNotes" name="internal_notes" placeholder="Investigation details or deliberations for SDRU personnel only"></textarea>
                     <div class="revision-fields" id="revisionAreas">
                         @foreach ($revisionFieldLabels as $field => $label)
                         <label class="revision-field"><input type="checkbox" name="revision_fields[]"
@@ -2750,6 +2962,47 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             </form>
         </div>
     </div>
+
+    @if ($canIdentifyWitness)
+    <div class="case-modal-overlay" id="identifyWitnessModalOverlay" hidden>
+        <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="identifyWitnessTitle">
+            <div class="case-modal-header">
+                <div>
+                    <h3 id="identifyWitnessTitle"><i class="bi bi-person-check"></i> Identify Witness</h3>
+                    <p>Record who the unidentified witness is. Their original identifying description stays on the record.</p>
+                </div>
+                <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
+            </div>
+            <form method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-no-ajax="true">
+                @darisCsrf
+                <input type="hidden" name="witness_id" id="identifyWitnessId" value="">
+                <div class="case-modal-body">
+                    <div class="identify-witness-description" id="identifyWitnessDescription" hidden></div>
+                    <div class="case-update-respondent-grid">
+                        <select name="witness_type" id="identifyWitnessType" required aria-label="Witness type">
+                            <option value="">Witness Type *</option>
+                            @foreach (\App\Services\ComplaintIntake::PERSON_TYPES as $typeOption)<option value="{{ $typeOption }}">{{ $typeOption }}</option>@endforeach
+                        </select>
+                        <x-forms.other-specify for="#identifyWitnessType" values="Other" name="witness_type_other" input-id="identifyWitnessTypeOther" label="Witness Type" placeholder="e.g. Contractor, visitor from another school" />
+                        <input name="witness_name" placeholder="Full Name *" required aria-label="Witness full name">
+                        <x-forms.sex-select name="witness_gender" id="identifyWitnessSex" placeholder="Sex (Optional)" aria-label="Witness sex" />
+                        <input name="witness_age" type="number" min="1" max="120" placeholder="Age (Optional)" aria-label="Witness age">
+                        <input name="witness_student_no" placeholder="Student Number (Optional)" data-identify-types="Student" aria-label="Witness student number">
+                        <input name="witness_course" placeholder="Course / Program (Optional)" data-identify-types="Student" aria-label="Witness course">
+                        <x-forms.year-section-input name="witness_section" data-identify-types="Student" aria-label="Witness year and section (optional)" />
+                        <input name="witness_employee_no" placeholder="Employee Number (Optional)" data-identify-types="Employee" aria-label="Witness employee number">
+                        <input name="witness_contact" placeholder="Contact Number (Optional)" aria-label="Witness contact number">
+                        <input name="witness_email" type="email" placeholder="Email (Optional)" aria-label="Witness email">
+                    </div>
+                </div>
+                <div class="case-modal-actions">
+                    <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+                    <button class="btn btn-assign" type="submit" name="case_action" value="identify_witness" data-confirm="Record this witness's identity? The original identifying description will be kept.">Save Identity</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    @endif
 
     <div class="case-modal-overlay" id="assignModalOverlay">
         <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="assignModalTitle">
@@ -2798,6 +3051,25 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true" data-ajax-close="#assignReformationModalOverlay">
                 @darisCsrf
                 <div class="case-modal-body">
+                    <fieldset class="reformation-who" id="reformationWho" style="border:0;margin:0 0 6px;padding:0;min-width:0">
+                        <legend class="case-modal-label">Who needs reformation, based on the approved resolution? <span class="required">*</span></legend>
+                        <label class="revision-field"><input type="radio" name="reformation_needed" value="none" required> <span>None — no reformation required</span></label>
+                        <label class="revision-field"><input type="radio" name="reformation_needed" value="complainant" {{ $reformationCandidates['complainant']['name'] === '' ? 'disabled' : '' }}> <span>Complainant</span></label>
+                        <label class="revision-field"><input type="radio" name="reformation_needed" value="respondent" {{ !$reformationCandidates['respondents'] ? 'disabled' : '' }}> <span>Respondent(s)</span></label>
+                        <label class="revision-field"><input type="radio" name="reformation_needed" value="both" {{ $reformationCandidates['complainant']['name'] === '' || !$reformationCandidates['respondents'] ? 'disabled' : '' }}> <span>Both</span></label>
+                    </fieldset>
+                    <div class="reformation-people" data-reformation-complainant hidden>
+                        <div class="case-modal-label">Complainant</div>
+                        <label class="revision-field"><input type="checkbox" checked disabled> <span>{{ $reformationCandidates['complainant']['name'] }}</span></label>
+                    </div>
+                    <div class="reformation-people" data-reformation-respondents hidden>
+                        <div class="case-modal-label">Respondent(s) who need reformation <span class="muted">(select one or more)</span></div>
+                        @foreach ($reformationCandidates['respondents'] as $candidate)
+                            <label class="revision-field"><input type="checkbox" name="reformation_respondents[]" value="{{ (int) $candidate['respondent_id'] }}"> <span>{{ $candidate['full_name'] }}</span></label>
+                        @endforeach
+                        @if (!$reformationCandidates['respondents'])<p class="muted">No identified respondents on this case.</p>@endif
+                    </div>
+                    <div data-reformation-coordinator>
                     <label class="case-modal-label" for="reformationCoordinatorSelect">Reformation Coordinator</label>
                     <select id="reformationCoordinatorSelect" name="reformation_coordinator_account_id" required>
                         <option value="">Select reformation coordinator</option>
@@ -2806,12 +3078,13 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             {{ trim($coordinator['first_name'] . ' ' . $coordinator['last_name']) }}                        </option>
                         @endforeach
                     </select>
+                    </div>
                     <label class="case-modal-label" for="reformationAssignRemarks">Assignment remarks</label>
                     <textarea id="reformationAssignRemarks" name="remarks" placeholder="Assignment remarks"></textarea>
                 </div>
                 <div class="case-modal-actions">
                     <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
-                    <button class="btn btn-assign" type="submit" name="case_action" value="assign_reformation" data-swal-confirm="Assign this reformation coordinator to the case?">Assign to Reformation Coordinator</button>
+                    <button class="btn btn-assign" type="submit" name="case_action" value="assign_reformation" data-swal-confirm="Save this reformation decision for the case?">Save Reformation Decision</button>
                 </div>
             </form>
         </div>
@@ -2829,6 +3102,15 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
              <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" enctype="multipart/form-data" data-sicms-validate data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true" data-ajax-close="#reformationActivityModalOverlay">
                  @darisCsrf
                  <div class="case-modal-body">
+                     @if (!empty($reformationParticipants))
+                     <label class="case-modal-label" for="reformationParticipant">Participant</label>
+                     <select id="reformationParticipant" name="participant_id" required style="margin-bottom:8px;">
+                         <option value="">Select the participant this session is for</option>
+                         @foreach ($reformationParticipants as $participant)
+                         <option value="{{ (int) $participant['participant_id'] }}">{{ $participant['full_name'] }} ({{ ucfirst($participant['participant_role']) }}) — {{ $participant['status'] }}</option>
+                         @endforeach
+                     </select>
+                     @endif
                      <label class="case-modal-label" for="reformationActivityNameSelect">Activity / Intervention Type</label>
                      <select id="reformationActivityNameSelect" class="form-control" style="margin-bottom:8px;" onchange="if(this.value==='Other'){document.getElementById('reformationActivityNameInput').hidden=false;document.getElementById('reformationActivityNameInput').required=true;document.getElementById('reformationActivityNameInput').value='';}else{document.getElementById('reformationActivityNameInput').hidden=true;document.getElementById('reformationActivityNameInput').required=false;document.getElementById('reformationActivityNameInput').value=this.value;}">
                          <option value="">Select intervention type</option>
@@ -2863,11 +3145,13 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                      <label class="case-modal-label" for="progressRemarks">Session Notes / What Happened</label>
                      <textarea id="progressRemarks" name="remarks" required placeholder="Document observations, respondent participation, agreements, recommendations, or next steps."></textarea>
 
-                     <label class="case-modal-label" for="nextSessionDate">Next Session Date (optional)</label>
-                     <input id="nextSessionDate" type="date" name="next_session_date">
+                     {{-- Only when another session is needed (Pending/Ongoing); hidden, cleared and disabled (not submitted) otherwise. --}}
+                     <div id="nextSessionFields" data-next-session-statuses="Pending,Ongoing" hidden>
+                         <label class="case-modal-label" for="nextSessionDate">Schedule Next Session (optional)</label>
+                         <input id="nextSessionDate" type="date" name="next_session_date" disabled>
+                     </div>
 
-                     <label class="case-modal-label" for="progressAttachments">Supporting Attachment (optional, max 5MB: PDF, JPG, PNG, DOCX)</label>
-                     <input id="progressAttachments" type="file" name="progress_attachments[]" multiple accept=".pdf,.jpg,.jpeg,.png,.docx" data-sicms-size-mb="5" data-sicms-accept-ext="pdf,jpg,jpeg,png,docx">
+                     <x-forms.upload-input id="progressAttachments" name="progress_attachments[]" label="Supporting Attachments (optional)" :multiple="true" />
                  </div>
                  <div class="case-modal-actions">
                      <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
@@ -2891,8 +3175,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                  <div class="case-modal-body">
                      <label class="case-modal-label" for="reformationReportTitle">Report Title</label>
                     <input id="reformationReportTitle" type="text" name="report_title" maxlength="120" value="Reformation Report" required>
-                    <label class="case-modal-label" for="reformationReportFile">Reformation Report File</label>
-                    <input id="reformationReportFile" type="file" name="reformation_report_file" accept=".pdf,.jpg,.jpeg,.png,.docx" required data-sicms-size-mb="5" data-sicms-accept-ext="pdf,jpg,jpeg,png,docx">
+                    <x-forms.upload-input id="reformationReportFile" name="reformation_report_file" label="Reformation Report File" :required="true" />
                 </div>
                 <div class="case-modal-actions">
                     <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
@@ -2924,7 +3207,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         @endforeach
                     </select>
                     <div id="caseUpdateTypeOtherWrap" hidden>
-                        <label class="case-modal-label" for="caseUpdateTypeOther">Please specify</label>
+                        <label class="case-modal-label" for="caseUpdateTypeOther">Specify Update Type <span class="required">*</span></label>
                         <input id="caseUpdateTypeOther" name="update_type_other" type="text" maxlength="100" placeholder="Specify the update type" disabled>
                     </div>
                     <div id="respondentUpdateFields" hidden>
@@ -2936,6 +3219,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         <option value="{!! (int) $respondent['respondent_id'] !!}" data-respondent="{{ json_encode([
                             'respondent_id' => (int) $respondent['respondent_id'],
                             'respondent_type' => (string) ($respondent['respondent_type'] ?? ''),
+                            'respondent_type_other' => (string) ($respondent['respondent_type_other'] ?? ''),
                             'full_name' => (string) ($respondent['full_name'] ?? ''),
                             'age' => (string) ($respondent['age'] ?? ''),
                             'gender' => (string) ($respondent['gender'] ?? ''),
@@ -2950,13 +3234,14 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             'email' => (string) ($respondent['email'] ?? ''),
                             'address' => (string) ($respondent['address'] ?? ''),
                             'details' => (string) ($respondent['details'] ?? ''),
-                        ], $jsonEncodeFlags) }}">{{ $respondent['full_name'] }} ({{ $respondent['respondent_type'] }})</option>
+                        ], $jsonEncodeFlags) }}">{{ person_display_name($respondent) }} ({{ ($respondent['identity_status'] ?? 'known') === 'unknown' ? 'identity not known; enter their details to identify them' : $respondent['respondent_type'] }})</option>
                         @endforeach
                     </select>
                     @endif
                     <div class="case-update-respondent-grid">
                         <input type="hidden" name="respondent_linked_account_id" value="">
                         <select name="respondent_type"><option value="">Respondent Type *</option><option>Student</option><option>Employee</option><option>Private Individual</option><option>Other</option></select>
+                        <x-forms.other-specify for="[name=respondent_type]" values="Other" name="respondent_type_other" input-id="updateRespondentTypeOther" label="Respondent Type" placeholder="e.g. Contractor, visitor from another school" />
                         <input name="respondent_name" placeholder="Full Name *">
                         <input name="respondent_email" type="email" placeholder="CLSU Email">
                         <div class="update-respondent-field" data-update-respondent-types="Student">
@@ -2970,13 +3255,13 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             <input name="respondent_employee_no" placeholder="Employee Number *">
                         </div>
                         <input name="respondent_age" type="number" min="1" max="120" placeholder="Age (Optional)">
-                        <select name="respondent_gender"><option value="">Gender (Optional)</option><option>Male</option><option>Female</option></select>
+                        <x-forms.sex-select name="respondent_gender" placeholder="Sex (Optional)" aria-label="Respondent sex" />
                         <div class="update-respondent-field" data-update-respondent-types="Student"><input name="respondent_college" placeholder="College (Optional)"></div>
                         <div class="update-respondent-field" data-update-respondent-types="Student"><input name="respondent_course" placeholder="Course / Program (Optional)"></div>
-                        <div class="update-respondent-field" data-update-respondent-types="Student"><input name="respondent_section" placeholder="Section (Optional)"></div>
+                        <div class="update-respondent-field" data-update-respondent-types="Student"><x-forms.year-section-input name="respondent_section" aria-label="Respondent year and section (optional)" /></div>
                         <input name="respondent_contact" placeholder="Contact Number (Optional)">
                         <input name="respondent_address" placeholder="Address (Optional)">
-                        <input name="respondent_details" placeholder="Other Details (Optional)">
+                        <textarea name="respondent_details" rows="2" placeholder="Other Details (Optional)"></textarea>
                     </div>
                     </div>
                     <div id="standardCaseUpdateFields">
@@ -2985,10 +3270,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         placeholder="Enter additional details, evidence notes, clarifications, investigation remarks, or administrative information for this case."></textarea>
                     </div>
                     <div id="caseUpdateAttachmentWrap">
-                    <label class="case-modal-label" for="caseUpdateAttachments">Attach Evidence (optional, max 5MB
-                        per file: PDF, JPG, PNG, DOCX)</label>
-                    <input id="caseUpdateAttachments" type="file" name="attachments[]" multiple
-                        accept=".pdf,.jpg,.jpeg,.png,.docx" data-sicms-size-mb="5" data-sicms-accept-ext="pdf,jpg,jpeg,png,docx">
+                    <x-forms.upload-input id="caseUpdateAttachments" name="attachments[]" label="Attach Evidence (optional)" :multiple="true" />
                     </div>
                 </div>
                 <div class="case-modal-actions">
@@ -3215,6 +3497,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
         return [
             'respondent_id' => (int) $respondent['respondent_id'],
             'respondent_type' => (string) ($respondent['respondent_type'] ?? ''),
+            'respondent_type_other' => (string) ($respondent['respondent_type_other'] ?? ''),
             'full_name' => (string) ($respondent['full_name'] ?? ''),
             'age' => (string) ($respondent['age'] ?? ''),
             'gender' => (string) ($respondent['gender'] ?? ''),
@@ -3251,6 +3534,8 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 const input = field.querySelector('input');
                 if (input && field.hidden) input.value = '';
             });
+            // "Specify Respondent Type" follows the type, including when filled from a stored respondent.
+            window.DARISOtherSpecify?.syncAll(document.getElementById('updateModalOverlay') || document);
         };
         respondentType?.addEventListener('change', syncRespondentTypeFields);
         syncRespondentTypeFields();
@@ -3284,6 +3569,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
 
         const respondentFieldMap = {
             respondent_name: 'full_name',
+            respondent_type_other: 'respondent_type_other',
             respondent_age: 'age',
             respondent_gender: 'gender',
             respondent_student_no: 'student_no',
@@ -3347,7 +3633,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
         let studentLookupBtn = document.querySelector('[data-find-student]');
         let studentResultsBox = document.querySelector('[data-student-results]');
         let studentNumberField = document.querySelector('[name="respondent_student_no"]');
-        const linkedAccountField = document.querySelector('[name="respondent_linked_account_id"]');
+        let linkedAccountField = document.querySelector('[name="respondent_linked_account_id"]');
 
         const renderStudentResults = accounts => {
             if (!studentResultsBox) return;
@@ -3552,7 +3838,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             const selectedCoordinator = button.form?.querySelector('select[name="coordinator_account_id"], select[name="reformation_coordinator_account_id"]')?.selectedOptions?.[0]?.textContent?.trim();
             const actionCopy = {
                 reject: ['Reject this complaint?', 'The complaint will be rejected and the complainant will be notified.'],
-                return: ['Return complaint for revision?', 'The complainant will be notified and asked to revise the selected information.'],
+                return: ['Return complaint for revision?', {!! json_encode($isStaffAssisted && !$complainantAccount
+                    ? 'The SDRU staff member who encoded this complaint will be notified to correct the selected information with the complainant.'
+                    : 'The complainant will be notified and asked to revise the selected information.', $jsonEncodeFlags) !!}],
                 assign: ['Assign this case' + (selectedCoordinator ? ` to ${selectedCoordinator}` : '') + '?', 'The selected discipline coordinator will become responsible for handling ' + caseNumber + '.'],
                 assign_reformation: ['Assign this Reformation Coordinator?', 'The selected coordinator will become responsible for the reformation stage of ' + caseNumber + '.'],
                 classify: ['Save this case classification?', 'The selected classification will be recorded for ' + caseNumber + '.'],
@@ -3564,7 +3852,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 withdraw_escalation: ['Withdraw this escalation?', caseNumber + ' will return to Under Investigation.'],
                 reformation_completed: ['Submit reformation for approval?', 'The completed reformation activities and report will be submitted to the SDRU head for review and approval.'],
                 reformation_start: ['Start Reformation?', 'This confirms that you reviewed the referral and are beginning the reformation process.'],
-                reformation_report_submit: ['Submit Reformation Report?', 'The current report will be locked and sent to the SDRU Head for formal review.'],
+                reformation_report_submit: ['Forward Reformation Report?', 'The report is sent to the SDRU Head for approval and the case becomes Awaiting Reformation Approval.'],
                 reformation_closure: ['Request Case Closure?', 'The SDRU Head must approve this final closure request before reformation is completed.'],
                 forward_counter_statement: ['Forward Counter-Statement?', 'The permitted counter-statement information will be shared with the complainant.'],
                 request_counter_revision: ['Return Counter-Statement for Revision?', 'The respondent will be asked to revise the submitted counter-statement.'],
@@ -3769,7 +4057,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         reopen: 'Reopening case...', archive: 'Archiving case...', unarchive: 'Restoring case...',
                         escalate: 'Escalating case...', withdraw_escalation: 'Withdrawing escalation...',
                         reformation_completed: 'Submitting for approval...', forward_counter_statement: 'Forwarding statement...',
-                        reformation_start: 'Starting reformation...', reformation_report_submit: 'Submitting report...', reformation_closure: 'Requesting closure...',
+                        reformation_start: 'Starting reformation...', reformation_report_submit: 'Forwarding report...', reformation_closure: 'Requesting closure...',
                         request_counter_revision: 'Returning statement...', proceed_counter_statement: 'Starting Investigation...',
                         reformation_activity: 'Recording reformation session...', reformation_report_upload: 'Uploading report...',
                         case_update: 'Saving case update...', forward_to_respondents: 'Forwarding case...',
@@ -3804,9 +4092,25 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             openForwardModal: 'forwardModalOverlay',
         };
 
+        // Add Reformation Session: show "Schedule Next Session" only while another session is needed.
+        const syncNextSessionFields = () => {
+            const fields = document.getElementById('nextSessionFields');
+            const status = document.getElementById('progressStatus');
+            const input = document.getElementById('nextSessionDate');
+            if (!fields || !status || !input) return;
+            const needed = (fields.dataset.nextSessionStatuses || '').split(',').includes(status.value);
+            fields.hidden = !needed;
+            input.disabled = !needed;
+            if (!needed) input.value = '';
+        };
+        document.addEventListener('change', event => { if (event.target?.id === 'progressStatus') syncNextSessionFields(); });
+        document.addEventListener('reset', event => { if (event.target?.contains?.(document.getElementById('progressStatus'))) setTimeout(syncNextSessionFields); }, true);
+        syncNextSessionFields();
+
         const setModalOpen = (overlayId, open) => {
             const overlay = document.getElementById(overlayId);
             if (!overlay) return;
+            if (open && overlayId === 'reformationActivityModalOverlay') syncNextSessionFields();
             overlay.classList.toggle('open', open);
             overlay.hidden = !open;
         };
@@ -3848,6 +4152,34 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             setModalOpen(overlay.id, true);
             window.setTimeout(() => form.querySelector('#linkAccountSearch')?.focus(), 60);
         });
+
+        document.addEventListener('click', event => {
+            const opener = event.target.closest('[data-identify-witness]');
+            if (!opener) return;
+            const overlay = document.getElementById('identifyWitnessModalOverlay');
+            if (!overlay) return;
+            const form = overlay.querySelector('form');
+            form.reset();
+            form.querySelector('#identifyWitnessId').value = opener.dataset.identifyWitness || '';
+            const description = opener.closest('.list-item')?.querySelector('.person-identity-text');
+            const descriptionBox = overlay.querySelector('#identifyWitnessDescription');
+            descriptionBox.textContent = description ? 'Identifying description: ' + description.textContent.trim() : '';
+            descriptionBox.hidden = !description;
+            syncIdentifyWitnessType();
+            setModalOpen(overlay.id, true);
+        });
+
+        function syncIdentifyWitnessType() {
+            const overlay = document.getElementById('identifyWitnessModalOverlay');
+            if (!overlay) return;
+            const type = overlay.querySelector('#identifyWitnessType').value;
+            overlay.querySelectorAll('[data-identify-types]').forEach(control => {
+                const visible = control.dataset.identifyTypes.split(',').includes(type);
+                control.hidden = !visible;
+                control.disabled = !visible;
+            });
+        }
+        document.getElementById('identifyWitnessType')?.addEventListener('change', syncIdentifyWitnessType);
 
         document.addEventListener('click', event => {
             const closer = event.target.closest('[data-close-modal]');
@@ -3898,7 +4230,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             const caseClassificationOther = document.getElementById('caseClassificationOther');
             if (!caseClassification || !caseClassificationOther) return;
             const isOthers = caseClassification.value === 'Others';
-            caseClassificationOther.hidden = !isOthers;
+            caseClassificationOther.hidden = false;
+            const caseClassificationOtherField = caseClassificationOther.closest('[data-other-specify-field]');
+            if (caseClassificationOtherField) caseClassificationOtherField.hidden = !isOthers || caseClassification.disabled;
             caseClassificationOther.disabled = caseClassification.disabled || !isOthers;
             caseClassificationOther.required = isOthers && !caseClassification.disabled;
         };
@@ -3911,23 +4245,29 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
     })();
 
     const statusSlugs = {
+        'Pending Verification': 'pending-verification',
         'Under Investigation': 'under-investigation',
         'Returned for Revision': 'returned',
         'Rejected': 'rejected',
         'Rejected Complaint': 'rejected',
         'Resolved': 'resolved',
+        'For Reformation': 'for-reformation',
         'Reformation in Progress': 'reformation-in-progress',
+        'Awaiting Reformation Approval': 'awaiting-reformation-approval',
         'Reformation Completed': 'reformation-completed',
         'Escalated': 'escalated',
         'Archived': 'archived'
     };
     const statusIcons = {
+        'Pending Verification': 'bi-hourglass-split',
         'Under Investigation': 'bi-search',
         'Returned for Revision': 'bi-arrow-return-left',
         'Rejected': 'bi-x-circle',
         'Rejected Complaint': 'bi-x-circle',
         'Resolved': 'bi-check2-circle',
+        'For Reformation': 'bi-hourglass-split',
         'Reformation in Progress': 'bi-arrow-repeat',
+        'Awaiting Reformation Approval': 'bi-hourglass-split',
         'Reformation Completed': 'bi-patch-check',
         'Escalated': 'bi-arrow-up-circle',
         'Archived': 'bi-archive'
@@ -4002,6 +4342,34 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
     document.addEventListener('daris:ajax-success', initializeStatusPolling);
     initializeStatusPolling();
     </script>
+<script>
+(() => {
+    const who = document.getElementById('reformationWho');
+    if (!who) return;
+    const modal = who.closest('form');
+    const sync = () => {
+        const choice = modal.querySelector('input[name="reformation_needed"]:checked')?.value || '';
+        const showComplainant = choice === 'complainant' || choice === 'both';
+        const showRespondents = choice === 'respondent' || choice === 'both';
+        modal.querySelector('[data-reformation-complainant]').hidden = !showComplainant;
+        modal.querySelector('[data-reformation-respondents]').hidden = !showRespondents;
+        modal.querySelectorAll('[name="reformation_respondents[]"]').forEach((box) => { box.disabled = !showRespondents; });
+        const coordinator = modal.querySelector('[data-reformation-coordinator]');
+        coordinator.hidden = choice === 'none';
+        coordinator.querySelectorAll('select').forEach((select) => { select.disabled = choice === 'none'; select.required = choice !== 'none'; });
+    };
+    who.addEventListener('change', sync);
+    modal.addEventListener('submit', (event) => {
+        const choice = modal.querySelector('input[name="reformation_needed"]:checked')?.value || '';
+        if ((choice === 'respondent' || choice === 'both') && !modal.querySelector('[name="reformation_respondents[]"]:checked')) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            window.DARISAlert?.toast?.('warning', 'Select respondents', 'Select at least one respondent who needs reformation.');
+        }
+    }, true);
+    sync();
+})();
+</script>
 </body>
 
 </html>
