@@ -104,6 +104,23 @@ class Notification extends Model
             }
         }
 
+        // Keep links written by older code readable while sending users to the
+        // Laravel paths for these commonly used pages.
+        $legacyPath = $path;
+        $path = [
+            'hearings/create.php' => 'hearings/create',
+            'complaints/create.php' => 'complaints/create',
+            'messages/index.php' => 'messages',
+        ][$path] ?? $path;
+
+        // Message notifications identify the other account with a query string
+        // in older rows. Point them at the same thread URL used by the chat UI.
+        if (in_array($legacyPath, ['messages/index.php', 'messages'], true)
+            && preg_match('/(?:^|&)conversation_id=(\d+)(?:&|$)/', $query, $matches)) {
+            $path = 'messages/t/' . (int) $matches[1];
+            $query = trim(preg_replace('/(?:^|&)conversation_id=\d+/', '', $query), '&');
+        }
+
         return $query === '' ? $path : $path . '?' . $query;
     }
 

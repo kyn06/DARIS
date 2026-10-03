@@ -122,6 +122,7 @@
         .composer.read-only { grid-template-columns: 1fr; }
         .composer.read-only .message-input, .composer.read-only .send-btn, .composer.read-only .recipient-note { display: none; }
         .archived-chat-notice { align-items: center; background: #fff4d6; border: 1px solid #f0dca6; border-radius: 10px; color: #6b4a00; display: flex; font-size: 13px; gap: 10px; line-height: 1.45; padding: 11px 14px; }
+        .archived-chat-notice.hidden { display: none; }
         .archived-chat-notice i { font-size: 17px; }
         html[data-theme="dark"] .archived-chat-notice { background: rgba(255, 180, 40, 0.12); border-color: rgba(255, 194, 77, 0.35); color: #ffd98a; }
         @media (max-width: 1400px) {
@@ -615,7 +616,8 @@ $person = conversation_person($conversation);
             const readOnly = hasConversation && selectedReadOnly;
             const canSend = hasConversation && !readOnly && messageInput.value.trim() !== '';
             messageForm.classList.toggle('read-only', readOnly);
-            archivedChatNotice.classList.toggle('hidden', !readOnly);
+            const showArchivedNotice = currentUserRole.toLowerCase() === 'student' && readOnly;
+            archivedChatNotice.classList.toggle('hidden', !showArchivedNotice);
             if (readOnly) messageInput.value = '';
             messageInput.disabled = !hasConversation || readOnly;
             sendButton.disabled = !canSend;
@@ -714,7 +716,7 @@ $person = conversation_person($conversation);
             conversations = data.conversations;
             complaintId.value = 0;
             recipientInput.value = selectedRecipient ? selectedRecipient.account_id : '';
-            history.replaceState(null, '', `?conversation_id=${selectedConversationId}`);
+            history.replaceState(null, '', `${MESSAGES_INDEX_URL}/t/${encodeURIComponent(selectedConversationId)}`);
             renderAll();
         }
 
@@ -1118,6 +1120,12 @@ $person = conversation_person($conversation);
         }
 
         renderAll();
+
+        if (selectedConversationId) {
+            if (window.location.pathname.includes('/messages/c/')) {
+                history.replaceState(null, '', `${MESSAGES_INDEX_URL}/t/${encodeURIComponent(selectedConversationId)}`);
+            }
+        }
 
         const POLL_INTERVAL = 5000;
         let lastConversationsSnapshot = JSON.stringify(conversations);

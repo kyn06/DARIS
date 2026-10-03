@@ -32,8 +32,9 @@ class Report extends Model {
         return $data;
     }
 
-    public static function assignedCasesForCoordinator($coordinatorAccountId) {
-        $rows = self::filteredDataset(['coordinator' => (int) $coordinatorAccountId]);
+    public static function assignedCasesForCoordinator($coordinatorAccountId, array $filters = []) {
+        $filters['coordinator'] = (int) $coordinatorAccountId;
+        $rows = self::filteredDataset($filters);
 
         $result = [];
         foreach ($rows as $row) {

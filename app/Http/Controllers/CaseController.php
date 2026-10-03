@@ -20,6 +20,7 @@ use App\Models\ComplaintAccountLink;
 use App\Models\CounterStatement;
 use App\Models\Hearing;
 use App\Models\LegacyCaseDraft;
+use App\Models\LegacyCase;
 use App\Models\Message;
 use App\Models\Notification;
 use App\Models\ReformationRecord;
@@ -78,10 +79,10 @@ class CaseController extends Controller
     }
 
     /** Case details page for staff, coordinators and the Head of SDRU. */
-    public function show(Request $request): View
+    public function show(Request $request, ?int $caseId = null): View
     {
         $this->bootLegacyRequest($request);
-        $complaintId = (int) ($this->get['id'] ?? 0);
+        $complaintId = $caseId ?? (int) ($this->get['id'] ?? 0);
         $viewData = $this->showData($complaintId);
         $this->clearFlash();
 
@@ -504,7 +505,7 @@ class CaseController extends Controller
     }
 
     private function legacyFilters(array $filters) {
-        return [
+        $legacyFilters = [
             'search' => $filters['search'] ?? '',
             'status' => $filters['status'] ?? '',
             'classification' => $filters['classification'] ?? '',
@@ -516,6 +517,14 @@ class CaseController extends Controller
             // table, so they are kept out of this list to avoid duplicates.
             'exclude_archived' => true,
         ];
+
+        if ($this->roleKey() === 'coordinator') {
+            $legacyFilters['assigned_coordinator_account_id'] = (int) ($this->user['account_id'] ?? 0);
+        } elseif ($this->roleKey() === 'reformation-coordinator') {
+            $legacyFilters['assigned_reformation_coordinator_account_id'] = (int) ($this->user['account_id'] ?? 0);
+        }
+
+        return $legacyFilters;
     }
 
     private function archivedIndexData(): array {
@@ -1128,9 +1137,12 @@ class CaseController extends Controller
             }
 
             $coordinatorRoles = ['coordinator', 'reformation-coordinator'];
-            $approvalActions = ['reject', 'return', 'assign', 'classify', 'escalate', 'withdraw_escalation', 'resolve', 'reopen', 'archive', 'unarchive', 'case_update', 'assign_reformation', 'reformation_report_submit', 'reformation_closure', 'reformation_completed'];
+            $approvalActions = ['reject', 'assign', 'classify', 'escalate', 'withdraw_escalation', 'resolve', 'reopen', 'archive', 'unarchive', 'case_update', 'assign_reformation', 'reformation_report_submit', 'reformation_closure', 'reformation_completed'];
+            $isRespondentDetailsUpdate = $action === 'case_update'
+                && ($this->post['update_type'] ?? '') === 'additional_details';
             if (in_array($this->roleKey(), $coordinatorRoles, true)
                 && in_array($action, $approvalActions, true)
+                && !$isRespondentDetailsUpdate
                 && !$approvalExecution
             ) {
                 $approvalValidationError = $this->approvalRequestValidationError($action, $case, $complaintId);
@@ -1355,8 +1367,7 @@ class CaseController extends Controller
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
 
-                $internalNotes = trim((string) ($this->post['internal_notes'] ?? ''));
-                CaseRecord::updateStatus($complaintId, 'Returned for Revision', $internalNotes !== '' ? $internalNotes : null, $caseActorAccountId, $revisionFields, $remarks);
+                CaseRecord::updateStatus($complaintId, 'Returned for Revision', null, $caseActorAccountId, $revisionFields, $remarks);
                 AuditLog::record($this->user, 'Complaint Updates', 'Returned complaint ' . $caseLabel . ' for revision. Fields: ' . implode(', ', $revisionFields) . '.');
                 session()->put('case_message', 'Complaint returned for revision.');
             } elseif ($action === 'reject') {
@@ -1365,8 +1376,7 @@ class CaseController extends Controller
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
 
-                $internalNotes = trim((string) ($this->post['internal_notes'] ?? ''));
-                CaseRecord::updateStatus($complaintId, 'Rejected', $internalNotes !== '' ? $internalNotes : null, $caseActorAccountId, [], $remarks);
+                CaseRecord::updateStatus($complaintId, 'Rejected', null, $caseActorAccountId, [], $remarks);
                 AuditLog::record($this->user, 'Complaint Updates', 'Rejected complaint ' . $caseLabel . '.');
                 session()->put('case_message', 'Complaint rejected.');
             } elseif ($action === 'resolve') {
@@ -2173,7 +2183,7 @@ class CaseController extends Controller
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
                 CounterStatement::returnForRevision($counterStatementId, (int) $statement['respondent_account_id'], $officialRemarks,
-                    (string) ($this->post['internal_notes'] ?? ''), (int) $this->user['account_id']);
+                    (int) $this->user['account_id']);
                 Notification::createForUser(
                     (int) $statement['respondent_account_id'],
                     'counter_revision_requested',
@@ -2409,6 +2419,9 @@ class CaseController extends Controller
     }
 
     private function canAccessCaseRecord(array $case) {
+        if (($case['case_source'] ?? '') === LegacyCase::SOURCE_LEGACY) {
+            return LegacyCase::canAccessCase($this->user, $case);
+        }
         if ($this->roleKey() === 'coordinator') {
             return (int) ($case['assigned_coordinator_account_id'] ?? 0) === (int) ($this->user['account_id'] ?? 0);
         }

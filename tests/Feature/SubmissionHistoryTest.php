@@ -16,7 +16,7 @@ use Tests\Support\EvidenceFixtures;
 use Tests\TestCase;
 
 /**
- * Official SDRU remarks vs internal notes, and read-only submission versions
+ * Official SDRU remarks and read-only submission versions
  * (V1, V2, ...) with comparison and evidence preservation.
  *
  *   DARIS_MYSQL_TESTS=1 DB_CONNECTION=mysql DB_DATABASE=daris_dev php artisan test --filter=SubmissionHistoryTest
@@ -79,12 +79,12 @@ class SubmissionHistoryTest extends TestCase
     private function returnCase(int $complaintId, array $fields = ['complaint_details', 'evidence']): void
     {
         $this->actingAs($this->accounts['head'])->post(route('cases.show') . '?id=' . $complaintId, [
-            'case_action' => 'return', 'remarks' => self::OFFICIAL, 'internal_notes' => self::INTERNAL, 'revision_fields' => $fields,
+            'case_action' => 'return', 'remarks' => self::OFFICIAL, 'revision_fields' => $fields,
         ]);
         $this->assertSame('Returned for Revision', CaseRecord::findCase($complaintId)['status'], json_encode(session('case_errors')));
     }
 
-    public function test_official_remarks_are_shown_to_the_complainant_and_internal_notes_are_not(): void
+    public function test_revision_uses_official_remarks_without_an_internal_note_field(): void
     {
         $case = $this->submitComplaint();
         $this->returnCase((int) $case['complaint_id']);
@@ -99,16 +99,16 @@ class SubmissionHistoryTest extends TestCase
         $this->assertStringContainsString(self::OFFICIAL, $notification);
         $this->assertStringNotContainsString('INTERNAL:', $notification);
 
-        // SDRU sees both, labelled separately.
+        // No internal note field or historical note is shown on the case page.
         $this->actingAs($this->accounts['head'])->get(route('cases.show') . '?id=' . $case['complaint_id'])->assertOk()
-            ->assertSee('Official remarks:')->assertSee(self::OFFICIAL)->assertSee('Internal note (SDRU only):')->assertSee(self::INTERNAL);
+            ->assertSee('Official remarks:')->assertSee(self::OFFICIAL)->assertDontSee('Internal SDRU note');
     }
 
     public function test_rejection_reason_is_official_and_historical_notes_are_not_exposed(): void
     {
         $case = $this->submitComplaint();
         $this->actingAs($this->accounts['head'])->post(route('cases.show') . '?id=' . $case['complaint_id'],
-            ['case_action' => 'reject', 'remarks' => 'OFFICIAL: outside SDRU jurisdiction.', 'internal_notes' => self::INTERNAL]);
+            ['case_action' => 'reject', 'remarks' => 'OFFICIAL: outside SDRU jurisdiction.']);
         $this->actingAs($this->accounts['student'])->get(route('complaints.case_details') . '?id=' . $case['complaint_id'])->assertOk()
             ->assertSee('SDRU Decision: Rejected')->assertSee('OFFICIAL: outside SDRU jurisdiction.')->assertSee('This complaint will not proceed')->assertDontSee('INTERNAL:');
 
@@ -204,7 +204,7 @@ class SubmissionHistoryTest extends TestCase
         $show = route('cases.show') . '?id=' . $complaintId;
         $this->actingAs($this->accounts['head'])->post($show, ['case_action' => 'request_counter_revision', 'counter_statement_id' => $statementId]);
         $this->assertContains('Please give the respondent the official reason for returning the counter-statement and what to correct.', (array) session('case_errors'));
-        $this->post($show, ['case_action' => 'request_counter_revision', 'counter_statement_id' => $statementId, 'official_remarks' => 'OFFICIAL: state where you were at 10:00.', 'internal_notes' => self::INTERNAL]);
+        $this->post($show, ['case_action' => 'request_counter_revision', 'counter_statement_id' => $statementId, 'official_remarks' => 'OFFICIAL: state where you were at 10:00.']);
         $this->assertSame('Draft', DB::table('counter_statements')->where('counter_statement_id', $statementId)->value('status'));
         $notification = DB::table('notifications')->where('account_id', $this->accounts['respondent']->account_id)->orderByDesc('notification_id')->value('message');
         $this->assertStringContainsString('OFFICIAL: state where you were at 10:00.', $notification);

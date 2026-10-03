@@ -40,19 +40,28 @@ use Illuminate\Support\Facades\Route;
 
 // ---- Public: sign-in, password reset, activation, legal pages -----------------
 
-Route::get('/login.php', [LoginController::class, 'show'])->name('auth.login');
-Route::post('/login.php', [LoginController::class, 'login'])->name('auth.login.submit');
+Route::get('/login', [LoginController::class, 'show'])->name('auth.login');
+Route::post('/login', [LoginController::class, 'login'])->name('auth.login.submit');
+Route::get('/login.php', [LoginController::class, 'show']);
+Route::post('/login.php', [LoginController::class, 'login']);
 Route::get('/auth/login.php', fn () => redirect()->route('auth.login'));
-Route::get('/google-signin.php', GoogleSignInController::class)->name('auth.google_signin');
-Route::get('/forgot_password.php', [PasswordResetController::class, 'showForgot'])->name('auth.forgot_password');
+Route::get('/auth/google', GoogleSignInController::class)->name('auth.google_signin');
+Route::get('/auth/forgot-password', [PasswordResetController::class, 'showForgot'])->name('auth.forgot_password');
+Route::post('/auth/forgot-password', [PasswordResetController::class, 'sendLink']);
+Route::get('/auth/reset-password', [PasswordResetController::class, 'showReset'])->name('auth.reset_password');
+Route::post('/auth/reset-password', [PasswordResetController::class, 'reset']);
+Route::get('/google-signin.php', GoogleSignInController::class);
+Route::get('/forgot_password.php', [PasswordResetController::class, 'showForgot']);
 Route::post('/forgot_password.php', [PasswordResetController::class, 'sendLink']);
-Route::get('/reset_password.php', [PasswordResetController::class, 'showReset'])->name('auth.reset_password');
+Route::get('/reset_password.php', [PasswordResetController::class, 'showReset']);
 Route::post('/reset_password.php', [PasswordResetController::class, 'reset']);
 Route::get('/web/views/auth/activate.php', [ActivationController::class, 'show'])->name('respondent.activate');
 Route::post('/web/views/auth/activate.php', [ActivationController::class, 'activate']);
 Route::get('/web/views/auth/create_acc.php', [LoginController::class, 'createAccount'])->name('auth.create_acc');
-Route::view('/web/views/auth/terms.php', 'auth.terms')->name('auth.terms');
-Route::view('/web/views/auth/privacy.php', 'auth.privacy')->name('auth.privacy');
+Route::view('/terms', 'auth.terms')->name('auth.terms');
+Route::view('/privacy', 'auth.privacy')->name('auth.privacy');
+Route::get('/web/views/auth/terms.php', fn () => redirect()->to(url('/terms') . (request()->getQueryString() ? '?' . request()->getQueryString() : ''), 301));
+Route::get('/web/views/auth/privacy.php', fn () => redirect()->to(url('/privacy') . (request()->getQueryString() ? '?' . request()->getQueryString() : ''), 301));
 Route::match(['get', 'post'], '/logout.php', [LoginController::class, 'logout'])->name('auth.logout');
 
 // Public help chatbot (also answered on POST /login.php with a JSON body).
@@ -87,6 +96,8 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // Chat & messaging (every role).
     Route::get('/messages', [MessageController::class, 'index'])->name('messages.index');
+    Route::get('/messages/t/{token}', [MessageController::class, 'index'])->name('messages.thread');
+    Route::get('/messages/c/{token}', [MessageController::class, 'index'])->name('messages.conversation');
     Route::get('/messages/index.php', [MessageController::class, 'index']);
     Route::post('/messages/send.php', [MessageController::class, 'send'])->name('messages.send');
     Route::post('/messages/start.php', [MessageController::class, 'start'])->name('messages.start');
@@ -97,13 +108,18 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // Complainant portal.
     Route::middleware('role:student')->group(function () {
-        Route::get('/complaints/create.php', [ComplaintController::class, 'create'])->name('complaints.create');
+        Route::get('/complaints/create', [ComplaintController::class, 'create'])->name('complaints.create');
+        Route::post('/complaints/create', [ComplaintController::class, 'store']);
+        Route::get('/complaints/create.php', fn () => redirect()->to(url('/complaints/create') . (request()->getQueryString() ? '?' . request()->getQueryString() : ''), 301));
         Route::post('/complaints/create.php', [ComplaintController::class, 'store']);
         Route::match(['get', 'post'], '/complaints/draft.php', [ComplaintController::class, 'draft'])->name('complaints.draft');
-        Route::get('/complaints/my_cases.php', [ComplaintController::class, 'myCases'])->name('complaints.my_cases');
-        Route::get('/complaints/case_details.php', [ComplaintController::class, 'caseDetails'])->name('complaints.case_details');
+        Route::get('/complaints/mine', [ComplaintController::class, 'myCases'])->name('complaints.my_cases');
+        Route::get('/complaints/my_cases.php', [ComplaintController::class, 'myCases']);
+        Route::get('/complaints/case-details', [ComplaintController::class, 'caseDetails'])->name('complaints.case_details');
+        Route::get('/complaints/case_details.php', [ComplaintController::class, 'caseDetails']);
         Route::post('/complaints/case_details.php', [ComplaintController::class, 'caseDetailsAction']);
-        Route::get('/complaints/revise.php', [ComplaintController::class, 'revise'])->name('complaints.revise');
+        Route::get('/complaints/revise', [ComplaintController::class, 'revise'])->name('complaints.revise');
+        Route::get('/complaints/revise.php', [ComplaintController::class, 'revise']);
         Route::post('/complaints/revise.php', [ComplaintController::class, 'submitRevision']);
         // Link a complaint encoded at the SDRU office (claim code or confirmed link request).
         Route::get('/complaints/link.php', [ComplaintLinkController::class, 'show'])->name('complaints.link');
@@ -114,7 +130,8 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::middleware('role:student,respondent')->group(function () {
         Route::get('/respondent', [RespondentController::class, 'cases'])->name('respondent.cases');
         Route::get('/respondent/cases.php', [RespondentController::class, 'cases']);
-        Route::get('/respondent/case_show.php', [RespondentController::class, 'show'])->name('respondent.case_show');
+        Route::get('/respondent/case', [RespondentController::class, 'show'])->name('respondent.case_show');
+        Route::get('/respondent/case_show.php', [RespondentController::class, 'show']);
         Route::post('/respondent/case_show.php', [RespondentController::class, 'action']);
     });
 
@@ -122,7 +139,10 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::middleware('role:staff')->group(function () {
         Route::get('/cases', [CaseController::class, 'index'])->name('cases.index');
         Route::get('/cases/index.php', [CaseController::class, 'index']);
-        Route::get('/cases/show.php', [CaseController::class, 'show'])->name('cases.show');
+        Route::get('/cases/show', [CaseController::class, 'show'])->name('cases.show');
+        Route::post('/cases/show', [CaseController::class, 'action']);
+        Route::get('/cases/show/{caseId}', [CaseController::class, 'show'])->whereNumber('caseId')->name('cases.thread');
+        Route::get('/cases/show.php', [CaseController::class, 'show']);
         Route::post('/cases/show.php', [CaseController::class, 'action']);
         Route::get('/cases/reformation_record.php', [CaseController::class, 'reformationRecord'])->name('cases.reformation_record');
         Route::get('/cases/versions.php', [\App\Http\Controllers\SubmissionVersionController::class, 'index'])->name('cases.versions');
@@ -164,7 +184,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         // Each page posts to itself, as in legacy (index: cancel/complete; create: store; edit: update).
         Route::match(['get', 'post'], '/hearings', [HearingController::class, 'index'])->name('hearings.index');
         Route::match(['get', 'post'], '/hearings/index.php', [HearingController::class, 'index']);
-        Route::match(['get', 'post'], '/hearings/create.php', [HearingController::class, 'create'])->name('hearings.create');
+        Route::match(['get', 'post'], '/hearings/create', [HearingController::class, 'create'])->name('hearings.create');
+        Route::get('/hearings/create.php', fn () => redirect()->to(url('/hearings/create') . (request()->getQueryString() ? '?' . request()->getQueryString() : ''), 301));
+        Route::post('/hearings/create.php', [HearingController::class, 'create']);
         Route::match(['get', 'post'], '/hearings/create_meet.php', [HearingController::class, 'createMeet'])->name('hearings.create_meet');
         Route::match(['get', 'post'], '/hearings/edit.php', [HearingController::class, 'edit'])->name('hearings.edit');
     });

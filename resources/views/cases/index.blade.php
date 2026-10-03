@@ -316,14 +316,14 @@
                     @foreach (['For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed'] as $status)
                         <button class="status-filter" type="button" data-status="{{ $status }}" title="Filter by {{ $status }}">{{ $status }}</button>
                     @endforeach
-                    <button class="status-filter" type="button" data-case-source="migrated" title="Show migrated cases only">Migrated Cases</button>
+                    <button class="status-filter" type="button" data-case-source="migrated" data-migrated-filter {!! empty($migratedCases) ? 'hidden' : '' !!} title="Show migrated cases only">Migrated Cases</button>
                     <button class="status-filter" type="button" data-status="Archived" title="Filter by Archived">Archived Cases</button>
                 @else
                 <button class="status-filter" type="button" data-status="" title="Show all active cases">All Cases</button>
                 @foreach ($statuses as $status)
                     <button class="status-filter" type="button" data-status="{{ $status }}" title="Filter by {{ $status }}">{{ $status }}</button>
                 @endforeach
-                <button class="status-filter" type="button" data-case-source="migrated" title="Show migrated cases only">Migrated Cases</button>
+                <button class="status-filter" type="button" data-case-source="migrated" data-migrated-filter {!! empty($migratedCases) ? 'hidden' : '' !!} title="Show migrated cases only">Migrated Cases</button>
                 <button class="status-filter" type="button" data-status="Archived" title="Filter by Archived">Archived Cases</button>
                 @endif
             </nav>
@@ -418,8 +418,16 @@
             </section>
             @endif
 
-            @if ($filters['status'] !== 'Archived')
-            <section class="table-panel case-list-section" id="migrated-cases">                <div class="table-heading table-heading-row">
+            @if ($canEditMigrated)
+            <div class="migrated-empty-actions" id="migratedEmptyActions" {!! !empty($migratedCases) || $filters['status'] === 'Archived' ? 'hidden' : '' !!}>
+                @if ($migratedDraft)
+                    <a class="btn btn-primary" href="{{ route('legacy_cases.create') }}"><i class="bi bi-pencil-square"></i> Continue Migrated Draft</a>
+                @else
+                    <a class="btn btn-primary" href="{{ route('legacy_cases.create') }}"><i class="bi bi-plus-lg"></i> Digitize Migrated Case</a>
+                @endif
+            </div>
+            @endif
+            <section class="table-panel case-list-section" id="migrated-cases" {!! empty($migratedCases) || $filters['status'] === 'Archived' ? 'hidden' : '' !!}><div class="table-heading table-heading-row">
                     <h2><i class="bi bi-archive"></i> Migrated Cases</h2>
                     @if ($canEditMigrated)
                         <a class="btn btn-primary" href="{{ route('legacy_cases.create') }}"><i class="bi bi-plus-lg"></i> Digitize Migrated Case</a>
@@ -469,7 +477,6 @@
                     </tbody>
                 </table>
             </section>
-            @endif
 
             @if ($filters['status'] !== 'Archived' && !$migratedView)
             <section class="table-panel case-list-section" id="archived-cases">
@@ -545,6 +552,7 @@
             const legacyShowUrl = (migratedTable && migratedTable.dataset.legacyShowUrl) || legacyCaseUrl;
             const migratedBody = document.getElementById('migratedCaseTableBody');
             const migratedEmptyState = document.getElementById('migratedEmptyState');
+            const migratedEmptyActions = document.getElementById('migratedEmptyActions');
             const filterStatus = document.getElementById('caseFilterStatus');
             const resetFilters = document.getElementById('resetCaseFilters');
             const filtersToggle = document.getElementById('caseFiltersToggle');
@@ -598,7 +606,12 @@
 
                 if (onlineSection) onlineSection.hidden = migratedView;
                 if (assignedSection) assignedSection.hidden = migratedView;
-                if (migratedSection) migratedSection.hidden = archived;
+                const hasMigratedCases = Boolean(migratedBody && migratedBody.children.length);
+                if (migratedSection) migratedSection.hidden = archived || !hasMigratedCases;
+                if (migratedEmptyActions) migratedEmptyActions.hidden = archived || hasMigratedCases;
+                document.querySelectorAll('[data-migrated-filter]').forEach((button) => {
+                    button.hidden = !hasMigratedCases;
+                });
                 if (archivedSection) archivedSection.hidden = archived || migratedView;
             };
 
@@ -805,8 +818,6 @@
                     return;
                 }
 
-                if (migratedSection) migratedSection.hidden = false;
-
                 cases.forEach((item) => {
                     const row = document.createElement('tr');
                     const numberCell = document.createElement('td');
@@ -837,6 +848,7 @@
                 const hasCases = cases.length > 0;
                 migratedTable.hidden = !hasCases;
                 migratedEmptyState.hidden = hasCases;
+                if (migratedSection) migratedSection.hidden = archivedFilterActive() || !hasCases;
             };
 
             const renderArchived = (cases) => {

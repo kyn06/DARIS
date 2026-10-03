@@ -215,7 +215,7 @@ if (!function_exists('case_show_url')) {
         if (strcasecmp((string) ($case['case_source'] ?? ''), 'Legacy') === 0) {
             return route('legacy_cases.show') . '?id=' . (int) $case['complaint_id'];
         }
-        return route('cases.show') . '?id=' . (int) $case['complaint_id'];
+        return route('cases.thread', ['caseId' => (int) $case['complaint_id']]);
     }
 }
 

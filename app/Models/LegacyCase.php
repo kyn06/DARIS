@@ -26,7 +26,7 @@ class LegacyCase extends Model
     public const SOURCE_LEGACY = 'Legacy';
 
     // Roles that may VIEW the Legacy Cases module.
-    public const VIEW_ROLES = ['sdr-staff', 'sdru-staff', 'admin', 'head-of-sdru', 'coordinator', 'reformation-coordinator'];
+    public const VIEW_ROLES = ['sdr-staff', 'sdru-staff', 'admin', 'head-of-sdru', 'sdru-head', 'coordinator', 'reformation-coordinator'];
 
     // Only SDRU staff encode and revise migrated records. Heads review them.
     public const EDIT_ROLES = ['sdr-staff', 'sdru-staff'];
@@ -63,6 +63,23 @@ class LegacyCase extends Model
     public static function canView($user): bool
     {
         return in_array(self::roleKey(self::roleOf($user)), self::VIEW_ROLES, true);
+    }
+
+    /** Heads/staff can view every migrated case; coordinators only their assignments. */
+    public static function canAccessCase($user, array $case): bool
+    {
+        $role = self::roleKey(self::roleOf($user));
+        if (in_array($role, ['admin', 'sdr-staff', 'sdru-staff', 'head-of-sdru', 'sdru-head'], true)) return true;
+
+        $accountId = (int) (is_array($user) ? ($user['account_id'] ?? 0) : ($user->account_id ?? 0));
+        if ($role === 'coordinator') {
+            return $accountId > 0 && (int) ($case['assigned_coordinator_account_id'] ?? 0) === $accountId;
+        }
+        if ($role === 'reformation-coordinator') {
+            return $accountId > 0 && (int) ($case['assigned_reformation_coordinator_account_id'] ?? 0) === $accountId;
+        }
+
+        return false;
     }
 
     public static function canEdit($user): bool

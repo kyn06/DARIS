@@ -40,13 +40,17 @@
 <div class="dynamic-item person-item {{ $kind }}-item" data-person-item="{{ $kind }}" data-key="{{ $fieldKey }}">
     <input type="hidden" name="{{ $name('id') }}" value="{{ $value('id') }}">
 
-    <div class="field full person-identity">
-        <span class="person-identity-label">{{ $isWitness ? 'Witness' : 'Respondent' }} Identity</span>
-        <div class="radio-group">
-            <label class="radio-item"><input type="radio" name="{{ $name('identity') }}" value="known" data-person-identity @checked($known)> Known {{ $noun }}</label>
-            <label class="radio-item"><input type="radio" name="{{ $name('identity') }}" value="unknown" data-person-identity @checked(!$known) @disabled($identified) @if ($identified) data-locked-disabled="1" @endif> Unknown {{ $noun }} (identity not known)</label>
+    @if ($isWitness)
+        <input type="hidden" name="{{ $name('identity') }}" value="{{ $identity }}" data-person-identity-value>
+    @else
+        <div class="field full person-identity">
+            <span class="person-identity-label">Respondent Identity</span>
+            <div class="radio-group">
+                <label class="radio-item"><input type="radio" name="{{ $name('identity') }}" value="known" data-person-identity @checked($known)> Known respondent</label>
+                <label class="radio-item"><input type="radio" name="{{ $name('identity') }}" value="unknown" data-person-identity @checked(!$known) @disabled($identified) @if ($identified) data-locked-disabled="1" @endif> Unknown respondent (identity not known)</label>
+            </div>
         </div>
-    </div>
+    @endif
 
     @if ($identified)
         <div class="person-identified-note">

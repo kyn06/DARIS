@@ -40,7 +40,7 @@
 
     <main class="wrap hearing-form-page">
         <div class="hearing-form-toolbar">
-            <a class="btn btn-secondary" href="{{ route('hearings.index') }}"><i class="bi bi-arrow-left"></i> Back to Hearings</a>
+            <a class="btn btn-primary" href="{{ route('hearings.index') }}"><i class="bi bi-arrow-left"></i> Back to Hearings</a>
         </div>
         @if (!empty($errors))
             <div class="alert">

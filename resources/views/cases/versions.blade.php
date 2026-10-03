@@ -9,8 +9,29 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
     <style>
-        body { align-items: stretch; background: var(--bg-page, #f5f7f4); color: var(--text-primary, #172017); justify-content: flex-start; padding: 0; }
+        body { align-items: stretch; background: var(--bg-page, #f5f7f4); color: var(--text-primary, #157000); justify-content: flex-start; padding: 0; }
         .versions-wrap { margin: 0 auto; max-width: 1180px; padding: 24px 16px; }
+        .versions-back-row { margin: 0 0 18px; }
+        .versions-back {
+            align-items: center;
+            border: 1px solid transparent;
+            display: inline-flex;
+            font-size: 13px;
+            font-weight: 700;
+            gap: 9px;
+            min-height: 44px;
+            padding: 0 14px;
+            text-decoration: none;
+            transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+        }
+        .versions-back:hover {
+            transform: translateX(-2px);
+        }
+        .versions-back:focus-visible {
+            outline: 3px solid var(--status-success-text, #1b6b2a);
+            outline-offset: 3px;
+        }
+        .versions-back i { font-size: 16px; }
         .versions-note { color: var(--text-muted, #5f6f5c); font-size: 13px; margin: 0 0 16px; }
         .version-subject { margin-bottom: 22px; }
         .version-list { display: grid; gap: 10px; }
@@ -41,7 +62,12 @@
         <div class="app-content">
             @include('layouts.topbar', ['pageTitle' => 'Previous Versions — ' . $case['case_number']])
             <main class="versions-wrap">
-                <p><a href="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}"><i class="bi bi-arrow-left"></i> Back to case {{ $case['case_number'] }}</a></p>
+                <div class="versions-back-row">
+                    <a class="btn btn-primary versions-back" href="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}">
+                        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                        <span>Back to case {{ $case['case_number'] }}</span>
+                    </a>
+                </div>
                 <p class="versions-note"><i class="bi bi-shield-lock"></i> SDRU personnel only. Versions are read-only records of each formal submission.
                     Differences are listed as recorded, without interpretation.</p>
 

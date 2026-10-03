@@ -20,7 +20,7 @@
 
     <div class="legal-page">
         <h1>Privacy Policy</h1>
-        <p class="legal-updated">Last updated: August 19, 2026</p>
+        <p class="legal-updated">Last updated: October 4, 2026</p>
 
         <h2>1. Introduction</h2>
         <p>The Student Discipline and Reformation Unit (SDRU) of CLSU is committed to protecting the privacy of users of the Discipline and Reformation Information System (DARIS). This Privacy Policy explains how we collect, use, store, and protect your personal information.</p>
@@ -45,7 +45,11 @@
             <li>To comply with institutional policies and regulatory requirements.</li>
         </ul>
 
-        <h2>4. Information Sharing</h2>
+        <h2>4. Data Privacy Act of 2012</h2>
+        <p>DARIS processes personal information in accordance with Republic Act No. 10173, the <a href="https://officialgazette.gov.ph/2012/08/15/republic-act-no-10173/" target="_blank" rel="noopener noreferrer">Data Privacy Act of 2012</a>, its implementing rules, and other applicable requirements. Personal information is processed for declared and legitimate university and student-discipline purposes, in a way that is relevant and proportionate to those purposes. Depending on the processing, the lawful basis may include consent, fulfillment of a legal obligation, or another basis permitted by the Act; use of DARIS does not mean that consent is the basis for every processing activity.</p>
+        <p>We aim to provide clear information about how personal data is used, restrict access to authorized personnel, and retain information according to applicable institutional records requirements. Complaint and disciplinary records may need to be retained even after an account is closed.</p>
+
+        <h2>5. Information Sharing</h2>
         <p>Your personal information is shared only with:</p>
         <ul>
             <li><strong>Authorized SDRU Personnel:</strong> Staff directly involved in processing your complaint or case.</li>
@@ -54,7 +58,7 @@
         </ul>
         <p>We do not sell, rent, or share your personal information with third parties for commercial purposes.</p>
 
-        <h2>5. Data Security</h2>
+        <h2>6. Data Security</h2>
         <p>We implement industry-standard security measures to protect your data, including:</p>
         <ul>
             <li>Encrypted password storage using bcrypt hashing.</li>
@@ -64,28 +68,23 @@
             <li>Audit logging of all system activities.</li>
         </ul>
 
-        <h2>6. Data Retention</h2>
+        <h2>7. Data Retention</h2>
         <p>Account and complaint data are retained for the duration of the user's association with CLSU and for a period required by institutional records retention policies. Audit logs are maintained for security and compliance purposes.</p>
 
-        <h2>7. Your Rights</h2>
-        <p>As a user of DARIS, you have the right to:</p>
-        <ul>
-            <li>Access the personal information associated with your account.</li>
-            <li>Request corrections to inaccurate information.</li>
-            <li>Request deletion of your account, subject to institutional retention requirements.</li>
-            <li>Receive notifications about your case status and system updates.</li>
-        </ul>
+        <h2>8. Your Rights</h2>
+        <p>Subject to the conditions and exceptions in applicable law, data subjects may have the right to be informed about processing; access and request correction of personal data; object to or request the blocking, removal, or destruction of data in qualifying circumstances; request data portability where applicable; and seek redress or file a complaint with the National Privacy Commission. Requests may be submitted to the SDRU through DARIS messaging or by visiting the SDRU office. We may need to verify your identity and may retain or continue processing records where the law or institutional retention requirements permit or require it.</p>
+        <p>The rights and remedies available under the Act depend on the circumstances. See the <a href="https://privacy.gov.ph/the-data-privacy-act-and-its-irr/" target="_blank" rel="noopener noreferrer">National Privacy Commission's Data Privacy Act and implementing rules</a> for more information.</p>
 
-        <h2>8. Cookies and Session Data</h2>
+        <h2>9. Cookies and Session Data</h2>
         <p>DARIS uses strictly necessary cookies to maintain your logged-in state and protect against cross-site request forgery. A cookie consent banner is displayed on your first visit to inform you of cookie usage and to record your preference. Your consent choice is stored in a cookie that expires after 12 months.</p>
 
-        <h2>9. Children's Privacy</h2>
+        <h2>10. Children's Privacy</h2>
         <p>DARIS is designed for use by college students who are 18 years of age or older. We do not knowingly collect personal information from individuals under the age of 18.</p>
 
-        <h2>10. Changes to This Policy</h2>
+        <h2>11. Changes to This Policy</h2>
         <p>We may update this Privacy Policy from time to time. Significant changes will be communicated through the system. Your continued use of DARIS after changes are posted constitutes acceptance of the updated policy.</p>
 
-        <h2>11. Contact Information</h2>
+        <h2>12. Contact Information</h2>
         <p>For questions, concerns, or requests regarding your personal data or this Privacy Policy, please contact the Student Discipline and Reformation Unit through the messaging feature in DARIS or visit the SDRU office during business hours.</p>
     </div>
 

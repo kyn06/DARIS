@@ -1051,7 +1051,7 @@
         max-height: calc(100vh - 40px);
         overflow: auto;
         padding: 22px;
-        width: min(520px, 100%);
+        width: min(720px, 100%);
     }
 
     @keyframes sicmsModalIn {
@@ -2263,8 +2263,7 @@ $statementAttachments = \App\Models\CounterStatement::attachments((int) $stateme
                                         @darisCsrf
                                         <input type="hidden" name="case_action" value="request_counter_revision">
                                         <input type="hidden" name="counter_statement_id" value="{!! (int) $statement['counter_statement_id'] !!}">
-                                        <textarea name="official_remarks" required aria-label="Official remarks to the respondent" placeholder="Official remarks to the respondent: what to correct before resubmitting (shown to them)"></textarea>
-                                        <textarea name="internal_notes" aria-label="Internal SDRU note" placeholder="Internal SDRU note (optional, never shown to the respondent)" style="margin-top:6px"></textarea>
+                                        <textarea name="official_remarks" required aria-label="Official remarks to the respondent" placeholder="Official remarks to the respondent: what to correct before resubmitting"></textarea>
                                         <button class="btn btn-archive" type="submit" data-swal-confirm="Return this counter-statement to the respondent for revision?"><i class="bi bi-arrow-counterclockwise"></i> Request Revision</button>
                                     </form>
                                     @endif
@@ -2809,8 +2808,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 <form class="action-form" method="POST"
                                     action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
                                     @darisCsrf
-                                    <textarea name="remarks" aria-label="Official reason shown to the complainant" placeholder="Official reason for rejecting (shown to the complainant)"></textarea>
-                                    <textarea name="internal_notes" aria-label="Internal SDRU note" placeholder="Internal SDRU note (optional, never shown to the complainant)"></textarea>
+                                    <textarea name="remarks" aria-label="Official reason shown to the complainant" placeholder="Official reason for rejecting"></textarea>
                                     <button class="btn btn-reject" type="submit" name="case_action" value="reject"
                                         {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}                                        data-swal-confirm="Reject this complaint? This action changes its workflow status.">Reject</button>
                                 </form>
@@ -2917,7 +2915,6 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 @endif
                                 @if (!empty($item['official_remarks']))
                                     <div class="muted" style="margin-top:4px"><strong>Official remarks:</strong> {!! nl2br(e($item['official_remarks'])) !!}</div>
-                                    @if (!empty($item['remarks']))<div class="muted"><strong>Internal note (SDRU only):</strong> {!! nl2br(e($item['remarks'])) !!}</div>@endif
                                 @endif
                             </div>
                             @endforeach
@@ -2942,11 +2939,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true" data-ajax-close="#returnModalOverlay">
                 @darisCsrf
                 <div class="case-modal-body">
-                    <label class="case-modal-label" for="revisionInstructions">Official remarks to the complainant <span class="muted">(shown to them)</span></label>
+                    <label class="case-modal-label" for="revisionInstructions">Official remarks to the complainant <span class="muted"></span></label>
                     <textarea id="revisionInstructions" name="remarks" placeholder="Explain what the complainant needs to correct before resubmitting"
                         required></textarea>
-                    <label class="case-modal-label" for="returnInternalNotes">Internal SDRU note <span class="muted">(optional, never shown to the complainant)</span></label>
-                    <textarea id="returnInternalNotes" name="internal_notes" placeholder="Investigation details or deliberations for SDRU personnel only"></textarea>
                     <div class="revision-fields" id="revisionAreas">
                         @foreach ($revisionFieldLabels as $field => $label)
                         <label class="revision-field"><input type="checkbox" name="revision_fields[]"
@@ -3053,7 +3048,6 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 <div class="case-modal-body">
                     <fieldset class="reformation-who" id="reformationWho" style="border:0;margin:0 0 6px;padding:0;min-width:0">
                         <legend class="case-modal-label">Who needs reformation, based on the approved resolution? <span class="required">*</span></legend>
-                        <label class="revision-field"><input type="radio" name="reformation_needed" value="none" required> <span>None — no reformation required</span></label>
                         <label class="revision-field"><input type="radio" name="reformation_needed" value="complainant" {{ $reformationCandidates['complainant']['name'] === '' ? 'disabled' : '' }}> <span>Complainant</span></label>
                         <label class="revision-field"><input type="radio" name="reformation_needed" value="respondent" {{ !$reformationCandidates['respondents'] ? 'disabled' : '' }}> <span>Respondent(s)</span></label>
                         <label class="revision-field"><input type="radio" name="reformation_needed" value="both" {{ $reformationCandidates['complainant']['name'] === '' || !$reformationCandidates['respondents'] ? 'disabled' : '' }}> <span>Both</span></label>
@@ -3368,7 +3362,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             <div class="case-modal-header">
                 <div>
                     <h3 id="forwardModalTitle"><i class="bi bi-send"></i> Forward Case Information to Respondent</h3>
-                    <p class="forward-intro"><strong>Respondent Access</strong><br>Respondents can only view the information selected below. <strong>Evidence, witnesses, and internal notes are never shown to respondents.</strong></p>
+                    <p class="forward-intro"><strong>Respondent Access</strong><br>Respondents can only view the information selected below. <strong>Evidence and witnesses are never shown to respondents.</strong></p>
                 </div>
                 <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
             </div>
@@ -3557,9 +3551,8 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             if (submitButton && submitLabel) {
                 submitLabel.textContent = isRespondentUpdate ? 'Submit Respondent Details' : 'Add Case Update';
                 submitButton.dataset.swalConfirm = isRespondentUpdate
-                    ? {!! json_encode(in_array($viewerRoleKey, ['head-of-sdru', 'sdru-head'], true)
-                        ? 'Update this respondent\'s details? They will be applied immediately.'
-                        : 'Submit these respondent details for head approval?', $jsonEncodeFlags) !!}                    : {!! json_encode(in_array($viewerRoleKey, ['head-of-sdru', 'sdru-head'], true)
+                    ? {!! json_encode('Update this respondent\'s details? They will be applied immediately.', $jsonEncodeFlags) !!}
+                    : {!! json_encode(in_array($viewerRoleKey, ['head-of-sdru', 'sdru-head'], true)
                         ? 'Add this case update? It will be recorded immediately.'
                         : 'Submit this case update for head approval?', $jsonEncodeFlags) !!};
             }

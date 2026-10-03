@@ -7,5 +7,4 @@
 <div class="auth-brand">
     <div class="auth-system-name">DARIS</div>
     <div class="auth-system-full-name">Discipline and Reformation Information System</div>
-    <p class="org-name"><span>Office of Student Affairs</span> <span>Student Discipline and Reformation Unit</span></p>
 </div>

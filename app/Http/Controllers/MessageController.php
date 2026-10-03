@@ -10,6 +10,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\View\View;
 
 /**
@@ -29,7 +31,7 @@ class MessageController extends Controller
         'readOnly' => false,
     ];
 
-    public function index(Request $request): View|JsonResponse
+    public function index(Request $request, ?string $token = null): View|JsonResponse
     {
         $user = $request->user()->getAttributes();
 
@@ -41,7 +43,9 @@ class MessageController extends Controller
         }
 
         $conversations = Message::threadsForUser($user);
-        $counterpartId = (int) $request->query('conversation_id', 0);
+        $counterpartId = $token !== null
+            ? $this->decodeConversationToken($token)
+            : (int) $request->query('conversation_id', 0);
         if ($counterpartId <= 0 && !empty($conversations)) {
             $counterpartId = (int) $conversations[0]['counterpart_account_id'];
         }
@@ -61,6 +65,28 @@ class MessageController extends Controller
             'readOnlyMessage' => Message::ARCHIVED_READ_ONLY_MESSAGE,
             'canStartConversation' => Message::canStartConversations($user),
         ]);
+    }
+
+    /** Keep previously shared conversation links working. */
+    private function decodeConversationToken(string $token): int
+    {
+        // Facebook-style thread URLs use the numeric counterpart account ID.
+        if (ctype_digit($token)) {
+            return max(0, (int) $token);
+        }
+
+        $encoded = strtr($token, '-_', '+/');
+        $encoded .= str_repeat('=', (4 - strlen($encoded) % 4) % 4);
+        $encrypted = base64_decode($encoded, true);
+        if ($encrypted === false) {
+            return 0;
+        }
+
+        try {
+            return max(0, (int) Crypt::decryptString($encrypted));
+        } catch (DecryptException) {
+            return 0;
+        }
     }
 
     public function send(Request $request): JsonResponse|RedirectResponse|Response

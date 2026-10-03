@@ -219,7 +219,6 @@ class CaseRecord extends Model
             $sql .= self::searchClause($dateExpr);
             array_push($params, ...array_fill(0, 8, '%' . $filters['search'] . '%'));
         }
-
         $sql .= " ORDER BY $dateExpr DESC, c.complaint_id DESC";
 
         return static::selectRows($sql, $params);
@@ -436,6 +435,15 @@ class CaseRecord extends Model
         if (!empty($filters['search'])) {
             $sql .= self::searchClause($dateExpr);
             array_push($params, ...array_fill(0, 8, '%' . $filters['search'] . '%'));
+        }
+
+        if (!empty($filters['assigned_coordinator_account_id'])) {
+            $sql .= ' AND c.assigned_coordinator_account_id = ?';
+            $params[] = (int) $filters['assigned_coordinator_account_id'];
+        }
+        if (!empty($filters['assigned_reformation_coordinator_account_id'])) {
+            $sql .= ' AND c.assigned_reformation_coordinator_account_id = ?';
+            $params[] = (int) $filters['assigned_reformation_coordinator_account_id'];
         }
 
         $sql .= " ORDER BY $dateExpr DESC, c.complaint_id DESC";
@@ -896,9 +904,8 @@ class CaseRecord extends Model
         if ($request) {
             $decoded = json_decode((string) ($request['revision_fields'] ?? ''), true);
             $request['revision_fields'] = is_array($decoded) ? $decoded : [];
-            // The user-facing reason. Older returns stored it in `remarks` (always shown on the revise page);
-            // newer ones keep internal notes in `remarks` and the reason in `official_remarks`.
-            $request['internal_notes'] = $request['official_remarks'] !== null ? $request['remarks'] : null;
+            // The user-facing reason. Older returns stored it in `remarks`;
+            // newer returns store it in `official_remarks`.
             $request['remarks'] = $request['official_remarks'] ?? $request['remarks'];
         }
 

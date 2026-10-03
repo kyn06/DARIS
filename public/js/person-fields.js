@@ -35,7 +35,9 @@
     }
 
     function identityOf(item) {
-        return item.querySelector('[data-person-identity]:checked')?.value || 'known';
+        return item.querySelector('[data-person-identity]:checked')?.value
+            || item.querySelector('[data-person-identity-value]')?.value
+            || (item.dataset.personItem === 'witness' ? witnessMode() : 'known');
     }
 
     function updateItem(item, editorEnabled = true) {
@@ -84,6 +86,8 @@
         list.appendChild(item);
         const radio = item.querySelector(`[data-person-identity][value="${identity === 'unknown' ? 'unknown' : 'known'}"]`);
         if (radio) radio.checked = true;
+        const identityField = item.querySelector('[data-person-identity-value]');
+        if (identityField) identityField.value = identity === 'unknown' ? 'unknown' : 'known';
         updateItem(item, true);
         return item;
     }
@@ -100,11 +104,13 @@
         const active = mode === 'known' || mode === 'unknown';
         if (entries) entries.hidden = !active;
         const items = Array.from(editor.querySelectorAll('[data-person-item="witness"]'));
-        if (active && fromUser) {
-            // Choosing Known/Unknown Witness sets every witness to that identity (adjustable per witness).
+        if (active) {
+            // The section choice sets the identity for each witness.
             items.forEach((item) => {
                 const radio = item.querySelector(`[data-person-identity][value="${mode}"]`);
-                if (radio && !radio.disabled) radio.checked = true;
+                if (fromUser && radio && !radio.disabled) radio.checked = true;
+                const identityField = item.querySelector('[data-person-identity-value]');
+                if (identityField) identityField.value = mode;
             });
         }
         items.forEach((item) => updateItem(item, active));

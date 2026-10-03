@@ -194,7 +194,12 @@ class Message extends Model
                   AND (c.submitted_by_account_id = ?
                        OR EXISTS (SELECT 1 FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id AND r.account_id = ?))";
         $params = [$partyId, $partyId];
-        if (self::isAssignmentRole($staff['role'] ?? '')) {
+        // From the student's side, an active case with any staff member keeps
+        // their conversation available. Do not let the current staff peer's
+        // assignment hide another ongoing case for the same student.
+        $studentViewing = !self::isStaffRole($user['role'] ?? '')
+            && strtolower((string) ($user['role'] ?? '')) === 'student';
+        if (!$studentViewing && self::isAssignmentRole($staff['role'] ?? '')) {
             $sql .= ' AND c.' . self::assignmentColumn($staff['role']) . ' = ?';
             $params[] = (int) $staff['account_id'];
         }

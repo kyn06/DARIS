@@ -16,6 +16,8 @@
     <style>
         body { align-items: stretch; background: var(--bg-page, #f4f7f2); color: var(--text-primary, #172017); justify-content: flex-start; padding: 0; }
         .revision-wrap { margin: 0 auto; max-width: 1080px; padding: clamp(16px, 3vw, 26px); width: 100%; }
+        .revision-back-row { margin: 0 0 16px; }
+        .revision-back { min-height: 44px; }
 
         .revision-remarks { background: var(--surface-secondary, #f7faf6); border: 1px solid var(--border-primary, #dce7d9); border-left: 4px solid var(--accent, #1A9D00); border-radius: var(--sicms-radius, 8px); margin-bottom: var(--sicms-space-4, 18px); padding: 14px 16px; }
         .revision-remarks h3 { color: var(--text-primary, #172017); font-size: 12px; letter-spacing: .05em; margin: 0 0 6px; text-transform: uppercase; }
@@ -67,6 +69,13 @@
             @include('layouts.topbar', ['pageTitle' => 'Revise Complaint'])
 
             <main class="revision-wrap">
+
+                <div class="revision-back-row">
+                    <a class="btn btn-primary revision-back" href="{{ route('complaints.case_details') }}?id={!! (int) $case['complaint_id'] !!}">
+                        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                        <span>Back to case details</span>
+                    </a>
+                </div>
 
                 @if ($errors)
                     <div class="alert alert-danger">
@@ -122,7 +131,7 @@
                                     type="date"
                                     name="incident_date"
                                     value="{{ $old['incident_date'] ?? $oldDate }}"
-                                    {!! editable('incident_date', $allowed) ? '' : 'readonly' !!}
+                                    {!! editable('incident_date', $allowed) ? '' : 'disabled' !!}
                                     {!! editable('incident_date', $allowed) ? 'required' : '' !!}
                                     {!! editable('incident_date', $allowed) ? ' max="' . h(date('Y-m-d')) . '" data-sicms-future="0"' : '' !!}
                                 >
@@ -134,7 +143,7 @@
                                     type="time"
                                     name="incident_time"
                                     value="{{ $old['incident_time'] ?? $oldTime }}"
-                                    {!! editable('incident_time', $allowed) ? '' : 'readonly' !!}
+                                    {!! editable('incident_time', $allowed) ? '' : 'disabled' !!}
                                     {!! editable('incident_time', $allowed) ? 'required' : '' !!}
                                 >
                                 {!! field_error_html($fieldErrors, 'incident_time') !!}
@@ -144,7 +153,7 @@
                                 <input
                                     name="incident_location"
                                     value="{{ $old['incident_location'] ?? $case['incident_location'] ?? '' }}"
-                                    {!! editable('incident_location', $allowed) ? '' : 'readonly' !!}
+                                    {!! editable('incident_location', $allowed) ? '' : 'disabled' !!}
                                     {!! editable('incident_location', $allowed) ? 'required' : '' !!}
                                 >
                                 {!! field_error_html($fieldErrors, 'incident_location') !!}

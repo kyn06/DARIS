@@ -145,6 +145,10 @@ class LegacyCaseController extends Controller
             $this->deny(404, 'Legacy case not found.');
         }
 
+        if (!LegacyCase::canAccessCase($this->user, $case)) {
+            $this->deny(403, 'Access denied. This migrated case is not assigned to your account.');
+        }
+
         if (($this->request->method()) === 'POST') {
             if (($this->post['legacy_action'] ?? '') === 'approval_decision') {
                 $this->handleApprovalDecision($complaintId);

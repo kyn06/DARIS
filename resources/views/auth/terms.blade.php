@@ -20,7 +20,7 @@
 
     <div class="legal-page">
         <h1>Terms of Service</h1>
-        <p class="legal-updated">Last updated: August 19, 2026</p>
+        <p class="legal-updated">Last updated: October 4, 2026</p>
 
         <h2>1. Acceptance of Terms</h2>
         <p>By accessing or using the Discipline and Reformation Information System (DARIS), you agree to be bound by these Terms of Service. If you do not agree to these terms, you may not use the system.</p>
@@ -79,7 +79,10 @@
         <h2>11. Modifications to Terms</h2>
         <p>SDRU reserves the right to modify these Terms of Service at any time. Users will be notified of significant changes through the system. Continued use of DARIS after changes constitutes acceptance of the modified terms.</p>
 
-        <h2>12. Contact Information</h2>
+        <h2>12. Data Privacy</h2>
+        <p>DARIS handles personal information in accordance with applicable privacy laws, including Republic Act No. 10173, the <a href="https://officialgazette.gov.ph/2012/08/15/republic-act-no-10173/" target="_blank" rel="noopener noreferrer">Data Privacy Act of 2012</a>. Please review the <a href="{{ route('auth.privacy') }}">Privacy Policy</a> for details about information DARIS collects, how it is used and retained, and how to submit a privacy request.</p>
+
+        <h2>13. Contact Information</h2>
         <p>For questions or concerns about these Terms of Service, please contact the Student Discipline and Reformation Unit through the messaging feature in DARIS or visit the SDRU office during business hours.</p>
     </div>
 

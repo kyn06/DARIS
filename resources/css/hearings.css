@@ -11,6 +11,11 @@
     justify-content: space-between;
 }
 
+.hearing-form-toolbar .btn-primary {
+    background: var(--sicms-green-600, #1a9d00) !important;
+    color: #fff !important;
+}
+
 .hearing-toolbar h2 {
     color: var(--sicms-green-900);
     font-size: 19px;

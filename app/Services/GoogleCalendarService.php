@@ -151,11 +151,25 @@ class GoogleCalendarService
 
     public function isConnected(): bool
     {
+        // Hearing pages scope this service to the signed-in account. Match
+        // accessTokenFor(): prefer that account's connection, then fall back
+        // to the shared office connection.
+        if ($this->defaultAccountId > 0 && $this->userConnected($this->defaultAccountId)) {
+            return true;
+        }
+
         return (bool) $this->settingGet('google_calendar_refresh_token');
     }
 
     public function connectedEmail(): ?string
     {
+        if ($this->defaultAccountId > 0) {
+            $email = $this->userConnectedEmail($this->defaultAccountId);
+            if ($email !== '') {
+                return $email;
+            }
+        }
+
         return $this->settingGet('google_calendar_email');
     }
 

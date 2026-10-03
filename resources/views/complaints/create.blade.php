@@ -515,7 +515,7 @@
                     </div>
                     <div id="evidenceUploadField" hidden>
                         <x-forms.evidence-field label="Evidence Files" :links="$old['evidence_links'] ?? []" :disabled="true"
-                            help="Tip: name files with your surname and a number, for example SURNAME_Evidence_01. Add at least one file or link." />
+                            help=""/>
                         <p class="draft-evidence-note"><i class="bi bi-info-circle"></i> Selected files are not included in auto-save (links are). Please attach files again before submitting.</p>
                     </div>
                 </section>

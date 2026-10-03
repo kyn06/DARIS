@@ -81,7 +81,11 @@ class DashboardController extends Controller
         // Office analytics (respecting the filter bar).
         $query = $request->query();
         $filters = Report::normalizeFilters($query);
-        if ($isReformationCoordinator) {
+        if ($isDisciplineCoordinator) {
+            // Coordinator dashboards are scoped server-side so query-string or
+            // AJAX filters can never include another coordinator's cases.
+            $filters['coordinator'] = $accountId;
+        } elseif ($isReformationCoordinator) {
             $filters['report_scope'] = 'reformation';
             $filters['reformation_coordinator'] = $accountId;
         }
@@ -120,9 +124,10 @@ class DashboardController extends Controller
         $newComplaintsToday = count(array_filter($rows, fn ($row) => substr((string) ($row['submitted_at'] ?? ''), 0, 10) === $today));
 
         $coordinatorAssignedCases = $isDisciplineCoordinator
-            ? Report::assignedCasesForCoordinator($accountId)
+            ? Report::assignedCasesForCoordinator($accountId, $filters)
             : ($isReformationCoordinator ? Report::assignedReformationCasesForCoordinator($accountId) : []);
         $coordinatorAssignedCount = count($coordinatorAssignedCases);
+        $hasCoordinatorAssignedCases = $coordinatorAssignedCount > 0;
 
         $upcomingHearings = [];
         $todaysHearings = 0;
@@ -168,10 +173,10 @@ class DashboardController extends Controller
 
         $statCards = $isCoordinator ? [
             ['key' => 'total_cases', 'label' => 'Total Assigned Cases', 'value' => $coordinatorAssignedCount, 'icon' => 'bi-folder-check', 'accent' => 'green', 'trend' => 'Assigned to you'],
-            ['key' => 'under_investigation_cases', 'label' => 'Under Investigation', 'value' => $summary['under_investigation_cases'] ?? 0, 'icon' => 'bi-search', 'accent' => 'blue', 'trend' => 'Cases awaiting action'],
-            ['key' => 'returned_for_revision_cases', 'label' => 'Returned for Revision', 'value' => $summary['returned_for_revision_cases'] ?? 0, 'icon' => 'bi-pencil-square', 'accent' => 'amber', 'trend' => 'Awaiting student revision'],
-            ['key' => 'resolved_cases', 'label' => 'Resolved Cases', 'value' => $summary['resolved_cases'], 'icon' => 'bi-check2-circle', 'accent' => 'teal', 'trend' => 'Completed cases'],
-            ['key' => 'scheduled_hearings', 'label' => 'Scheduled Hearings', 'value' => $summary['scheduled_hearings'], 'icon' => 'bi-calendar-week', 'accent' => 'indigo', 'trend' => $todaysHearings . ' scheduled today'],
+            ['key' => 'under_investigation_cases', 'label' => 'Under Investigation', 'value' => $hasCoordinatorAssignedCases ? ($summary['under_investigation_cases'] ?? 0) : 0, 'icon' => 'bi-search', 'accent' => 'blue', 'trend' => 'Cases awaiting action'],
+            ['key' => 'returned_for_revision_cases', 'label' => 'Returned for Revision', 'value' => $hasCoordinatorAssignedCases ? ($summary['returned_for_revision_cases'] ?? 0) : 0, 'icon' => 'bi-pencil-square', 'accent' => 'amber', 'trend' => 'Awaiting student revision'],
+            ['key' => 'resolved_cases', 'label' => 'Resolved Cases', 'value' => $hasCoordinatorAssignedCases ? $summary['resolved_cases'] : 0, 'icon' => 'bi-check2-circle', 'accent' => 'teal', 'trend' => 'Completed cases'],
+            ['key' => 'scheduled_hearings', 'label' => 'Scheduled Hearings', 'value' => $hasCoordinatorAssignedCases ? $summary['scheduled_hearings'] : 0, 'icon' => 'bi-calendar-week', 'accent' => 'indigo', 'trend' => $todaysHearings . ' scheduled today'],
         ] : [
             ['key' => 'total_cases', 'label' => 'Total Cases', 'value' => $summary['total_cases'], 'icon' => 'bi-briefcase', 'accent' => 'green', 'trend' => 'All recorded cases'],
             ['key' => 'ongoing_cases', 'label' => 'Active Cases', 'value' => $summary['ongoing_cases'], 'icon' => 'bi-activity', 'accent' => 'blue', 'trend' => 'Under investigation or assigned'],

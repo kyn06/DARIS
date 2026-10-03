@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\CaseApproval;
 use App\Models\CaseRecord;
 use App\Models\CounterStatement;
+use App\Models\LegacyCase;
 use App\Models\ReformationReport;
 use App\Services\FileUploadService;
 use App\Services\GoogleDriveService;
@@ -168,12 +169,12 @@ class AttachmentController extends Controller
         $role = Security::normalizeRole($user['role'] ?? '');
         $accountId = (int) $user['account_id'];
 
+        if (($file['case_source'] ?? '') === 'Legacy') {
+            return LegacyCase::canAccessCase($user, $file);
+        }
         // Evidence removed from a later version is kept only for the submission history.
         if (!empty($file['removed_at'])) {
             return \App\Models\SubmissionVersion::canView($user, $file);
-        }
-        if (($file['case_source'] ?? '') === 'Legacy') {
-            return in_array($role, ['admin', 'sdr-staff', 'sdru-staff', 'head-of-sdru', 'coordinator'], true);
         }
         if ($role === 'student') {
             if (!empty($file['counter_statement_id'])) {

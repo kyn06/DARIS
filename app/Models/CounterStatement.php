@@ -213,12 +213,12 @@ class CounterStatement extends Model
 
     /*
      * Staff action: send a submitted statement back to Draft for revision, with the
-     * official reason shown to the respondent and an optional internal SDRU note.
+     * official reason shown to the respondent.
      * The submitted text is kept as a version first, so editing the draft never loses it.
      */
-    public static function returnForRevision($counterStatementId, $respondentAccountId = null, string $officialRemarks = '', string $internalNotes = '', ?int $actorAccountId = null): bool
+    public static function returnForRevision($counterStatementId, $respondentAccountId = null, string $officialRemarks = '', ?int $actorAccountId = null): bool
     {
-        return DB::transaction(function () use ($counterStatementId, $officialRemarks, $internalNotes, $actorAccountId) {
+        return DB::transaction(function () use ($counterStatementId, $officialRemarks, $actorAccountId) {
             $statement = static::findRow($counterStatementId);
             if (!$statement || $statement['status'] !== 'Submitted') return false;
             SubmissionVersion::ensureBaseline(SubmissionVersion::COUNTER_STATEMENT, (int) $statement['complaint_id'], (int) $counterStatementId,
@@ -227,7 +227,7 @@ class CounterStatement extends Model
 
             return DB::table('counter_statements')->where('counter_statement_id', (int) $counterStatementId)->where('status', 'Submitted')
                 ->update(['status' => 'Draft', 'updated_at' => $now, 'revision_official_remarks' => trim($officialRemarks) ?: null,
-                    'revision_internal_notes' => trim($internalNotes) ?: null, 'revision_requested_by_account_id' => $actorAccountId, 'revision_requested_at' => $now]) > 0;
+                    'revision_requested_by_account_id' => $actorAccountId, 'revision_requested_at' => $now]) > 0;
         });
     }
 

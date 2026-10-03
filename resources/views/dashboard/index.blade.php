@@ -1008,6 +1008,7 @@ $gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', '
                         </div>
 
                         <div class="filter-group-title"><i class="bi bi-person-check"></i> Personnel</div>
+                        @unless ($isDisciplineCoordinator)
                         <div class="field">
                             <label for="coordinator">Discipline Coordinator</label>
                             <select id="coordinator" name="coordinator">
@@ -1020,6 +1021,7 @@ $gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', '
                                 @endforeach
                             </select>
                         </div>
+                        @endunless
                     </div>
                     <div class="filter-actions">
                         <span id="dashboardFilterStatus" class="muted" role="status" aria-live="polite"></span>
