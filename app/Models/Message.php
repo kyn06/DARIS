@@ -583,7 +583,9 @@ class Message extends Model
             $involvingMe[] = $row;
         }
 
-        return ['complaints' => $complaints, 'involving_me' => $involvingMe];
+        // Shown to the SDRU staff member in the chat side panel.
+        $withLabel = fn (array $rows) => array_map(fn ($row) => $row + ['status_label' => CaseRecord::statusLabel($row['status'] ?? '')], $rows);
+        return ['complaints' => $withLabel($complaints), 'involving_me' => $withLabel($involvingMe)];
     }
 
     public static function casesForPeer($accountId): array

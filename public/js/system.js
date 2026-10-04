@@ -774,7 +774,7 @@
                     const successTitles = {
                         classify: 'Classification Saved', reject: 'Complaint Rejected', return: 'Returned for Revision',
                         assign: 'Coordinator Assigned', assign_reformation: 'Coordinator Assigned', resolve: 'Case Resolved',
-                        reopen: 'Case Reopened', unarchive: 'Case Restored', reformation_activity: 'Reformation Update Saved',
+                        reopen: 'Case Reopened', unarchive: 'Case Restored', start_investigation: 'Investigation Started', reformation_activity: 'Reformation Update Saved',
                         reformation_report_upload: 'Report Uploaded', case_update: 'Case Update Added',
                         reformation_completed: 'Reformation Completed', proceed_counter_statement: 'Investigation Started',
                         request_counter_revision: 'Counter-Statement Returned', forward_counter_statement: 'Counter-Statement Forwarded',

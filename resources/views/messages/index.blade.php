@@ -600,7 +600,7 @@ $person = conversation_person($conversation);
                             <a class="info-case-number" href="${CASES_SHOW_URL}?id=${encodeURIComponent(item.complaint_id)}"><i class="bi bi-folder2-open"></i>${escapeHtml(item.case_number)}</a>
                             <div class="info-grid">
                                 <div><em>Classification</em><strong>${escapeHtml(item.case_classification || '-')}</strong></div>
-                                <div><em>Status</em><strong><span class="status" data-status="${statusKey}">${escapeHtml(item.status || '-')}</span></strong></div>
+                                <div><em>Status</em><strong><span class="status" data-status="${statusKey}">${escapeHtml(item.status_label || item.status || '-')}</span></strong></div>
                                 <div><em>Coordinator</em><strong>${escapeHtml(coordinator)}</strong></div>
                             </div>
                         </div>

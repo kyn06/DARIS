@@ -102,7 +102,7 @@ class DashboardController extends Controller
         ];
 
         $summary = array_merge([
-            'total_cases' => 0, 'pending_verification_cases' => 0, 'under_investigation_cases' => 0, 'pending_cases' => 0, 'ongoing_cases' => 0,
+            'total_cases' => 0, 'pending_verification_cases' => 0, 'verified_cases' => 0, 'under_investigation_cases' => 0, 'pending_cases' => 0, 'ongoing_cases' => 0,
             'resolved_cases' => 0, 'for_reformation_cases' => 0, 'reformation_in_progress_cases' => 0, 'reformation_completed_cases' => 0,
             'archived_cases' => 0, 'scheduled_hearings' => 0, 'total_students' => 0,
         ], $reportData['summary']);
@@ -118,7 +118,8 @@ class DashboardController extends Controller
             'respondentsBySex' => $this->chartPayload($reportData['respondentsBySex']),
         ];
 
-        $rows = $reportData['rows'];
+        $withStatusLabel = fn (array $list) => array_map(fn ($row) => $row + ['status_label' => case_status_label($row['status'] ?? '')], $list);
+        $rows = $withStatusLabel($reportData['rows']);
         $options = $reportData['options'];
         $today = now()->format('Y-m-d');
         $newComplaintsToday = count(array_filter($rows, fn ($row) => substr((string) ($row['submitted_at'] ?? ''), 0, 10) === $today));
@@ -126,6 +127,7 @@ class DashboardController extends Controller
         $coordinatorAssignedCases = $isDisciplineCoordinator
             ? Report::assignedCasesForCoordinator($accountId, $filters)
             : ($isReformationCoordinator ? Report::assignedReformationCasesForCoordinator($accountId) : []);
+        $coordinatorAssignedCases = $withStatusLabel($coordinatorAssignedCases);
         $coordinatorAssignedCount = count($coordinatorAssignedCases);
         $hasCoordinatorAssignedCases = $coordinatorAssignedCount > 0;
 
@@ -173,6 +175,7 @@ class DashboardController extends Controller
 
         $statCards = $isCoordinator ? [
             ['key' => 'total_cases', 'label' => 'Total Assigned Cases', 'value' => $coordinatorAssignedCount, 'icon' => 'bi-folder-check', 'accent' => 'green', 'trend' => 'Assigned to you'],
+            ['key' => 'verified_cases', 'label' => 'Verified', 'value' => $hasCoordinatorAssignedCases ? ($summary['verified_cases'] ?? 0) : 0, 'icon' => 'bi-patch-check', 'accent' => 'violet', 'trend' => 'Ready for you to start the investigation'],
             ['key' => 'under_investigation_cases', 'label' => 'Under Investigation', 'value' => $hasCoordinatorAssignedCases ? ($summary['under_investigation_cases'] ?? 0) : 0, 'icon' => 'bi-search', 'accent' => 'blue', 'trend' => 'Cases awaiting action'],
             ['key' => 'returned_for_revision_cases', 'label' => 'Returned for Revision', 'value' => $hasCoordinatorAssignedCases ? ($summary['returned_for_revision_cases'] ?? 0) : 0, 'icon' => 'bi-pencil-square', 'accent' => 'amber', 'trend' => 'Awaiting student revision'],
             ['key' => 'resolved_cases', 'label' => 'Resolved Cases', 'value' => $hasCoordinatorAssignedCases ? $summary['resolved_cases'] : 0, 'icon' => 'bi-check2-circle', 'accent' => 'teal', 'trend' => 'Completed cases'],

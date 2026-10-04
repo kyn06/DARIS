@@ -48,7 +48,7 @@ class ComplaintController extends Controller
         'Hazing',
     ];
 
-    private const STATUSES = ['Pending Verification', 'Under Investigation', 'Returned for Revision', 'Rejected', 'Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Escalated', 'Archived'];
+    private const STATUSES = [CaseRecord::STATUS_SUBMITTED, CaseRecord::STATUS_VERIFIED, 'Under Investigation', 'Returned for Revision', 'Rejected', 'Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Escalated', 'Archived'];
 
     // ---- Submit complaint ------------------------------------------------------
 
@@ -185,7 +185,8 @@ class ComplaintController extends Controller
                 'incident_datetime' => date('Y-m-d H:i:s', strtotime((string) $post['incident_datetime'])),
                 'incident_location' => trim((string) $post['incident_location']),
                 'complaint_details' => trim((string) $post['complaint_details']),
-                'status' => 'Under Investigation',
+                // Stays Submitted until SDRU verifies it (assigns a discipline coordinator).
+                'status' => CaseRecord::STATUS_SUBMITTED,
                 'submitted_at' => $now,
                 'created_at' => $now,
                 'updated_at' => $now,

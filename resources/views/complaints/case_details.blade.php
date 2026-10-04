@@ -48,7 +48,7 @@
         @include('layouts.topbar', ['pageTitle' => 'Case Details'])
         <main class="wrap case-detail-view">
             <div class="back-row" style="margin-bottom:14px"><a class="btn btn-secondary" href="{{ route('complaints.my_cases') }}"><i class="bi bi-arrow-left"></i> Back to My Complaints</a></div>
-            <header class="case-heading"><div><h1>{{ $case['complaint_title'] ?? $case['case_classification'] }}</h1><p>{{ $case['case_number'] }}</p></div><span class="status-pill">{{ $case['status'] }}</span></header>
+            <header class="case-heading"><div><h1>{{ $case['complaint_title'] ?? $case['case_classification'] }}</h1><p>{{ $case['case_number'] }}</p></div><span class="status-pill">{{ case_status_label($case['status'], true) }}</span></header>
             <nav class="case-detail-nav" aria-label="Case details sections">
                 <a href="#case-overview">Overview</a>
                 @if ($counterStatement)<a href="#respondent-counter-statement">Statement Exchange</a>@endif
@@ -75,7 +75,7 @@
                             @endif
                             <div><div class="label">Classification</div><div class="value">{{ $case['case_classification'] }}</div></div>
                             <div><div class="label">Date Submitted</div><div class="value">{{ date('M d, Y', strtotime($case['submitted_at'])) }}</div></div>
-                            <div><div class="label">Current Status</div><div class="value">{{ $case['status'] }}</div></div>
+                            <div><div class="label">Current Status</div><div class="value">{{ case_status_label($case['status'], true) }}</div></div>
                             <div><div class="label">Complainant Type</div><div class="value">{{ other_label($case['complainant_type'] ?? 'Student', $case['complainant_type_other'] ?? null) }}</div></div>
                             <div><div class="label">Complainant</div><div class="value">{{ $case['complainant_name'] }}</div></div>
                             <div><div class="label">Sex</div><div class="value">{{ \App\Helpers\Sex::display($case['complainant_gender'] ?? '') }}</div></div>
@@ -201,7 +201,7 @@ $scheduledHearings = array_values(array_filter($hearings, fn($hearing) => ($hear
                             @foreach (progress_steps($case['status']) as $stage)
                                 <div class="timeline-step {!! stage_done($case['status'], $stage) ? 'done' : '' !!} {!! $case['status'] === $stage ? 'current' : '' !!}">
                                     <div class="timeline-dot">@if (stage_done($case['status'], $stage))<i class="bi bi-check-lg"></i>@endif</div>
-                                    <div><div class="timeline-title">{{ $stage }}</div><div class="timeline-note">{!! $case['status'] === $stage ? 'Current status' : (stage_done($case['status'], $stage) ? 'Completed' : 'Pending') !!}</div></div>
+                                    <div><div class="timeline-title">{{ case_status_label($stage, true) }}</div><div class="timeline-note">{!! $case['status'] === $stage ? 'Current status' : (stage_done($case['status'], $stage) ? 'Completed' : 'Pending') !!}</div></div>
                                 </div>
                             @endforeach
                         </div>

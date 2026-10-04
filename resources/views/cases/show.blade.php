@@ -148,7 +148,8 @@
         transition: border-color 0.3s ease, box-shadow 0.4s ease;
     }
 
-    .status-banner[data-status="under-investigation"] {
+    .status-banner[data-status="under-investigation"],
+    .status-banner[data-status="verified"] {
         --status-color: #1c6dd0;
         --status-bg: #eaf3fd;
     }
@@ -1660,7 +1661,7 @@
                         <div>
                             <div class="status-banner-label">Current Status</div>
                             <div class="status-banner-title"><span class="status-pill"
-                                    id="caseStatusPill">{{ $caseStatus }}</span></div>
+                                    id="caseStatusPill">{{ case_status_label($caseStatus) }}</span></div>
                         </div>
                     </div>
                     <div class="status-banner-side">
@@ -1766,7 +1767,7 @@
                             <div class="case-summary-grid">
                                 @if ($viewerRoleKey === 'coordinator')
                                 <div class="case-summary-item"><div class="label">Case Number</div><div class="value">{{ $case['case_number'] }}</div></div>
-                                <div class="case-summary-item"><div class="label">Current Status</div><div class="value"><span class="status-pill">{{ $caseStatus }}</span></div></div>
+                                <div class="case-summary-item"><div class="label">Current Status</div><div class="value"><span class="status-pill">{{ case_status_label($caseStatus) }}</span></div></div>
                                 @endif
                                 <div class="case-summary-item"><div class="label">Classification</div><div class="value">{{ $case['case_classification'] ?: 'Unclassified' }}</div></div>
                                 <div class="case-summary-item"><div class="label">{!! $isReformationCoordinator || !empty($case['assigned_reformation_coordinator_account_id']) ? 'Reformation Coordinator' : 'Discipline Coordinator' !!}</div><div class="value">{{ $isReformationCoordinator || !empty($case['assigned_reformation_coordinator_account_id']) ? person_name($case['reformation_coordinator_first_name'], $case['reformation_coordinator_last_name']) : person_name($case['coordinator_first_name'], $case['coordinator_last_name']) }}</div></div>
@@ -1784,10 +1785,10 @@
                             </div>
                             @if ($intakeMessage)<div class="alert alert-success">{{ $intakeMessage }}</div>@endif
                             @if ($intakeError)<div class="alert alert-error">{{ $intakeError }}</div>@endif
-                            @if ($caseStatus === \App\Models\CaseRecord::STATUS_PENDING_VERIFICATION)
+                            @if ($caseStatus === \App\Models\CaseRecord::STATUS_SUBMITTED)
                                 <div class="intake-note"><i class="bi bi-hourglass-split"></i>
                                     <div>This complaint was encoded by SDRU staff and is <strong>awaiting SDRU Head verification</strong>.
-                                    {!! $isHeadViewer ? 'Review the details, then assign a discipline coordinator to verify it and start the investigation, or return or reject it.' : 'The SDRU Head verifies it by assigning a discipline coordinator.' !!}</div>
+                                    {!! $isHeadViewer ? 'Review the details, then assign a discipline coordinator to verify it (the coordinator then starts the investigation), or return or reject it.' : 'The SDRU Head verifies it by assigning a discipline coordinator.' !!}</div>
                                 </div>
                             @endif
                             <div class="details-grid">
@@ -2523,7 +2524,7 @@ $totalSessions = count($reformationRecords);
                                     </div>
                                     <div class="reformation-metric">
                                         <span>Status</span>
-                                        <strong>{{ $caseStatus }}</strong>
+                                        <strong>{{ case_status_label($caseStatus) }}</strong>
                                     </div>
                                     <div class="reformation-metric">
                                         <span>Total Sessions</span>
@@ -2852,8 +2853,15 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             <div class="case-action-group">
                                 <h3 class="case-action-label">{!! $viewerRoleKey === 'coordinator' ? 'Investigation' : 'Case Workflow' !!}</h3>
                                 @if ($viewerRoleKey !== 'coordinator')
+                                @if ((int) ($case['assigned_coordinator_account_id'] ?? 0) > 0)
+                                <div class="reformation-assigned-note">
+                                    <div class="muted"><i class="bi bi-person-check"></i> Discipline Coordinator</div>
+                                    <strong>{{ person_name($case['coordinator_first_name'] ?? '', $case['coordinator_last_name'] ?? '') ?: 'Assigned' }}</strong>
+                                </div>
+                                @else
                                 <button type="button" class="btn btn-primary" id="openAssignModal"
                                     {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}><i class="bi bi-person-plus"></i> Assign to Discipline Coordinator</button>
+                                @endif
                                 @if ($isHeadViewer)
                                 @if ((int) ($case['assigned_reformation_coordinator_account_id'] ?? 0) > 0)
                                 <div class="reformation-assigned-note">
@@ -2868,15 +2876,27 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 @endif
                                 @endif
                                 @endif
+                                @if ($viewerRoleKey === 'coordinator' && $caseStatus === \App\Models\CaseRecord::STATUS_VERIFIED)
+                                {{-- Verified: the assigned coordinator starts the investigation before updates/forwarding are available. --}}
+                                <form class="action-form" method="POST"
+                                    action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
+                                    @darisCsrf
+                                    <button class="btn btn-primary" type="submit" name="case_action" value="start_investigation" id="startInvestigationButton"
+                                        data-swal-confirm="Start the investigation for this case? Its status will change to Under Investigation."
+                                        data-sicms-processing-label="Starting Investigation..."><i class="bi bi-play-fill"></i> Start Investigation</button>
+                                </form>
+                                @else
+                                @php $investigationNotStarted = \App\Models\CaseRecord::investigationNotStarted($caseStatus); @endphp
                                 <button type="button" class="btn btn-primary" id="openUpdateModal"
                                     {!! in_array($caseStatus, ['Rejected', 'Escalated', 'Archived'], true) ? 'disabled title="This case is ' . strtolower($caseStatus) . ' and can no longer be updated."' : '' !!}><i class="bi bi-plus-circle"></i> Add Case Update</button>
                                 <button type="button"
                                 class="btn btn-primary"
                                 id="openForwardModal"
                                 style="width:100%"
-                                {!! ($caseLocked || !$hasLinkedAccounts || $caseStatus === \App\Models\CaseRecord::STATUS_PENDING_VERIFICATION) ? 'disabled title="' . ($caseLocked ? 'This case is closed.' : ($caseStatus === \App\Models\CaseRecord::STATUS_PENDING_VERIFICATION ? 'Verify the complaint (assign a discipline coordinator) before forwarding it to respondents.' : 'Add a respondent with an email, or link a respondent account, before forwarding.')) . '"' : '' !!}>
+                                {!! ($caseLocked || !$hasLinkedAccounts || $investigationNotStarted) ? 'disabled title="' . ($caseLocked ? 'This case is closed.' : ($caseStatus === \App\Models\CaseRecord::STATUS_SUBMITTED ? 'Verify the complaint (assign a discipline coordinator) before forwarding it to respondents.' : ($investigationNotStarted ? 'Available once the assigned discipline coordinator starts the investigation.' : 'Add a respondent with an email, or link a respondent account, before forwarding.'))) . '"' : '' !!}>
                                 <i class="bi bi-send"></i> Forward
                             </button>
+                                @endif
                             </div>
 
                             <div class="case-action-group">
@@ -3864,6 +3884,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 escalate: ['Escalate this case?', caseNumber + ' will be marked as escalated and most case actions will be locked.'],
                 withdraw_escalation: ['Withdraw this escalation?', caseNumber + ' will return to Under Investigation.'],
                 reformation_completed: ['Submit reformation for approval?', 'The completed reformation activities and report will be submitted to the SDRU head for review and approval.'],
+                start_investigation: ['Start Investigation?', 'The case status will change to Under Investigation, and Add Case Update and Forward will become available.'],
                 reformation_start: ['Start Reformation?', 'This confirms that you reviewed the referral and are beginning the reformation process.'],
                 reformation_report_submit: ['Forward Reformation Report?', 'The report is sent to the SDRU Head for approval and the case becomes Awaiting Reformation Approval.'],
                 reformation_closure: ['Request Case Closure?', 'The SDRU Head must approve this final closure request before reformation is completed.'],
@@ -4070,7 +4091,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         reopen: 'Reopening case...', archive: 'Archiving case...', unarchive: 'Restoring case...',
                         escalate: 'Escalating case...', withdraw_escalation: 'Withdrawing escalation...',
                         reformation_completed: 'Submitting for approval...', forward_counter_statement: 'Forwarding statement...',
-                        reformation_start: 'Starting reformation...', reformation_report_submit: 'Forwarding report...', reformation_closure: 'Requesting closure...',
+                        start_investigation: 'Starting investigation...', reformation_start: 'Starting reformation...', reformation_report_submit: 'Forwarding report...', reformation_closure: 'Requesting closure...',
                         request_counter_revision: 'Returning statement...', proceed_counter_statement: 'Starting Investigation...',
                         reformation_activity: 'Recording reformation session...', reformation_report_upload: 'Uploading report...',
                         case_update: 'Saving case update...', forward_to_respondents: 'Forwarding case...',
@@ -4258,7 +4279,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
     })();
 
     const statusSlugs = {
+        'Submitted': 'pending-verification',
         'Pending Verification': 'pending-verification',
+        'Verified': 'verified',
         'Under Investigation': 'under-investigation',
         'Returned for Revision': 'returned',
         'Rejected': 'rejected',
@@ -4272,7 +4295,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
         'Archived': 'archived'
     };
     const statusIcons = {
+        'Submitted': 'bi-hourglass-split',
         'Pending Verification': 'bi-hourglass-split',
+        'Verified': 'bi-patch-check',
         'Under Investigation': 'bi-search',
         'Returned for Revision': 'bi-arrow-return-left',
         'Rejected': 'bi-x-circle',
@@ -4307,11 +4332,11 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
         updated: document.getElementById('caseStatusUpdated')
     });
 
-    const applyStatus = (newStatus, updatedAt) => {
+    const applyStatus = (newStatus, updatedAt, statusLabel) => {
         const nodes = getStatusNodes();
         if (!nodes.banner || !nodes.pill) return;
         const slug = statusSlugs[newStatus] || 'under-investigation';
-        nodes.pill.textContent = newStatus;
+        nodes.pill.textContent = statusLabel || newStatus;
         nodes.banner.dataset.status = slug;
         const icon = nodes.banner.querySelector('.status-banner-badge i');
         if (icon && statusIcons[newStatus]) icon.className = 'bi ' + statusIcons[newStatus];
@@ -4334,13 +4359,14 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             if (!data.success) return;
 
             const newStatus = String(data.status || '').trim();
-            if (newStatus && newStatus !== nodes.pill.textContent.trim()) {
-                applyStatus(newStatus, data.updated_at);
+            const newLabel = String(data.status_label || newStatus).trim();
+            if (newStatus && newLabel !== nodes.pill.textContent.trim()) {
+                applyStatus(newStatus, data.updated_at, newLabel);
                 nodes.banner.classList.remove('flash');
                 void nodes.banner.offsetWidth;
                 nodes.banner.classList.add('flash');
             } else if (newStatus) {
-                applyStatus(newStatus, data.updated_at);
+                applyStatus(newStatus, data.updated_at, newLabel);
             }
         } catch (error) {}
     };

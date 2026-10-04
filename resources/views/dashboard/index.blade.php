@@ -873,7 +873,7 @@ $gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', '
                                 <div class="student-case-meta">{{ $studentCase['case_number'] }} · Submitted
                                     {{ date('M d, Y', strtotime($studentCase['submitted_at'])) }}</div>
                             </div>
-                            <span class="status-pill status-{{ strtolower(str_replace(' ', '-', $studentCase['status'])) }}">{{ $studentCase['status'] }}</span>
+                            <span class="status-pill status-{{ status_class($studentCase['status']) }}">{{ case_status_label($studentCase['status'], true) }}</span>
                             <div class="student-case-action"><a class="btn btn-primary"
                                     href="{{ route('complaints.case_details') }}?id={{ (int) $studentCase['complaint_id'] }}">
                                     <i class="bi bi-eye"></i> View Details</a></div>
@@ -895,7 +895,7 @@ $gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', '
                                 <div class="student-case-meta">{{ $involvedCase['case_number'] }} · Filed
                                     {{ date('M d, Y', strtotime($involvedCase['submitted_at'])) }}</div>
                             </div>
-                            <span class="status-pill status-{{ strtolower(str_replace(' ', '-', $involvedCase['status'])) }}">{{ $involvedCase['status'] }}</span>
+                            <span class="status-pill status-{{ status_class($involvedCase['status']) }}">{{ case_status_label($involvedCase['status'], true) }}</span>
                             <div class="student-case-action"><a class="btn btn-primary"
                                     href="{{ route('respondent.case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}">
                                     <i class="bi bi-eye"></i> Open Case</a></div>
@@ -962,7 +962,7 @@ $gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', '
                                 <option value="">All Statuses</option>
                                 @foreach ($options['statuses'] as $status)
                                 <option value="{{ $status }}" {!! selected($filters['status'], $status) !!}>
-                                    {{ $status }}</option>
+                                    {{ case_status_label($status) }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -1125,7 +1125,7 @@ $isHero = $card['key'] === 'total_cases';
 
                                 <td>
                                     <span class="status-pill">
-                                        {{ $row['status'] }}
+                                        {{ case_status_label($row['status']) }}
                                     </span>
                                 </td>
 
@@ -1655,7 +1655,7 @@ $profileGateMode = 'popup';
 
                 <td>
                     <span class="status-pill">
-                        ${escapeDashboardHtml(item.status)}
+                        ${escapeDashboardHtml(item.status_label || item.status)}
                     </span>
                 </td>
 

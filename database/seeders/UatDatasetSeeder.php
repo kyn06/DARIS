@@ -30,9 +30,9 @@ use RuntimeException;
  *
  * Creates 4 SDRU accounts, 5 student complainants, 2 respondent accounts (not linked to any case),
  * and 13 unprocessed cases through the same code the forms use:
- *   - 5 online complaints (status Under Investigation, unassigned; respondents unknown),
+ *   - 5 online complaints (status Submitted, unassigned; respondents unknown),
  *   - 3 migrated cases (historical status + migration review Pending Review, awaiting the Head),
- *   - 5 staff-encoded complaints (status Pending Verification).
+ *   - 5 staff-encoded complaints (status Submitted, shown to SDRU as Pending Verification).
  * Temporary passwords are random on every run; they are printed and written to
  * storage/app/private/uat_credentials.txt (git-ignored), never stored in code.
  */
@@ -183,7 +183,7 @@ class UatDatasetSeeder extends Seeder
                     'case_classification' => 'Unclassified',
                     'incident_datetime' => date('Y-m-d H:i:s', strtotime($incidentAt)),
                     'incident_location' => $location, 'complaint_details' => $details,
-                    'status' => 'Under Investigation', 'submitted_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+                    'status' => CaseRecord::STATUS_SUBMITTED, 'submitted_at' => $now, 'created_at' => $now, 'updated_at' => $now,
                 ];
             $created = Complaint::createComplaint($complaint, ComplaintIntake::normalizeRespondents($post), ComplaintIntake::normalizeWitnesses($post), [], null, [], (int) $account['account_id']);
             Notification::createForUser((int) $account['account_id'], 'complaint_submitted', 'Complaint Submitted',
@@ -193,7 +193,7 @@ class UatDatasetSeeder extends Seeder
             AuditLog::record($account, 'Complaint Submission', 'Submitted complaint ' . $created['case_number'] . '.');
 
             $this->cases[] = [$created['case_number'], $this->scenario($details), 'Online Complaint', $complaint['complainant_name'] . ' (' . $account['email'] . ')',
-                'Unknown: ' . $description, 'Under Investigation (unassigned)', 'Classify as "' . $suggested . '"; assign a Discipline Coordinator; identify the unknown respondent; investigate and resolve.'];
+                'Unknown: ' . $description, 'Complaint Submitted / Pending Verification (unassigned)', 'Classify as "' . $suggested . '"; assign a Discipline Coordinator; identify the unknown respondent; investigate and resolve.'];
         }
     }
 
@@ -338,10 +338,10 @@ class UatDatasetSeeder extends Seeder
                 + ComplaintIntake::complainantRecord($post) + [
                     'case_classification' => 'Unclassified', 'incident_datetime' => date('Y-m-d H:i:s', strtotime($incidentAt)),
                     'incident_location' => $location, 'complaint_details' => $details,
-                    'status' => CaseRecord::STATUS_PENDING_VERIFICATION, 'case_source' => CaseRecord::SOURCE_STAFF_ASSISTED,
+                    'status' => CaseRecord::STATUS_SUBMITTED, 'case_source' => CaseRecord::SOURCE_STAFF_ASSISTED,
                 ] + $intakeResult['values'] + ['submitted_at' => $now, 'created_at' => $now, 'updated_at' => $now];
             $created = Complaint::createComplaint($complaint, ComplaintIntake::normalizeRespondents($post), ComplaintIntake::normalizeWitnesses($post), [], [
-                'action' => 'Complaint Encoded by Staff', 'previous_status' => null, 'new_status' => CaseRecord::STATUS_PENDING_VERIFICATION,
+                'action' => 'Complaint Encoded by Staff', 'previous_status' => null, 'new_status' => CaseRecord::STATUS_SUBMITTED,
                 'remarks' => $this->invokePrivate($controller, 'intakeSummary', $intakeResult['values']), 'created_by_account_id' => (int) $staff['account_id'],
             ], [], (int) $staff['account_id']);
             $claimCode = ComplaintAccountLink::issueClaimCode((int) $created['complaint_id'], (int) $staff['account_id']);
@@ -356,7 +356,7 @@ class UatDatasetSeeder extends Seeder
             $reporter = !empty($intake['reporter']) ? ' · Reporter: ' . $intake['reporter'][0] . ' (' . $intake['reporter'][1] . ')' : '';
             $this->cases[] = [$created['case_number'], $this->scenario($details), 'Staff-Encoded (' . $sourceLabel . ')', $name . $reporter . ' · claim code ' . $claimCode,
                 implode(', ', array_column($respondents, 'name')) . ($witnesses ? ' (witness: ' . implode(', ', array_column($witnesses, 'name')) . ')' : ''),
-                CaseRecord::STATUS_PENDING_VERIFICATION, 'Suggested classification "' . $suggested . '". ' . $workflow];
+                CaseRecord::STATUS_SUBMITTED, 'Suggested classification "' . $suggested . '". ' . $workflow];
         }
     }
 

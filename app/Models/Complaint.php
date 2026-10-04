@@ -82,7 +82,7 @@ class Complaint extends Model
     {
         $rows = self::fetchAll("SELECT
                     COUNT(*) AS total_complaints,
-                    SUM(CASE WHEN status IN ('Pending Verification', 'Under Investigation', 'Returned for Revision') THEN 1 ELSE 0 END) AS pending_cases,
+                    SUM(CASE WHEN status IN ('Submitted', 'Verified', 'Under Investigation', 'Returned for Revision') THEN 1 ELSE 0 END) AS pending_cases,
                     SUM(CASE WHEN (status IN ('Under Investigation') OR assigned_coordinator_account_id IS NOT NULL) AND status NOT IN ('Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed') THEN 1 ELSE 0 END) AS ongoing_cases,
                     SUM(CASE WHEN status IN ('Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed') THEN 1 ELSE 0 END) AS resolved_cases
                 FROM complaints
@@ -218,9 +218,9 @@ class Complaint extends Model
     }
 
     /**
-     * The status a returned complaint goes back to once revised: a staff-encoded
-     * complaint that was returned before the Head verified it goes back to
-     * Pending Verification; everything else resumes Under Investigation.
+     * The status a returned complaint goes back to once revised: one returned
+     * before verification or before the investigation started goes back to
+     * Submitted / Verified; everything else resumes Under Investigation.
      */
     public static function statusAfterRevision($complaintId): string
     {
@@ -228,9 +228,8 @@ class Complaint extends Model
                 WHERE complaint_id = ? AND new_status = 'Returned for Revision'
                 ORDER BY created_at DESC, history_id DESC LIMIT 1", [(int) $complaintId]);
 
-        return ($returned['previous_status'] ?? '') === CaseRecord::STATUS_PENDING_VERIFICATION
-            ? CaseRecord::STATUS_PENDING_VERIFICATION
-            : 'Under Investigation';
+        $previous = (string) ($returned['previous_status'] ?? '');
+        return CaseRecord::investigationNotStarted($previous) ? $previous : 'Under Investigation';
     }
 
     /**

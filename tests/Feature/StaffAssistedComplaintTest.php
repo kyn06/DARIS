@@ -101,14 +101,14 @@ class StaffAssistedComplaintTest extends TestCase
         [$case, $code] = $this->encode();
 
         $this->assertSame('Staff-Assisted', $case['case_source']);
-        $this->assertSame('Pending Verification', $case['status']);
+        $this->assertSame('Submitted', $case['status'], 'Stored as Submitted; SDRU sees it as Pending Verification.');
         $this->assertNull($case['submitted_by_account_id']);
         $this->assertSame((int) $this->accounts['staff']->account_id, (int) $case['encoded_by_account_id']);
         $this->assertSame('Walk-in', $case['intake_channel']);
         $this->assertSame(date('Y-m-d', strtotime('-1 day')) . ' 09:30:00', $case['received_at']);
         $this->assertSame('Juana Dela Cruz', $case['complainant_name']);
         $this->assertMatchesRegularExpression('/^[A-Z2-9]{5}-[A-Z2-9]{5}$/', $code);
-        $this->assertDatabaseHas('case_history', ['complaint_id' => $case['complaint_id'], 'action' => 'Complaint Encoded by Staff', 'new_status' => 'Pending Verification']);
+        $this->assertDatabaseHas('case_history', ['complaint_id' => $case['complaint_id'], 'action' => 'Complaint Encoded by Staff', 'new_status' => 'Submitted']);
         $this->assertDatabaseHas('notifications', ['account_id' => $this->accounts['head']->account_id, 'type' => 'staff_complaint_encoded']);
         $this->assertDatabaseHas('audit_logs', ['account_id' => $this->accounts['staff']->account_id, 'action' => 'Staff-Assisted Complaint Encoded']);
         $this->assertDatabaseMissing('complaint_account_links', ['complaint_id' => $case['complaint_id'], 'code_hash' => $code]);
@@ -139,10 +139,10 @@ class StaffAssistedComplaintTest extends TestCase
 
         $this->actingAs($this->accounts['staff'])->post($show, ['case_action' => 'resolve', 'outcome' => 'x']);
         $this->actingAs($this->accounts['head'])->post($show, ['case_action' => 'forward_to_respondents']);
-        $this->assertSame('Pending Verification', CaseRecord::findCase($case['complaint_id'])['status']);
+        $this->assertSame('Submitted', CaseRecord::findCase($case['complaint_id'])['status']);
     }
 
-    public function test_head_verification_by_assignment_moves_case_to_under_investigation(): void
+    public function test_head_verification_by_assignment_moves_case_to_verified(): void
     {
         [$case] = $this->encode();
         $this->actingAs($this->accounts['head'])->post(route('cases.show') . '?id=' . $case['complaint_id'], [
@@ -150,9 +150,10 @@ class StaffAssistedComplaintTest extends TestCase
         ]);
 
         $after = CaseRecord::findCase($case['complaint_id']);
-        $this->assertSame('Under Investigation', $after['status']);
+        // Verification does not start the investigation; the assigned coordinator does that.
+        $this->assertSame('Verified', $after['status']);
         $this->assertSame((int) $this->accounts['coordinator']->account_id, (int) $after['assigned_coordinator_account_id']);
-        $this->assertDatabaseHas('case_history', ['complaint_id' => $case['complaint_id'], 'action' => 'Complaint Verified', 'previous_status' => 'Pending Verification', 'new_status' => 'Under Investigation']);
+        $this->assertDatabaseHas('case_history', ['complaint_id' => $case['complaint_id'], 'action' => 'Complaint Verified', 'previous_status' => 'Submitted', 'new_status' => 'Verified']);
     }
 
     public function test_return_for_revision_goes_to_encoder_and_staff_revision_returns_to_pending_verification(): void
@@ -169,7 +170,7 @@ class StaffAssistedComplaintTest extends TestCase
         $this->post($revise, ['incident_location' => 'Main Gate, guard house', 'revision_confirmation' => '1'])->assertRedirect();
 
         $after = CaseRecord::findCase($case['complaint_id']);
-        $this->assertSame('Pending Verification', $after['status']);
+        $this->assertSame('Submitted', $after['status']);
         $this->assertSame('Main Gate, guard house', $after['incident_location']);
         // The complainant-side revise page is not reachable for an unlinked case.
         $this->actingAs($this->accounts['student'])->get(route('complaints.revise') . '?id=' . $case['complaint_id'])->assertForbidden();
@@ -260,10 +261,10 @@ class StaffAssistedComplaintTest extends TestCase
         $this->assertNotEmpty(session('staff_complaint_duplicates'));
 
         [$second] = $this->encode(['confirm_not_duplicate' => '1']);
-        $this->assertSame('Pending Verification', $second['status']);
+        $this->assertSame('Submitted', $second['status']);
     }
 
-    public function test_online_submission_is_unchanged(): void
+    public function test_online_submission_is_submitted(): void
     {
         $student = $this->accounts['student'];
         $this->actingAs($student)->get(route('complaints.create'))->assertOk();
@@ -277,7 +278,7 @@ class StaffAssistedComplaintTest extends TestCase
         $this->assertStringContainsString('Case Number', (string) session('complaint_success'), json_encode(session('complaint_errors')));
 
         $row = (array) DB::table('complaints')->where('submitted_by_account_id', $student->account_id)->orderByDesc('complaint_id')->first();
-        $this->assertSame('Under Investigation', $row['status']);
+        $this->assertSame('Submitted', $row['status']);
         $this->assertSame('Online Submission', $row['case_source']);
         $this->assertNull($row['encoded_by_account_id']);
     }

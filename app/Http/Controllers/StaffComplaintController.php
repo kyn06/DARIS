@@ -32,7 +32,7 @@ use Throwable;
  * Staff-assisted complaint submission: SDRU staff encode a NEW complaint that
  * was received outside DARIS (walk-in, letter, email, referral) on the
  * complainant's behalf. The complaint enters the regular case workflow as
- * "Pending Verification" until the SDRU Head verifies it by assigning a
+ * "Submitted" (shown to SDRU as "Pending Verification") until the SDRU Head verifies it by assigning a
  * discipline coordinator. The complainant needs no account; they may link one
  * later through ComplaintAccountLink (claim code or confirmed link request).
  *
@@ -134,7 +134,7 @@ class StaffComplaintController extends Controller
                 'incident_datetime' => $incidentAt,
                 'incident_location' => trim((string) $post['incident_location']),
                 'complaint_details' => trim((string) $post['complaint_details']),
-                'status' => CaseRecord::STATUS_PENDING_VERIFICATION,
+                'status' => CaseRecord::STATUS_SUBMITTED,
                 'case_source' => CaseRecord::SOURCE_STAFF_ASSISTED,
             ] + $intake['values'] + [
                 'submitted_at' => $now,
@@ -145,7 +145,7 @@ class StaffComplaintController extends Controller
             $created = Complaint::createComplaint($complaint, ComplaintIntake::normalizeRespondents($post), ComplaintIntake::normalizeWitnesses($post), $savedFiles, [
                 'action' => 'Complaint Encoded by Staff',
                 'previous_status' => null,
-                'new_status' => CaseRecord::STATUS_PENDING_VERIFICATION,
+                'new_status' => CaseRecord::STATUS_SUBMITTED,
                 'remarks' => $this->intakeSummary($intake['values']),
                 'created_by_account_id' => (int) $user['account_id'],
             ], $evidenceLinks, (int) $user['account_id']);

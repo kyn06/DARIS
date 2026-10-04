@@ -16,7 +16,7 @@
     <button type="button" class="theme-toggle auth-theme-toggle" aria-label="Toggle dark mode"></button>
     @include('auth.partials.brand')
 
-    <a class="legal-back" href="{{ route('auth.create_acc') }}">&#8592; Back</a>
+    <a class="legal-back" href="{{ request()->query('from') === 'login' ? route('auth.login') : route('auth.create_acc') }}">&#8592; Back</a>
 
     <div class="legal-page">
         <h1>Privacy Policy</h1>

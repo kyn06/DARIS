@@ -95,6 +95,7 @@ class SicmsReportPdf extends FPDF {
         $labels = [
             'total_cases' => 'Total Cases',
             'pending_verification_cases' => 'Pending Verification',
+            'verified_cases' => 'Verified',
             'under_investigation_cases' => 'Under Investigation',
             'returned_for_revision_cases' => 'Returned for Revision',
             'rejected_cases' => 'Rejected',
@@ -203,6 +204,7 @@ class SicmsReportPdf extends FPDF {
             'pending_cases' => 'Pending',
             'ongoing_cases' => 'Ongoing',
             'pending_verification_cases' => 'Pending Verification',
+            'verified_cases' => 'Verified',
             'under_investigation_cases' => 'Under Investigation',
             'returned_for_revision_cases' => 'Returned for Revision',
             'rejected_cases' => 'Rejected',

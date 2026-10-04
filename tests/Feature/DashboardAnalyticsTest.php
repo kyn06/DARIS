@@ -24,7 +24,7 @@ class DashboardAnalyticsTest extends TestCase
 {
     use DatabaseTransactions;
 
-    private const STATUSES = ['Pending Verification', 'Under Investigation', 'Returned for Revision', 'Rejected', 'Resolved',
+    private const STATUSES = ['Pending Verification', 'Verified', 'Under Investigation', 'Returned for Revision', 'Rejected', 'Resolved',
         'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Escalated', 'Archived'];
 
     protected function setUp(): void
@@ -72,7 +72,7 @@ class DashboardAnalyticsTest extends TestCase
         $filters = Report::normalizeFilters([]);
         $before = Report::getDashboardData($filters, false);
 
-        $this->complaint('Pending Verification', 'Staff-Assisted', null, (int) $staff->account_id);
+        $this->complaint('Submitted', 'Staff-Assisted', null, (int) $staff->account_id);
         $this->complaint('Under Investigation', 'Online Submission', (int) $student->account_id);
         $after = Report::getDashboardData($filters, false);
 
@@ -94,7 +94,7 @@ class DashboardAnalyticsTest extends TestCase
         // The source filter splits staff-assisted and online complaints without overlap.
         $staffOnly = Report::getDashboardData(Report::normalizeFilters(['case_source' => 'Staff-Assisted']), false);
         $onlineOnly = Report::getDashboardData(Report::normalizeFilters(['case_source' => 'Online Submission']), false);
-        $this->assertSame(self::countWhere('Pending Verification', 'Staff-Assisted'), $staffOnly['summary']['pending_verification_cases']);
+        $this->assertSame(self::countWhere('Submitted', 'Staff-Assisted'), $staffOnly['summary']['pending_verification_cases']);
         $this->assertSame(0, $onlineOnly['summary']['pending_verification_cases']);
         $this->assertSame(self::countWhere('Under Investigation', 'Online Submission'), $onlineOnly['summary']['under_investigation_cases']);
         $this->assertSame(0, $staffOnly['summary']['under_investigation_cases'] - self::countWhere('Under Investigation', 'Staff-Assisted'));
@@ -103,7 +103,7 @@ class DashboardAnalyticsTest extends TestCase
     public function test_yearly_report_includes_pending_verification(): void
     {
         $before = Report::getYearlyData(Report::normalizeFilters([]), false)['yearly'];
-        $this->complaint('Pending Verification', 'Staff-Assisted', null, (int) $this->account('sdru-staff')->account_id);
+        $this->complaint('Submitted', 'Staff-Assisted', null, (int) $this->account('sdru-staff')->account_id);
         $after = Report::getYearlyData(Report::normalizeFilters([]), false)['yearly'];
 
         $this->assertSame(1, $after['summary']['pending_verification_cases'] - $before['summary']['pending_verification_cases']);
@@ -115,7 +115,7 @@ class DashboardAnalyticsTest extends TestCase
     public function test_dashboard_and_reports_load_for_every_role_with_a_pending_verification_case(): void
     {
         $staff = $this->account('sdru-staff');
-        $this->complaint('Pending Verification', 'Staff-Assisted', null, (int) $staff->account_id);
+        $this->complaint('Submitted', 'Staff-Assisted', null, (int) $staff->account_id);
 
         foreach (['sdru-staff', 'head-of-sdru', 'coordinator', 'reformation-coordinator', 'student', 'respondent'] as $role) {
             $this->actingAs($role === 'sdru-staff' ? $staff : $this->account($role))

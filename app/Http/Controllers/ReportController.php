@@ -273,7 +273,7 @@ class ReportController extends Controller
 
         foreach ($data['rows'] as $row) {
             echo '<tr>';
-            foreach ([$row['case_number'], $row['complainant_name'], other_label($row['complainant_type'] ?? 'Student', $row['complainant_type_other'] ?? null), $row['complainant_gender'] ?: 'Not provided', $row['case_classification'], $row['status'], trim($row['coordinator_name']) ?: 'Unassigned', $row['complainant_college'], $row['submitted_at']] as $value) {
+            foreach ([$row['case_number'], $row['complainant_name'], other_label($row['complainant_type'] ?? 'Student', $row['complainant_type_other'] ?? null), $row['complainant_gender'] ?: 'Not provided', $row['case_classification'], case_status_label($row['status']), trim($row['coordinator_name']) ?: 'Unassigned', $row['complainant_college'], $row['submitted_at']] as $value) {
                 echo '<td>' . $this->html($this->excelCell($value)) . '</td>';
             }
             echo '</tr>';
@@ -307,7 +307,7 @@ class ReportController extends Controller
                     'student_name' => $row['complainant_name'] . ' (' . other_label($row['complainant_type'] ?? 'Student', $row['complainant_type_other'] ?? null) . ')',
                     'gender' => $row['complainant_gender'] ?: 'Not provided',
                     'classification' => $row['case_classification'],
-                    'status' => $row['status'],
+                    'status' => case_status_label($row['status']),
                     'coordinator' => trim($row['coordinator_name']) ?: 'Unassigned',
                     'college' => $row['complainant_college'],
                     'submitted_date' => date('Y-m-d', strtotime($row['submitted_at'])),
@@ -543,7 +543,7 @@ class ReportController extends Controller
             'Date To' => $filters['date_to'] ?: 'All',
             'Month' => !empty($filters['month']) ? date('F', mktime(0, 0, 0, (int) $filters['month'], 1)) : 'All',
             'Year' => !empty($filters['year']) ? (string) $filters['year'] : 'All',
-            'Status' => $filters['status'] ?: 'All',
+            'Status' => !empty($filters['status']) ? case_status_label($filters['status']) : 'All',
             'Classification' => $filters['classification'] ?: 'All',
             'Case Source' => !empty($filters['case_source']) ? $filters['case_source'] : 'All',
             'Coordinator' => 'All',

@@ -27,9 +27,15 @@ class CaseRecord extends Model
 
     const SOURCE_ONLINE = 'Online Submission';
     const SOURCE_STAFF_ASSISTED = 'Staff-Assisted';
-    /* Intake status of a staff-encoded complaint until the Head verifies it by
-     * assigning a discipline coordinator. */
-    const STATUS_PENDING_VERIFICATION = 'Pending Verification';
+    /* Status of every new complaint (online or staff-encoded) until the SDRU Head verifies it by
+     * assigning a discipline coordinator. One stored status, two labels: complainants see
+     * "Complaint Submitted", SDRU sees "Pending Verification" (see statusLabel()). */
+    const STATUS_SUBMITTED = 'Submitted';
+    /* Verified and assigned; becomes "Under Investigation" only when the assigned discipline
+     * coordinator clicks Start Investigation. */
+    const STATUS_VERIFIED = 'Verified';
+    const LABEL_COMPLAINANT_SUBMITTED = 'Complaint Submitted';
+    const LABEL_SDRU_SUBMITTED = 'Pending Verification';
     /* The coordinator forwarded the completed Reformation Report; the SDRU Head's approval completes the reformation. */
     const STATUS_AWAITING_REFORMATION_APPROVAL = 'Awaiting Reformation Approval';
     /* Calendar days (application timezone) after the Head approves a reformation before the case is archived automatically. */
@@ -110,7 +116,8 @@ class CaseRecord extends Model
     public static function getStatuses(): array
     {
         return [
-            self::STATUS_PENDING_VERIFICATION,
+            self::STATUS_SUBMITTED,
+            self::STATUS_VERIFIED,
             'Under Investigation',
             'Returned for Revision',
             'Rejected',
@@ -122,6 +129,22 @@ class CaseRecord extends Model
             'Escalated',
             'Archived',
         ];
+    }
+
+    /** Display label of a stored case status; only "Submitted" differs by audience. */
+    public static function statusLabel($status, bool $forComplainant = false): string
+    {
+        $status = (string) $status;
+        if ($status === self::STATUS_SUBMITTED) {
+            return $forComplainant ? self::LABEL_COMPLAINANT_SUBMITTED : self::LABEL_SDRU_SUBMITTED;
+        }
+        return $status;
+    }
+
+    /** Before Start Investigation: Add Case Update, Forward and respondent actions are not available yet. */
+    public static function investigationNotStarted($status): bool
+    {
+        return in_array((string) $status, [self::STATUS_SUBMITTED, self::STATUS_VERIFIED], true);
     }
 
     private static function searchClause(string $dateExpr): string
@@ -938,10 +961,10 @@ class CaseRecord extends Model
 
         return DB::transaction(function () use ($complaintId, $case, $coordinatorAccountId, $remarks, $actorAccountId) {
             $now = now()->format('Y-m-d H:i:s');
-            // Assigning a coordinator to a staff-encoded complaint is the Head's
-            // verification: it enters the regular investigation workflow here.
-            $verifying = ($case['status'] ?? '') === self::STATUS_PENDING_VERIFICATION;
-            $newStatus = $verifying ? 'Under Investigation' : $case['status'];
+            // Assigning a coordinator to a submitted complaint is the Head's verification. It does
+            // not start the investigation: the assigned coordinator does that (startInvestigation()).
+            $verifying = ($case['status'] ?? '') === self::STATUS_SUBMITTED;
+            $newStatus = $verifying ? self::STATUS_VERIFIED : $case['status'];
             DB::table('complaints')->where('complaint_id', (int) $complaintId)
                 ->update(['assigned_coordinator_account_id' => (int) $coordinatorAccountId, 'status' => $newStatus, 'updated_at' => $now]);
 
@@ -951,7 +974,7 @@ class CaseRecord extends Model
                     'action' => 'Complaint Verified',
                     'previous_status' => $case['status'],
                     'new_status' => $newStatus,
-                    'remarks' => 'The SDRU Head verified the staff-encoded complaint and assigned a discipline coordinator.',
+                    'remarks' => 'The SDRU Head verified the complaint and assigned a discipline coordinator.',
                     'assigned_coordinator_account_id' => null,
                     'created_by_account_id' => $actorAccountId,
                     'created_at' => $now,
@@ -980,6 +1003,46 @@ class CaseRecord extends Model
                 'You were assigned as coordinator for case ' . $case['case_number'] . '.',
                 'cases/show.php?id=' . $complaintId
             );
+
+            return true;
+        });
+    }
+
+    /**
+     * The assigned discipline coordinator starts the investigation: Verified -> Under Investigation,
+     * recording who started it and when. Only succeeds once (the update is conditional on the case
+     * still being Verified and assigned to this coordinator), so repeated requests change nothing.
+     */
+    public static function startInvestigation($complaintId, $coordinatorAccountId): bool
+    {
+        $case = self::findCase($complaintId);
+        if (!$case) return false;
+
+        return DB::transaction(function () use ($complaintId, $case, $coordinatorAccountId) {
+            $now = now()->format('Y-m-d H:i:s');
+            $updated = DB::table('complaints')
+                ->where('complaint_id', (int) $complaintId)
+                ->where('status', self::STATUS_VERIFIED)
+                ->where('assigned_coordinator_account_id', (int) $coordinatorAccountId)
+                ->update([
+                    'status' => 'Under Investigation',
+                    'investigation_started_at' => $now,
+                    'investigation_started_by_account_id' => (int) $coordinatorAccountId,
+                    'updated_at' => $now,
+                ]);
+            if ($updated !== 1) return false;
+
+            self::createHistory([
+                'complaint_id' => $complaintId,
+                'action' => 'Investigation Started',
+                'previous_status' => self::STATUS_VERIFIED,
+                'new_status' => 'Under Investigation',
+                'remarks' => 'The assigned discipline coordinator started the investigation.',
+                'assigned_coordinator_account_id' => (int) $coordinatorAccountId,
+                'created_by_account_id' => (int) $coordinatorAccountId,
+                'created_at' => $now,
+            ]);
+            self::notifyCaseStatusChanged($case, 'Under Investigation');
 
             return true;
         });
@@ -1171,7 +1234,8 @@ class CaseRecord extends Model
     private static function actionFromStatus($status): string
     {
         return match ($status) {
-            self::STATUS_PENDING_VERIFICATION => 'Pending Verification',
+            self::STATUS_SUBMITTED => 'Complaint Submitted',
+            self::STATUS_VERIFIED => 'Complaint Verified',
             'Under Investigation' => 'Under Investigation',
             'Returned for Revision' => 'Returned for Revision',
             'Rejected' => 'Rejected Complaint',
@@ -1341,7 +1405,7 @@ class CaseRecord extends Model
             (int) $case['submitted_by_account_id'],
             $type,
             $title,
-            'Case ' . $case['case_number'] . ' is now ' . $newStatus . '.'
+            'Case ' . $case['case_number'] . ' is now ' . self::statusLabel($newStatus, true) . '.'
                 . ($officialRemarks !== null && trim($officialRemarks) !== '' ? ' SDRU remarks: ' . mb_strimwidth(trim($officialRemarks), 0, 300, '…') : '')
                 . ($newStatus === 'Returned for Revision' ? ' Open the case to see what to correct and resubmit.' : ''),
             self::caseDetailLink((int) $case['complaint_id'])
@@ -1367,7 +1431,7 @@ class CaseRecord extends Model
                 $returned ? 'Encoded Complaint Returned for Revision' : 'Encoded Complaint Status Updated',
                 $returned
                     ? 'Case ' . $case['case_number'] . ' was returned for revision. Contact the complainant and submit the corrections.'
-                    : 'Case ' . $case['case_number'] . ' is now ' . $newStatus . '. The complainant has no linked DARIS account; please inform them directly if needed.',
+                    : 'Case ' . $case['case_number'] . ' is now ' . self::statusLabel($newStatus) . '. The complainant has no linked DARIS account; please inform them directly if needed.',
                 $returned ? 'cases/encode_revise.php?id=' . (int) $case['complaint_id'] : 'cases/show.php?id=' . (int) $case['complaint_id']
             );
         }
@@ -1391,6 +1455,7 @@ class CaseRecord extends Model
     {
         $allowedActions = [
             'Under Investigation',
+            'Investigation Started',
             'Returned for Revision',
             'Rejected Complaint',
             'Resolved Case',

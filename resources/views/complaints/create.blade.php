@@ -337,7 +337,7 @@
             @if ($success)
                 <section class="submission-success" aria-live="polite">
                     <i class="bi bi-check2-circle" aria-hidden="true"></i>
-                    <div><h2>Complaint Submitted Successfully</h2><p>Your complaint has been successfully submitted to SDRU. You can track its status through Complaint Cases.</p><div class="success-meta"><span>Case Number <strong>{{ $successCaseNumber }}</strong></span><span>Current Status <strong>Under Investigation</strong></span></div><a class="btn btn-primary" href="{{ route('complaints.my_cases') }}"><i class="bi bi-folder-check"></i> Track My Cases</a></div>
+                    <div><h2>Complaint Submitted Successfully</h2><p>Your complaint has been successfully submitted to SDRU. You can track its status through Complaint Cases.</p><div class="success-meta"><span>Case Number <strong>{{ $successCaseNumber }}</strong></span><span>Current Status <strong>{{ \App\Models\CaseRecord::LABEL_COMPLAINANT_SUBMITTED }}</strong></span></div><a class="btn btn-primary" href="{{ route('complaints.my_cases') }}"><i class="bi bi-folder-check"></i> Track My Cases</a></div>
                 </section>
             @endif
 

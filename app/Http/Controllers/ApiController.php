@@ -128,7 +128,7 @@ class ApiController extends Controller
                 return response()->json(['success' => false, 'message' => 'Access denied.'], 403);
             }
 
-            return response()->json(['success' => true, 'status' => $case['status'] ?? '', 'updated_at' => $case['updated_at'] ?? null]);
+            return response()->json(['success' => true, 'status' => $case['status'] ?? '', 'status_label' => case_status_label($case['status'] ?? ''), 'updated_at' => $case['updated_at'] ?? null]);
         } catch (Throwable) {
             return response()->json(['success' => false, 'message' => 'Unable to load case status.'], 500);
         }

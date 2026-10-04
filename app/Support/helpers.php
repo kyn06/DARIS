@@ -134,10 +134,19 @@ if (!function_exists('selected_if')) {
 }
 
 if (!function_exists('status_class')) {
-    /** "Under Investigation" -> "under-investigation" (badge CSS class). */
+    /** "Under Investigation" -> "under-investigation" (badge CSS class). "Submitted" keeps the pending-verification style. */
     function status_class($status): string
     {
+        if ((string) $status === \App\Models\CaseRecord::STATUS_SUBMITTED) return 'pending-verification';
         return strtolower(str_replace(' ', '-', (string) $status));
+    }
+}
+
+if (!function_exists('case_status_label')) {
+    /** Display label of a stored case status: "Submitted" is "Complaint Submitted" for the complainant, "Pending Verification" for SDRU. */
+    function case_status_label($status, bool $forComplainant = false): string
+    {
+        return \App\Models\CaseRecord::statusLabel($status, $forComplainant);
     }
 }
 
@@ -404,7 +413,7 @@ if (!function_exists('timeline_person')) {
 if (!function_exists('progress_steps')) {
     function progress_steps($status): array
     {
-        if ($status === 'Pending Verification') return ['Pending Verification', 'Under Investigation', 'Resolved'];
+        if (in_array($status, ['Submitted', 'Verified'], true)) return ['Submitted', 'Verified', 'Under Investigation', 'Resolved'];
         if (in_array($status, ['For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed'], true)) return ['Under Investigation', 'Resolved', $status];
         if ($status === 'Returned for Revision') return ['Under Investigation', 'Returned for Revision'];
         if ($status === 'Rejected') return ['Under Investigation', 'Rejected'];
@@ -416,7 +425,8 @@ if (!function_exists('progress_steps')) {
 if (!function_exists('stage_done')) {
     function stage_done($status, $stage): bool
     {
-        if ($status === 'Pending Verification') return $stage === 'Pending Verification';
+        if ($status === 'Submitted') return $stage === 'Submitted';
+        if ($status === 'Verified') return in_array($stage, ['Submitted', 'Verified'], true);
         if (in_array($status, ['For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed'], true)) {
             if ($stage === 'Reformation in Progress' || $stage === 'Awaiting Reformation Approval') return true;
             if ($stage === 'Reformation Completed') return $status === 'Reformation Completed';
@@ -607,6 +617,8 @@ if (!function_exists('case_payload')) {
             'submitted' => date('M d, Y', strtotime($case['submitted_at'])),
             'updated' => date('M d, Y h:i A', strtotime($case['updated_at'])),
             'status' => $case['status'],
+            'status_label' => case_status_label($case['status'], true),
+            'status_class' => status_class($case['status']),
             // Official SDRU remarks for a returned / rejected case (never internal notes).
             'sdru_remarks' => in_array($case['status'] ?? '', ['Returned for Revision', 'Rejected'], true)
                 ? (string) (\App\Models\CaseRecord::latestDecision($case)['remarks'] ?? '') : '',
@@ -617,7 +629,7 @@ if (!function_exists('case_payload')) {
 if (!function_exists('summary_payload')) {
     function summary_payload(array $cases): array
     {
-        $summary = ['total' => count($cases), 'under_investigation' => 0, 'returned_for_revision' => 0, 'resolved' => 0];
+        $summary = ['total' => count($cases), 'submitted' => 0, 'verified' => 0, 'under_investigation' => 0, 'returned_for_revision' => 0, 'resolved' => 0];
         foreach ($cases as $case) {
             $key = strtolower(str_replace(' ', '_', $case['status']));
             if (isset($summary[$key])) $summary[$key]++;

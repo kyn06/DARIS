@@ -168,7 +168,8 @@ class CaseController extends Controller
         }
 
         $statusMeta = [
-            CaseRecord::STATUS_PENDING_VERIFICATION => ['slug' => 'pending-verification', 'icon' => 'bi-hourglass-split'],
+            CaseRecord::STATUS_SUBMITTED => ['slug' => 'pending-verification', 'icon' => 'bi-hourglass-split'],
+            CaseRecord::STATUS_VERIFIED => ['slug' => 'verified', 'icon' => 'bi-patch-check'],
             'Under Investigation' => ['slug' => 'under-investigation', 'icon' => 'bi-search'],
             'Returned for Revision' => ['slug' => 'returned', 'icon' => 'bi-arrow-return-left'],
             'Rejected' => ['slug' => 'rejected', 'icon' => 'bi-x-circle'],
@@ -467,12 +468,13 @@ class CaseController extends Controller
             $filterError = session('case_filter_error') ?? '';
             session()->forget(['case_filter_error']);
 
+            $withStatusLabel = fn (array $list) => array_map(fn ($row) => $row + ['status_label' => case_status_label($row['status'] ?? '')], $list);
             return response()->json([
                 'success' => true,
-                'cases' => $cases,
-                'assignedCases' => $assignedCases,
-                'migratedCases' => $migratedCases,
-                'archivedCases' => $archivedCases,
+                'cases' => $withStatusLabel($cases),
+                'assignedCases' => $withStatusLabel($assignedCases),
+                'migratedCases' => $withStatusLabel($migratedCases),
+                'archivedCases' => $withStatusLabel($archivedCases),
                 'total' => count($cases),
                 'filterError' => $filterError,
             ], 200, [], JSON_THROW_ON_ERROR);
@@ -1081,14 +1083,22 @@ class CaseController extends Controller
                 $this->redirectTo($this->caseRedirect($complaintId));
             }
 
-            // A staff-encoded complaint is not shared with respondents (or moved
-            // further along) until the SDRU Head has verified it.
-            if ($caseStatus === CaseRecord::STATUS_PENDING_VERIFICATION
-                && (in_array($action, $respondentInvitationActions, true)
+            // A complaint is not shared with respondents (or moved further along) until the SDRU Head has
+            // verified it and the assigned discipline coordinator has started the investigation.
+            if (CaseRecord::investigationNotStarted($caseStatus)) {
+                $verified = $caseStatus === CaseRecord::STATUS_VERIFIED;
+                if (in_array($action, $respondentInvitationActions, true)
                     || in_array($action, $reformationActions, true)
-                    || in_array($action, ['assign_reformation', 'request_counter_revision', 'proceed_counter_statement', 'forward_counter_statement'], true))) {
-                session()->put('case_errors', ['This staff-encoded complaint is awaiting SDRU Head verification. Assign a discipline coordinator to verify it first.']);
-                $this->redirectTo($this->caseRedirect($complaintId));
+                    || in_array($action, ['assign_reformation', 'request_counter_revision', 'proceed_counter_statement', 'forward_counter_statement'], true)) {
+                    session()->put('case_errors', [$verified
+                        ? 'The assigned discipline coordinator must start the investigation before the case can be forwarded or respondents managed.'
+                        : 'This complaint is awaiting SDRU Head verification. Assign a discipline coordinator to verify it first.']);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+                if ($action === 'case_update' && $this->roleKey() === 'coordinator') {
+                    session()->put('case_errors', ['Start the investigation before adding case updates.']);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
             }
 
             if (in_array($action, ['reject', 'return', 'assign', 'classify', 'escalate'], true) && $isClosed) {
@@ -1483,6 +1493,11 @@ class CaseController extends Controller
                 AuditLog::record($this->user, 'Case Reopened', 'Reopened case ' . $caseLabel . '. Status returned to Under Investigation.');
                 session()->put('case_message', 'Case opened again. Its status is now Under Investigation.');
             } elseif ($action === 'assign') {
+                if ((int) ($case['assigned_coordinator_account_id'] ?? 0) > 0) {
+                    session()->put('case_errors', ['This case is already assigned to a discipline coordinator.']);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+
                 $coordinatorId = (int) ($this->post['coordinator_account_id'] ?? 0);
                 $coordinators = CaseRecord::getCoordinators('coordinator');
                 $validCoordinatorIds = array_map(fn($coordinator) => (int) $coordinator['account_id'], $coordinators);
@@ -1494,7 +1509,33 @@ class CaseController extends Controller
 
                 CaseRecord::assignCoordinator($complaintId, $coordinatorId, $remarks, $caseActorAccountId);
                 AuditLog::record($this->user, 'Case Assignment', 'Assigned coordinator for ' . $caseLabel . '.');
-                session()->put('case_message', 'Coordinator assigned.');
+                session()->put('case_message', $caseStatus === CaseRecord::STATUS_SUBMITTED
+                    ? 'Complaint verified and coordinator assigned. The coordinator starts the investigation.'
+                    : 'Coordinator assigned.');
+            } elseif ($action === 'start_investigation') {
+                // Only the assigned discipline coordinator, only once, only after verification.
+                if ($this->roleKey() !== 'coordinator' || (int) ($case['assigned_coordinator_account_id'] ?? 0) !== $actorAccountId) {
+                    session()->put('case_errors', ['Only the assigned discipline coordinator can start the investigation.']);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+                if ($caseStatus !== CaseRecord::STATUS_VERIFIED) {
+                    session()->put('case_errors', [$caseStatus === CaseRecord::STATUS_SUBMITTED
+                        ? 'The investigation can only be started after SDRU has verified the complaint.'
+                        : 'The investigation has already been started for this case.']);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+                if (!CaseRecord::startInvestigation($complaintId, $actorAccountId)) {
+                    session()->put('case_errors', ['The investigation could not be started. Refresh the page and try again.']);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+                Notification::createForHeads(
+                    'investigation_started',
+                    'Investigation Started',
+                    'The assigned discipline coordinator started the investigation for case ' . $caseLabel . '.',
+                    'cases/show.php?id=' . $complaintId
+                );
+                AuditLog::record($this->user, 'Investigation Started', 'Started the investigation for ' . $caseLabel . '. Status: Under Investigation.');
+                session()->put('case_message', 'Investigation started. The case is now Under Investigation.');
             } elseif ($action === 'identify_witness') {
                 $witnessId = (int) ($this->post['witness_id'] ?? 0);
                 $type = trim((string) ($this->post['witness_type'] ?? ''));

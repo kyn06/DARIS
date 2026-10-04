@@ -14,7 +14,7 @@
         .track-intro { align-items: center; display: flex; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
         .track-intro h1 { color: var(--text-primary, #172017); font-size: 24px; margin: 0 0 4px; }
         .track-intro p { color: var(--text-muted, #637060); font-size: 13px; margin: 0; }
-        .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+        .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
         .summary-card { align-items: center; background: var(--surface-primary, #fff); border: 1px solid var(--border-primary, #dce5da); border-radius: 8px; display: flex; gap: 12px; min-height: 88px; padding: 16px; box-shadow: var(--sicms-shadow, 0 4px 14px rgba(18,60,27,.06)); }
         .summary-icon { align-items: center; background: var(--surface-accent, #eaf5e8); border-radius: 8px; color: var(--accent, #167322); display: flex; font-size: 20px; height: 42px; justify-content: center; width: 42px; }
         .summary-label { color: var(--text-muted, #637060); font-size: 12px; font-weight: 700; }
@@ -29,7 +29,7 @@
         .cases-table tbody tr:hover { background: var(--hover-bg, #f8fbf7); }
         .case-link { color: var(--accent, #146d20); font-weight: 800; text-decoration: none; }
         .status-pill { border-radius: 999px; display: inline-flex; font-size: 11px; font-weight: 800; padding: 6px 9px; white-space: nowrap; }
-        .status-under-investigation { background: var(--status-info-bg, #e7f0ff); color: var(--status-info-text, #275ca8); }
+        .status-verified, .status-under-investigation { background: var(--status-info-bg, #e7f0ff); color: var(--status-info-text, #275ca8); }
         .status-pending-verification { background: var(--status-warning-bg, #fff5d8); color: var(--status-warning-text, #825e00); }
         .status-returned-for-revision { background: var(--status-warning-bg, #fff5d8); color: var(--status-warning-text, #825e00); }
         .status-resolved { background: var(--status-success-bg, #e5f6e3); color: var(--status-success-text, #157000); }
@@ -69,14 +69,14 @@
             </header>
 
             <section class="summary-grid" aria-label="Complaint summary">
-                @foreach ([['total','Total Complaints','bi-folder2-open'],['under_investigation','Under Investigation','bi-search'],['returned_for_revision','Returned for Revision','bi-pencil-square'],['resolved','Resolved','bi-check2-circle']] as [$key,$label,$icon])
+                @foreach ([['total','Total Complaints','bi-folder2-open'],['submitted','Complaint Submitted','bi-send-check'],['verified','Verified','bi-patch-check'],['under_investigation','Under Investigation','bi-search'],['returned_for_revision','Returned for Revision','bi-pencil-square'],['resolved','Resolved','bi-check2-circle']] as [$key,$label,$icon])
                     <article class="summary-card"><span class="summary-icon"><i class="bi {{ $icon }}"></i></span><div><div class="summary-label">{{ $label }}</div><div class="summary-value" data-summary="{{ $key }}">{{ (int) $summary[$key] }}</div></div></article>
                 @endforeach
             </section>
 
             <form class="filter-panel" id="caseFilters">
                 <div class="field"><label for="search">Search complaints</label><div class="sicms-search"><i class="bi bi-search sicms-search-icon" aria-hidden="true"></i><input id="search" name="search" type="search" autocomplete="off" placeholder="Case number or classification"></div></div>
-                <div class="field"><label for="status">Status</label><select id="status" name="status"><option value="">All Statuses</option>@foreach ($statuses as $status)<option value="{{ $status }}">{{ $status }}</option>@endforeach</select></div>
+                <div class="field"><label for="status">Status</label><select id="status" name="status"><option value="">All Statuses</option>@foreach ($statuses as $status)<option value="{{ $status }}">{{ case_status_label($status, true) }}</option>@endforeach</select></div>
                 <div class="field"><label for="year">Year</label><select id="year" name="year"><option value="">All Years</option>@foreach ($years as $year)<option value="{{ $year }}">{{ $year }}</option>@endforeach</select></div>
                 <div class="filter-actions"><button class="btn btn-secondary" id="resetFilters" type="button"><i class="bi bi-arrow-counterclockwise"></i> Reset</button></div>
             </form>
@@ -101,7 +101,7 @@
                         <td><a class="case-link" href="{{ route('respondent.case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}">{{ $involvedCase['case_number'] }}</a></td>
                         <td>{{ $involvedCase['case_classification'] }}</td>
                         <td>{{ date('M d, Y', strtotime($involvedCase['submitted_at'])) }}</td>
-                        <td><span class="status-pill status-{{ strtolower(str_replace(' ', '-', $involvedCase['status'])) }}">{{ $involvedCase['status'] }}</span></td>
+                        <td><span class="status-pill status-{{ status_class($involvedCase['status']) }}">{{ case_status_label($involvedCase['status'], true) }}</span></td>
                         <td><div class="row-actions"><a class="btn btn-primary" href="{{ route('respondent.case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}"><i class="bi bi-eye"></i> Open Case</a></div></td>
                     </tr>
                     @endforeach
@@ -141,7 +141,7 @@ $profileGateMode = 'auto';
         const totalPages = Math.max(1, Math.ceil(cases.length / perPage));
         currentPage = Math.min(currentPage, totalPages);
         const pageCases = cases.slice((currentPage - 1) * perPage, currentPage * perPage);
-        rows.innerHTML = pageCases.map(item => `<tr><td><a class="case-link" href="${CASE_DETAILS_URL}?id=${item.id}">${escapeHtml(item.case_number)}</a></td><td>${escapeHtml(item.complainant_type)}</td><td>${escapeHtml(item.classification)}</td><td>${escapeHtml(item.submitted)}</td><td><span class="status-pill status-${statusClass(item.status)}">${escapeHtml(item.status)}</span>${item.sdru_remarks ? `<div class="sdru-remarks-line"><strong>SDRU remarks:</strong> ${escapeHtml(item.sdru_remarks)}</div>` : ''}</td><td>${escapeHtml(item.updated)}</td><td><div class="row-actions">${item.status === 'Returned for Revision' ? '<a class="btn btn-secondary" href="' + REVISION_URL + '?id=' + item.id + '"><i class="bi bi-pencil-square"></i> Revise Complaint</a>' : ''}<a class="btn btn-primary" href="${CASE_DETAILS_URL}?id=${item.id}"><i class="bi bi-eye"></i> View Details</a></div></td></tr>`).join('');
+        rows.innerHTML = pageCases.map(item => `<tr><td><a class="case-link" href="${CASE_DETAILS_URL}?id=${item.id}">${escapeHtml(item.case_number)}</a></td><td>${escapeHtml(item.complainant_type)}</td><td>${escapeHtml(item.classification)}</td><td>${escapeHtml(item.submitted)}</td><td><span class="status-pill status-${escapeHtml(item.status_class || statusClass(item.status))}">${escapeHtml(item.status_label || item.status)}</span>${item.sdru_remarks ? `<div class="sdru-remarks-line"><strong>SDRU remarks:</strong> ${escapeHtml(item.sdru_remarks)}</div>` : ''}</td><td>${escapeHtml(item.updated)}</td><td><div class="row-actions">${item.status === 'Returned for Revision' ? '<a class="btn btn-secondary" href="' + REVISION_URL + '?id=' + item.id + '"><i class="bi bi-pencil-square"></i> Revise Complaint</a>' : ''}<a class="btn btn-primary" href="${CASE_DETAILS_URL}?id=${item.id}"><i class="bi bi-eye"></i> View Details</a></div></td></tr>`).join('');
         emptyState.hidden = cases.length > 0;
         const filtersActive = Boolean(document.getElementById('search').value || document.getElementById('status').value || document.getElementById('year').value);
         document.getElementById('emptyMessage').textContent = filtersActive

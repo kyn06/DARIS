@@ -697,7 +697,8 @@ tbody tr:hover {
    (class, not data-status). Page stylesheets load before this file and the base
    .status-pill rule above is !important, so each slug needs its own rule here or
    every status collapses to the same green. */
-.status-pill.status-under-investigation {
+.status-pill.status-under-investigation,
+.status-pill.status-verified {
     background: #e8f1fb !important;
     color: #1d5fa8 !important;
 }
@@ -1588,7 +1589,8 @@ html[data-theme="dark"] .status-pill[data-status="rejected"] {
 }
 
 /* Dark counterparts for the class-based `status-<slug>` pills. */
-html[data-theme="dark"] .status-pill.status-under-investigation {
+html[data-theme="dark"] .status-pill.status-under-investigation,
+html[data-theme="dark"] .status-pill.status-verified {
     background: rgba(88, 163, 255, 0.16) !important;
     color: #d7ebff !important;
 }
@@ -2271,7 +2273,8 @@ html[data-theme="dark"] .status-banner .status-pill {
     color: var(--status-color) !important;
 }
 
-html[data-theme="dark"] .status-banner[data-status="under-investigation"] {
+html[data-theme="dark"] .status-banner[data-status="under-investigation"],
+html[data-theme="dark"] .status-banner[data-status="verified"] {
     --status-color: #7db4ff;
     --status-bg: rgba(70, 130, 255, 0.16);
 }

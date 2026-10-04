@@ -544,7 +544,7 @@
                     <select id="status" name="status">
                         <option value="">All Statuses</option>
                         @foreach ($options['statuses'] as $status)
-                            <option value="{{ $status }}" {!! selected($filters['status'], $status) !!}>{{ $status }}</option>
+                            <option value="{{ $status }}" {!! selected($filters['status'], $status) !!}>{{ case_status_label($status) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -633,6 +633,7 @@
             @foreach ([
                 'Total Cases' => 'total_cases',
                 'Pending Verification' => 'pending_verification_cases',
+                'Verified' => 'verified_cases',
                 'Under Investigation' => 'under_investigation_cases',
                 'Returned for Revision' => 'returned_for_revision_cases',
                 'Rejected' => 'rejected_cases',
@@ -737,7 +738,7 @@
                                 <td>{{ $row['complainant_gender'] ?: 'Not provided' }}</td>
                                 <td>{{ $row['complainant_college'] }}</td>
                                 <td>{{ $row['case_classification'] }}</td>
-                                <td><span class="status">{{ $row['status'] }}</span></td>
+                                <td><span class="status">{{ case_status_label($row['status']) }}</span></td>
                                 <td>{{ trim($row['coordinator_name']) ?: 'Unassigned' }}</td>
                                 <td>{!! (int) $row['hearing_count'] !!}</td>
                                 <td>{{ date('M d, Y h:i A', strtotime($row['submitted_at'])) }}</td>

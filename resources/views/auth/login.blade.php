@@ -108,8 +108,15 @@ body::before {
     text-decoration: none;
 }
 
-.auth-footer a:hover {
+.auth-footer a:hover,
+.auth-footer a:focus-visible {
     text-decoration: underline;
+}
+
+.auth-footer a:focus-visible {
+    outline: 2px solid rgba(255, 255, 255, .85);
+    outline-offset: 2px;
+    border-radius: 2px;
 }
 
 .sdruchat-launcher {
@@ -689,7 +696,7 @@ html[data-theme="dark"] .sdruchat-avatar {
 
     <div class="auth-footer">
         <a onclick="openModal('termsModal')">Terms of Service</a> &middot;
-        <a onclick="openModal('privacyModal')">Privacy Policy</a>
+        <a href="{{ route('auth.privacy') }}?from=login">Privacy Policy</a>
     </div>
 
     <!-- Terms of Service Modal -->
@@ -736,53 +743,6 @@ html[data-theme="dark"] .sdruchat-avatar {
                 <p>SDRU reserves the right to modify these Terms of Service at any time. Continued use of DARIS after changes constitutes acceptance of the modified terms.</p>
                 <h3>12. Contact Information</h3>
                 <p>For questions or concerns, please contact the Student Discipline and Reformation Unit through the messaging feature in DARIS or visit the SDRU office during business hours.</p>
-            </div>
-        </div>
-    </div>
-
-    <!-- Privacy Policy Modal -->
-    <div id="privacyModal" class="legal-modal" onclick="if(event.target===this)closeModal('privacyModal')">
-        <div class="legal-modal-content">
-            <div class="legal-modal-header">
-                <h2>Privacy Policy</h2>
-                <button type="button" class="legal-modal-close" onclick="closeModal('privacyModal')">&times;</button>
-            </div>
-            <div class="legal-modal-body">
-                <p class="legal-updated">Last updated: August 19, 2026</p>
-                <h3>1. Introduction</h3>
-                <p>The Student Discipline and Reformation Unit (SDRU) of CLSU is committed to protecting the privacy of users of the Discipline and Reformation Information System (DARIS).</p>
-                <h3>2. Information We Collect</h3>
-                <ul>
-                    <li><strong>Account Information:</strong> Full name, email address, role, and account creation date.</li>
-                    <li><strong>Complaint Data:</strong> Details submitted in complaint forms, including descriptions, evidence, and related communications.</li>
-                    <li><strong>System Activity:</strong> Login timestamps, actions performed within the system, and audit log entries.</li>
-                    <li><strong>Device Information:</strong> IP address and browser user-agent string for security and audit purposes.</li>
-                </ul>
-                <h3>3. How We Use Your Information</h3>
-                <ul>
-                    <li>To process and manage student complaints and disciplinary cases.</li>
-                    <li>To authenticate users and manage account access.</li>
-                    <li>To send notifications related to case updates and system activity.</li>
-                    <li>To maintain audit logs for security and accountability.</li>
-                    <li>To generate anonymized reports for institutional planning.</li>
-                    <li>To comply with institutional policies and regulatory requirements.</li>
-                </ul>
-                <h3>4. Information Sharing</h3>
-                <p>Your personal information is shared only with authorized SDRU personnel directly involved in processing your complaint, system administrators, and institutional authorities when required by policy or law. We do not sell, rent, or share your personal information with third parties for commercial purposes.</p>
-                <h3>5. Data Security</h3>
-                <p>We implement industry-standard security measures including encrypted password storage (bcrypt), CSRF protection, role-based access control, secure session management, and audit logging of all system activities.</p>
-                <h3>6. Data Retention</h3>
-                <p>Account and complaint data are retained for the duration of the user's association with CLSU and for a period required by institutional records retention policies.</p>
-                <h3>7. Your Rights</h3>
-                <p>As a user of DARIS, you have the right to access your personal information, request corrections, request account deletion (subject to retention requirements), and receive case status notifications.</p>
-                <h3>8. Cookies and Session Data</h3>
-                <p>DARIS uses strictly necessary cookies to maintain your logged-in state and protect against cross-site request forgery. A cookie consent banner is displayed on your first visit to inform you of cookie usage and to record your preference. Your consent choice is stored in a cookie that expires after 12 months.</p>
-                <h3>9. Children's Privacy</h3>
-                <p>DARIS is designed for college students 18 years of age or older. We do not knowingly collect personal information from individuals under 18.</p>
-                <h3>10. Changes to This Policy</h3>
-                <p>We may update this Privacy Policy from time to time. Significant changes will be communicated through the system.</p>
-                <h3>11. Contact Information</h3>
-                <p>For questions regarding your personal data or this Privacy Policy, please contact the SDRU through the messaging feature in DARIS or visit the SDRU office.</p>
             </div>
         </div>
     </div>

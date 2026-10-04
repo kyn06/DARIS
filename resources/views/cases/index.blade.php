@@ -264,7 +264,7 @@
                                 <select id="status" name="status">
                                     <option value="">All statuses</option>
                                     @foreach ($statuses as $status)
-                                        <option value="{{ $status }}" {!! $filters['status'] === $status ? 'selected' : '' !!}>{{ $status }}</option>
+                                        <option value="{{ $status }}" {!! $filters['status'] === $status ? 'selected' : '' !!}>{{ case_status_label($status) }}</option>
                                     @endforeach
                                     <option value="Archived" {!! $filters['status'] === 'Archived' ? 'selected' : '' !!}>Archived</option>
                                 </select>
@@ -321,7 +321,7 @@
                 @else
                 <button class="status-filter" type="button" data-status="" title="Show all active cases">All Cases</button>
                 @foreach ($statuses as $status)
-                    <button class="status-filter" type="button" data-status="{{ $status }}" title="Filter by {{ $status }}">{{ $status }}</button>
+                    <button class="status-filter" type="button" data-status="{{ $status }}" title="Filter by {{ case_status_label($status) }}">{{ case_status_label($status) }}</button>
                 @endforeach
                 <button class="status-filter" type="button" data-case-source="migrated" data-migrated-filter {!! empty($migratedCases) ? 'hidden' : '' !!} title="Show migrated cases only">Migrated Cases</button>
                 <button class="status-filter" type="button" data-status="Archived" title="Filter by Archived">Archived Cases</button>
@@ -357,7 +357,7 @@
                                     <td>{{ respondents_label($case) }}</td>
                                     <td>{{ $case['case_classification'] }}</td>
                                     <td><span class="source-badge" data-source="{{ source_slug($case) }}">{{ case_source_label($case) }}</span></td>
-                                    <td><button class="status status-filter" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ $case['status'] }}</button></td>
+                                    <td><button class="status status-filter" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ case_status_label($case['status']) }}</button></td>
                                     <td>{{ case_display_date($case) }}</td>
                                     <td>
                                         <div class="row-actions">
@@ -404,7 +404,7 @@
                                     <td>{{ respondents_label($case) }}</td>
                                     <td>{{ $case['case_classification'] }}</td>
                                     <td><span class="source-badge" data-source="{{ source_slug($case) }}">{{ case_source_label($case) }}</span></td>
-                                    <td><button class="status status-filter" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ $case['status'] }}</button></td>
+                                    <td><button class="status status-filter" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ case_status_label($case['status']) }}</button></td>
                                     <td>{{ case_display_date($case) }}</td>
                                     <td>
                                         <div class="row-actions">
@@ -465,7 +465,7 @@
                                 <td>{{ $case['complainant_name'] }}</td>
                                 <td>{{ $case['case_classification'] }}</td>
                                 <td>{{ date('M d, Y', strtotime($case['original_case_date'] ?: $case['submitted_at'])) }}</td>
-                                <td><button class="status status-filter" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ $case['status'] }}</button></td>
+                                <td><button class="status status-filter" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ case_status_label($case['status']) }}</button></td>
                                 <td>@if (!empty($case['migration_review_status']))<span class="status">{{ $case['migration_review_status'] }}</span>@else—@endif</td>
                                 <td>
                                     <div class="row-actions">
@@ -508,7 +508,7 @@
                                 <td>{{ respondents_label($case) }}</td>
                                 <td>{{ $case['case_classification'] }}</td>
                                 <td><span class="source-badge" data-source="{{ source_slug($case) }}">{{ case_source_label($case) }}</span></td>
-                                <td><span class="status">{{ $case['status'] }}</span></td>
+                                <td><span class="status">{{ case_status_label($case['status']) }}</span></td>
                                 <td>{{ case_display_date($case) }}</td>
                                 <td>
                                     <div class="row-actions">
@@ -677,14 +677,14 @@
                 return cell;
             };
 
-            const appendStatusCell = (row, value) => {
+            const appendStatusCell = (row, value, label) => {
                 const cell = document.createElement('td');
                 const status = document.createElement('button');
                 status.className = 'status status-filter';
                 status.type = 'button';
                 status.dataset.status = value ?? '';
                 status.title = 'Filter by this status';
-                appendHighlightedText(status, value);
+                appendHighlightedText(status, label || value);
                 cell.appendChild(status);
                 row.appendChild(cell);
             };
@@ -742,7 +742,7 @@
                     appendCell(row, respondentsLabel(item));
                     appendCell(row, item.case_classification);
                     appendSourceCell(row, item);
-                    appendStatusCell(row, item.status);
+                    appendStatusCell(row, item.status, item.status_label);
                     appendCell(row, caseDate(item));
                     const actionsCell = document.createElement('td');
                     const actionsDiv = document.createElement('div');
@@ -782,7 +782,7 @@
                     appendCell(row, respondentsLabel(item));
                     appendCell(row, item.case_classification);
                     appendSourceCell(row, item);
-                    appendStatusCell(row, item.status);
+                    appendStatusCell(row, item.status, item.status_label);
                     appendCell(row, caseDate(item));
                     const actionsCell = document.createElement('td');
                     const actionsDiv = document.createElement('div');
@@ -830,7 +830,7 @@
                     appendCell(row, item.complainant_name);
                     appendCell(row, item.case_classification);
                     appendCell(row, formatDateShort(item.original_case_date || item.submitted_at));
-                    appendStatusCell(row, item.status);
+                    appendStatusCell(row, item.status, item.status_label);
                     appendBadgeCell(row, item.migration_review_status);
                     const actionsCell = document.createElement('td');
                     const actionsDiv = document.createElement('div');
@@ -868,7 +868,7 @@
                     appendCell(row, respondentsLabel(item));
                     appendCell(row, item.case_classification);
                     appendSourceCell(row, item);
-                    appendStatusCell(row, item.status);
+                    appendStatusCell(row, item.status, item.status_label);
                     appendCell(row, caseDate(item));
                     const actionsCell = document.createElement('td');
                     const actionsDiv = document.createElement('div');
