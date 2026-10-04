@@ -119,7 +119,7 @@ body::before {
     gap: 8px;
     width: 100%;
     margin: 4px 0 14px;
-    font-size: 13px;
+    font-size: 11px;
     line-height: 1.45;
     color: #2d3a2f;
 }
@@ -709,18 +709,18 @@ html[data-theme="dark"] .sdruchat-avatar {
 
         <a class="create-link forgot-link" href="{{ route('auth.forgot_password') }}">Forgot password?</a>
 
-        {{-- Required every time (never pre-checked); the policy opens in a new tab so typed credentials stay. --}}
+        {{-- Required every time (never pre-checked); the terms open in a new tab so typed credentials stay. --}}
         <div class="privacy-agree {{ $privacyError ? 'is-invalid' : '' }}">
             <input type="checkbox" id="privacyAgreement" name="privacy_agreement" value="1" required
                 @if ($privacyError) aria-invalid="true" aria-describedby="privacyAgreementError" @endif>
             <label for="privacyAgreement">I have read and agree to the
-                <a href="{{ route('auth.privacy') }}" target="_blank" rel="noopener">Privacy Policy<span class="visually-hidden"> (opens in a new tab)</span></a>.</label>
+                <a href="{{ route('auth.terms') }}">Terms of Service</a>.</label>
         </div>
         @if ($privacyError)
             <p class="error-msg privacy-error" id="privacyAgreementError" role="alert">{{ $privacyError }}</p>
         @endif
 
-        <button type="submit" class="btn-login" id="loginButton" disabled title="Agree to the Privacy Policy to log in.">Log In</button>
+        <button type="submit" class="btn-login" id="loginButton" disabled title="Agree to the Terms and Conditions to log in.">Log In</button>
 
         <div class="divider">
             <span class="divider-line"></span>
@@ -746,11 +746,11 @@ html[data-theme="dark"] .sdruchat-avatar {
                 const google = document.getElementById('googleSignIn');
                 if (!agree || !loginButton) return;
 
-                // Log In and Google sign-in stay unavailable until the Privacy Policy agreement is checked.
+                // Log In and Google sign-in stay unavailable until the Terms and Conditions agreement is checked.
                 const sync = () => {
                     const agreed = agree.checked;
                     loginButton.disabled = !agreed;
-                    loginButton.title = agreed ? '' : 'Agree to the Privacy Policy to log in.';
+                    loginButton.title = agreed ? '' : 'Agree to the Terms of Service to log in.';
                     if (google) {
                         google.setAttribute('aria-disabled', agreed ? 'false' : 'true');
                         google.href = google.dataset.baseHref + (agreed ? '?privacy_agreement=1' : '');
@@ -772,12 +772,12 @@ html[data-theme="dark"] .sdruchat-avatar {
 
     </form>
 
-    <!-- Public SDRU Procedural and Inquiry Chatbot -->
+    <!-- Public DARIS Procedural and Inquiry Chatbot -->
     <button type="button" id="sdruchatLauncher" class="sdruchat-launcher" aria-controls="sdruchatPanel" aria-expanded="false">
         <span class="sdruchat-launcher-icon">?</span>
         <span class="sdruchat-launcher-copy">
             <strong>Need help?</strong>
-            <small>Ask the SDRU Assistant</small>
+            <small>Ask the DARIS Assistant</small>
         </span>
         <span class="sdruchat-launcher-arrow">↗</span>
     </button>
@@ -787,7 +787,7 @@ html[data-theme="dark"] .sdruchat-avatar {
             <div class="sdruchat-title">
                 <div class="sdruchat-avatar">SD</div>
                 <div>
-                    <strong>SDRU Assistant</strong>
+                    <strong>DARIS Assistant</strong>
                     <small>Procedural &amp; Inquiry Assistant</small>
                 </div>
             </div>
@@ -799,7 +799,7 @@ html[data-theme="dark"] .sdruchat-avatar {
         </div>
 
         <div id="sdruchatMessages" class="sdruchat-messages" aria-live="polite">
-            <div class="sdruchat-msg bot">Hello! I am the SDRU Assistant. How can I help you today?</div>
+            <div class="sdruchat-msg bot">Hello! I am the DARIS Assistant. How can I help you today?</div>
         </div>
 
         <div id="sdruchatSuggestions" class="sdruchat-suggestions">
@@ -809,82 +809,14 @@ html[data-theme="dark"] .sdruchat-avatar {
         </div>
 
         <div class="sdruchat-input">
-            <textarea id="sdruchatInput" placeholder="Ask the SDRU Assistant..." aria-label="Chatbot question"></textarea>
+            <textarea id="sdruchatInput" placeholder="Ask the DARIS Assistant..." aria-label="Chatbot question"></textarea>
             <button type="button" id="sdruchatSend" class="sdruchat-send" aria-label="Send question">&#10148;</button>
         </div>
     </section>
 
     <div class="auth-footer">
-        <a onclick="openModal('termsModal')">Terms of Service</a> &middot;
-        <a href="{{ route('auth.privacy') }}?from=login">Privacy Policy</a>
+        <a href="{{ route('auth.privacy') }}">Privacy Policy</a>
     </div>
-
-    <!-- Terms of Service Modal -->
-    <div id="termsModal" class="legal-modal" onclick="if(event.target===this)closeModal('termsModal')">
-        <div class="legal-modal-content">
-            <div class="legal-modal-header">
-                <h2>Terms of Service</h2>
-                <button type="button" class="legal-modal-close" onclick="closeModal('termsModal')">&times;</button>
-            </div>
-            <div class="legal-modal-body">
-                <p class="legal-updated">Last updated: August 19, 2026</p>
-                <h3>1. Acceptance of Terms</h3>
-                <p>By accessing or using the Discipline and Reformation Information System (DARIS), you agree to be bound by these Terms of Service. If you do not agree to these terms, you may not use the system.</p>
-                <h3>2. Purpose of the System</h3>
-                <p>DARIS is an online platform operated by the Office of Student Affairs - Student Discipline and Reformation Unit (SDRU) of CLSU. It is designed to facilitate the filing, tracking, and resolution of student complaints and disciplinary matters.</p>
-                <h3>3. Eligibility</h3>
-                <p>The system is available exclusively to currently enrolled CLSU students, authorized SDRU personnel, and designated administrators. Creating an account requires a valid CLSU email address.</p>
-                <h3>4. User Responsibilities</h3>
-                <ul>
-                    <li>You must provide accurate and truthful information when filing complaints or creating an account.</li>
-                    <li>You are responsible for maintaining the confidentiality of your account credentials.</li>
-                    <li>You must not use the system to file false, malicious, or frivolous complaints.</li>
-                    <li>You must not attempt to access, modify, or disrupt other users' accounts or system data.</li>
-                    <li>You must comply with all applicable CLSU policies and regulations while using the system.</li>
-                </ul>
-                <h3>5. Account Registration</h3>
-                <p>When creating an account, you agree to provide truthful registration information, maintain the security of your password and account, and promptly notify SDRU of any unauthorized use of your account. SDRU reserves the right to suspend or terminate accounts that violate these terms.</p>
-                <h3>6. Complaint Filing and Processing</h3>
-                <ul>
-                    <li>All complaints filed through DARIS are subject to review and evaluation by authorized SDRU personnel.</li>
-                    <li>Filing a complaint does not guarantee that action will be taken or that a hearing will be scheduled.</li>
-                    <li>Users will be notified of case updates through the system's notification features.</li>
-                    <li>Users must attend scheduled hearings and respond to requests for information in a timely manner.</li>
-                </ul>
-                <h3>7. Confidentiality</h3>
-                <p>All complaint information is treated with strict confidentiality. Case details are accessible only to the complainant, respondent, and authorized SDRU personnel involved in the case. Unauthorized disclosure of case information is prohibited.</p>
-                <h3>8. Prohibited Conduct</h3>
-                <p>Users shall not use the system for any unlawful purpose, impersonate another person, submit knowingly false complaints, interfere with the proper operation of the system, or attempt to circumvent system security measures.</p>
-                <h3>9. Intellectual Property</h3>
-                <p>All content, design, and functionality of DARIS are the property of CLSU and are protected by applicable intellectual property laws.</p>
-                <h3>10. Limitation of Liability</h3>
-                <p>CLSU and SDRU shall not be held liable for any indirect, incidental, or consequential damages arising from the use of or inability to use DARIS.</p>
-                <h3>11. Modifications to Terms</h3>
-                <p>SDRU reserves the right to modify these Terms of Service at any time. Continued use of DARIS after changes constitutes acceptance of the modified terms.</p>
-                <h3>12. Contact Information</h3>
-                <p>For questions or concerns, please contact the Student Discipline and Reformation Unit through the messaging feature in DARIS or visit the SDRU office during business hours.</p>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        function openModal(id) {
-            document.getElementById(id).classList.add('active');
-            document.body.style.overflow = 'hidden';
-        }
-        function closeModal(id) {
-            document.getElementById(id).classList.remove('active');
-            document.body.style.overflow = '';
-        }
-        document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') {
-                document.querySelectorAll('.legal-modal.active').forEach(function(m) {
-                    m.classList.remove('active');
-                });
-                document.body.style.overflow = '';
-            }
-        });
-    </script>
 
     <script>
         window.SDRU_CHAT_API = {!! json_encode(route('auth.login')) !!};

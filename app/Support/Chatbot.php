@@ -6,7 +6,7 @@ namespace App\Support;
  * Public, rule-based SDRU Assistant.
  *
  * The chatbot deliberately has a bounded knowledge scope. It uses the
- * application's verified SICMS/DARIS knowledge plus selected CLSU Student
+ * application's verified DARIS knowledge plus selected CLSU Student
  * Handbook procedures that are directly relevant to student discipline,
  * complaint reporting, due process, and sexual-harassment reporting.
  *
@@ -37,7 +37,7 @@ class Chatbot
                 'priority' => 100,
                 'phrases' => ['good morning', 'good afternoon', 'good evening', 'who are you', 'what can you do'],
                 'keywords' => ['hello', 'hi', 'hey', 'help', 'greetings'],
-                'answer' => "Hi! I’m the SDRU Assistant. I can help with complaints, requirements, case updates, hearings, evidence, and other SDRU-related questions.'",
+                'answer' => "Hi! I’m the DARIS Assistant. I can help with complaints, requirements, case updates, hearings, evidence, and other DARIS-related questions.'",
                 'suggestions' => self::defaultSuggestions(),
             ],
             [
@@ -47,6 +47,15 @@ class Chatbot
                 'keywords' => ['sdru', 'student discipline', 'reformation unit', 'office of student affairs', 'osa'],
                 'answer' => "SDRU is the Student Discipline and Reformation Unit under the Office of Student Affairs. It handles student discipline matters and supports student reformation.'",
                 'suggestions' => ['How do I file a complaint?', 'How does SDRU process a complaint?', 'What are my due-process rights?'],
+            ],
+            [
+                'id' => 'daris',
+                'priority' => 95,
+                'phrases' => ['what is daris', 'what does daris do'],
+                'keywords' => ['daris', 'disciplinary action and reformation information system', 'student information system'],
+                'answer' => "DARIS is the Disciplinary Action and Reformation Information System.",
+                'suggestions' => ['How do I file a complaint?', 'How does DARIS work?', 'What are my due-process rights?'],
+
             ],
             [
                 'id' => 'file_complaint',
@@ -61,7 +70,7 @@ class Chatbot
                 'priority' => 110,
                 'phrases' => ['who can file a complaint', 'who may file a complaint', 'who can report a violation', 'who may report a violation', 'can someone report a student', 'can anyone report a student'],
                 'keywords' => ['who', 'file', 'complaint', 'report', 'violation'],
-                'answer' => "Anyone with a complaint or cause of action against a CLSU student may report a covered matter. SICMS also provides an online complaint form for students.'",
+                'answer' => "Anyone with a complaint or cause of action against a CLSU student may report a covered matter. DARIS also provides an online complaint form for students.'",
                 'suggestions' => ['Where can I file a complaint?', 'How do I file a complaint?', 'What information is required?'],
             ],
             [
@@ -69,7 +78,7 @@ class Chatbot
                 'priority' => 115,
                 'phrases' => ['where do i file a complaint', 'where can i file a complaint', 'where should i report a violation', 'where do i report a violation'],
                 'keywords' => ['where', 'file', 'complaint', 'report', 'violation'],
-                'answer' => "A complaint may be reported to the Chief of the University Security Force, College Dean, or Student Discipline Board at the Office of Student Affairs. Students may also submit through SICMS.'",
+                'answer' => "A complaint may be reported to the Chief of the University Security Force, College Dean, or Student Discipline Board at the Office of Student Affairs. Students may also submit through DARIS.'",
                 'suggestions' => ['Who can file a complaint?', 'How do I file a complaint?', 'How does SDRU process a complaint?'],
             ],
             [
@@ -256,7 +265,7 @@ class Chatbot
                 'priority' => 108,
                 'phrases' => ['how do i message sdru', 'how can i contact sdru through the system', 'can i message sdru', 'how do i send a message'],
                 'keywords' => ['message', 'messaging', 'contact', 'chat with sdru'],
-                'answer' => "SICMS includes case-related messaging between students and SDRU personnel. Attachments may be PDF, JPG, PNG, or DOCX files up to 5 MB.'",
+                'answer' => "DARIS includes case-related messaging between students and SDRU personnel. Attachments may be PDF, JPG, PNG, or DOCX files up to 5 MB.'",
                 'suggestions' => ['How do I track my case?', 'How will I receive notifications?', 'Are my case records confidential?'],
             ],
             [
@@ -264,7 +273,7 @@ class Chatbot
                 'priority' => 108,
                 'phrases' => ['how will i receive notifications', 'will i get a notification', 'when will i be notified', 'how do notifications work'],
                 'keywords' => ['notification', 'notifications', 'alert', 'reminder', 'notified'],
-                'answer' => "SICMS provides notifications for relevant complaint, case-status, hearing, assignment, and messaging updates.'",
+                'answer' => "DARIS provides notifications for relevant complaint, case-status, hearing, assignment, and messaging updates.'",
                 'suggestions' => ['How do I track my case?', 'How do I message SDRU?', 'How are hearings scheduled?'],
             ],
             [
@@ -272,7 +281,7 @@ class Chatbot
                 'priority' => 118,
                 'phrases' => ['are my case records confidential', 'who can see my case', 'is my complaint private', 'is my evidence secure', 'how is my data protected', 'is this private'],
                 'keywords' => ['privacy', 'confidential', 'confidentiality', 'secure', 'security', 'protected', 'data privacy'],
-                'answer' => "SICMS uses role-based access to help protect case information. For your privacy, please do not share case numbers, names, evidence, passwords, or other confidential information in the chatbot.'",
+                'answer' => "DARIS uses role-based access to help protect case information. For your privacy, please do not share case numbers, names, evidence, passwords, or other confidential information in the chatbot.'",
                 'suggestions' => ['How do I track my case?', 'How do I message SDRU?', 'What evidence can I upload?'],
             ],
             [
@@ -280,7 +289,7 @@ class Chatbot
                 'priority' => 105,
                 'phrases' => ['why do i need to complete my profile', 'how do i complete my profile', 'what profile information is required', 'my profile is incomplete'],
                 'keywords' => ['profile', 'complete profile', 'settings', 'student number', 'course', 'section'],
-                'answer' => "Please complete your SICMS profile before submitting a complaint. You can update the required information in Settings.'",
+                'answer' => "Please complete your DARIS profile before submitting a complaint. You can update the required information in Settings.'",
                 'suggestions' => ['How do I file a complaint?', 'What are the requirements?', 'How do I track my case?'],
             ],
             [
@@ -288,7 +297,7 @@ class Chatbot
                 'priority' => 90,
                 'phrases' => ['what colleges are in clsu', 'list of clsu colleges', 'what are the colleges of clsu'],
                 'keywords' => ['colleges', 'college', 'clsu colleges'],
-                'answer' => "SICMS includes CLSU’s colleges, such as Agriculture, Arts and Social Sciences, Business and Accountancy, Education, Engineering, Fisheries, Home Science and Industry, Science, and Veterinary Science and Medicine.'",
+                'answer' => "DARIS includes CLSU’s colleges, such as Agriculture, Arts and Social Sciences, Business and Accountancy, Education, Engineering, Fisheries, Home Science and Industry, Science, and Veterinary Science and Medicine.'",
                 'suggestions' => ['How do I file a complaint?', 'What are the requirements?', 'What does SDRU do?'],
             ],
             [
@@ -304,7 +313,7 @@ class Chatbot
                 'priority' => 140,
                 'phrases' => ['what is the status of case', 'what happened to my complaint', 'why was my complaint rejected', 'why was my complaint returned', 'when is my hearing', 'what did sdru decide'],
                 'keywords' => ['case number', 'specific case', 'current status', 'live case'],
-                'answer' => "I can’t view live case records. Please check Track My Cases or use SICMS messaging to contact authorized SDRU personnel about a specific case.'",
+                'answer' => "I can’t view live case records. Please check Track My Cases or use DARIS messaging to contact authorized SDRU personnel about a specific case.'",
                 'suggestions' => ['How do I track my case?', 'How do I message SDRU?', 'What do the case statuses mean?'],
             ],
             [
@@ -312,7 +321,7 @@ class Chatbot
                 'priority' => 135,
                 'phrases' => ['what can the chatbot do', 'what can you help me with', 'can you decide my case', 'can you see my case'],
                 'keywords' => ['chatbot', 'can you', 'help', 'live case', 'decide'],
-                'answer' => "I can help with general SDRU/SICMS procedures and relevant CLSU discipline rules. I can’t view live cases, share confidential information, decide cases, or provide legal advice.'",
+                'answer' => "I can help with general SDRU/DARIS procedures and relevant CLSU discipline rules. I can’t view live cases, share confidential information, decide cases, or provide legal advice.'",
                 'suggestions' => self::defaultSuggestions(),
             ],
         ];
@@ -341,7 +350,7 @@ class Chatbot
 
         if (self::looksLikeSensitiveCaseData($normalized)) {
             return self::result(
-                'Please do not enter confidential case details here. I cannot access live case records. For a specific case, log in to SICMS to check your case or message authorized SDRU personnel.',
+                'Please do not enter confidential case details here. I cannot access live case records. For a specific case, log in to DARIS to check your case or message authorized SDRU personnel.',
                 ['How do I track my case?', 'How do I message SDRU?', 'What do the case statuses mean?']
             );
         }
@@ -395,10 +404,10 @@ class Chatbot
 
     private static function fallback(): array
     {
-        return self::result(
-            'I can answer general questions within the SDRU Assistant coverage, including complaint filing, requirements, respondent or witness information, evidence, case statuses, revisions, investigations, hearings, mediation, due process, privacy, messaging, notifications, and relevant CLSU discipline procedures. If your question is about a specific case, please log in to SICMS or message authorized SDRU personnel. I do not guess when the approved information does not cover a question.',
-            self::defaultSuggestions()
-        );
+    return self::result(
+        'I don’t have enough approved information to answer that question. I can help with general SDRU procedures, complaints, case processes, hearings, mediation, evidence, privacy, and related matters. For specific case concerns, please log in to DARIS or contact authorized SDRU personnel.',
+        self::defaultSuggestions()
+    );
     }
 
     private static function scoreTopic(string $normalized, array $tokens, array $topic): int

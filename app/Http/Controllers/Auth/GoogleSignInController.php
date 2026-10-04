@@ -42,7 +42,7 @@ class GoogleSignInController extends Controller
                 ->header('Content-Type', 'text/plain; charset=utf-8');
         }
 
-        // The login page's Privacy Policy agreement applies to Google sign-in as well (checked again on the callback).
+        // The login page's Terms and Conditions agreement applies to Google sign-in as well (checked again on the callback).
         if (!$request->has('code') && !$request->filled('error') && !LoginController::agreedToPrivacyPolicy($request)) {
             return redirect()->route('auth.login')->with('privacy_error', LoginController::PRIVACY_AGREEMENT_MESSAGE);
         }
