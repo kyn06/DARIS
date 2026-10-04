@@ -7,7 +7,6 @@ use App\Models\AuditLog;
 use App\Models\CaseApproval;
 use App\Models\CaseRecord;
 use App\Models\ReformationRecord;
-use App\Models\ReformationReport;
 use App\Services\ReformationProgressPdf;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -60,8 +59,6 @@ class ReformationController extends Controller
             return $dateA <=> $dateB;
         });
 
-        $reports = ReformationReport::forCase($complaintId);
-        $approvals = CaseApproval::forCase($complaintId);
         $respondents = CaseRecord::getRespondents($complaintId);
         $coordinatorName = trim(($case['reformation_coordinator_first_name'] ?? '') . ' ' . ($case['reformation_coordinator_last_name'] ?? '')) ?: 'Not Assigned';
         $respondentNames = implode(', ', array_filter(array_map(static fn ($row) => trim((string) ($row['full_name'] ?? '')), $respondents))) ?: 'None Recorded';
@@ -99,11 +96,6 @@ class ReformationController extends Controller
                 $pdf->session($record, $index + 1);
             }
         }
-        $pdf->sectionTitle('4. Reformation Report');
-        $pdf->reportRows($reports);
-        $pdf->Ln(4);
-        $pdf->sectionTitle('5. SDRU Head Verification / Approval');
-        $pdf->reviewRows($approvals);
         $pdf->signatureBlock();
         $pdf->generationInfo();
 

@@ -242,6 +242,71 @@ class ReformationAssignmentTest extends TestCase
         $this->assertSame(['Met all goals.', 'Completed community service.'], $outcomes);
     }
 
+    public function test_progress_is_saved_directly_and_only_the_forwarded_report_reaches_the_head(): void
+    {
+        $this->assign(['reformation_needed' => 'respondent', 'reformation_respondents' => [$this->respondentA]]);
+        $this->act($this->a['reformer'], ['case_action' => 'reformation_start']);
+        $participant = (int) DB::table('reformation_participants')->where('complaint_id', $this->caseId)->value('participant_id');
+        $headNotices = fn (string $type) => DB::table('notifications')->where('account_id', $this->a['head']->account_id)->where('type', $type)->count();
+        $approvals = fn () => DB::table('case_approvals')->where('complaint_id', $this->caseId)->count();
+
+        // Sessions and the report upload are saved immediately: no approval request, no Head notification.
+        $this->act($this->a['reformer'], ['case_action' => 'reformation_activity', 'participant_id' => $participant, 'activity_name' => 'Counseling Session',
+            'progress_date' => date('Y-m-d'), 'attendance' => 'Attended', 'progress_status' => 'Ongoing', 'remarks' => 'First session.']);
+        $this->act($this->a['reformer'], ['case_action' => 'reformation_activity', 'participant_id' => $participant, 'activity_name' => 'Counseling Session',
+            'progress_date' => date('Y-m-d'), 'attendance' => 'Attended', 'progress_status' => 'Completed', 'remarks' => 'All goals met.']);
+        $this->assertSame(2, DB::table('reformation_records')->where('complaint_id', $this->caseId)->count(), json_encode(session('case_errors')));
+        DB::table('reformation_reports')->insert(['complaint_id' => $this->caseId, 'coordinator_account_id' => $this->a['reformer']->account_id, 'report_title' => 'Final report',
+            'original_filename' => 'report.pdf', 'stored_filename' => 'report-test.pdf', 'file_path' => 'storage/evidence/report-test-missing.pdf', 'mime_type' => 'application/pdf', 'file_size' => 10]);
+        $this->assertSame([0, 0, 0], [$approvals(), $headNotices('reformation_progress_updated'), $headNotices('case_action_approval_needed')]);
+        $this->assertSame('Reformation in Progress', $this->caseStatus());
+        $this->assertTrue(DB::table('audit_logs')->where('action', 'Reformation Progress')->where('description', 'like', '%' . CaseRecord::findCase($this->caseId)['case_number'] . '%')->exists());
+
+        // No separate closure/completion request, from either role.
+        foreach (['reformer', 'head'] as $who) {
+            foreach (['reformation_closure', 'reformation_completed'] as $closure) {
+                $this->act($this->a[$who], ['case_action' => $closure, 'remarks' => 'Close.']);
+                $this->assertSame('Reformation in Progress', $this->caseStatus(), $who . ' ' . $closure);
+            }
+        }
+        $this->assertSame(0, $approvals());
+
+        // Forward to Head: one review request and one Head notification; forwarding again does not duplicate it.
+        $this->forwardReport();
+        $this->act($this->a['reformer'], ['case_action' => 'reformation_report_submit']);
+        $this->assertSame([1, 1], [$approvals(), $headNotices('case_action_approval_needed')]);
+        $this->assertSame(CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL, $this->caseStatus());
+    }
+
+    public function test_reformation_pdf_omits_report_and_head_approval_sections(): void
+    {
+        $this->assign(['reformation_needed' => 'respondent', 'reformation_respondents' => [$this->respondentA]]);
+        $this->act($this->a['reformer'], ['case_action' => 'reformation_start']);
+        $participant = (int) DB::table('reformation_participants')->where('complaint_id', $this->caseId)->value('participant_id');
+        $this->act($this->a['reformer'], ['case_action' => 'reformation_activity', 'participant_id' => $participant, 'activity_name' => 'Counseling Session',
+            'progress_date' => date('Y-m-d'), 'attendance' => 'Attended', 'progress_status' => 'Completed', 'remarks' => 'All goals met.']);
+        DB::table('reformation_reports')->insert(['complaint_id' => $this->caseId, 'coordinator_account_id' => $this->a['reformer']->account_id, 'report_title' => 'Final report',
+            'original_filename' => 'uploaded-final-report.pdf', 'stored_filename' => 'report-test.pdf', 'file_path' => 'storage/evidence/report-test-missing.pdf', 'mime_type' => 'application/pdf', 'file_size' => 10]);
+        $this->forwardReport();
+
+        $this->actingAs($this->a['reformer'])->get(route('cases.show') . '?id=' . $this->caseId)->assertOk();
+        $response = $this->get(route('cases.reformation_pdf') . '?id=' . $this->caseId . '&csrf_token=' . \App\Helpers\Security::csrfToken())->assertOk();
+        $pdf = (string) $response->getContent();
+        if ($dump = getenv('DARIS_PDF_DUMP')) file_put_contents($dump, $pdf);
+        preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $streams);
+        $text = implode("\n", array_map(static fn ($s) => @gzuncompress($s) ?: $s, $streams[1]));
+
+        $this->assertStringContainsString('3. Complete Session History', $text);
+        $this->assertStringContainsString('4. Signatures & Verification', $text);
+        foreach (['4. Reformation Report', '5. SDRU Head Verification', 'uploaded-final-report.pdf', 'No Reformation Report has been uploaded.',
+                     'No SDRU Head review has been recorded.', 'Review Reformation Report', '6. Signatures'] as $removed) {
+            $this->assertStringNotContainsString($removed, $text);
+        }
+        // Presentation only: the report and approval records are untouched.
+        $this->assertSame(1, DB::table('reformation_reports')->where('complaint_id', $this->caseId)->count());
+        $this->assertSame(1, DB::table('case_approvals')->where('complaint_id', $this->caseId)->where('action_type', 'reformation_report_submit')->count());
+    }
+
     /** The coordinator forwards the report; returns the pending approval id and checks the case awaits approval. */
     private function forwardReport(): int
     {

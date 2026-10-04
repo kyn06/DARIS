@@ -1069,6 +1069,13 @@ class CaseController extends Controller
                 }
             }
 
+            // Reformation is completed only by the Head approving the forwarded report; there is no
+            // separate closure/completion request. Older approvals of these types may still be executed.
+            if (in_array($action, ['reformation_closure', 'reformation_completed'], true) && !$approvalExecution) {
+                session()->put('case_errors', ['Forward the Reformation Report to the SDRU Head instead. The Head\'s approval completes the reformation.']);
+                $this->redirectTo($this->caseRedirect($complaintId));
+            }
+
             if ($caseStatus === 'Rejected' && $action !== 'archive') {
                 session()->put('case_errors', ['This case has been rejected and can no longer be modified except for archiving.']);
                 $this->redirectTo($this->caseRedirect($complaintId));
@@ -1137,7 +1144,7 @@ class CaseController extends Controller
             }
 
             $coordinatorRoles = ['coordinator', 'reformation-coordinator'];
-            $approvalActions = ['reject', 'assign', 'classify', 'escalate', 'withdraw_escalation', 'resolve', 'reopen', 'archive', 'unarchive', 'case_update', 'assign_reformation', 'reformation_report_submit', 'reformation_closure', 'reformation_completed'];
+            $approvalActions = ['reject', 'assign', 'classify', 'escalate', 'withdraw_escalation', 'resolve', 'reopen', 'archive', 'unarchive', 'case_update', 'assign_reformation', 'reformation_report_submit'];
             $isRespondentDetailsUpdate = $action === 'case_update'
                 && ($this->post['update_type'] ?? '') === 'additional_details';
             if (in_array($this->roleKey(), $coordinatorRoles, true)
@@ -1589,6 +1596,11 @@ class CaseController extends Controller
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
 
+                if ((int) ($case['assigned_reformation_coordinator_account_id'] ?? 0) > 0) {
+                    session()->put('case_errors', ['This case is already assigned to a reformation coordinator.']);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+
                 if ($caseStatus !== 'Resolved') {
                     session()->put('case_errors', ['A case must be resolved before it can be assigned to a reformation coordinator.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
@@ -1695,13 +1707,8 @@ class CaseController extends Controller
 
                     $savedFiles = $hasAttachments ? FileUploadService::saveToEvidence($this->files['progress_attachments'], (int) ($this->user['account_id'] ?? 0)) : [];
                 }
+                // Ordinary progress is saved directly; the Head only reviews the forwarded Reformation Report.
                 ReformationRecord::add($complaintId, $caseActorAccountId, $activityName, $progressDate, $attendance, $progressStatus, $remarks, $nextSessionDate, $savedFiles, $sessionParticipantId);
-                Notification::createForHeads(
-                    'reformation_progress_updated',
-                    'Reformation Progress Updated',
-                    'A reformation session/progress update was added for case ' . $caseLabel . '.',
-                    'cases/show.php?id=' . $complaintId
-                );
                 AuditLog::record($this->user, 'Reformation Progress', 'Added a reformation session/progress update for ' . $caseLabel . '.');
                 session()->put('case_message', 'Reformation session recorded successfully.');
             } elseif ($action === 'reformation_report_upload') {

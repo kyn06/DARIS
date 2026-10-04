@@ -523,9 +523,23 @@
         width: 100%;
     }
 
-    .case-action-group > .btn + .btn {
+    .case-action-group > .btn + .btn,
+    .case-action-group > .btn + .reformation-assigned-note,
+    .case-action-group > .reformation-assigned-note + .btn {
         margin-top: 14px;
     }
+
+    .reformation-assigned-note {
+        border: 1px solid #cfe6ca;
+        border-radius: 8px;
+        padding: 10px 12px;
+    }
+
+    .reformation-assigned-note strong {
+        margin-right: 6px;
+    }
+
+    html[data-theme="dark"] .reformation-assigned-note { border-color: var(--sicms-line); }
 
     .btn-return {
         background: #b57600;
@@ -2841,7 +2855,13 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 <button type="button" class="btn btn-primary" id="openAssignModal"
                                     {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}><i class="bi bi-person-plus"></i> Assign to Discipline Coordinator</button>
                                 @if ($isHeadViewer)
-                                @if (in_array($caseStatus, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Reformation Completed'], true))
+                                @if ((int) ($case['assigned_reformation_coordinator_account_id'] ?? 0) > 0)
+                                <div class="reformation-assigned-note">
+                                    <div class="muted"><i class="bi bi-person-check"></i> Reformation Coordinator</div>
+                                    <strong>{{ person_name($case['reformation_coordinator_first_name'] ?? '', $case['reformation_coordinator_last_name'] ?? '') ?: 'Assigned' }}</strong>
+                                    <span class="badge-status active">{{ $caseStatus }}</span>
+                                </div>
+                                @elseif ($caseStatus === 'Resolved')
                                 <button type="button" class="btn btn-primary" id="openAssignReformationModal"><i class="bi bi-arrow-repeat"></i> Assign to Reformation Coordinator</button>
                                 @else
                                 <button type="button" class="btn btn-primary" disabled title="A case must be resolved first."><i class="bi bi-arrow-repeat"></i> Assign to Reformation Coordinator</button>

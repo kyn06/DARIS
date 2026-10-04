@@ -138,50 +138,13 @@ class ReformationProgressPdf extends FPDF {
         $this->Ln(4);
     }
 
-    public function reportRows(array $reports): void {
-        if (!$reports) {
-            $this->SetFont('Helvetica', 'I', 8);
-            $this->Cell(0, 7, 'No Reformation Report has been uploaded.', 1, 1, 'C');
-            return;
-        }
-        foreach ($reports as $report) {
-            $this->SetFont('Helvetica', 'B', 8);
-            $this->Cell(55, 6, $this->clean($report['report_title'] ?? 'Reformation Report'), 1, 0, 'L');
-            $this->SetFont('Helvetica', '', 7.5);
-            $this->Cell(72, 6, $this->clean($report['original_filename'] ?? 'N/A'), 1, 0, 'L');
-            $uploader = trim(($report['coordinator_first_name'] ?? '') . ' ' . ($report['coordinator_last_name'] ?? '')) ?: 'N/A';
-            $this->Cell(32, 6, $this->clean($uploader), 1, 0, 'L');
-            $this->Cell(23, 6, $this->dateValue($report['created_at'] ?? null), 1, 1, 'C');
-        }
-    }
-
-    public function reviewRows(array $approvals): void {
-        $relevant = array_values(array_filter($approvals, static fn($row) => in_array($row['action_type'] ?? '', ['reformation_report_submit', 'reformation_closure', 'reformation_completed'], true)));
-        if (!$relevant) {
-            $this->SetFont('Helvetica', 'I', 8);
-            $this->Cell(0, 7, 'No SDRU Head review has been recorded.', 1, 1, 'C');
-            return;
-        }
-        foreach ($relevant as $approval) {
-            $reviewer = trim(($approval['reviewer_first_name'] ?? '') . ' ' . ($approval['reviewer_last_name'] ?? '')) ?: 'Pending review';
-            $remarks = trim((string)($approval['review_remarks'] ?? '')) ?: 'No review remarks.';
-            $title = ($approval['action_label'] ?? 'Reformation Review') . ' - ' . ($approval['status'] ?? 'Pending');
-            $this->ensureSpace(20);
-            $this->SetFont('Helvetica', 'B', 8);
-            $this->Cell(0, 6, $this->clean($title), 1, 1, 'L', true);
-            $this->SetFont('Helvetica', '', 7.5);
-            $this->MultiCell(0, 4.2, $this->clean('Reviewed by: ' . $reviewer . ' | Date: ' . $this->dateValue($approval['reviewed_at'] ?? null) . "\nRemarks: " . $remarks), 1, 'L');
-            $this->Ln(3);
-        }
-    }
-
     public function signatureBlock(): void {
         $this->ensureSpace(52);
-        $this->Ln(6);
+        $this->Ln(2);
         $this->SetFillColor(234, 247, 232);
         $this->SetTextColor(18, 60, 27);
         $this->SetFont('Helvetica', 'B', 9.5);
-        $this->Cell(0, 7, '6. Signatures & Verification', 0, 1, 'L', true);
+        $this->Cell(0, 7, '4. Signatures & Verification', 0, 1, 'L', true);
         $this->SetTextColor(23, 32, 23);
         $this->Ln(4);
 
