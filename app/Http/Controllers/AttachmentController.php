@@ -208,6 +208,12 @@ class AttachmentController extends Controller
                     && in_array($approval['status'] ?? '', ['Pending', 'Approved'], true)) {
                     return true;
                 }
+                // A participant's report: only after THAT participant's report was forwarded to the Head.
+                if (($approval['action_type'] ?? '') === \App\Models\ReformationParticipant::REPORT_REVIEW_ACTION
+                    && !empty($report['participant_id']) && (int) ($approval['participant_id'] ?? 0) === (int) $report['participant_id']
+                    && in_array($approval['status'] ?? '', ['Pending', 'Approved', 'Rejected'], true)) {
+                    return true;
+                }
             }
         }
 

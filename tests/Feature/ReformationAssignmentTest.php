@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
+use Tests\Support\EvidenceFixtures;
 use Tests\TestCase;
 
 /**
@@ -22,7 +23,7 @@ use Tests\TestCase;
  */
 class ReformationAssignmentTest extends TestCase
 {
-    use DatabaseTransactions;
+    use DatabaseTransactions, EvidenceFixtures;
 
     private array $a = [];
     private int $caseId;
@@ -56,6 +57,33 @@ class ReformationAssignmentTest extends TestCase
             'respondent_type' => 'Student', 'account_id' => $this->a['respondent_a']->account_id, 'released_at' => now()->subDays(5)]);
         $this->respondentB = DB::table('complaint_respondents')->insertGetId(['complaint_id' => $this->caseId, 'full_name' => 'Bea Bystander',
             'respondent_type' => 'Student', 'account_id' => $this->a['respondent_b']->account_id, 'released_at' => now()->subDays(5)]);
+    }
+
+    protected function tearDown(): void
+    {
+        // Report files uploaded by a test are removed from storage (rows roll back with the transaction).
+        if (isset($this->caseId)) {
+            foreach (DB::table('reformation_reports')->where('complaint_id', $this->caseId)->pluck('file_path') as $path) {
+                \App\Services\FileUploadService::deleteStoredFile((string) $path);
+            }
+        }
+        $this->removeFixtureFiles();
+        parent::tearDown();
+    }
+
+    private function uploadReport(array $extra = [])
+    {
+        return $this->act($this->a['reformer'], ['case_action' => 'reformation_report_upload', 'report_title' => 'Final report',
+            'reformation_report_file' => $this->fixtureUpload('pdf', 'final-report.pdf')] + $extra);
+    }
+
+    /** The reformation coordinator's action panel only (the page's #case-actions section). */
+    private function actionPanel(string $html): string
+    {
+        $start = strpos($html, 'id="case-actions"');
+        $this->assertNotFalse($start);
+
+        return substr($html, $start, strpos($html, '</section>', $start) - $start);
     }
 
     private function act(User $user, array $post)
@@ -158,28 +186,29 @@ class ReformationAssignmentTest extends TestCase
             ->assertDontSee('Your Reformation');
     }
 
-    public function test_forwarding_awaits_head_approval_which_revalidates_and_completes_or_returns(): void
+    public function test_single_participant_forwarding_awaits_head_approval_which_revalidates_and_completes_or_returns(): void
     {
-        $this->assign(['reformation_needed' => 'both', 'reformation_respondents' => [$this->respondentA]]);
+        // One participant: the existing case-level forward and Head approval are unchanged.
+        $this->assign(['reformation_needed' => 'respondent', 'reformation_respondents' => [$this->respondentA]]);
         $this->act($this->a['reformer'], ['case_action' => 'reformation_start']);
         $this->assertSame('Reformation in Progress', $this->caseStatus());
-        [$complainant, $respondent] = DB::table('reformation_participants')->where('complaint_id', $this->caseId)->orderBy('participant_role')->pluck('participant_id')->all();
+        $respondent = (int) DB::table('reformation_participants')->where('complaint_id', $this->caseId)->value('participant_id');
         $session = ['case_action' => 'reformation_activity', 'activity_name' => 'Counseling Session', 'progress_date' => date('Y-m-d'), 'attendance' => 'Attended', 'remarks' => 'Session held.'];
 
-        // Complainant finishes; respondent attends but is still ongoing.
-        $this->act($this->a['reformer'], ['participant_id' => $complainant, 'progress_status' => 'Completed', 'remarks' => 'Met all goals.'] + $session);
+        // The respondent attends but is still ongoing.
         $this->act($this->a['reformer'], ['participant_id' => $respondent, 'progress_status' => 'Ongoing', 'attendance' => 'Absent'] + $session);
-        $statuses = DB::table('reformation_participants')->where('complaint_id', $this->caseId)->orderBy('participant_role')->pluck('status')->all();
-        $this->assertSame(['Completed', 'In Progress'], $statuses, 'Progress is tracked per participant.');
-        $this->assertSame([1, 1], [DB::table('reformation_records')->where('participant_id', $complainant)->count(), DB::table('reformation_records')->where('participant_id', $respondent)->count()]);
+        $this->assertSame('In Progress', DB::table('reformation_participants')->where('participant_id', $respondent)->value('status'));
         $this->assertSame('Absent', DB::table('reformation_records')->where('participant_id', $respondent)->value('attendance'));
 
         // Report on file, but the respondent is unfinished: Forward to Head is refused and nobody is auto-completed.
         DB::table('reformation_reports')->insert(['complaint_id' => $this->caseId, 'coordinator_account_id' => $this->a['reformer']->account_id, 'report_title' => 'Final report',
             'original_filename' => 'report.pdf', 'stored_filename' => 'report-test.pdf', 'file_path' => 'storage/evidence/report-test-missing.pdf', 'mime_type' => 'application/pdf', 'file_size' => 10]);
         $page = $this->actingAs($this->a['reformer'])->get(route('cases.show') . '?id=' . $this->caseId)->assertOk();
-        $page->assertSee('Forwarding the report to the SDRU Head opens once every participant has completed reformation.')->assertSee('Rudy Respondent (respondent, In Progress)')
+        // Head Review lists each participant's status and names what is still pending; the button stays disabled.
+        $page->assertSeeInOrder(['Respondent &ndash; Rudy Respondent', 'Ongoing', 'Final Reformation Report', 'Uploaded'], false)
+            ->assertSee('Forward to Head opens once every requirement is met. Pending: Rudy Respondent (Respondent) is Ongoing.')
             ->assertDontSee('value="reformation_closure"', false);
+        $this->assertMatchesRegularExpression('/value="reformation_report_submit"\s+disabled title="Pending: Rudy Respondent \(Respondent\) is Ongoing\."/', $page->getContent());
         $this->act($this->a['reformer'], ['case_action' => 'reformation_report_submit']);
         $this->assertStringContainsString('Not yet completed: Rudy Respondent (respondent, In Progress)', implode(' ', (array) session('case_errors')));
         $this->assertSame(0, DB::table('case_approvals')->where('complaint_id', $this->caseId)->where('action_type', 'reformation_report_submit')->count());
@@ -191,7 +220,12 @@ class ReformationAssignmentTest extends TestCase
 
         // Respondent completes -> report forwarded -> Awaiting Reformation Approval.
         $this->act($this->a['reformer'], ['participant_id' => $respondent, 'progress_status' => 'Completed', 'remarks' => 'Completed community service.'] + $session);
+        $this->actingAs($this->a['reformer'])->get(route('cases.show') . '?id=' . $this->caseId)->assertOk()
+            ->assertDontSee('data-participants-pending', false)->assertSee('data-swal-confirm="Forward the Reformation Report to the SDRU Head?', false);
         $reportApproval = $this->forwardReport();
+        // Once forwarded, the button is replaced by the awaiting state.
+        $this->actingAs($this->a['reformer'])->get(route('cases.show') . '?id=' . $this->caseId)->assertOk()
+            ->assertSee('<i class="bi bi-hourglass-split" aria-hidden="true"></i> Awaiting Reformation Approval', false)->assertDontSee('value="reformation_report_submit"', false);
         $this->assertDatabaseHas('case_history', ['complaint_id' => $this->caseId, 'action' => 'Reformation Report Submitted',
             'previous_status' => 'Reformation in Progress', 'new_status' => CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL]);
         $this->assertGreaterThan(0, DB::table('notifications')->where('account_id', $this->a['head']->account_id)->where('type', 'case_action_approval_needed')->count());
@@ -238,8 +272,120 @@ class ReformationAssignmentTest extends TestCase
         $this->assertSame(0, DB::table('case_approvals')->where('complaint_id', $this->caseId)->where('action_type', 'reformation_closure')->count(), 'No separate closure request.');
         $this->actingAs($this->a['reformer'])->get(route('cases.show') . '?id=' . $this->caseId)->assertOk()
             ->assertDontSee('value="reformation_closure"', false)->assertDontSee('value="reformation_report_submit"', false);
-        $outcomes = DB::table('reformation_participants')->where('complaint_id', $this->caseId)->orderBy('participant_role')->pluck('outcome')->all();
-        $this->assertSame(['Met all goals.', 'Completed community service.'], $outcomes);
+        $this->assertSame(['Completed community service.'], DB::table('reformation_participants')->where('complaint_id', $this->caseId)->pluck('outcome')->all());
+    }
+
+    /** Forward one participant's final report; returns the new pending approval id. */
+    private function forwardParticipant(int $participantId): int
+    {
+        $this->act($this->a['reformer'], ['case_action' => 'participant_report_submit', 'participant_id' => $participantId]);
+        $approvalId = (int) DB::table('case_approvals')->where('complaint_id', $this->caseId)->where('action_type', 'participant_report_submit')
+            ->where('participant_id', $participantId)->where('status', 'Pending')->value('approval_id');
+        $this->assertGreaterThan(0, $approvalId, json_encode(session('case_errors')));
+
+        return $approvalId;
+    }
+
+    private function decide(int $approvalId, string $decision, string $remarks = ''): void
+    {
+        $this->act($this->a['head'], ['case_action' => 'approval_decision', 'approval_id' => $approvalId, 'approval_decision' => $decision, 'review_remarks' => $remarks]);
+    }
+
+    private function approvalStatus(int $approvalId): string
+    {
+        return (string) DB::table('case_approvals')->where('approval_id', $approvalId)->value('status');
+    }
+
+    public function test_each_participant_report_is_forwarded_and_approved_independently(): void
+    {
+        $this->assign(['reformation_needed' => 'both', 'reformation_respondents' => [$this->respondentA]]);
+        $this->act($this->a['reformer'], ['case_action' => 'reformation_start']);
+        [$complainant, $respondent] = DB::table('reformation_participants')->where('complaint_id', $this->caseId)->orderBy('participant_role')->pluck('participant_id')->map(fn ($id) => (int) $id)->all();
+        $session = ['case_action' => 'reformation_activity', 'activity_name' => 'Counseling Session', 'progress_date' => date('Y-m-d'), 'attendance' => 'Attended'];
+        $this->act($this->a['reformer'], ['participant_id' => $complainant, 'progress_status' => 'Completed', 'remarks' => 'Complainant private notes.'] + $session);
+        $this->act($this->a['reformer'], ['participant_id' => $respondent, 'progress_status' => 'Ongoing', 'remarks' => 'Respondent private notes.'] + $session);
+        $this->uploadReport(['participant_id' => $complainant]);
+
+        // Separate Final Report & Forward per participant: the completed complainant is not blocked by the respondent.
+        $html = $this->actingAs($this->a['reformer'])->get(route('cases.show') . '?id=' . $this->caseId)->assertOk()->getContent();
+        $this->assertStringContainsString('Final Report &amp; Forward', $html);
+        $this->assertStringContainsString('data-swal-confirm="Forward the final report of Carla Complainant to the SDRU Head?', $html);
+        $this->assertMatchesRegularExpression('/data-participant-forward="' . $respondent . '".*?disabled title="Pending: reformation is Ongoing; final report not uploaded\./s', $html);
+        // The case-level forward is not used for two participants.
+        $this->act($this->a['reformer'], ['case_action' => 'reformation_report_submit']);
+        $this->assertStringContainsString('forwarded to the SDRU Head separately', implode(' ', (array) session('case_errors')));
+        // The respondent cannot be forwarded yet.
+        $this->act($this->a['reformer'], ['case_action' => 'participant_report_submit', 'participant_id' => $respondent]);
+        $this->assertStringContainsString('must complete their reformation before their final report is forwarded', implode(' ', (array) session('case_errors')));
+
+        // Forward the complainant: a participant-specific request; the case stays in progress; no duplicates.
+        $complainantRequest = $this->forwardParticipant($complainant);
+        $this->assertSame('Review Reformation Report: Carla Complainant (Complainant)', DB::table('case_approvals')->where('approval_id', $complainantRequest)->value('action_label'));
+        $this->assertSame('Reformation in Progress', $this->caseStatus());
+        $this->assertDatabaseHas('case_history', ['complaint_id' => $this->caseId, 'action' => 'Participant Reformation Report Forwarded']);
+        $this->act($this->a['reformer'], ['case_action' => 'participant_report_submit', 'participant_id' => $complainant]);
+        $this->assertSame(1, DB::table('case_approvals')->where('complaint_id', $this->caseId)->where('participant_id', $complainant)->count(), 'No duplicate request.');
+        // While awaiting review, the complainant's record is locked; the respondent continues.
+        $this->act($this->a['reformer'], ['participant_id' => $complainant, 'progress_status' => 'Ongoing', 'remarks' => 'Late edit.'] + $session);
+        $this->assertSame(1, DB::table('reformation_records')->where('participant_id', $complainant)->count());
+
+        // The respondent finishes and is forwarded too: both requests are pending side by side.
+        $this->act($this->a['reformer'], ['participant_id' => $respondent, 'progress_status' => 'Completed', 'remarks' => 'Respondent done.'] + $session);
+        $this->uploadReport(['participant_id' => $respondent]);
+        $respondentRequest = $this->forwardParticipant($respondent);
+
+        // The Head's review shows only the selected participant's record.
+        $headPage = $this->actingAs($this->a['head'])->get(route('cases.show') . '?id=' . $this->caseId . '&approval_id=' . $complainantRequest)->assertOk()->getContent();
+        $this->assertSame('Pending', $this->approvalStatus($complainantRequest), 'Another participant\'s request does not supersede it.');
+        // The review block runs from the participant-review container to the Approve / Return form.
+        $this->assertSame(1, preg_match('/<div class="participant-review" data-participant-review="' . $complainant . '">(.*?)<form class="action-form approval-form"/s', $headPage, $review));
+        $review = $review[1];
+        foreach (['Carla Complainant', 'Complainant private notes.', 'Reform Reformer', 'Completed', 'final-report.pdf', 'mode=view', 'mode=download', 'participant=' . $complainant] as $expected) {
+            $this->assertStringContainsString($expected, $review, $expected);
+        }
+        foreach (['Rudy Respondent', 'Respondent private notes.', 'Respondent done.'] as $private) {
+            $this->assertStringNotContainsString($private, $review, $private);
+        }
+        $this->assertStringContainsString('Approve Report', $headPage);
+        $this->assertStringContainsString('Return for Revision', $headPage);
+
+        // Return the complainant's report: official remarks required; only that participant is returned.
+        $this->decide($complainantRequest, 'reject', '');
+        $this->assertSame('Pending', $this->approvalStatus($complainantRequest));
+        $this->decide($complainantRequest, 'reject', 'Attach the signed attendance sheet.');
+        $this->assertSame(['Rejected', 'Pending'], [$this->approvalStatus($complainantRequest), $this->approvalStatus($respondentRequest)]);
+        $this->assertDatabaseHas('case_history', ['complaint_id' => $this->caseId, 'action' => 'Participant Reformation Report Returned']);
+
+        // Approve the respondent: the case stays in progress (complainant returned); no archive countdown.
+        $this->decide($respondentRequest, 'approve', 'Good.');
+        $this->assertSame('Approved', $this->approvalStatus($respondentRequest), json_encode(session('case_errors')));
+        $this->assertSame('Reformation in Progress', $this->caseStatus());
+        $this->assertNull(CaseRecord::findCase($this->caseId)['reformation_completed_at']);
+        $this->assertNotContains(CaseRecord::findCase($this->caseId)['case_number'], CaseRecord::autoArchiveCompletedReformations(now()->addDays(30)));
+        $this->assertSame('Rejected', $this->approvalStatus($complainantRequest), 'Approving one participant does not touch the other.');
+        // The approved respondent's record can no longer change.
+        $this->act($this->a['reformer'], ['participant_id' => $respondent, 'progress_status' => 'Ongoing', 'remarks' => 'Reopen?'] + $session);
+        $this->uploadReport(['participant_id' => $respondent]);
+        $this->assertSame([2, 1], [DB::table('reformation_records')->where('participant_id', $respondent)->count(),
+            DB::table('reformation_reports')->where('participant_id', $respondent)->count()]);
+
+        // The coordinator revises only the complainant's report and forwards it again; earlier versions are kept.
+        $coordinatorPage = $this->actingAs($this->a['reformer'])->get(route('cases.show') . '?id=' . $this->caseId)->getContent();
+        $this->assertStringContainsString('Returned for revision: Attach the signed attendance sheet.', $coordinatorPage);
+        $this->assertStringContainsString('Forward Revised Report', $coordinatorPage);
+        $this->uploadReport(['participant_id' => $complainant]);
+        $this->assertSame(2, DB::table('reformation_reports')->where('participant_id', $complainant)->count());
+        $revisedRequest = $this->forwardParticipant($complainant);
+        $this->assertSame('Rejected', $this->approvalStatus($complainantRequest), 'Approval history is kept.');
+
+        // The last participant approved: only now is the case Reformation Completed (archive countdown starts).
+        $this->decide($revisedRequest, 'approve', 'Complete now.');
+        $this->assertSame('Reformation Completed', $this->caseStatus(), json_encode(session('case_errors')));
+        $this->assertNotNull(CaseRecord::findCase($this->caseId)['reformation_completed_at']);
+        $this->assertSame(1, DB::table('case_history')->where('complaint_id', $this->caseId)->where('action', 'Reformation Completed')->count());
+        $this->assertSame(2, DB::table('case_history')->where('complaint_id', $this->caseId)->where('action', 'Participant Reformation Report Approved')->count());
+        $this->assertSame('Approved', $this->approvalStatus($respondentRequest));
+        $this->assertTrue(DB::table('audit_logs')->where('action', 'Reformation Report Approved')->where('description', 'like', '%Carla Complainant%')->exists());
     }
 
     public function test_progress_is_saved_directly_and_only_the_forwarded_report_reaches_the_head(): void
@@ -305,6 +451,155 @@ class ReformationAssignmentTest extends TestCase
         // Presentation only: the report and approval records are untouched.
         $this->assertSame(1, DB::table('reformation_reports')->where('complaint_id', $this->caseId)->count());
         $this->assertSame(1, DB::table('case_approvals')->where('complaint_id', $this->caseId)->where('action_type', 'reformation_report_submit')->count());
+    }
+
+    /** Text of a generated PDF (FPDF compresses page streams). */
+    private function pdfText(string $query, ?User $as = null): string
+    {
+        $this->actingAs($as ?? $this->a['reformer'])->get(route('cases.show') . '?id=' . $this->caseId);
+        $response = $this->get(route('cases.reformation_pdf') . '?id=' . $this->caseId . '&csrf_token=' . \App\Helpers\Security::csrfToken() . $query)->assertOk();
+        preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', (string) $response->getContent(), $streams);
+        if ($dir = getenv('DARIS_PDF_DUMP_DIR')) file_put_contents($dir . '/reformation' . preg_replace('/\W+/', '-', $query) . '.pdf', $response->getContent());
+
+        // PDF strings escape parentheses and backslashes.
+        return str_replace(['\\(', '\\)', '\\\\'], ['(', ')', '\\'], implode("\n", array_map(static fn ($s) => @gzuncompress($s) ?: $s, $streams[1])));
+    }
+
+    public function test_pdf_can_be_limited_to_one_participant_and_labels_unfinished_records(): void
+    {
+        $this->assign(['reformation_needed' => 'both', 'reformation_respondents' => [$this->respondentA]]);
+        $this->act($this->a['reformer'], ['case_action' => 'reformation_start']);
+        [$complainant, $respondent] = DB::table('reformation_participants')->where('complaint_id', $this->caseId)->orderBy('participant_role')->pluck('participant_id')->all();
+        $session = ['case_action' => 'reformation_activity', 'activity_name' => 'Counseling Session', 'progress_date' => date('Y-m-d'), 'attendance' => 'Attended'];
+        $this->act($this->a['reformer'], ['participant_id' => $complainant, 'progress_status' => 'Completed', 'remarks' => 'Complainant goals met.'] + $session);
+        $this->act($this->a['reformer'], ['participant_id' => $respondent, 'progress_status' => 'Ongoing', 'remarks' => 'Respondent still working.'] + $session);
+        $this->act($this->a['reformer'], ['participant_id' => $respondent, 'progress_status' => 'Ongoing', 'attendance' => 'Absent', 'remarks' => 'Respondent missed this one.'] + $session);
+
+        // The picker lists every participant with role and current status.
+        $this->actingAs($this->a['reformer'])->get(route('cases.show') . '?id=' . $this->caseId)->assertOk()
+            ->assertSee('id="openReformationPdfModal"', false)->assertSee('1 of 2 Completed')
+            ->assertSeeInOrder(['value="' . $complainant . '"', 'Carla Complainant', 'Complainant', 'is-completed">Completed'], false)
+            ->assertSeeInOrder(['value="' . $respondent . '"', 'Rudy Respondent', 'Respondent', 'is-ongoing">Ongoing'], false);
+
+        // One completed participant: only their sessions, with the outcome, not marked interim.
+        $text = $this->pdfText('&participant=' . $complainant);
+        $this->assertStringContainsString('PARTICIPANT RECORD: Carla Complainant (Complainant) - Status: Completed', $text);
+        $this->assertStringContainsString('Sessions: 1   |   Attended: 1', $text);
+        $this->assertStringContainsString('Complainant goals met.', $text);
+        $this->assertStringNotContainsString('Respondent still working.', $text);
+        $this->assertStringContainsString('Carla Complainant (Complainant)', $text);
+        $this->assertStringContainsString('Status: Completed', $text);
+        $this->assertStringContainsString('Outcome:', $text);
+        $this->assertStringNotContainsString('INTERIM RECORD', $text);
+        // Section 1 describes the selected person, not the case's respondents; their own status/dates, not the case's.
+        $this->assertStringContainsString('1. Case & Participant Information', $text);
+        $this->assertStringNotContainsString('1. Case Information', $text);
+        $this->assertMatchesRegularExpression('/\(Participant Name\).*?\(Carla Complainant\).*?\(Role\).*?\(Complainant\).*?\(Reformation Status\).*?\(Completed\).*?\(Sessions Recorded\).*?\(1\).*?\(Completion Date\).*?\(' . date('M d, Y') . '\)/s', $text);
+        foreach (['Respondent(s)', 'Rudy Respondent', 'Bea Bystander', 'Reformation in Progress', 'Respondent missed this one.'] as $absent) {
+            $this->assertStringNotContainsString($absent, $text);
+        }
+
+        // One ongoing participant: downloadable, clearly not final.
+        $text = $this->pdfText('&participant=' . $respondent);
+        $this->assertStringContainsString('Respondent still working.', $text);
+        $this->assertStringNotContainsString('Complainant goals met.', $text);
+        $this->assertStringContainsString('Status: Ongoing', $text);
+        $this->assertStringContainsString('INTERIM RECORD', $text);
+        $this->assertStringContainsString('not a final record', $text);
+        $this->assertStringContainsString('Respondent missed this one.', $text);
+        $this->assertMatchesRegularExpression('/\(Participant Name\).*?\(Rudy Respondent\).*?\(Role\).*?\(Respondent\).*?\(Reformation Status\).*?\(Ongoing\).*?\(Sessions Recorded\).*?\(2\).*?\(Completion Date\).*?\(Not Completed\)/s', $text);
+        $this->assertStringContainsString('Sessions: 2   |   Attended: 1   |   Absent: 1', $text);
+        foreach (['Carla Complainant', 'Respondent(s)'] as $absent) {
+            $this->assertStringNotContainsString($absent, $text);
+        }
+
+        // All participants: a separate section for each, in one document.
+        $text = $this->pdfText('&participant=all');
+        $this->assertStringContainsString('Carla Complainant (Complainant)', $text);
+        $this->assertStringContainsString('Rudy Respondent (Respondent)', $text);
+        $this->assertTrue(strpos($text, 'Complainant goals met.') < strpos($text, 'Rudy Respondent (Respondent)'), 'Sessions are grouped by participant.');
+        $this->assertStringContainsString('1 of 2 Completed', $text);
+        $this->assertStringContainsString('INTERIM RECORD', $text);
+        // The overall case table is kept for All Participants.
+        $this->assertStringContainsString('1. Case Information', $text);
+        $this->assertMatchesRegularExpression('/\(Respondent\(s\)\).*?\(Rudy Respondent, Bea Bystander\).*?\(Reformation Status\).*?\(Reformation in Progress\)/s', $text);
+        $this->assertStringContainsString('Sessions: 1   |   Attended: 1   |   Absent: 0', $text);
+        $this->assertStringContainsString('Sessions: 2   |   Attended: 1   |   Absent: 1', $text);
+
+        // Authorization: a participant of another case, an invalid id, or another coordinator gets nothing.
+        $otherParticipant = DB::table('reformation_participants')->where('complaint_id', '<>', $this->caseId)->value('participant_id')
+            ?? DB::table('reformation_participants')->insertGetId(['complaint_id' => DB::table('complaints')->where('complaint_id', '<>', $this->caseId)->value('complaint_id'),
+                'participant_role' => 'complainant', 'full_name' => 'Elsewhere Person', 'status' => 'Assigned', 'assigned_at' => now()]);
+        foreach (['&participant=' . $otherParticipant, '&participant=abc', '&participant=' . $complainant . 'x'] as $query) {
+            $this->actingAs($this->a['reformer'])->get(route('cases.reformation_pdf') . '?id=' . $this->caseId . '&csrf_token=' . \App\Helpers\Security::csrfToken() . $query)->assertNotFound();
+        }
+        $this->actingAs($this->a['other_reformer'])->get(route('cases.show') . '?id=' . $this->caseId);
+        $this->get(route('cases.reformation_pdf') . '?id=' . $this->caseId . '&csrf_token=' . \App\Helpers\Security::csrfToken() . '&participant=' . $complainant)->assertForbidden();
+    }
+
+    public function test_two_participant_reports_belong_to_a_selected_participant(): void
+    {
+        $this->assign(['reformation_needed' => 'both', 'reformation_respondents' => [$this->respondentA]]);
+        $this->act($this->a['reformer'], ['case_action' => 'reformation_start']);
+        [$complainant, $respondent] = DB::table('reformation_participants')->where('complaint_id', $this->caseId)->orderBy('participant_role')->pluck('participant_id')->all();
+        $this->act($this->a['reformer'], ['case_action' => 'reformation_activity', 'participant_id' => $respondent, 'activity_name' => 'Counseling Session',
+            'progress_date' => date('Y-m-d'), 'attendance' => 'Attended', 'progress_status' => 'Ongoing', 'remarks' => 'First session.']);
+
+        // The PDF picker sits outside the (hover-animated) panel; the upload modal requires a participant.
+        $html = $this->actingAs($this->a['reformer'])->get(route('cases.show') . '?id=' . $this->caseId)->assertOk()->getContent();
+        $this->assertStringContainsString('id="openReformationPdfModal"', $this->actionPanel($html));
+        $this->assertStringNotContainsString('id="reformationPdfModalOverlay"', $this->actionPanel($html));
+        $this->assertStringContainsString('<div class="case-modal-overlay" id="reformationPdfModalOverlay">', $html);
+        $this->assertMatchesRegularExpression('/name="participant_id" value="' . $complainant . '" required>.*?Carla Complainant.*?Complainant.*?is-ongoing">Ongoing/s', $html);
+        $this->assertMatchesRegularExpression('/name="participant_id" value="' . $respondent . '" required>.*?Rudy Respondent.*?Respondent.*?is-ongoing">Ongoing/s', $html);
+
+        // Without a participant (or with one from another case) the upload is refused.
+        $this->uploadReport();
+        $this->assertContains('Please select which participant this reformation report belongs to.', (array) session('case_errors'));
+        $elsewhere = DB::table('reformation_participants')->where('complaint_id', '<>', $this->caseId)->value('participant_id');
+        if ($elsewhere) {
+            $this->uploadReport(['participant_id' => $elsewhere]);
+            $this->assertContains('Please select which participant this reformation report belongs to.', (array) session('case_errors'));
+        }
+        $this->assertSame(0, DB::table('reformation_reports')->where('complaint_id', $this->caseId)->count());
+
+        // Uploaded for the complainant: stored with that participant, status unchanged, nothing forwarded.
+        $this->uploadReport(['participant_id' => $complainant]);
+        $this->assertSame([$complainant], DB::table('reformation_reports')->where('complaint_id', $this->caseId)->pluck('participant_id')->map(fn ($id) => (int) $id)->all(), json_encode(session('case_errors')));
+        $this->assertSame(['In Progress', 'In Progress'], DB::table('reformation_participants')->where('complaint_id', $this->caseId)->orderBy('participant_role')->pluck('status')->all());
+        $this->assertSame('Reformation in Progress', $this->caseStatus());
+        $this->assertSame(0, DB::table('case_approvals')->where('complaint_id', $this->caseId)->count());
+
+        // Reports are listed per participant.
+        $panel = $this->actionPanel($this->actingAs($this->a['reformer'])->get(route('cases.show') . '?id=' . $this->caseId)->getContent());
+        $this->assertMatchesRegularExpression('/Complainant – Carla Complainant.*?final-report\.pdf.*?Respondent – Rudy Respondent.*?No report uploaded yet\./s', $panel);
+
+        // Forwarding still needs every participant Completed.
+        $this->act($this->a['reformer'], ['case_action' => 'reformation_report_submit']);
+        $this->assertSame('Reformation in Progress', $this->caseStatus());
+    }
+
+    public function test_single_participant_case_keeps_the_simple_pdf_and_upload(): void
+    {
+        $this->assign(['reformation_needed' => 'respondent', 'reformation_respondents' => [$this->respondentA]]);
+        $this->act($this->a['reformer'], ['case_action' => 'reformation_start']);
+        $participant = (int) DB::table('reformation_participants')->where('complaint_id', $this->caseId)->value('participant_id');
+        $this->act($this->a['reformer'], ['case_action' => 'reformation_activity', 'participant_id' => $participant, 'activity_name' => 'Counseling Session',
+            'progress_date' => date('Y-m-d'), 'attendance' => 'Attended', 'progress_status' => 'Ongoing', 'remarks' => 'Single participant session.']);
+
+        $html = $this->actingAs($this->a['reformer'])->get(route('cases.show') . '?id=' . $this->caseId)->assertOk()->getContent();
+        $this->assertStringNotContainsString('id="openReformationPdfModal"', $html);
+        $this->assertMatchesRegularExpression('/<a class="btn reformation-quick-action reformation-quick-action-secondary" target="_blank" rel="noopener" href="[^"]*reformation_pdf[^"]*"/', $html);
+        $this->assertStringNotContainsString('name="participant_id" value="' . $participant . '" required', $html);
+
+        $this->uploadReport();
+        $this->assertSame([null], DB::table('reformation_reports')->where('complaint_id', $this->caseId)->pluck('participant_id')->all(), json_encode(session('case_errors')));
+
+        // The PDF keeps the original single list; a participant parameter changes nothing.
+        $text = $this->pdfText('&participant=' . $participant);
+        $this->assertStringContainsString('Single participant session.', $text);
+        $this->assertStringNotContainsString('PARTICIPANT RECORD', $text);
+        $this->assertStringNotContainsString('Status: Ongoing', $text);
     }
 
     /** The coordinator forwards the report; returns the pending approval id and checks the case awaits approval. */

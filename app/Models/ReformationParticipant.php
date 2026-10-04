@@ -19,6 +19,8 @@ class ReformationParticipant extends Model
     public const COMPLAINANT = 'complainant';
     public const RESPONDENT = 'respondent';
     public const CHOICES = ['none', 'complainant', 'respondent', 'both'];
+    /* Approval request for one participant's final report (complainant + respondent(s) cases only). */
+    public const REPORT_REVIEW_ACTION = 'participant_report_submit';
 
     protected $table = 'reformation_participants';
     protected $primaryKey = 'participant_id';
@@ -96,6 +98,52 @@ class ReformationParticipant extends Model
      * participants, e.g. assignments made before participants existed). Nobody is
      * marked completed automatically.
      */
+    /**
+     * Both the complainant and at least one respondent are in reformation. Only then does the coordinator
+     * choose a participant for the PDF and for each uploaded report; single-participant cases stay simple.
+     */
+    public static function isMultiParticipant(array $participants): bool
+    {
+        $roles = array_column($participants, 'participant_role');
+
+        return in_array(self::COMPLAINANT, $roles, true) && in_array(self::RESPONDENT, $roles, true);
+    }
+
+    /**
+     * Each participant's latest final-report review on a case: participant_id => ['state' => Not Forwarded |
+     * Awaiting Approval | Approved | Returned, 'approval' => row|null]. Read from case_approvals (no extra columns).
+     */
+    public static function reviewStates(int $complaintId): array
+    {
+        $states = [];
+        foreach (DB::table('reformation_participants')->where('complaint_id', $complaintId)->pluck('participant_id') as $participantId) {
+            $states[(int) $participantId] = ['state' => 'Not Forwarded', 'approval' => null];
+        }
+        $rows = DB::table('case_approvals as a')->leftJoin('accounts as reviewer', 'reviewer.account_id', '=', 'a.reviewed_by_account_id')
+            ->where('a.complaint_id', $complaintId)->where('a.action_type', self::REPORT_REVIEW_ACTION)->whereNotNull('a.participant_id')
+            ->orderBy('a.approval_id')->get(['a.*', 'reviewer.first_name as reviewer_first_name', 'reviewer.last_name as reviewer_last_name']);
+        foreach ($rows as $row) {
+            $state = ['Pending' => 'Awaiting Approval', 'Approved' => 'Approved', 'Rejected' => 'Returned'][$row->status] ?? 'Not Forwarded';
+            $states[(int) $row->participant_id] = ['state' => $state, 'approval' => (array) $row];
+        }
+
+        return $states;
+    }
+
+    /** Every participant's final report has been approved by the Head (overall completion). */
+    public static function allReportsApproved(int $complaintId): bool
+    {
+        $states = self::reviewStates($complaintId);
+
+        return $states !== [] && count(array_filter($states, fn ($s) => $s['state'] === 'Approved')) === count($states);
+    }
+
+    /** Display label of a participant's stored status: Assigned -> Pending, In Progress -> Ongoing, Completed. */
+    public static function statusLabel($status): string
+    {
+        return ['Assigned' => 'Pending', 'In Progress' => 'Ongoing', 'Completed' => 'Completed'][(string) $status] ?? (string) $status;
+    }
+
     public static function incompleteError(int $complaintId): ?string
     {
         $pending = DB::table('reformation_participants')->where('complaint_id', $complaintId)->where('status', '<>', 'Completed')

@@ -42,6 +42,11 @@ class GoogleSignInController extends Controller
                 ->header('Content-Type', 'text/plain; charset=utf-8');
         }
 
+        // The login page's Privacy Policy agreement applies to Google sign-in as well (checked again on the callback).
+        if (!$request->has('code') && !$request->filled('error') && !LoginController::agreedToPrivacyPolicy($request)) {
+            return redirect()->route('auth.login')->with('privacy_error', LoginController::PRIVACY_AGREEMENT_MESSAGE);
+        }
+
         if (!GoogleAuth::isConfigured()) {
             return $this->fail('Google sign-in is not configured yet. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the .env file.');
         }
@@ -53,7 +58,7 @@ class GoogleSignInController extends Controller
             // Step 1: send the user to Google's consent screen.
             $state = bin2hex(random_bytes(16));
             $nonce = bin2hex(random_bytes(16));
-            $request->session()->put(['google_oauth_state' => $state, 'google_oauth_nonce' => $nonce]);
+            $request->session()->put(['google_oauth_state' => $state, 'google_oauth_nonce' => $nonce, 'google_oauth_privacy_agreed' => true]);
 
             $params = [
                 'client_id' => $clientId,
@@ -76,8 +81,12 @@ class GoogleSignInController extends Controller
         $state = (string) $request->query('state', '');
         $expectedState = (string) $request->session()->pull('google_oauth_state', '');
         $nonce = (string) $request->session()->pull('google_oauth_nonce', '');
+        $privacyAgreed = (bool) $request->session()->pull('google_oauth_privacy_agreed', false);
         if ($state === '' || $expectedState === '' || !hash_equals($expectedState, $state)) {
             return $this->fail('Invalid Google sign-in state. Please try again.');
+        }
+        if (!$privacyAgreed) {
+            return redirect()->route('auth.login')->with('privacy_error', LoginController::PRIVACY_AGREEMENT_MESSAGE);
         }
 
         try {

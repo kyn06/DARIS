@@ -153,7 +153,7 @@
                         <div style="display:flex;gap:10px;flex-wrap:wrap">
                             <button class="btn btn-secondary" id="saveCounterDraft" type="button"><i class="bi bi-save"></i> Save Draft</button>
                             <button class="btn btn-primary" type="submit" name="case_action" value="submit_counter_statement" data-sicms-processing-label="Submitting statement..." data-swal-confirm="Submit this counter-statement to the SDRU? You will no longer be able to edit it unless the SDRU returns it for revision."><i class="bi bi-send"></i> Submit Counter-Statement</button>
-                            <span class="counter-draft-status" id="counterDraftStatus" role="status" aria-live="polite">Changes save automatically.</span>
+                            <span class="counter-draft-status" id="counterDraftStatus" role="status" aria-live="polite">{{ trim((string) ($statement['content'] ?? '')) !== '' && !empty($statement['updated_at']) ? 'Draft restored · last saved ' . date('M d, Y h:i A', strtotime($statement['updated_at'])) . '. Changes save automatically.' : 'Changes save automatically.' }}</span>
                         </div>
                     </form>
 
@@ -304,16 +304,19 @@
         body.set('draft_version', String(counterVersion));
         try {
             const response = await fetch(counterForm.action, { method: 'POST', body, headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' } });
-            const result = await response.json();
+            // A non-JSON reply (e.g. an expired session page) is a failed save, not a script error.
+            const result = await response.json().catch(() => ({}));
             if (!response.ok || !result.success) throw new Error(result.message || 'Draft could not be saved.');
+            // Ignore a late reply once final submission has started.
+            if (counterFinalizing) return;
             counterVersion = result.version;
-            counterDirty = false;
+            if (!counterPending) counterDirty = false;
             setCounterStatus('Draft saved ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.');
         } catch (error) {
-            setCounterStatus(error.message || 'Draft could not be saved. Your text remains on this page.', true);
+            setCounterStatus('Save failed: ' + (error.message || 'Draft could not be saved.') + ' Your text remains on this page.', true);
         } finally {
             counterSaving = false;
-            counterSaveButton.disabled = false;
+            counterSaveButton.disabled = counterFinalizing;
             if (counterPending) { counterPending = false; counterDirty = true; saveCounterDraft(); }
         }
     }
@@ -329,8 +332,18 @@
     counterSaveButton?.addEventListener('click', () => { counterDirty = true; saveCounterDraft(true); });
     counterForm?.addEventListener('submit', event => {
         if (event.submitter?.value === 'submit_counter_statement') {
+            // Stop auto-save while the final submission is sent, so no draft save races it.
             counterFinalizing = true;
+            counterPending = false;
             clearTimeout(counterTimer);
+            if (counterSaveButton) counterSaveButton.disabled = true;
+            // If another handler cancels the submission (e.g. validation), resume auto-save.
+            setTimeout(() => {
+                if (event.defaultPrevented) {
+                    counterFinalizing = false;
+                    if (counterSaveButton) counterSaveButton.disabled = false;
+                }
+            }, 0);
         }
     });
     window.addEventListener('beforeunload', event => {

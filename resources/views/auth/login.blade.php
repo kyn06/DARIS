@@ -113,6 +113,83 @@ body::before {
     text-decoration: underline;
 }
 
+.privacy-agree {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    width: 100%;
+    margin: 4px 0 14px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #2d3a2f;
+}
+
+.privacy-agree input {
+    flex: 0 0 auto;
+    width: 17px;
+    height: 17px;
+    margin: 1px 0 0;
+    accent-color: #1A9D00;
+    cursor: pointer;
+}
+
+.privacy-agree label {
+    cursor: pointer;
+}
+
+.privacy-agree a {
+    color: #13741f;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.privacy-agree a:focus-visible,
+.privacy-agree input:focus-visible {
+    outline: 2px solid #1A9D00;
+    outline-offset: 2px;
+    border-radius: 2px;
+}
+
+.privacy-agree.is-invalid input {
+    outline: 2px solid #dc3545;
+    outline-offset: 1px;
+}
+
+.error-msg.privacy-error {
+    margin-top: -8px;
+    padding-left: 0;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.btn-login:disabled {
+    cursor: not-allowed;
+    opacity: .5;
+    box-shadow: none;
+    transform: none;
+}
+
+.btn-google[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: .5;
+}
+
+html[data-theme="dark"] .privacy-agree {
+    color: #d7e9d9;
+}
+
+html[data-theme="dark"] .privacy-agree a {
+    color: #8fdc7f;
+}
+
 .auth-footer a:focus-visible {
     outline: 2px solid rgba(255, 255, 255, .85);
     outline-offset: 2px;
@@ -632,7 +709,18 @@ html[data-theme="dark"] .sdruchat-avatar {
 
         <a class="create-link forgot-link" href="{{ route('auth.forgot_password') }}">Forgot password?</a>
 
-        <button type="submit" class="btn-login">Log In</button>
+        {{-- Required every time (never pre-checked); the policy opens in a new tab so typed credentials stay. --}}
+        <div class="privacy-agree {{ $privacyError ? 'is-invalid' : '' }}">
+            <input type="checkbox" id="privacyAgreement" name="privacy_agreement" value="1" required
+                @if ($privacyError) aria-invalid="true" aria-describedby="privacyAgreementError" @endif>
+            <label for="privacyAgreement">I have read and agree to the
+                <a href="{{ route('auth.privacy') }}" target="_blank" rel="noopener">Privacy Policy<span class="visually-hidden"> (opens in a new tab)</span></a>.</label>
+        </div>
+        @if ($privacyError)
+            <p class="error-msg privacy-error" id="privacyAgreementError" role="alert">{{ $privacyError }}</p>
+        @endif
+
+        <button type="submit" class="btn-login" id="loginButton" disabled title="Agree to the Privacy Policy to log in.">Log In</button>
 
         <div class="divider">
             <span class="divider-line"></span>
@@ -640,7 +728,8 @@ html[data-theme="dark"] .sdruchat-avatar {
             <span class="divider-line"></span>
         </div>
 
-         <a href="{{ route('auth.google_signin') }}" class="btn-google"> 
+         <a href="{{ route('auth.google_signin') }}" class="btn-google" id="googleSignIn" aria-disabled="true"
+            data-base-href="{{ route('auth.google_signin') }}"> 
             <svg class="google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
                 <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
@@ -649,6 +738,37 @@ html[data-theme="dark"] .sdruchat-avatar {
             </svg>
             Sign in with Google
         </a>
+
+        <script>
+            (() => {
+                const agree = document.getElementById('privacyAgreement');
+                const loginButton = document.getElementById('loginButton');
+                const google = document.getElementById('googleSignIn');
+                if (!agree || !loginButton) return;
+
+                // Log In and Google sign-in stay unavailable until the Privacy Policy agreement is checked.
+                const sync = () => {
+                    const agreed = agree.checked;
+                    loginButton.disabled = !agreed;
+                    loginButton.title = agreed ? '' : 'Agree to the Privacy Policy to log in.';
+                    if (google) {
+                        google.setAttribute('aria-disabled', agreed ? 'false' : 'true');
+                        google.href = google.dataset.baseHref + (agreed ? '?privacy_agreement=1' : '');
+                    }
+                };
+
+                agree.addEventListener('change', sync);
+                // Back/forward restores can bring back a checked box without a change event.
+                window.addEventListener('pageshow', sync);
+                google?.addEventListener('click', event => {
+                    if (agree.checked) return;
+                    event.preventDefault();
+                    agree.focus();
+                    agree.reportValidity?.();
+                });
+                sync();
+            })();
+        </script>
 
     </form>
 

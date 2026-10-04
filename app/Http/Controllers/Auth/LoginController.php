@@ -28,6 +28,7 @@ class LoginController extends Controller
             'logoutFlagValue' => json_encode(Security::LOGOUT_FLAG),
             'successMessage' => session('success'),
             'errorMessage' => session('error'),
+            'privacyError' => session('privacy_error'),
         ]);
     }
 
@@ -45,6 +46,13 @@ class LoginController extends Controller
 
         $email = strtolower(trim((string) $request->input('email', '')));
         $password = (string) $request->input('password', '');
+
+        // The Privacy Policy agreement is required server-side too (the disabled button is only a convenience).
+        // Checked before the credentials, so a missing agreement is never counted as a failed login attempt.
+        if (!self::agreedToPrivacyPolicy($request)) {
+            return redirect()->route('auth.login')->withInput($request->only('email'))
+                ->with('privacy_error', self::PRIVACY_AGREEMENT_MESSAGE);
+        }
 
         if (Security::isLoginLocked($email)) {
             return $this->lockedResponse($email);
@@ -69,6 +77,14 @@ class LoginController extends Controller
         }
 
         return redirect()->route('auth.login')->withInput($request->only('email'))->with('error', 'Invalid email or password.');
+    }
+
+    public const PRIVACY_AGREEMENT_MESSAGE = 'Please confirm that you have read and agree to the Privacy Policy before logging in.';
+
+    /** The login form's "I have read and agree to the Privacy Policy" checkbox (also sent by the Google sign-in link). */
+    public static function agreedToPrivacyPolicy(Request $request): bool
+    {
+        return (string) $request->input('privacy_agreement', '') === '1';
     }
 
     public function logout(Request $request): RedirectResponse

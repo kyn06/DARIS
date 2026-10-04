@@ -418,7 +418,9 @@
         width: 100%;
     }
 
-    input[type="checkbox"] {
+    /* Checkboxes and radios are controls, not text boxes: undo the generic input box above. */
+    input[type="checkbox"],
+    input[type="radio"] {
         width: 15px;
         height: 15px;
         min-width: 15px;
@@ -529,6 +531,43 @@
     .case-action-group > .reformation-assigned-note + .btn {
         margin-top: 14px;
     }
+
+    .participant-status { border-radius: 999px; display: inline-block; flex: 0 0 auto; font-size: 11px; font-weight: 700; padding: 3px 10px; white-space: nowrap; }
+    .participant-status.is-completed { background: #e2f5dc; color: #0d5c00; }
+    .participant-status.is-ongoing { background: #fff4d6; color: #8a5a00; }
+    .participant-status.is-pending { background: #edf0ed; color: #4b574a; }
+    html[data-theme="dark"] .participant-status.is-completed { background: rgba(80, 200, 100, .16); color: #9fe6a9; }
+    html[data-theme="dark"] .participant-status.is-ongoing { background: rgba(242, 190, 90, .16); color: #ffe2b0; }
+    html[data-theme="dark"] .participant-status.is-pending { background: rgba(255, 255, 255, .08); color: #c7d2c8; }
+    .forward-checklist { list-style: none; margin: 0 0 10px; padding: 0; }
+    .forward-checklist li { align-items: center; border-bottom: 1px solid var(--divider, #e5ece3); display: flex; font-size: 13px; gap: 10px; justify-content: space-between; padding: 7px 0; }
+    .forward-checklist li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+    .forward-awaiting { align-items: center; background: #fff4d6; border-radius: 8px; color: #8a5a00; display: flex; font-weight: 700; gap: 8px; padding: 10px 12px; }
+    html[data-theme="dark"] .forward-awaiting { background: rgba(242, 190, 90, .16); color: #ffe2b0; }
+    .reformation-pending-note { border-left: 3px solid var(--status-warning-text, #b7791f); margin: 8px 0; padding: 6px 10px; }
+    .participant-forward { border: 1px solid var(--divider, #e5ece3); border-radius: 8px; margin-bottom: 10px; padding: 10px 12px; }
+    .participant-forward-head { align-items: center; display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: space-between; }
+    .participant-forward-meta { font-size: 12px; margin: 4px 0 8px; }
+    .forward-state.is-approved, .forward-returned { align-items: center; border-radius: 8px; display: flex; font-weight: 700; gap: 8px; padding: 10px 12px; }
+    .forward-state.is-approved { background: #e2f5dc; color: #0d5c00; }
+    .forward-returned { background: #fff0ef; color: #a92c23; font-weight: 600; margin-bottom: 8px; }
+    html[data-theme="dark"] .forward-state.is-approved { background: rgba(80, 200, 100, .16); color: #9fe6a9; }
+    html[data-theme="dark"] .forward-returned { background: rgba(242, 96, 85, .15); color: #ffd7d4; }
+    .participant-review .details-grid { margin-bottom: 10px; }
+    .participant-review-title { font-size: 13px; margin: 12px 0 6px; }
+    .participant-review-title .muted { font-size: 12px; font-weight: 400; }
+    .participant-review-session { border-left: 3px solid #1A9D00; margin-bottom: 8px; padding: 4px 10px; }
+    .participant-review-pdf { margin-top: 8px; }
+    .reformation-report-group { align-items: center; color: #384638; display: flex; font-size: 12.5px; font-weight: 700; gap: 8px; justify-content: space-between; margin: 10px 0 6px; }
+    html[data-theme="dark"] .reformation-report-group { color: var(--text-primary, #edf6ee); }
+    .reformation-report-empty { font-size: 12px; margin: 0 0 6px; }
+    .pdf-participant-choices { border: 0; margin: 0; min-width: 0; padding: 0; }
+    .pdf-participant-choice { align-items: center; border: 1px solid var(--divider, #e5ece3); border-radius: 8px; cursor: pointer; display: flex; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 8px; padding: 10px 12px; }
+    .pdf-participant-choice .participant-status { margin-left: auto; }
+    .pdf-participant-choice:has(input:checked) { border-color: #1A9D00; box-shadow: 0 0 0 1px #1A9D00 inset; }
+    .pdf-participant-choice input { accent-color: #1A9D00; flex: 0 0 auto; }
+    .pdf-participant-name { display: flex; flex: 1 1 160px; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+    .pdf-participant-name small { color: var(--text-muted, #5c6a59); }
 
     .reformation-assigned-note {
         border: 1px solid #cfe6ca;
@@ -1677,15 +1716,23 @@
                             <span class="approval-heading-icon"><i class="bi bi-shield-check"></i></span>
                             <h2>Approve This Action?</h2>
                         </div>
+                        @php $isParticipantReview = ($pendingApproval['action_type'] ?? '') === \App\Models\ReformationParticipant::REPORT_REVIEW_ACTION; @endphp
                         <p class="approval-intro">A coordinator requested <strong>{{ $pendingApproval['action_label'] }}</strong>. Review the submitted details before deciding.</p>
+                        @if ($isParticipantReview)
+                        @include('cases.partials.participant-report-review', ['reviewApproval' => $pendingApproval, 'case' => $case])
+                        @else
                         <div class="approval-summary">{{ \App\Models\CaseApproval::description($pendingApproval) }}</div>
+                        @endif
                         <form class="action-form approval-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
                             @darisCsrf
-                            <textarea name="review_remarks" placeholder="{{ ($pendingApproval['action_type'] ?? '') === 'reformation_report_submit' ? 'Review remarks (required when returning for revision)' : 'Optional review note' }}"></textarea>
+                            <textarea name="review_remarks" placeholder="{{ in_array($pendingApproval['action_type'] ?? '', ['reformation_report_submit', \App\Models\ReformationParticipant::REPORT_REVIEW_ACTION], true) ? 'Official remarks (required when returning for revision)' : 'Optional review note' }}"></textarea>
                             <div class="approval-actions">
                                 <input type="hidden" name="approval_id" value="{!! (int) $pendingApproval['approval_id'] !!}">
                                 <input type="hidden" name="case_action" value="approval_decision">
-                                @if (($pendingApproval['action_type'] ?? '') === 'reformation_report_submit')
+                                @if ($isParticipantReview)
+                                <button class="btn btn-resolve" type="submit" name="approval_decision" value="approve" data-swal-action="approval_decision" data-swal-confirm="Approve this participant's final report? Other participants are not affected; the case is completed only when every participant's report is approved."><i class="bi bi-check-lg"></i> Approve Report</button>
+                                <button class="btn btn-reject" type="submit" name="approval_decision" value="reject" data-swal-action="approval_decision" data-swal-confirm="Return this participant's report for revision? Only this participant's report is returned."><i class="bi bi-arrow-return-left"></i> Return for Revision</button>
+                                @elseif (($pendingApproval['action_type'] ?? '') === 'reformation_report_submit')
                                 <button class="btn btn-resolve" type="submit" name="approval_decision" value="approve" data-swal-action="approval_decision" data-swal-confirm="Approve the Reformation Report? The case becomes Reformation Completed and is archived automatically {{ \App\Models\CaseRecord::REFORMATION_AUTO_ARCHIVE_DAYS }} days later."><i class="bi bi-check-lg"></i> Approve Report</button>
                                 <button class="btn btn-reject" type="submit" name="approval_decision" value="reject" data-swal-action="approval_decision" data-swal-confirm="Return the Reformation Report for revision? The case stays in progress so the coordinator can revise and forward it again."><i class="bi bi-arrow-return-left"></i> Return for Revision</button>
                                 @else
@@ -2232,6 +2279,10 @@
                                 @php
 $statementAttachments = \App\Models\CounterStatement::attachments((int) $statement['counter_statement_id']);
                                 $statementStatus = $statement['status'] ?? 'Draft';
+                                // Official remarks / Request Revision only while the submitted statement awaits the coordinator's decision.
+                                $statementAwaitingDecision = $statementStatus === 'Submitted' && empty($statement['coordinator_action']);
+                                $statementVersionCount = $canViewVersions ? (int) \Illuminate\Support\Facades\DB::table('submission_versions')
+                                    ->where('subject_type', \App\Models\SubmissionVersion::COUNTER_STATEMENT)->where('subject_id', (int) $statement['counter_statement_id'])->count() : 0;
 @endphp
                                 <div class="respondent-details-card" style="margin-bottom:12px">
                                     <div class="details-grid">
@@ -2271,8 +2322,13 @@ $statementAttachments = \App\Models\CounterStatement::attachments((int) $stateme
                                         </div>
                                     </div>
                                     @endif
+                                    @if ($statementVersionCount > 1)
+                                    <div class="detail full">
+                                        <a class="btn btn-secondary" href="{{ route('cases.versions') }}?id={!! (int) $case['complaint_id'] !!}"><i class="bi bi-clock-history"></i> View Previous Versions ({{ $statementVersionCount }})</a>
                                     </div>
-                                    @if ($statementStatus === 'Submitted' && !in_array($viewerRoleKey, ['sdr-staff', 'sdru-staff'], true))
+                                    @endif
+                                    </div>
+                                    @if ($statementAwaitingDecision && !in_array($viewerRoleKey, ['sdr-staff', 'sdru-staff'], true))
                                     <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets . ',#counter-statements' }}"
                                         style="margin-top:10px">
                                         @darisCsrf
@@ -2729,11 +2785,20 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                         <i class="bi bi-chevron-right"></i>
                                     </button>
                                     @endunless
+                                    @if ($multiParticipantReformation)
+                                    {{-- Complainant and respondent(s): choose whose session records go into the PDF. --}}
+                                    <button type="button" class="btn reformation-quick-action reformation-quick-action-secondary" id="openReformationPdfModal">
+                                        <span class="action-icon"><i class="bi bi-file-earmark-pdf"></i></span>
+                                        <span class="action-copy"><strong>Download PDF / Print</strong><small>Open the reformation record as a printable PDF.</small></span>
+                                        <i class="bi bi-box-arrow-up-right"></i>
+                                    </button>
+                                    @else
                                     <a class="btn reformation-quick-action reformation-quick-action-secondary" target="_blank" rel="noopener" href="{{ route('cases.reformation_pdf') }}?id={!! (int)$complaintId !!}&amp;csrf_token={{ \App\Helpers\Security::csrfToken() }}">
                                         <span class="action-icon"><i class="bi bi-file-earmark-pdf"></i></span>
                                         <span class="action-copy"><strong>Download PDF / Print</strong><small>Open the reformation record as a printable PDF.</small></span>
                                         <i class="bi bi-box-arrow-up-right"></i>
                                     </a>
+                                    @endif
                                     @endif
                                 </div>
                             </div>
@@ -2751,33 +2816,122 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             @endif
 
                             @php $participantsPending = $reformationStarted && empty($case['reformation_completed_at']) ? \App\Models\ReformationParticipant::incompleteError((int) $case['complaint_id']) : null; @endphp
-                            @if ($participantsPending)
-                            <p class="muted reformation-pending-note" data-participants-pending role="status" style="border-left:3px solid var(--status-warning-text,#b7791f);padding:6px 10px;margin:8px 0">
-                                <i class="bi bi-hourglass-split" aria-hidden="true"></i> Forwarding the report to the SDRU Head opens once every participant has completed reformation. {{ $participantsPending }}
-                            </p>
+                            @if ($multiParticipantReformation && $reformationStarted && !$reformationCompleted && $caseStatus === 'Reformation in Progress')
+                            {{-- Complainant + respondent(s): each participant's final report is forwarded and approved on its own.
+                                 The case is completed only when every participant's report is approved by the Head. --}}
+                            @php $participantReviews = \App\Models\ReformationParticipant::reviewStates((int) $case['complaint_id']); @endphp
+                            <div class="reformation-action-group" aria-label="Final reports and forwarding">
+                            <h3 class="reformation-group-title">Final Report &amp; Forward</h3>
+                            @foreach ($reformationParticipants as $fp)
+                            @php
+                                $fpId = (int) $fp['participant_id'];
+                                $fpStatus = \App\Models\ReformationParticipant::statusLabel($fp['status'] ?? '');
+                                $fpReview = $participantReviews[$fpId] ?? ['state' => 'Not Forwarded', 'approval' => null];
+                                $fpReports = array_values(array_filter($reformationReports, fn ($r) => (int) ($r['participant_id'] ?? 0) === $fpId));
+                                $fpSessions = count(array_filter($reformationRecords, fn ($r) => (int) ($r['participant_id'] ?? 0) === $fpId));
+                                $fpBlockers = [];
+                                if (($fp['status'] ?? '') !== 'Completed') $fpBlockers[] = 'reformation is ' . $fpStatus;
+                                if (!$fpSessions) $fpBlockers[] = 'no session recorded';
+                                if (!$fpReports) $fpBlockers[] = 'final report not uploaded';
+                                $fpCanForward = !$fpBlockers && in_array($fpReview['state'], ['Not Forwarded', 'Returned'], true) && $canStartReformation;
+                            @endphp
+                            <div class="participant-forward" data-participant-forward="{{ $fpId }}">
+                                <div class="participant-forward-head">
+                                    <span><strong>{{ $fp['full_name'] }}</strong> <span class="muted">· {{ ucfirst($fp['participant_role']) }}</span></span>
+                                    <span class="participant-status is-{{ strtolower($fpStatus) }}">{{ $fpStatus }}</span>
+                                </div>
+                                <div class="muted participant-forward-meta">{{ $fpSessions }} session{{ $fpSessions === 1 ? '' : 's' }} &middot; Final report: {{ $fpReports ? count($fpReports) . ' uploaded' : 'not uploaded' }}</div>
+                                @if ($fpReview['state'] === 'Approved')
+                                <div class="forward-state is-approved" role="status"><i class="bi bi-patch-check-fill" aria-hidden="true"></i> Approved by the SDRU Head{{ !empty($fpReview['approval']['reviewed_at']) ? ' on ' . date('M d, Y', strtotime($fpReview['approval']['reviewed_at'])) : '' }}</div>
+                                @elseif ($fpReview['state'] === 'Awaiting Approval')
+                                <div class="forward-awaiting" role="status"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Awaiting Reformation Approval</div>
+                                @else
+                                @if ($fpReview['state'] === 'Returned')
+                                <div class="forward-returned" role="status"><i class="bi bi-arrow-return-left" aria-hidden="true"></i> Returned for revision: {{ $fpReview['approval']['review_remarks'] ?? '' }}</div>
+                                @endif
+                                @if ($fpBlockers)
+                                <p class="muted reformation-pending-note" data-participants-pending>Forward opens once: {{ implode('; ', $fpBlockers) }}.</p>
+                                @endif
+                                <form class="action-form reformation-submit-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
+                                    @darisCsrf
+                                    <input type="hidden" name="participant_id" value="{{ $fpId }}">
+                                    <button class="btn reformation-quick-action" type="submit" name="case_action" value="{{ \App\Models\ReformationParticipant::REPORT_REVIEW_ACTION }}"
+                                        {!! $fpCanForward ? 'data-swal-confirm="Forward the final report of ' . e($fp['full_name']) . ' to the SDRU Head? Other participants are not affected."' : 'disabled title="' . e($fpBlockers ? 'Pending: ' . implode('; ', $fpBlockers) . '.' : 'Not available.') . '"' !!}>
+                                        <span class="action-icon"><i class="bi bi-send-check"></i></span>
+                                        <span class="action-copy"><strong>{{ $fpReview['state'] === 'Returned' ? 'Forward Revised Report' : 'Forward to Head' }}</strong><small>The Head approves or returns this participant's report only.</small></span>
+                                        <i class="bi bi-chevron-right"></i>
+                                    </button>
+                                </form>
+                                @endif
+                            </div>
+                            @endforeach
+                            </div>
                             @endif
                             {{-- Forwarding the report is the last coordinator step: the Head's approval completes the reformation. --}}
-                            @if ($reformationStarted && $hasReformationActivities && $hasReformationReport && $caseStatus === 'Reformation in Progress' && !$reportReviewPending && !$closurePending && !$reformationCompleted)
-                            @php $canForwardReport = $canStartReformation && $reformationStarted && !$participantsPending; @endphp
+                            @if (!$multiParticipantReformation && $reformationStarted && !$reformationCompleted && in_array($caseStatus, ['Reformation in Progress', \App\Models\CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL], true))
+                            @php
+                                $forwardAwaiting = $awaitingReformationApproval || $reportReviewPending || $closurePending;
+                                $pendingParticipants = array_values(array_filter($reformationParticipants, fn ($p) => ($p['status'] ?? '') !== 'Completed'));
+                                $forwardBlockers = [];
+                                foreach ($pendingParticipants as $p) $forwardBlockers[] = $p['full_name'] . ' (' . ucfirst($p['participant_role']) . ') is ' . \App\Models\ReformationParticipant::statusLabel($p['status'] ?? '');
+                                if (!$hasReformationActivities) $forwardBlockers[] = 'no reformation session has been recorded';
+                                if (!$hasReformationReport) $forwardBlockers[] = 'the final Reformation Report has not been uploaded';
+                                $canForwardReport = !$forwardAwaiting && !$forwardBlockers && $canStartReformation;
+                            @endphp
                             <div class="reformation-action-group" aria-label="Head review">
                             <h3 class="reformation-group-title">Head Review</h3>
+                            <ul class="forward-checklist" aria-label="Forwarding requirements">
+                                @foreach ($reformationParticipants as $p)
+                                @php $pStatus = \App\Models\ReformationParticipant::statusLabel($p['status'] ?? ''); @endphp
+                                <li><span>{{ ucfirst($p['participant_role']) }} &ndash; {{ $p['full_name'] }}</span><span class="participant-status is-{{ strtolower($pStatus) }}">{{ $pStatus }}</span></li>
+                                @endforeach
+                                <li><span>Final Reformation Report</span><span class="participant-status {{ $hasReformationReport ? 'is-completed' : 'is-pending' }}">{{ $hasReformationReport ? 'Uploaded' : 'Not uploaded' }}</span></li>
+                            </ul>
+                            @if ($forwardAwaiting)
+                            <div class="forward-awaiting" role="status"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Awaiting Reformation Approval</div>
+                            @else
+                            @if ($forwardBlockers)
+                            <p class="muted reformation-pending-note" data-participants-pending role="status">
+                                <i class="bi bi-hourglass-split" aria-hidden="true"></i> Forward to Head opens once every requirement is met. Pending: {{ implode('; ', $forwardBlockers) }}.
+                            </p>
+                            @endif
                             <form class="action-form reformation-submit-form" method="POST"
                                 action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
                                 @darisCsrf
                                 <button class="btn reformation-quick-action" type="submit" name="case_action" value="reformation_report_submit"
-                                    {!! $canForwardReport ? 'data-swal-confirm="Forward the Reformation Report to the SDRU Head? The case will be Awaiting Reformation Approval until the Head decides."' : 'disabled title="' . ($participantsPending ? 'Every participant must complete reformation first.' : 'Forwarding requires an active reformation case without a pending review.') . '"' !!}>
+                                    {!! $canForwardReport ? 'data-swal-confirm="Forward the Reformation Report to the SDRU Head? The case will be Awaiting Reformation Approval until the Head decides."' : 'disabled title="' . e($forwardBlockers ? 'Pending: ' . implode('; ', $forwardBlockers) . '.' : 'Forwarding requires an active reformation case without a pending review.') . '"' !!}>
                                     <span class="action-icon"><i class="bi bi-send-check"></i></span>
                                     <span class="action-copy"><strong>Forward Report to SDRU Head</strong><small>The Head approves it to complete the reformation, or returns it for revision.</small></span>
                                     <i class="bi bi-chevron-right"></i>
                                 </button>
                             </form>
+                            @endif
                             </div>
                             @endif
 
                             @if (!empty($reformationReports))
                             <div class="reformation-reports">
                                 <div class="reformation-reports-title"><h3>Uploaded Reports</h3><span>{!! count($reformationReports) !!}</span></div>
-                                @foreach ($reformationReports as $report)
+                                @php
+                                    // Complainant + respondent(s): one group per participant (+ earlier case-level reports); otherwise one list.
+                                    $reportGroups = [['title' => null, 'reports' => $reformationReports]];
+                                    if ($multiParticipantReformation) {
+                                        $reportGroups = [];
+                                        foreach ($reformationParticipants as $groupParticipant) {
+                                            $groupStatus = \App\Models\ReformationParticipant::statusLabel($groupParticipant['status'] ?? '');
+                                            $reportGroups[] = ['title' => ucfirst($groupParticipant['participant_role']) . ' – ' . $groupParticipant['full_name'], 'status' => $groupStatus,
+                                                'reports' => array_values(array_filter($reformationReports, fn ($r) => (int) ($r['participant_id'] ?? 0) === (int) $groupParticipant['participant_id']))];
+                                        }
+                                        $caseLevelReports = array_values(array_filter($reformationReports, fn ($r) => empty($r['participant_id'])));
+                                        if ($caseLevelReports) $reportGroups[] = ['title' => 'Case-level reports (uploaded before per-participant reports)', 'status' => null, 'reports' => $caseLevelReports];
+                                    }
+                                @endphp
+                                @foreach ($reportGroups as $reportGroup)
+                                @if ($reportGroup['title'])
+                                <div class="reformation-report-group"><span>{{ $reportGroup['title'] }}</span>@if (!empty($reportGroup['status']))<span class="participant-status is-{{ strtolower($reportGroup['status']) }}">{{ $reportGroup['status'] }}</span>@endif</div>
+                                @if (!$reportGroup['reports'])<p class="muted reformation-report-empty">No report uploaded yet.</p>@endif
+                                @endif
+                                @foreach ($reportGroup['reports'] as $report)
                                 <div class="reformation-report-item">
                                     <i class="bi bi-file-earmark-text"></i>
                                     <div class="reformation-report-name">
@@ -2789,6 +2943,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                         <a class="btn btn-secondary" title="Download report" aria-label="Download {{ $report['report_title'] }}" href="{{ route('cases.reformation_report') }}?id={!! (int) $report['report_id'] !!}&amp;mode=download"><i class="bi bi-download"></i></a>
                                     </div>
                                 </div>
+                                @endforeach
                                 @endforeach
                             </div>
                             @endif
@@ -3195,6 +3350,48 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
         </div>
     </div>
 
+    {{-- Outside every panel on purpose: a hovered .panel is transformed, which would trap this fixed overlay. --}}
+    <div class="case-modal-overlay" id="reformationPdfModalOverlay">
+        @if ($multiParticipantReformation)
+        @php $pdfCompletedCount = count(array_filter($reformationParticipants, fn ($p) => ($p['status'] ?? '') === 'Completed')); @endphp
+        <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="reformationPdfModalTitle">
+                <div class="case-modal-header">
+                    <div>
+                        <h3 id="reformationPdfModalTitle"><i class="bi bi-file-earmark-pdf"></i> Download Reformation PDF</h3>
+                        <p>Choose whose session records to include. Records of a participant who is not yet Completed are marked as an interim record.</p>
+                    </div>
+                    <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
+                </div>
+                <form method="GET" action="{{ route('cases.reformation_pdf') }}" target="_blank" rel="noopener">
+                    <input type="hidden" name="id" value="{!! (int) $complaintId !!}">
+                    <input type="hidden" name="csrf_token" value="{{ \App\Helpers\Security::csrfToken() }}">
+                    <div class="case-modal-body">
+                        <fieldset class="pdf-participant-choices">
+                            <legend class="case-modal-label">Participant</legend>
+                            <label class="pdf-participant-choice">
+                                <input type="radio" name="participant" value="all" checked>
+                                <span class="pdf-participant-name"><strong>All Participants</strong><small>Separate section for each participant</small></span>
+                                <span class="participant-status {{ $pdfCompletedCount === count($reformationParticipants) ? 'is-completed' : 'is-ongoing' }}">{{ $pdfCompletedCount }} of {{ count($reformationParticipants) }} Completed</span>
+                            </label>
+                            @foreach ($reformationParticipants as $pdfParticipant)
+                            @php $pdfStatus = \App\Models\ReformationParticipant::statusLabel($pdfParticipant['status'] ?? ''); @endphp
+                            <label class="pdf-participant-choice">
+                                <input type="radio" name="participant" value="{{ (int) $pdfParticipant['participant_id'] }}">
+                                <span class="pdf-participant-name"><strong>{{ $pdfParticipant['full_name'] }}</strong><small>{{ ucfirst($pdfParticipant['participant_role']) }}</small></span>
+                                <span class="participant-status is-{{ strtolower($pdfStatus) }}">{{ $pdfStatus }}</span>
+                            </label>
+                            @endforeach
+                        </fieldset>
+                    </div>
+                    <div class="case-modal-actions">
+                        <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+                        <button class="btn btn-assign" type="submit"><i class="bi bi-file-earmark-pdf"></i> Open PDF</button>
+                    </div>
+                </form>
+            </div>
+        @endif
+    </div>
+
     <div class="case-modal-overlay" id="reformationReportModalOverlay">
         <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="reformationReportModalTitle">
             <div class="case-modal-header">
@@ -3207,6 +3404,21 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
              <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" enctype="multipart/form-data" data-sicms-validate data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true" data-ajax-close="#reformationReportModalOverlay">
                  @darisCsrf
                  <div class="case-modal-body">
+                    @if ($multiParticipantReformation)
+                    @php $reportsByParticipant = array_count_values(array_map('intval', array_filter(array_column($reformationReports, 'participant_id')))); @endphp
+                    <fieldset class="pdf-participant-choices">
+                        <legend class="case-modal-label">Report for <span class="required">*</span></legend>
+                        @foreach ($reformationParticipants as $reportParticipant)
+                        @php $reportStatus = \App\Models\ReformationParticipant::statusLabel($reportParticipant['status'] ?? ''); $reportCount = $reportsByParticipant[(int) $reportParticipant['participant_id']] ?? 0; @endphp
+                        <label class="pdf-participant-choice">
+                            <input type="radio" name="participant_id" value="{{ (int) $reportParticipant['participant_id'] }}" required>
+                            <span class="pdf-participant-name"><strong>{{ $reportParticipant['full_name'] }}</strong><small>{{ ucfirst($reportParticipant['participant_role']) }}{{ $reportCount ? ' · ' . $reportCount . ' report' . ($reportCount === 1 ? '' : 's') . ' uploaded' : '' }}</small></span>
+                            <span class="participant-status is-{{ strtolower($reportStatus) }}">{{ $reportStatus }}</span>
+                        </label>
+                        @endforeach
+                        <p class="muted" style="font-size:12px;margin:2px 0 0">Uploading a report does not mark the participant Completed; record a Completed session for that.</p>
+                    </fieldset>
+                    @endif
                      <label class="case-modal-label" for="reformationReportTitle">Report Title</label>
                     <input id="reformationReportTitle" type="text" name="report_title" maxlength="120" value="Reformation Report" required>
                     <x-forms.upload-input id="reformationReportFile" name="reformation_report_file" label="Reformation Report File" :required="true" />
@@ -4122,6 +4334,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             openAssignReformationModal: 'assignReformationModalOverlay',
             openReformationActivityModal: 'reformationActivityModalOverlay',
             openReformationReportModal: 'reformationReportModalOverlay',
+            openReformationPdfModal: 'reformationPdfModalOverlay',
             openUpdateModal: 'updateModalOverlay',
             openForwardModal: 'forwardModalOverlay',
         };

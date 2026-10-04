@@ -138,6 +138,58 @@ class ReformationProgressPdf extends FPDF {
         $this->Ln(4);
     }
 
+    /** Participant sub-heading inside the session history: name and role on the left, current status on the right. */
+    public function participantHeading(string $title, string $statusLabel): void {
+        $this->ensureSpace(24);
+        $this->SetDrawColor(26, 157, 0);
+        $this->SetFillColor(247, 250, 246);
+        $this->SetTextColor(18, 60, 27);
+        $this->SetFont('Helvetica', 'B', 9);
+        $this->Cell(137, 7, $this->clean($title), 'B', 0, 'L', true);
+        $this->SetFont('Helvetica', 'B', 8);
+        $this->Cell(45, 7, $this->clean('Status: ' . $statusLabel), 'B', 1, 'R', true);
+        $this->SetDrawColor(0, 0, 0);
+        $this->SetTextColor(23, 32, 23);
+        $this->Ln(2);
+    }
+
+    /** Boxed note; $interim marks a record that is not final yet. */
+    public function notice(string $text, bool $interim): void {
+        $this->ensureSpace(12);
+        $interim ? $this->SetFillColor(255, 244, 214) : $this->SetFillColor(234, 247, 232);
+        $interim ? $this->SetTextColor(138, 90, 0) : $this->SetTextColor(18, 60, 27);
+        $this->SetFont('Helvetica', 'B', 8);
+        $this->MultiCell(0, 4.6, $this->clean($text), 0, 'L', true);
+        $this->SetTextColor(23, 32, 23);
+        $this->Ln(2.5);
+    }
+
+    /** One-line attendance tally for a participant section. */
+    public function attendanceLine(int $total, array $byAttendance): void {
+        $parts = ['Sessions: ' . $total];
+        foreach (['Attended', 'Absent', 'Excused', 'Rescheduled'] as $key) $parts[] = $key . ': ' . (int) ($byAttendance[$key] ?? 0);
+        $this->SetFont('Helvetica', '', 8);
+        $this->SetTextColor(83, 96, 82);
+        $this->Cell(0, 5, $this->clean(implode('   |   ', $parts)), 0, 1, 'L');
+        $this->SetTextColor(23, 32, 23);
+        $this->Ln(1.5);
+    }
+
+    public function outcome(string $text): void {
+        $this->ensureSpace(10);
+        $this->SetFont('Helvetica', 'B', 8);
+        $this->Cell(30, 6, 'Outcome:', 0, 0, 'L');
+        $this->SetFont('Helvetica', '', 8);
+        $this->MultiCell(152, 6, $this->clean($text), 0, 'L');
+        $this->Ln(2);
+    }
+
+    public function emptyRow(string $text): void {
+        $this->SetFont('Helvetica', 'I', 8);
+        $this->Cell(0, 8, $this->clean($text), 1, 1, 'C');
+        $this->Ln(3);
+    }
+
     public function signatureBlock(): void {
         $this->ensureSpace(52);
         $this->Ln(2);

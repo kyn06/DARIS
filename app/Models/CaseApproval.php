@@ -136,10 +136,12 @@ class CaseApproval extends Model
         }
     }
 
-    public static function createForCase($complaintId, $requestedBy, $actionType, $actionLabel, array $payload): ?array
+    /** $participantId scopes the request to one reformation participant (participant-level report review). */
+    public static function createForCase($complaintId, $requestedBy, $actionType, $actionLabel, array $payload, ?int $participantId = null): ?array
     {
         return static::createRow([
             'complaint_id' => (int) $complaintId,
+            'participant_id' => $participantId,
             'requested_by_account_id' => (int) $requestedBy,
             'action_type' => $actionType,
             'action_label' => $actionLabel,
@@ -180,8 +182,11 @@ class CaseApproval extends Model
 
     public static function newerRequestExists($complaintId, $actionType, $approvalId): ?array
     {
-        return static::selectRow('SELECT approval_id, status FROM case_approvals WHERE complaint_id = ? AND action_type = ? AND approval_id > ? ORDER BY approval_id ASC LIMIT 1',
-            [(int) $complaintId, (string) $actionType, (int) $approvalId]);
+        // Only a newer request for the same participant replaces a participant-level request (NULL <=> NULL for all others).
+        return static::selectRow('SELECT approval_id, status FROM case_approvals WHERE complaint_id = ? AND action_type = ? AND approval_id > ?
+                AND participant_id <=> (SELECT own.participant_id FROM (SELECT participant_id FROM case_approvals WHERE approval_id = ?) own)
+                ORDER BY approval_id ASC LIMIT 1',
+            [(int) $complaintId, (string) $actionType, (int) $approvalId, (int) $approvalId]);
     }
 
     public static function description(array $approval): string

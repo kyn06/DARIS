@@ -24,17 +24,21 @@ class ReformationReport extends Model
     public static function forCase($complaintId): array
     {
         return static::selectRows('SELECT r.*, coordinator.first_name AS coordinator_first_name,
-                       coordinator.last_name AS coordinator_last_name, coordinator.role AS coordinator_role
+                       coordinator.last_name AS coordinator_last_name, coordinator.role AS coordinator_role,
+                       p.full_name AS participant_name, p.participant_role
                 FROM reformation_reports r
                 LEFT JOIN accounts coordinator ON r.coordinator_account_id = coordinator.account_id
+                LEFT JOIN reformation_participants p ON p.participant_id = r.participant_id AND p.complaint_id = r.complaint_id
                 WHERE r.complaint_id = ?
                 ORDER BY r.created_at DESC, r.report_id DESC', [(int) $complaintId]);
     }
 
-    public static function add($complaintId, $coordinatorAccountId, $title, array $file): int
+    /** $participantId: the participant the report belongs to (two-participant cases); null for a case-level report. */
+    public static function add($complaintId, $coordinatorAccountId, $title, array $file, ?int $participantId = null): int
     {
         return static::insertRow('reformation_reports', [
             'complaint_id' => (int) $complaintId,
+            'participant_id' => $participantId,
             'coordinator_account_id' => (int) $coordinatorAccountId,
             'report_title' => $title,
             'original_filename' => $file['original_filename'],

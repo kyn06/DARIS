@@ -124,6 +124,13 @@ class CaseApprovalValidator {
                 return 'Please provide session notes / what happened.';
             }
         }
+        if ($action === 'reformation_report_submit'
+            && \App\Models\ReformationParticipant::isMultiParticipant(\App\Models\ReformationParticipant::forCase((int) $complaintId))) {
+            return 'With both the complainant and respondent(s) in reformation, each participant\'s final report is forwarded to the SDRU Head separately.';
+        }
+        if ($action === \App\Models\ReformationParticipant::REPORT_REVIEW_ACTION) {
+            return self::participantReportError($case, $input, (int) $complaintId);
+        }
         if (in_array($action, ['reformation_report_submit', 'reformation_completed'], true)) {
             $allowed = $action === 'reformation_report_submit'
                 ? ['Reformation in Progress', CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL]
@@ -146,6 +153,42 @@ class CaseApprovalValidator {
             if (!$reportReview || ($reportReview['status'] ?? '') !== 'Approved') {
                 return 'Case closure is available only after the SDRU Head has reviewed the submitted Reformation Report.';
             }
+        }
+
+        return null;
+    }
+
+    /**
+     * Forwarding (and, at review time, approving) one participant's final report: only on a complainant +
+     * respondent(s) reformation still in progress, for a participant of this case who is Completed, has their
+     * own sessions and final report, and is not already approved. Other participants' progress does not matter.
+     */
+    private static function participantReportError(array $case, array $input, int $complaintId) {
+        if (($case['status'] ?? '') !== 'Reformation in Progress') {
+            return 'Only an active reformation case can have a participant\'s final report reviewed.';
+        }
+        $participants = \App\Models\ReformationParticipant::forCase($complaintId);
+        if (!\App\Models\ReformationParticipant::isMultiParticipant($participants)) {
+            return 'Participant-level forwarding applies only when both the complainant and respondent(s) are in reformation.';
+        }
+        $participantId = (int) ($input['participant_id'] ?? 0);
+        $participant = null;
+        foreach ($participants as $row) {
+            if ((int) $row['participant_id'] === $participantId) $participant = $row;
+        }
+        if (!$participant) return 'Please select a participant of this reformation case.';
+        $name = $participant['full_name'] . ' (' . $participant['participant_role'] . ')';
+        if (($participant['status'] ?? '') !== 'Completed') {
+            return $name . ' must complete their reformation before their final report is forwarded.';
+        }
+        if (!\Illuminate\Support\Facades\DB::table('reformation_records')->where('complaint_id', $complaintId)->where('participant_id', $participantId)->exists()) {
+            return 'At least one reformation activity must be recorded for ' . $name . ' before completion.';
+        }
+        if (!\Illuminate\Support\Facades\DB::table('reformation_reports')->where('complaint_id', $complaintId)->where('participant_id', $participantId)->exists()) {
+            return 'A final reformation report must be uploaded for ' . $name . ' before it is forwarded.';
+        }
+        if ((\App\Models\ReformationParticipant::reviewStates($complaintId)[$participantId]['state'] ?? '') === 'Approved') {
+            return 'The final report of ' . $name . ' has already been approved by the SDRU Head.';
         }
 
         return null;
@@ -245,7 +288,8 @@ class CaseApprovalValidator {
             return 'The coordinator who requested this action is no longer active.';
         }
 
-        $isReformationAction = in_array($action, ['reformation_activity', 'reformation_report_submit', 'reformation_closure', 'reformation_completed'], true);
+        $isReformationAction = in_array($action, ['reformation_activity', 'reformation_report_submit', 'reformation_closure', 'reformation_completed',
+            \App\Models\ReformationParticipant::REPORT_REVIEW_ACTION], true);
         $expectedRole = $isReformationAction ? 'reformation-coordinator' : 'coordinator';
         if (Security::normalizeRole($requester['role'] ?? '') !== $expectedRole) {
             return 'The requesting account no longer has the required coordinator role.';

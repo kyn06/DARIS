@@ -160,11 +160,12 @@ class CounterStatement extends Model
         return self::forRespondentCase($complaintId, $respondentId);
     }
 
+    /* Save Draft / final submission text. Bumps draft_version so an older auto-save still queued in another tab cannot overwrite it. */
     public static function saveDraft($counterStatementId, $respondentAccountId, $content): bool
     {
         return DB::table('counter_statements')->where('counter_statement_id', (int) $counterStatementId)
             ->where('respondent_account_id', (int) $respondentAccountId)->where('status', 'Draft')
-            ->update(['content' => $content, 'updated_at' => now()->format('Y-m-d H:i:s')]) > 0;
+            ->update(['content' => $content, 'draft_version' => DB::raw('draft_version + 1'), 'updated_at' => now()->format('Y-m-d H:i:s')]) > 0;
     }
 
     public static function saveDraftVersioned($counterStatementId, $respondentAccountId, $content, $expectedVersion): array
@@ -213,19 +214,21 @@ class CounterStatement extends Model
 
     /*
      * Staff action: send a submitted statement back to Draft for revision, with the
-     * official reason shown to the respondent.
+     * official reason shown to the respondent. Only while it awaits the coordinator's
+     * decision: once Continue Investigation / Forward to Complainant is recorded it stays.
      * The submitted text is kept as a version first, so editing the draft never loses it.
      */
     public static function returnForRevision($counterStatementId, $respondentAccountId = null, string $officialRemarks = '', ?int $actorAccountId = null): bool
     {
         return DB::transaction(function () use ($counterStatementId, $officialRemarks, $actorAccountId) {
             $statement = static::findRow($counterStatementId);
-            if (!$statement || $statement['status'] !== 'Submitted') return false;
+            if (!$statement || $statement['status'] !== 'Submitted' || !empty($statement['coordinator_action'])) return false;
             SubmissionVersion::ensureBaseline(SubmissionVersion::COUNTER_STATEMENT, (int) $statement['complaint_id'], (int) $counterStatementId,
                 (int) $statement['respondent_account_id'], $statement['submitted_at'] ?? null);
             $now = now()->format('Y-m-d H:i:s');
 
             return DB::table('counter_statements')->where('counter_statement_id', (int) $counterStatementId)->where('status', 'Submitted')
+                ->whereNull('coordinator_action')
                 ->update(['status' => 'Draft', 'updated_at' => $now, 'revision_official_remarks' => trim($officialRemarks) ?: null,
                     'revision_requested_by_account_id' => $actorAccountId, 'revision_requested_at' => $now]) > 0;
         });
