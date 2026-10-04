@@ -94,7 +94,7 @@
                     </div>
                 @endif
 
-                <form id="revisionForm" method="post" enctype="multipart/form-data" data-sicms-validate>
+                <form id="revisionForm" method="post" action="{{ route('complaints.revise_submit') }}?id={!! (int) $case['complaint_id'] !!}" enctype="multipart/form-data" data-sicms-validate>
                     {!! \App\Helpers\Security::csrfField() !!}
                     <input type="hidden" name="revision_fields" value="{{ implode(',', $allowed) }}">
 

@@ -117,10 +117,10 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/complaints/my_cases.php', [ComplaintController::class, 'myCases']);
         Route::get('/complaints/case-details', [ComplaintController::class, 'caseDetails'])->name('complaints.case_details');
         Route::get('/complaints/case_details.php', [ComplaintController::class, 'caseDetails']);
-        Route::post('/complaints/case_details.php', [ComplaintController::class, 'caseDetailsAction']);
+        Route::post('/complaints/case_details.php', [ComplaintController::class, 'caseDetailsAction'])->name('complaints.case_details_action');
         Route::get('/complaints/revise', [ComplaintController::class, 'revise'])->name('complaints.revise');
         Route::get('/complaints/revise.php', [ComplaintController::class, 'revise']);
-        Route::post('/complaints/revise.php', [ComplaintController::class, 'submitRevision']);
+        Route::post('/complaints/revise.php', [ComplaintController::class, 'submitRevision'])->name('complaints.revise_submit');
         // Link a complaint encoded at the SDRU office (claim code or confirmed link request).
         Route::get('/complaints/link.php', [ComplaintLinkController::class, 'show'])->name('complaints.link');
         Route::post('/complaints/link.php', [ComplaintLinkController::class, 'action']);
@@ -132,7 +132,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/respondent/cases.php', [RespondentController::class, 'cases']);
         Route::get('/respondent/case', [RespondentController::class, 'show'])->name('respondent.case_show');
         Route::get('/respondent/case_show.php', [RespondentController::class, 'show']);
-        Route::post('/respondent/case_show.php', [RespondentController::class, 'action']);
+        Route::post('/respondent/case_show.php', [RespondentController::class, 'action'])->name('respondent.case_action');
     });
 
     // Case management (SDRU staff, coordinators, Head of SDRU).

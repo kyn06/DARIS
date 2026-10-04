@@ -118,7 +118,7 @@
                             <p>Reply to the respondent&rsquo;s statement when you are ready.</p>
                             <button type="button" class="btn btn-primary" data-complaint-response-guide><i class="bi bi-pencil-square"></i> Respond to Statement</button>
                         </div>
-                        <form method="POST" action="{{ route('complaints.case_details') }}?id={{ (int) $case['complaint_id'] }}" style="margin-top:14px" id="complaintResponseForm" data-sicms-validate>
+                        <form method="POST" action="{{ route('complaints.case_details_action') }}?id={{ (int) $case['complaint_id'] }}" style="margin-top:14px" id="complaintResponseForm" data-sicms-validate>
                             {!! \App\Helpers\Security::csrfField() !!}
                             <div class="label">Your Response</div>
                             <textarea id="complaint_response" name="complaint_response" rows="6" required style="width:100%;min-height:120px;margin-top:6px;line-height:1.55" placeholder="Share your response to the respondent&rsquo;s counter-statement.">{{ $complaintResponse['content'] ?? '' }}</textarea>

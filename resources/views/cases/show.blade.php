@@ -2320,7 +2320,7 @@ $statementAttachments = \App\Models\CounterStatement::attachments((int) $stateme
                                         @darisCsrf
                                                     <input type="hidden" name="case_action" value="proceed_counter_statement">
                                                     <input type="hidden" name="counter_statement_id" value="{!! (int) $statement['counter_statement_id'] !!}">
-                                                    <button class="btn btn-assign" type="submit" {!! $caseLocked ? 'disabled title="This case is already resolved."' : 'data-swal-confirm="Proceed to investigation? The submitted counter-statement will be accepted and the case workflow will continue."' !!}><i class="bi bi-search"></i> Proceed to Investigation</button>
+                                                    <button class="btn btn-assign" type="submit" {!! $caseLocked ? 'disabled title="This case is already resolved."' : 'data-swal-confirm="Continue the investigation using the submitted counter-statement?"' !!}><i class="bi bi-search"></i> Continue Investigation</button>
                                                 </form>
                                             </div>
                                         </div>
@@ -2339,7 +2339,7 @@ $statementAttachments = \App\Models\CounterStatement::attachments((int) $stateme
                                                 @darisCsrf
                                                 <input type="hidden" name="case_action" value="proceed_counter_statement">
                                                 <input type="hidden" name="counter_statement_id" value="{!! (int) $statement['counter_statement_id'] !!}">
-                                                <button class="btn btn-assign" type="submit" {!! $caseLocked ? 'disabled title="This case is already resolved."' : 'data-swal-confirm="Proceed to investigation? The case workflow will continue using the submitted counter-statement."' !!}><i class="bi bi-search"></i> Proceed to Investigation</button>
+                                                <button class="btn btn-assign" type="submit" {!! $caseLocked ? 'disabled title="This case is already resolved."' : 'data-swal-confirm="Continue the investigation using the submitted counter-statement?"' !!}><i class="bi bi-search"></i> Continue Investigation</button>
                                             </form>
                                             <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets . ',#counter-statements' }}">
                                                 @darisCsrf
@@ -3890,7 +3890,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 reformation_closure: ['Request Case Closure?', 'The SDRU Head must approve this final closure request before reformation is completed.'],
                 forward_counter_statement: ['Forward Counter-Statement?', 'The permitted counter-statement information will be shared with the complainant.'],
                 request_counter_revision: ['Return Counter-Statement for Revision?', 'The respondent will be asked to revise the submitted counter-statement.'],
-                proceed_counter_statement: ['Proceed to Investigation?', 'The counter-statement will be accepted and the case investigation will continue.'],
+                proceed_counter_statement: ['Continue Investigation?', 'Continue the investigation using the submitted counter-statement?'],
                 resend_respondent_invite: ['Resend Activation Invitation?', button.dataset.swalConfirm],
                 link_respondent_account: ['Link Existing Account?', 'The account matching '
                     + (button.form?.querySelector('[name="account_search"]')?.value.trim() || 'your search')
@@ -4092,7 +4092,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         escalate: 'Escalating case...', withdraw_escalation: 'Withdrawing escalation...',
                         reformation_completed: 'Submitting for approval...', forward_counter_statement: 'Forwarding statement...',
                         start_investigation: 'Starting investigation...', reformation_start: 'Starting reformation...', reformation_report_submit: 'Forwarding report...', reformation_closure: 'Requesting closure...',
-                        request_counter_revision: 'Returning statement...', proceed_counter_statement: 'Starting Investigation...',
+                        request_counter_revision: 'Returning statement...', proceed_counter_statement: 'Continuing Investigation...',
                         reformation_activity: 'Recording reformation session...', reformation_report_upload: 'Uploading report...',
                         case_update: 'Saving case update...', forward_to_respondents: 'Forwarding case...',
                         resend_respondent_invite: 'Sending invitation...', create_respondent_account: 'Creating account...', link_respondent_account: 'Linking account...'

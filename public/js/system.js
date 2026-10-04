@@ -776,7 +776,7 @@
                         assign: 'Coordinator Assigned', assign_reformation: 'Coordinator Assigned', resolve: 'Case Resolved',
                         reopen: 'Case Reopened', unarchive: 'Case Restored', start_investigation: 'Investigation Started', reformation_activity: 'Reformation Update Saved',
                         reformation_report_upload: 'Report Uploaded', case_update: 'Case Update Added',
-                        reformation_completed: 'Reformation Completed', proceed_counter_statement: 'Investigation Started',
+                        reformation_completed: 'Reformation Completed', proceed_counter_statement: 'Investigation Continued',
                         request_counter_revision: 'Counter-Statement Returned', forward_counter_statement: 'Counter-Statement Forwarded',
                         upload_counter_evidence: 'Evidence Uploaded', remove_counter_evidence: 'Evidence Removed',
                         cancel: 'Hearing Cancelled', complete: 'Hearing Completed',

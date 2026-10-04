@@ -132,7 +132,7 @@ class SubmissionHistoryTest extends TestCase
         $this->assertSame(1, DB::table('submission_versions')->where('complaint_id', $complaintId)->count());
 
         $this->returnCase($complaintId);
-        $this->actingAs($this->accounts['student'])->post(route('complaints.revise') . '?id=' . $complaintId, [
+        $this->actingAs($this->accounts['student'])->post(route('complaints.revise_submit') . '?id=' . $complaintId, [
             'revision_confirmation' => '1', 'complaint_details' => 'Revised statement V2 with the time 10:05.',
             'remove_evidence' => [$file['evidence_id']], 'evidence_links' => ['https://drive.google.com/file/d/clearer/view'],
         ])->assertRedirect();
@@ -182,7 +182,7 @@ class SubmissionHistoryTest extends TestCase
         $complaintId = (int) $case['complaint_id'];
         DB::table('submission_versions')->where('complaint_id', $complaintId)->delete(); // as if submitted before this feature
         $this->returnCase($complaintId, ['complaint_details']);
-        $this->actingAs($this->accounts['student'])->post(route('complaints.revise') . '?id=' . $complaintId,
+        $this->actingAs($this->accounts['student'])->post(route('complaints.revise_submit') . '?id=' . $complaintId,
             ['revision_confirmation' => '1', 'complaint_details' => 'Changed after the feature.'])->assertRedirect();
         $versions = SubmissionVersion::forSubject(SubmissionVersion::COMPLAINT, $complaintId);
         $this->assertSame([1, 2], array_map('intval', array_column($versions, 'version_no')));

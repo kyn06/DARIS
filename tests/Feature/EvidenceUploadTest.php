@@ -193,16 +193,17 @@ class EvidenceUploadTest extends TestCase
         ]);
         $this->assertSame('Returned for Revision', CaseRecord::findCase($complaintId)['status']);
         $revise = route('complaints.revise') . '?id=' . $complaintId;
+        $reviseSubmit = route('complaints.revise_submit') . '?id=' . $complaintId; // where the revise form posts
         $this->actingAs($this->accounts['student'])->get($revise)->assertOk()
             ->assertSee('first.png')->assertSee('name="remove_evidence_link[]"', false)->assertSee('https://example.com/post')
             ->assertDontSee('counter.pdf');
 
         // Removing every file and link is refused; the counter-statement file is not the complainant's to count or remove.
-        $this->post($revise, ['revision_confirmation' => '1', 'remove_evidence' => [$file['evidence_id'], $counterFileId], 'remove_evidence_link' => [$link['link_id']]]);
+        $this->post($reviseSubmit, ['revision_confirmation' => '1', 'remove_evidence' => [$file['evidence_id'], $counterFileId], 'remove_evidence_link' => [$link['link_id']]]);
         $this->assertContains('At least one supporting evidence file or link must remain.', session('revision_errors'));
 
         // Replace the file with a new link; the counter-statement file id posted alongside is ignored.
-        $this->post($revise, ['revision_confirmation' => '1', 'remove_evidence' => [$file['evidence_id'], $counterFileId],
+        $this->post($reviseSubmit, ['revision_confirmation' => '1', 'remove_evidence' => [$file['evidence_id'], $counterFileId],
             'evidence_links' => ['https://drive.google.com/new-proof']])->assertRedirect();
         $this->assertEmpty(session('revision_errors'), json_encode(session('revision_errors')));
         $this->assertNotSame('Returned for Revision', CaseRecord::findCase($complaintId)['status']);

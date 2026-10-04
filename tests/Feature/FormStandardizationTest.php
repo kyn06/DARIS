@@ -180,6 +180,7 @@ class FormStandardizationTest extends TestCase
         DB::table('complaint_respondents')->where('respondent_id', $employee['respondent_id'])->update(['account_id' => $this->accounts['respondent']->account_id]);
 
         $revise = route('complaints.revise') . '?id=' . $complaintId;
+        $reviseSubmit = route('complaints.revise_submit') . '?id=' . $complaintId; // where the revise form posts
         $this->actingAs($this->accounts['student'])->get($revise)->assertOk()->assertSee('red jacket')->assertSee('Ella Employee');
 
         // 1) Removing the linked respondent is refused and nothing changes.
@@ -188,7 +189,7 @@ class FormStandardizationTest extends TestCase
         foreach ($withoutEmployee as $field => $values) {
             if (str_starts_with($field, 'respondent_') && is_array($values)) unset($withoutEmployee[$field][1]);
         }
-        $this->post($revise, $withoutEmployee + ['revision_confirmation' => '1'])->assertRedirect();
+        $this->post($reviseSubmit, $withoutEmployee + ['revision_confirmation' => '1'])->assertRedirect();
         $this->assertStringContainsString('cannot be removed', implode(' ', (array) session('revision_errors')));
         $this->assertCount(3, CaseRecord::getRespondents($complaintId));
 
@@ -200,7 +201,7 @@ class FormStandardizationTest extends TestCase
         $withoutSex['respondent_gender'][0] = ''; // even if the Sex field is cleared, the observed sex is kept
         $form = $withoutSex;
         $form['witness_statement'][0] = 'Updated statement.';
-        $this->post($revise, $form + ['revision_confirmation' => '1'])->assertRedirect(route('complaints.my_cases'));
+        $this->post($reviseSubmit, $form + ['revision_confirmation' => '1'])->assertRedirect(route('complaints.my_cases'));
 
         $after = CaseRecord::getRespondents($complaintId);
         $this->assertSame(array_column([$unknown, $employee, $student], 'respondent_id'), array_column($after, 'respondent_id'), 'Rows are updated in place, not re-created.');

@@ -124,10 +124,11 @@ class OtherSpecifyTest extends TestCase
             ['case_action' => 'return', 'remarks' => 'Check people.', 'revision_fields' => ['respondents', 'witnesses']]);
 
         $revise = route('complaints.revise') . '?id=' . $complaintId;
+        $reviseSubmit = route('complaints.revise_submit') . '?id=' . $complaintId; // where the revise form posts
         $this->actingAs($this->accounts['student'])->get($revise)->assertOk()->assertSee('Food stall contractor');
         $form = ComplaintController::peopleAsFormInput(CaseRecord::getRespondents($complaintId), CaseRecord::getWitnesses($complaintId));
         $this->assertSame('Food stall contractor', $form['respondent_type_other'][0], 'Shown again on the revision form.');
-        $this->post($revise, $form + ['revision_confirmation' => '1'])->assertRedirect(route('complaints.my_cases'));
+        $this->post($reviseSubmit, $form + ['revision_confirmation' => '1'])->assertRedirect(route('complaints.my_cases'));
 
         $this->assertSame('Food stall contractor', CaseRecord::getRespondents($complaintId)[0]['respondent_type_other']);
         $this->assertNull(CaseRecord::getWitnesses($complaintId)[0]['person_type_other'], 'The unchanged historical row was accepted as is.');
