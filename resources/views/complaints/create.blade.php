@@ -429,7 +429,7 @@
                             {!! field_error_html($fieldErrors, 'complainant_section') !!}
                         </div>
                         <div class="field" data-complainant-types="Private Individual" {!! type_field_hidden('Private Individual', $complainantType) !!}>
-                            <label for="complainant_relationship">Relationship to CLSU <span class="optional">Optional</span></label>
+                            <label for="complainant_relationship">Relationship to CLSU <span class="optional">(Optional)</span></label>
                             <select id="complainant_relationship" name="complainant_relationship" {!! type_field_disabled('Private Individual', $complainantType) !!}>
                                 <option value="">Select Relationship</option>
                                 @foreach (['Parent', 'Guardian', 'Visitor', 'Alumni', 'Community Member', 'Other'] as $relationship)
@@ -457,11 +457,11 @@
                             {!! field_error_html($fieldErrors, 'complainant_position') !!}
                         </div>
                         <div class="field" data-complainant-types="Others" {!! type_field_hidden('Others', $complainantType) !!}>
-                            <label for="complainant_affiliation">Affiliation / Organization <span class="optional">Optional</span></label>
+                            <label for="complainant_affiliation">Affiliation / Organization <span class="optional">(Optional)</span></label>
                             <input id="complainant_affiliation" name="complainant_affiliation" value="{!! old_value($old, 'complainant_affiliation') !!}" {!! type_field_disabled('Others', $complainantType) !!}>
                         </div>
                         <div class="field" data-complainant-types="Others" {!! type_field_hidden('Others', $complainantType) !!}>
-                            <label for="complainant_purpose">Relationship or Purpose <span class="optional">Optional</span></label>
+                            <label for="complainant_purpose">Relationship or Purpose <span class="optional">(Optional)</span></label>
                             <input id="complainant_purpose" name="complainant_purpose" value="{!! old_value($old, 'complainant_purpose') !!}" {!! type_field_disabled('Others', $complainantType) !!}>
                         </div>
                     </div>

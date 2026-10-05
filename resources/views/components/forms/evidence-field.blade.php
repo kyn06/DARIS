@@ -33,7 +33,7 @@
 @endonce
 <div class="evidence-field" data-evidence-field @if ($docTypes) data-evidence-doc-types @endif>
     <div class="field evidence-files">
-        <label for="{{ $id }}">{{ $label }} <span class="optional">optional</span></label>
+        <label for="{{ $id }}">{{ $label }} <span class="optional">(optional)</span></label>
         <p class="evidence-limits" id="{{ $limitsId }}">
             <i class="bi bi-info-circle" aria-hidden="true"></i>
             <span>Allowed file types: <strong>{{ \App\Services\FileUploadService::typesLabel() }}</strong>.
@@ -56,7 +56,7 @@
 
     @if ($withLinks)
         <div class="field evidence-links" data-evidence-links data-max-links="{{ $maxLinks }}">
-            <label for="{{ $id }}-link-0">Evidence Links <span class="optional">optional</span></label>
+            <label for="{{ $id }}-link-0">Evidence Links <span class="optional">(optional)</span></label>
             <p class="file-note">Links to evidence posted online, such as a Facebook post or a Google Drive file (up to {{ $maxLinks }}).
                 Make sure the SDRU can open the link; for Google Drive, share it with "Anyone with the link".</p>
             <div class="evidence-link-list" data-evidence-link-list>

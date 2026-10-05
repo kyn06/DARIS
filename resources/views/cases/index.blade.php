@@ -20,7 +20,10 @@
     .case-section-nav button:hover { background: rgba(26, 157, 0, 0.08); }
     .case-section-nav .status-filter { cursor: pointer; }
     .case-section-nav .status-filter.is-active { background: var(--accent, #1A9D00); border-color: var(--accent, #1A9D00); color: #fff; font-weight: 700; }
-    .case-list-section { scroll-margin-top: 58px; }
+    .case-list-section { min-width: 0; scroll-margin-top: 58px; }
+    .case-list-section > table { max-width: 100%; }
+    .case-list-section th,
+    .case-list-section td { overflow-wrap: anywhere; }
     .source-badge { background: var(--surface-secondary, #f2f6f1); border: 1px solid var(--border-primary, #dce5da); border-radius: 999px; color: var(--text-secondary, #123c1b); display: inline-block; font-size: 11.5px; padding: 3px 9px; white-space: nowrap; }
     .source-badge[data-source="staff-assisted"] { background: #fff4d6; border-color: #f1d9a0; color: #7a5200; }
     html[data-theme="dark"] .source-badge[data-source="staff-assisted"] { background: rgba(255, 196, 64, .14); border-color: rgba(255, 196, 64, .35); color: #ffd47a; }

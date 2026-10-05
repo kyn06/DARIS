@@ -114,6 +114,8 @@
 
     gap: 2px;
 
+    min-width: 0;
+
 }
 
 
@@ -126,6 +128,8 @@
 
     color: var(--text-primary, var(--sicms-text));
 
+    overflow-wrap: anywhere;
+
 }
 
 
@@ -135,6 +139,8 @@
     font-size: 13px;
 
     color: var(--text-muted, var(--sicms-muted));
+
+    overflow-wrap: anywhere;
 
 }
 
@@ -533,6 +539,22 @@
 
 
 @media (max-width: 640px) {
+
+    .settings-panel {
+
+        margin-left: 12px;
+
+        margin-right: 12px;
+
+        max-width: calc(100% - 24px);
+
+    }
+
+    .settings-avatar-section {
+
+        min-width: 0;
+
+    }
 
     .settings-device-row {
 

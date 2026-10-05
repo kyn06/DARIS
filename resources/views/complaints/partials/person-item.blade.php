@@ -65,13 +65,13 @@
     {{-- Unknown (unidentified) person --}}
     <div class="form-grid" data-identity-section="unknown" @if ($known) hidden @endif>
         <div class="field full">
-            <label for="{{ $id('description') }}">Identifying Description <span class="optional">optional</span></label>
+            <label for="{{ $id('description') }}">Identifying Description <span class="optional">(optional)</span></label>
             <textarea id="{{ $id('description') }}" name="{{ $name('description') }}" rows="4" maxlength="{{ \App\Services\ComplaintIntake::DESCRIPTION_MAX_LENGTH }}"
                 placeholder="Describe what is known: appearance, height or build, clothing, hair, distinguishing marks, where they were seen, group or vehicle, other observations."
                 @disabled($known)>{{ $value('description') }}</textarea>
         </div>
         <div class="field">
-            <label for="{{ $id('observed_sex') }}">Observed Sex <span class="optional">optional</span></label>
+            <label for="{{ $id('observed_sex') }}">Observed Sex <span class="optional">(optional)</span></label>
             <select id="{{ $id('observed_sex') }}" name="{{ $name('observed_sex') }}" @disabled($known)>
                 @foreach (\App\Helpers\Sex::OBSERVED_OPTIONS as $optionValue => $optionLabel)
                     <option value="{{ $optionValue }}" @selected($value('observed_sex') === $optionValue)>{{ $optionLabel }}</option>
@@ -109,19 +109,19 @@
             <input id="{{ $id('name') }}" name="{{ $name('name') }}" value="{{ $value('name') }}" data-required="1" @required($known) @disabled(!$known)>
         </div>
         <div class="field">
-            <label for="{{ $id('age') }}">Age <span class="optional">if applicable</span></label>
+            <label for="{{ $id('age') }}">Age <span class="optional">(if applicable)</span></label>
             <input id="{{ $id('age') }}" type="number" name="{{ $name('age') }}" min="1" max="120" value="{{ $value('age') }}" @disabled(!$known)>
         </div>
         <div class="field">
-            <label for="{{ $id('gender') }}">Sex <span class="optional">if applicable</span></label>
+            <label for="{{ $id('gender') }}">Sex <span class="optional">(if applicable)</span></label>
             <x-forms.sex-select :name="$name('gender')" :value="$value('gender')" :id="$id('gender')" :disabled="!$known" />
         </div>
         <div class="field" {!! $typeAttrs('Student') !!}>
-            <label for="{{ $id('student_no') }}">Student Number <span class="optional">if applicable</span></label>
+            <label for="{{ $id('student_no') }}">Student Number <span class="optional">(if applicable)</span></label>
             <input id="{{ $id('student_no') }}" name="{{ $name('student_no') }}" value="{{ $value('student_no') }}" {{ $off('Student') }}>
         </div>
         <div class="field" {!! $typeAttrs('Student') !!}>
-            <label for="{{ $id('college') }}">College <span class="optional">if applicable</span></label>
+            <label for="{{ $id('college') }}">College <span class="optional">(if applicable)</span></label>
             <select id="{{ $id('college') }}" name="{{ $name('college') }}" data-college-select {{ $off('Student') }}>
                 <option value="">Select College</option>
                 @foreach (\App\Helpers\Colleges::all() as $collegeOption)
@@ -130,7 +130,7 @@
             </select>
         </div>
         <div class="field" {!! $typeAttrs('Student') !!}>
-            <label for="{{ $id('course') }}">Course/Program <span class="optional">if applicable</span></label>
+                <label for="{{ $id('course') }}">Course/Program <span class="optional">(if applicable)</span></label>
             <select id="{{ $id('course') }}" name="{{ $name('course') }}" data-course-select {{ ($off('Student') || $college === '') ? 'disabled' : '' }}>
                 <option value="">{{ $college === '' ? 'Select a college first' : 'Select Course/Program' }}</option>
                 @foreach (\App\Helpers\Courses::forCollege($college) as $courseOption)
@@ -139,40 +139,40 @@
             </select>
         </div>
         <div class="field" {!! $typeAttrs('Student') !!}>
-            <label for="{{ $id('section') }}">Year &amp; Section <span class="optional">if applicable</span></label>
+                <label for="{{ $id('section') }}">Year &amp; Section <span class="optional">(if applicable)</span></label>
             <x-forms.year-section-input :name="$name('section')" :value="$value('section')" :id="$id('section')" :disabled="(bool) $off('Student')" />
         </div>
         <div class="field" {!! $typeAttrs('Employee') !!}>
-            <label for="{{ $id('employee_no') }}">Employee Number <span class="optional">if applicable</span></label>
+                <label for="{{ $id('employee_no') }}">Employee Number <span class="optional">(if applicable)</span></label>
             <input id="{{ $id('employee_no') }}" name="{{ $name('employee_no') }}" value="{{ $value('employee_no') }}" {{ $off('Employee') }}>
         </div>
         <div class="field" {!! $typeAttrs('Employee') !!}>
-            <label for="{{ $id('position') }}">Position <span class="optional">if applicable</span></label>
+                <label for="{{ $id('position') }}">Position <span class="optional">(if applicable)</span></label>
             <input id="{{ $id('position') }}" name="{{ $name('position') }}" value="{{ $value('position') }}" placeholder="Example: Instructor, Administrative Assistant, Security Officer" {{ $off('Employee') }}>
         </div>
         <div class="field" {!! $typeAttrs('Employee') !!}>
-            <label for="{{ $id('department') }}">College/Office/Department <span class="optional">if applicable</span></label>
+                <label for="{{ $id('department') }}">College/Office/Department <span class="optional">(if applicable)</span></label>
             <input id="{{ $id('department') }}" name="{{ $name('department') }}" value="{{ $value('department') }}" {{ $off('Employee') }}>
         </div>
         <div class="field" {!! $typeAttrs('Other') !!}>
-            <label for="{{ $id('affiliation') }}">Affiliation/Organization <span class="optional">if applicable</span></label>
+                <label for="{{ $id('affiliation') }}">Affiliation/Organization <span class="optional">(if applicable)</span></label>
             <input id="{{ $id('affiliation') }}" name="{{ $name('affiliation') }}" value="{{ $value('affiliation') }}" {{ $off('Other') }}>
         </div>
         <div class="field">
-            <label for="{{ $id('contact') }}">Contact Number <span class="optional">if applicable</span></label>
+                <label for="{{ $id('contact') }}">Contact Number <span class="optional">(if applicable)</span></label>
             <input id="{{ $id('contact') }}" name="{{ $name('contact') }}" value="{{ $value('contact') }}" @disabled(!$known)>
         </div>
         <div class="field">
-            <label for="{{ $id('email') }}">Email <span class="optional">if applicable</span></label>
+                <label for="{{ $id('email') }}">Email <span class="optional">(if applicable)</span></label>
             <input id="{{ $id('email') }}" type="email" name="{{ $name('email') }}" value="{{ $value('email') }}" @disabled(!$known)>
         </div>
         <div class="field">
-            <label for="{{ $id('address') }}">Address <span class="optional">if applicable</span></label>
+                <label for="{{ $id('address') }}">Address <span class="optional">(if applicable)</span></label>
             <input id="{{ $id('address') }}" name="{{ $name('address') }}" value="{{ $value('address') }}" placeholder="Example: Barangay, City/Municipality" @disabled(!$known)>
         </div>
         @unless ($isWitness)
             <div class="field full">
-                <label for="{{ $id('details') }}">Other Details <span class="optional">optional</span></label>
+                <label for="{{ $id('details') }}">Other Details <span class="optional">(optional)</span></label>
                 <textarea id="{{ $id('details') }}" name="{{ $name('details') }}" rows="3" placeholder="Example: relationship to the complainant, social media accounts, or other relevant details." @disabled(!$known)>{{ $value('details') }}</textarea>
             </div>
         @endunless
@@ -181,7 +181,7 @@
     @if ($isWitness)
         <div class="form-grid person-statement">
             <div class="field full">
-                <label for="{{ $id('statement') }}">Witness Statement <span class="optional">optional</span></label>
+                <label for="{{ $id('statement') }}">Witness Statement <span class="optional">(optional)</span></label>
                 <textarea id="{{ $id('statement') }}" name="{{ $name('statement') }}" rows="4" placeholder="Explain what the witness saw or heard during the incident.">{{ $value('statement') }}</textarea>
             </div>
         </div>
