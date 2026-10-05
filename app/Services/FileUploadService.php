@@ -125,8 +125,31 @@ class FileUploadService
     public static function detectedExtension(string $path): ?string
     {
         $mimeType = is_file($path) ? mime_content_type($path) : false;
+        if ($mimeType !== false && isset(self::EXTENSION_BY_MIME[$mimeType])) {
+            return self::EXTENSION_BY_MIME[$mimeType];
+        }
 
-        return $mimeType !== false ? (self::EXTENSION_BY_MIME[$mimeType] ?? null) : null;
+        // DOCX is a ZIP package. Some fileinfo databases identify it only as
+        // application/zip or application/octet-stream, so verify its OOXML
+        // structure instead of rejecting a valid Word document by MIME label.
+        return self::isDocxPackage($path) ? 'docx' : null;
+    }
+
+    private static function isDocxPackage(string $path): bool
+    {
+        if (!is_file($path) || !class_exists(\ZipArchive::class)) return false;
+
+        $archive = new \ZipArchive();
+        if ($archive->open($path, \ZipArchive::RDONLY) !== true) return false;
+
+        try {
+            if ($archive->locateName('word/document.xml') === false) return false;
+            $contentTypes = $archive->getFromName('[Content_Types].xml');
+            return is_string($contentTypes)
+                && str_contains($contentTypes, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml');
+        } finally {
+            $archive->close();
+        }
     }
 
     /** A random file name (128 bits from random_bytes) with the given extension. */

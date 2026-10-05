@@ -252,7 +252,9 @@
 
     const clearValidationError = (control) => {
         const field = control.closest('.field') || control.closest('.form-group') || control.closest('.settings-field');
-        const box = field ? (field.querySelector('.field-error') || field.querySelector('.error-message')) : null;
+        // Outside a field wrapper (e.g. a checkbox row) the message was placed right after the control.
+        const box = field ? (field.querySelector('.field-error') || field.querySelector('.error-message'))
+            : (control.nextElementSibling?.classList.contains('field-error') ? control.nextElementSibling : null);
         if (box) box.remove();
         if (field) field.classList.remove('is-invalid');
         control.classList.remove('is-invalid');

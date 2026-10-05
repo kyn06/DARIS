@@ -124,7 +124,7 @@
     .respondent-record { background: var(--surface-primary, #fff); border:1px solid var(--border-primary, #dce5da); border-radius:10px; margin-bottom:10px; }
     .respondent-record > summary { cursor:pointer; color: var(--text-secondary, #123c1b); font-weight:700; list-style:none; padding:13px 14px; }
     .respondent-record > summary::-webkit-details-marker { display:none; }
-    .respondent-record > summary::after { content:'View details'; color:#637162; float:right; font-size:12px; font-weight:400; }
+    .respondent-record > summary::after { content:'View details'; color:var(--accent, #1A9D00); float:right; font-size:12px; font-weight:700; }
     .respondent-record[open] > summary::after { content:'Hide details'; }
     .respondent-record-body { border-top:1px solid #e7eee5; padding:12px 14px; }
     .long-case-text { max-height:15rem; overflow:auto; line-height:1.65; white-space:normal; }
@@ -568,6 +568,8 @@
     .pdf-participant-choice input { accent-color: #1A9D00; flex: 0 0 auto; }
     .pdf-participant-name { display: flex; flex: 1 1 160px; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
     .pdf-participant-name small { color: var(--text-muted, #5c6a59); }
+    /* Participant names read as primary text in both themes (labels inherit the muted label colour otherwise). */
+    .pdf-participant-name strong { color: var(--text-primary, #172017); }
 
     .reformation-assigned-note {
         border: 1px solid #cfe6ca;
@@ -1073,6 +1075,28 @@
     html[data-theme="dark"] button.reformation-quick-action:disabled .action-icon { background: rgba(255,255,255,0.08) !important; color: var(--text-muted) !important; }
     html[data-theme="dark"] button.reformation-quick-action:disabled .action-copy small,
     html[data-theme="dark"] button.reformation-quick-action:disabled > .bi-chevron-right { color: var(--text-muted) !important; }
+    /* Secondary actions rendered as a <button> (the "Chat with Respondent" picker and the multi-participant "Download PDF / Print" picker)
+       keep the same outlined look as their <a> counterparts (direct chat links, single-participant PDF link). */
+    .reformation-chat-actions button.reformation-quick-action-secondary:not(:disabled) ,
+    button#openReformationPdfModal.reformation-quick-action-secondary:not(:disabled) { background: #ffffff; border-color: #d9e4d7; color: #123c1b; }
+    .reformation-chat-actions button.reformation-quick-action-secondary:not(:disabled):hover ,
+    button#openReformationPdfModal.reformation-quick-action-secondary:not(:disabled):hover { background: #f4faf2; border-color: #157000; color: #123c1b; }
+    .reformation-chat-actions button.reformation-quick-action-secondary:not(:disabled) .action-icon ,
+    button#openReformationPdfModal.reformation-quick-action-secondary:not(:disabled) .action-icon { background: #eaf5e7; color: #157000; }
+    .reformation-chat-actions button.reformation-quick-action-secondary:not(:disabled) .action-copy small ,
+    button#openReformationPdfModal.reformation-quick-action-secondary:not(:disabled) .action-copy small { color: #56684f; }
+    .reformation-chat-actions button.reformation-quick-action-secondary:not(:disabled) > .bi-chevron-right ,
+    button#openReformationPdfModal.reformation-quick-action-secondary:not(:disabled) > .bi-chevron-right { color: #76876f; }
+    html[data-theme="dark"] .reformation-chat-actions button.reformation-quick-action-secondary:not(:disabled) ,
+    html[data-theme="dark"] button#openReformationPdfModal.reformation-quick-action-secondary:not(:disabled) { background: var(--surface-primary) !important; border-color: var(--border-primary) !important; color: var(--text-primary) !important; }
+    html[data-theme="dark"] .reformation-chat-actions button.reformation-quick-action-secondary:not(:disabled):hover ,
+    html[data-theme="dark"] button#openReformationPdfModal.reformation-quick-action-secondary:not(:disabled):hover { background: var(--surface-secondary) !important; border-color: #2e9442 !important; }
+    html[data-theme="dark"] .reformation-chat-actions button.reformation-quick-action-secondary:not(:disabled) .action-icon ,
+    html[data-theme="dark"] button#openReformationPdfModal.reformation-quick-action-secondary:not(:disabled) .action-icon { background: rgba(46,148,66,.18) !important; color: #7fd18e !important; }
+    html[data-theme="dark"] .reformation-chat-actions button.reformation-quick-action-secondary:not(:disabled) .action-copy small,
+    html[data-theme="dark"] button#openReformationPdfModal.reformation-quick-action-secondary:not(:disabled) .action-copy small,
+    html[data-theme="dark"] .reformation-chat-actions button.reformation-quick-action-secondary:not(:disabled) > .bi-chevron-right ,
+    html[data-theme="dark"] button#openReformationPdfModal.reformation-quick-action-secondary:not(:disabled) > .bi-chevron-right { color: var(--text-muted) !important; }
     html[data-theme="dark"] .reformation-quick-action .action-copy strong { color: inherit !important; }
     html[data-theme="dark"] .reformation-session-helper{background:var(--surface-secondary);border-color:var(--border-primary);color:var(--text-muted)}
 
@@ -1141,6 +1165,21 @@
         background: var(--surface-secondary, #1f2924);
         color: var(--sicms-text, #edf6ee);
     }
+
+    /* Dark mode: the modal form divider and the Return for Revision section options (light mode unchanged). */
+    html[data-theme="dark"] .case-modal .action-form { border-top-color: var(--divider); }
+    html[data-theme="dark"] .revision-field {
+        background: var(--surface-elevated);
+        border-color: var(--border-primary);
+        color: var(--text-primary);
+        cursor: pointer;
+        transition: background-color .15s, border-color .15s;
+    }
+    html[data-theme="dark"] .revision-field span { color: var(--text-primary); }
+    html[data-theme="dark"] .revision-field:hover { background: var(--surface-accent); border-color: var(--accent); }
+    html[data-theme="dark"] .revision-field:has(input:checked) { background: var(--selected-bg); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+    html[data-theme="dark"] .revision-field input { accent-color: var(--accent); color-scheme: dark; }
+    html[data-theme="dark"] .revision-field input:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
 
     .case-modal-header p {
         color: #5c6a59;
@@ -1399,6 +1438,33 @@
         overflow-y: auto;
     }
 
+    .timeline-disclosure > summary {
+        align-items: center;
+        border-bottom: 1px solid var(--border-primary, #e6ece4);
+        color: var(--text-secondary, #123c1b);
+        cursor: pointer;
+        display: flex;
+        font-size: 16px;
+        font-weight: 700;
+        justify-content: space-between;
+        list-style: none;
+        margin: 0 0 14px;
+        padding-bottom: 10px;
+    }
+    .timeline-disclosure > summary::-webkit-details-marker { display: none; }
+    .timeline-toggle-label {
+        background: var(--surface-secondary, #f2f6f1);
+        border: 1px solid var(--border-primary, #dce5da);
+        border-radius: 7px;
+        color: var(--accent, #157000);
+        font-size: 12px;
+        font-weight: 700;
+        padding: 5px 9px;
+    }
+    .timeline-disclosure .show-timeline { display: none; }
+    .timeline-disclosure:not([open]) .hide-timeline { display: none; }
+    .timeline-disclosure:not([open]) .show-timeline { display: inline; }
+
     .muted {
         color: #536052;
         font-size: 13px;
@@ -1491,7 +1557,7 @@
     }
 
     .discipline-workspace .case-summary-grid {
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 8px;
         margin: 0;
     }
@@ -1812,10 +1878,6 @@
                         <section class="panel case-content-section" id="case-overview">
                             <h2>Case Overview</h2>
                             <div class="case-summary-grid">
-                                @if ($viewerRoleKey === 'coordinator')
-                                <div class="case-summary-item"><div class="label">Case Number</div><div class="value">{{ $case['case_number'] }}</div></div>
-                                <div class="case-summary-item"><div class="label">Current Status</div><div class="value"><span class="status-pill">{{ case_status_label($caseStatus) }}</span></div></div>
-                                @endif
                                 <div class="case-summary-item"><div class="label">Classification</div><div class="value">{{ $case['case_classification'] ?: 'Unclassified' }}</div></div>
                                 <div class="case-summary-item"><div class="label">{!! $isReformationCoordinator || !empty($case['assigned_reformation_coordinator_account_id']) ? 'Reformation Coordinator' : 'Discipline Coordinator' !!}</div><div class="value">{{ $isReformationCoordinator || !empty($case['assigned_reformation_coordinator_account_id']) ? person_name($case['reformation_coordinator_first_name'], $case['reformation_coordinator_last_name']) : person_name($case['coordinator_first_name'], $case['coordinator_last_name']) }}</div></div>
                                 <div class="case-summary-item"><div class="label">{!! $isStaffAssisted ? 'Encoded' : 'Submitted' !!}</div><div class="value">{{ date('M d, Y', strtotime($case['submitted_at'])) }}</div></div>
@@ -1826,9 +1888,6 @@
                         <section class="panel case-content-section intake-panel" id="case-intake">
                             <div class="intake-heading">
                                 <h2><i class="bi bi-person-workspace"></i> Staff-Assisted Intake</h2>
-                                @if ($canStaffRevise)
-                                    <a class="btn btn-primary" href="{{ route('cases.encode_revise') }}?id={!! (int) $case['complaint_id'] !!}"><i class="bi bi-pencil-square"></i> Revise on Complainant's Behalf</a>
-                                @endif
                             </div>
                             @if ($intakeMessage)<div class="alert alert-success">{{ $intakeMessage }}</div>@endif
                             @if ($intakeError)<div class="alert alert-error">{{ $intakeError }}</div>@endif
@@ -1841,7 +1900,6 @@
                             <div class="details-grid">
                                 <div class="detail"><div class="label">Received Via</div><div class="value">{{ case_source_label($case) }}</div></div>
                                 <div class="detail"><div class="label">Date Received</div><div class="value">{{ !empty($case['received_at']) ? date('M d, Y h:i A', strtotime($case['received_at'])) : 'Not recorded' }}</div></div>
-                                <div class="detail"><div class="label">Date Encoded</div><div class="value">{{ date('M d, Y h:i A', strtotime($case['submitted_at'])) }}</div></div>
                                 <div class="detail"><div class="label">Encoded By</div><div class="value">{{ person_name($case['encoded_by_first_name'] ?? '', $case['encoded_by_last_name'] ?? '') }}</div></div>
                                 @if (!empty($case['referring_office']))
                                 <div class="detail"><div class="label">Referred By</div><div class="value">{{ $case['referring_office'] }}</div></div>
@@ -1853,7 +1911,7 @@
                                     @if ($complainantAccount)
                                         <span class="badge-status active">Linked</span> {{ trim(($complainantAccount['first_name'] ?? '') . ' ' . ($complainantAccount['last_name'] ?? '')) }} · {{ $complainantAccount['email'] ?? '' }}{{ !empty($case['complainant_linked_at']) ? ' · since ' . date('M d, Y', strtotime($case['complainant_linked_at'])) : '' }}
                                     @else
-                                        Not linked — the complainant does not track this case in DARIS yet.
+                                        Not linked — the complainant does not track this case in DARIS yet. Link their account before the complaint can be returned for revision.
                                     @endif
                                 </div></div>
                             </div>
@@ -1989,30 +2047,6 @@
                                     <div class="label">Location</div>
                                     <div class="value">{{ $case['incident_location'] }}</div>
                                 </div>
-                                <div class="detail">
-                                    <div class="label">{!! $isStaffAssisted ? 'Date Encoded' : 'Date Submitted' !!}</div>
-                                    <div class="value">{{ date('M d, Y h:i A', strtotime($case['submitted_at'])) }}                                    </div>
-                                </div>
-                                <div class="detail">
-                                    <div class="label">Coordinator</div>
-                                    <div class="value">
-                                        {{ person_name($case['coordinator_first_name'], $case['coordinator_last_name']) }}                                    </div>
-                                </div>
-                                <div class="detail">
-                                    <div class="label">Reformation Coordinator</div>
-                                    <div class="value">
-                                        {{ person_name($case['reformation_coordinator_first_name'], $case['reformation_coordinator_last_name']) }}                                    </div>
-                                </div>
-                                <div class="detail">
-                                    <div class="label">Reformation Status</div>
-                                    <div class="value">
-                                        @if (!empty($case['reformation_completed_at']))
-                                            <span class="reformation-completed-badge"><i class="bi bi-patch-check"></i> Completed &middot; {{ date('M d, Y', strtotime($case['reformation_completed_at'])) }}</span>
-                                        @else
-                                            Not yet completed
-                                        @endif
-                                    </div>
-                                </div>
                                 <details class="respondent-record" style="grid-column:1 / -1">
                                     <summary>Details</summary>
                                     <div class="respondent-record-body">
@@ -2096,19 +2130,22 @@
                                     @php
                                         $inviteAccount = $respondentAccountById[$respondent['respondent_id']] ?? null;
                                         $canInviteRespondent = $canManageRespondentAccounts && !$isReformationCoordinator && $caseStatus !== 'Rejected';
+                                        // The Head of SDRU does not get the "No linked DARIS account" block (Link Existing / Create Respondent
+                                        // Account); the assigned coordinator still does. Other account states are shown as before.
+                                        $hideUnlinkedForHead = $isHeadViewer && $inviteAccount && empty($inviteAccount['linked_account_id']);
                                     @endphp
-                                    @if ($canInviteRespondent && $inviteAccount)
+                                    @if ($canInviteRespondent && $inviteAccount && !$hideUnlinkedForHead)
                                     <div class="respondent-account-panel">
-                                        @if (empty($inviteAccount['linked_account_id']))
+                                        @if (empty($inviteAccount['invitation_verified_at']))
                                         @php $accountMatch = $respondentAccountMatches[(int) $respondent['respondent_id']] ?? null; @endphp
                                         <div class="respondent-account-copy">
                                             <span class="respondent-account-badge is-none"><i class="bi bi-person-dash"></i> No linked DARIS account</span>
                                             @if ($accountMatch)
                                                 <span>An existing account uses this respondent's email: <strong>{{ $accountMatch['name'] }}</strong> ({{ $accountMatch['email'] }} · {{ $accountMatch['role'] }}{{ $accountMatch['active'] ? '' : ' · inactive' }}).
-                                                    {{ !$accountMatch['eligible'] ? 'Only student or respondent accounts can be linked as respondents.'
-                                                        : (!$accountMatch['active'] ? 'This account is inactive, so it cannot be linked until it is activated.' : 'Link it instead of creating a new account.') }}</span>
+                                                    {{ !$accountMatch['eligible'] ? 'Only Student accounts can receive invitations.'
+                                                        : (!$accountMatch['active'] ? 'This account is inactive and cannot verify an invitation.' : 'Send an invitation; the student must sign in through it before this case is linked.') }}</span>
                                             @else
-                                                <span>Link an existing student or respondent account, or create a respondent account to email an activation invitation{{ !empty($respondent['email']) ? ' to ' . $respondent['email'] : '' }}.</span>
+                                                <span>Send a secure invitation{{ !empty($respondent['email']) ? ' to ' . $respondent['email'] : '' }}. The invitation will not create or link an account.</span>
                                             @endif
                                         </div>
                                         <div class="respondent-account-actions">
@@ -2116,14 +2153,14 @@
                                                 data-respondent-id="{!! (int) $respondent['respondent_id'] !!}"
                                                 data-full-name="{{ $respondent['full_name'] }}"
                                                 data-email="{{ $respondent['email'] ?? '' }}">
-                                                <i class="bi bi-link-45deg"></i> Link Existing Account
+                                                <i class="bi bi-envelope-plus"></i> Invite Existing Account
                                             </button>
                                             @unless ($accountMatch)
                                             <button class="btn btn-primary" type="button" data-create-respondent-account
                                                 data-respondent-id="{!! (int) $respondent['respondent_id'] !!}"
                                                 data-full-name="{{ $respondent['full_name'] }}"
                                                 data-email="{{ $respondent['email'] ?? '' }}">
-                                                <i class="bi bi-person-plus"></i> Create Respondent Account
+                                                <i class="bi bi-envelope-plus"></i> Send Invitation
                                             </button>
                                             @endunless
                                         </div>
@@ -2546,17 +2583,26 @@ $totalSessions = count($reformationRecords);
                             $latestApproval = $caseApprovalsList[0] ?? null;
 @endphp
 
-                            @php $hasReformationCoordinator = (int) ($case['assigned_reformation_coordinator_account_id'] ?? 0) > 0; @endphp
+                            @php
+                                $hasReformationCoordinator = (int) ($case['assigned_reformation_coordinator_account_id'] ?? 0) > 0;
+                                // The coordinator's Reformation panel already lists each participant (status, sessions, report,
+                                // forwarding) during the active reformation; the card below is shown only where that list is not.
+                                $participantsInReformationPanel = empty($isViewOnlyStaff) && $isReformationCoordinator && $canManageCase
+                                    && !empty($case['reformation_started_at']) && empty($case['reformation_completed_at'])
+                                    && ($multiParticipantReformation
+                                        ? $caseStatus === 'Reformation in Progress'
+                                        : in_array($caseStatus, ['Reformation in Progress', \App\Models\CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL], true));
+                            @endphp
 
                             <!-- Compact Reformation Overview -->
-                            @if (!empty($reformationParticipants))
+                            @if (!empty($reformationParticipants) && !$participantsInReformationPanel)
                             <section class="panel" id="reformation-participants">
                                 <h2><i class="bi bi-people"></i> Reformation Participants</h2>
                                 <div class="list">
                                     @foreach ($reformationParticipants as $participant)
                                     <div class="list-item">
                                         <strong>{{ $participant['full_name'] }}</strong> <span class="muted">· {{ ucfirst($participant['participant_role']) }}</span>
-                                        <span class="badge-status {{ $participant['status'] === 'Completed' ? 'active' : 'inactive' }}" style="margin-left:6px">{{ $participant['status'] }}</span>
+                                        <span class="badge-status {{ $participant['status'] === \App\Models\ReformationParticipant::STATUS_COMPLETED ? 'active' : 'inactive' }}" style="margin-left:6px">{{ \App\Models\ReformationParticipant::statusLabel($participant['status']) }}</span>
                                         <div class="muted">Assigned by {{ person_name($participant['assigned_by_first_name'] ?? '', $participant['assigned_by_last_name'] ?? '') ?: 'SDRU Head' }} on {{ date('M d, Y', strtotime($participant['assigned_at'])) }}@if (!empty($participant['completed_at'])) · completed {{ date('M d, Y', strtotime($participant['completed_at'])) }}@endif</div>
                                         @if (!empty($participant['outcome']))<div class="muted">Outcome: {{ $participant['outcome'] }}</div>@endif
                                     </div>
@@ -2623,7 +2669,7 @@ $totalSessions = count($reformationRecords);
                             </div>
                             <div class="case-action-body">
                             @if ($reformationLocked)
-                            @include('partials.reformation-locked-actions')
+                            @include('partials.reformation-locked-actions', ['lockedCanArchive' => false])
                             @else
                             <div class="case-action-group">
                                 <h3 class="case-action-label">Case Classification</h3>
@@ -2646,26 +2692,7 @@ $totalSessions = count($reformationRecords);
                                 <button type="button" class="btn btn-assign" id="openUpdateModal" {!! in_array($caseStatus, ['Rejected', 'Escalated', 'Archived'], true) ? 'disabled title="This case is ' . strtolower($caseStatus) . ' and can no longer be updated."' : '' !!}><i class="bi bi-plus-circle"></i> Add Case Update</button>
                             </div>
 
-                            <div class="case-action-group">
-                                <h3 class="case-action-label">Case Outcome</h3>
-                                <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
-                                    @darisCsrf
-                                    <div class="outcome-field"><textarea name="outcome" id="caseOutcome" placeholder="Record the final outcome/resolution of this case (required for Resolve)."></textarea></div>
-                                    <div class="button-row two">
-                                        <button class="btn btn-resolve" type="submit" name="case_action" value="{!! $caseStatus === 'Resolved' ? 'reopen' : 'resolve' !!}" {!! ($caseStatus === 'Under Investigation') ? 'data-swal-confirm="Mark this case as resolved?"' : (($caseStatus === 'Resolved') ? 'data-swal-confirm="Unresolve this case? Its status will return to Under Investigation."' : 'disabled title="Available once the case is Under Investigation."') !!}><i class="bi {!! $caseStatus === 'Resolved' ? 'bi-arrow-counterclockwise' : 'bi-check-lg' !!}"></i> {!! $caseStatus === 'Resolved' ? 'Unresolve Case' : 'Mark as Resolved' !!}</button>
-                                        @if ($caseStatus === 'Archived')
-                                            <button class="btn btn-archive" type="submit" name="case_action" value="unarchive" data-swal-confirm="Unarchive this case? Its previous status will be restored.">Unarchive Case</button>
-                                        @else
-                                            <button class="btn btn-archive" type="submit" name="case_action" value="archive" {!! in_array($caseStatus, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true) ? 'data-swal-confirm="Archive this case? It will be moved to Archived Cases."' : 'disabled title="Available once the case is Resolved, Escalated, or Rejected."' !!}>Archive Case</button>
-                                        @endif
-                                    </div>
-                                </form>
-                                <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
-                                    @darisCsrf
-                                    <textarea name="remarks" placeholder="Reason for escalation (required to escalate)."></textarea>
-                                    <button class="btn btn-escalate" type="submit" name="case_action" value="{!! $caseStatus === 'Escalated' ? 'withdraw_escalation' : 'escalate' !!}" {!! ($caseStatus === 'Under Investigation') ? 'data-swal-confirm="Mark this case as escalated?"' : (($caseStatus === 'Escalated') ? 'data-swal-confirm="Withdraw the escalation?"' : 'disabled title="Available once the case is Under Investigation."') !!}><i class="bi {!! $caseStatus === 'Escalated' ? 'bi-arrow-counterclockwise' : 'bi-arrow-up-circle' !!}"></i> {!! $caseStatus === 'Escalated' ? 'Withdraw Escalation' : 'Mark as Escalated' !!}</button>
-                                </form>
-                            </div>
+                            {{-- Resolving, unresolving, escalating and archiving are done by the discipline coordinator (with Head approval) and the Head, not SDRU staff. --}}
                             @endif
                             </div>
                         </section>
@@ -2722,14 +2749,55 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 'The report is awaiting SDRU Head approval. Actions are locked until the Head approves it or returns it for revision.',
                                 'The SDRU Head approved the reformation. The case is archived automatically ' . \App\Models\CaseRecord::REFORMATION_AUTO_ARCHIVE_DAYS . ' days after approval.',
                             ][$reformationStageIndex];
-                            $respondentChatAccountId = 0;
-                            foreach ($respondentAccounts as $respondentAccount) {
-                                if (!empty($respondentAccount['linked_account_id']) && ($respondentAccount['account_status'] ?? '') === 'active') {
-                                    $respondentChatAccountId = (int) $respondentAccount['linked_account_id'];
-                                    break;
+                            // Two or more participants: each final report is forwarded and reviewed on its own (wording only).
+                            if ($multiParticipantReformation && !$reformationCompleted && $reformationStageIndex >= 2) {
+                                $guideStates = array_column(\App\Models\ReformationParticipant::reviewStates((int) $case['complaint_id']), 'state');
+                                $guideApproved = count(array_keys($guideStates, 'Approved', true));
+                                $guideAwaiting = count(array_keys($guideStates, 'Awaiting Approval', true));
+                                $guideToForward = count($guideStates) - $guideApproved - $guideAwaiting;
+                                $guideProgress = implode('; ', array_filter([
+                                    $guideApproved ? $guideApproved . ' of ' . count($guideStates) . ' approved (no need to forward again)' : '',
+                                    $guideAwaiting ? $guideAwaiting . ' awaiting SDRU Head review' : '',
+                                ]));
+                                if ($guideToForward === 0 && $guideAwaiting > 0) {
+                                    $reformationStageIndex = 4;
+                                    $recommendedTitle = 'Awaiting SDRU Head Review';
+                                    $recommendedHelp = 'The remaining participants\' reports are with the SDRU Head for individual review. ' . ucfirst($guideProgress) . '.';
+                                } elseif ($reformationStageIndex === 2) {
+                                    $recommendedHelp = 'Upload each participant\'s final report once their reformation is completed.';
+                                } else {
+                                    $recommendedTitle = 'Forward Each Participant\'s Report';
+                                    $recommendedHelp = 'Complete each participant\'s reformation requirements and forward their final report to the SDRU Head for individual review.'
+                                        . ($guideProgress !== '' ? ' ' . ucfirst($guideProgress) . '.' : '');
                                 }
                             }
-                            $complainantChatAccountId = (int) ($case['submitted_by_account_id'] ?? 0);
+                            // Communication lists only the people assigned to reformation (not everyone on the case).
+                            // A reformation assigned before participants existed keeps the original behaviour.
+                            $respondentChatAccountId = 0;
+                            $respondentChatChoices = []; // assigned respondents: name + active DARIS account (0 when none)
+                            if ($reformationParticipants) {
+                                $chatAccountByRespondent = array_column($respondentAccounts, null, 'respondent_id');
+                                foreach ($reformationParticipants as $chatParticipant) {
+                                    if (($chatParticipant['participant_role'] ?? '') !== \App\Models\ReformationParticipant::RESPONDENT) continue;
+                                    $chatAccount = $chatAccountByRespondent[(int) $chatParticipant['respondent_id']] ?? [];
+                                    $respondentChatChoices[] = ['name' => $chatParticipant['full_name'],
+                                        'account_id' => !empty($chatAccount['linked_account_id']) && ($chatAccount['account_status'] ?? '') === 'active' ? (int) $chatAccount['linked_account_id'] : 0];
+                                }
+                                $chattableRespondents = array_values(array_filter($respondentChatChoices, fn ($choice) => $choice['account_id'] > 0));
+                                // One assigned respondent: chat directly. Two or more: the coordinator picks one (modal).
+                                if (count($respondentChatChoices) === 1 && $chattableRespondents) $respondentChatAccountId = $chattableRespondents[0]['account_id'];
+                                if (count($respondentChatChoices) < 2 || !$chattableRespondents) $respondentChatChoices = [];
+                                $complainantChatAccountId = in_array(\App\Models\ReformationParticipant::COMPLAINANT, array_column($reformationParticipants, 'participant_role'), true)
+                                    ? (int) ($case['submitted_by_account_id'] ?? 0) : 0;
+                            } else {
+                                foreach ($respondentAccounts as $respondentAccount) {
+                                    if (!empty($respondentAccount['linked_account_id']) && ($respondentAccount['account_status'] ?? '') === 'active') {
+                                        $respondentChatAccountId = (int) $respondentAccount['linked_account_id'];
+                                        break;
+                                    }
+                                }
+                                $complainantChatAccountId = (int) ($case['submitted_by_account_id'] ?? 0);
+                            }
 @endphp
                             <div class="reformation-progress" aria-label="Reformation progress">
                                 @foreach (['Assigned', 'Started', 'Activities', 'Report', 'Approved'] as $stepIndex => $stepLabel)
@@ -2785,15 +2853,16 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                         <i class="bi bi-chevron-right"></i>
                                     </button>
                                     @endunless
-                                    @if ($multiParticipantReformation)
-                                    {{-- Complainant and respondent(s): choose whose session records go into the PDF. --}}
+                                    @if (count($reformationParticipants) >= 2)
+                                    {{-- Two or more assigned participants: choose whose session records go into the PDF. --}}
                                     <button type="button" class="btn reformation-quick-action reformation-quick-action-secondary" id="openReformationPdfModal">
                                         <span class="action-icon"><i class="bi bi-file-earmark-pdf"></i></span>
                                         <span class="action-copy"><strong>Download PDF / Print</strong><small>Open the reformation record as a printable PDF.</small></span>
                                         <i class="bi bi-box-arrow-up-right"></i>
                                     </button>
                                     @else
-                                    <a class="btn reformation-quick-action reformation-quick-action-secondary" target="_blank" rel="noopener" href="{{ route('cases.reformation_pdf') }}?id={!! (int)$complaintId !!}&amp;csrf_token={{ \App\Helpers\Security::csrfToken() }}">
+                                    {{-- One assigned participant: only their record (none: an older reformation, one list as before). --}}
+                                    <a class="btn reformation-quick-action reformation-quick-action-secondary" target="_blank" rel="noopener" href="{{ route('cases.reformation_pdf') }}?id={!! (int)$complaintId !!}{!! count($reformationParticipants) === 1 ? '&amp;participant=' . (int) $reformationParticipants[0]['participant_id'] : '' !!}&amp;csrf_token={{ \App\Helpers\Security::csrfToken() }}">
                                         <span class="action-icon"><i class="bi bi-file-earmark-pdf"></i></span>
                                         <span class="action-copy"><strong>Download PDF / Print</strong><small>Open the reformation record as a printable PDF.</small></span>
                                         <i class="bi bi-box-arrow-up-right"></i>
@@ -2804,11 +2873,12 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             </div>
                             @endif
 
-                            @if ($respondentChatAccountId > 0 || $complainantChatAccountId > 0)
+                            @if ($respondentChatAccountId > 0 || $respondentChatChoices || $complainantChatAccountId > 0)
                             <div class="reformation-action-group" aria-label="Case communication actions">
                                 <h3 class="reformation-group-title">Communication</h3>
                                 <div class="reformation-quick-actions reformation-chat-actions">
                                     @if ($respondentChatAccountId > 0)<a class="btn reformation-quick-action reformation-quick-action-secondary" href="{{ route('messages.index') }}?conversation_id={!! $respondentChatAccountId !!}"><span class="action-icon"><i class="bi bi-chat-dots"></i></span><span class="action-copy"><strong>Chat with Respondent</strong></span><i class="bi bi-chevron-right"></i></a>@endif
+                                    @if ($respondentChatChoices)<button type="button" class="btn reformation-quick-action reformation-quick-action-secondary" id="openRespondentChatModal"><span class="action-icon"><i class="bi bi-chat-dots"></i></span><span class="action-copy"><strong>Chat with Respondent</strong><small>Choose which respondent to message.</small></span><i class="bi bi-chevron-right"></i></button>@endif
                                     @if ($complainantChatAccountId > 0)<a class="btn reformation-quick-action reformation-quick-action-secondary" href="{{ route('messages.index') }}?conversation_id={!! $complainantChatAccountId !!}"><span class="action-icon"><i class="bi bi-chat-dots"></i></span><span class="action-copy"><strong>Chat with Complainant</strong></span><i class="bi bi-chevron-right"></i></a>@endif
                                 </div>
                             </div>
@@ -2817,7 +2887,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
 
                             @php $participantsPending = $reformationStarted && empty($case['reformation_completed_at']) ? \App\Models\ReformationParticipant::incompleteError((int) $case['complaint_id']) : null; @endphp
                             @if ($multiParticipantReformation && $reformationStarted && !$reformationCompleted && $caseStatus === 'Reformation in Progress')
-                            {{-- Complainant + respondent(s): each participant's final report is forwarded and approved on its own.
+                            {{-- Two or more participants: each participant's final report is forwarded and approved on its own.
                                  The case is completed only when every participant's report is approved by the Head. --}}
                             @php $participantReviews = \App\Models\ReformationParticipant::reviewStates((int) $case['complaint_id']); @endphp
                             <div class="reformation-action-group" aria-label="Final reports and forwarding">
@@ -2829,9 +2899,12 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 $fpReview = $participantReviews[$fpId] ?? ['state' => 'Not Forwarded', 'approval' => null];
                                 $fpReports = array_values(array_filter($reformationReports, fn ($r) => (int) ($r['participant_id'] ?? 0) === $fpId));
                                 $fpSessions = count(array_filter($reformationRecords, fn ($r) => (int) ($r['participant_id'] ?? 0) === $fpId));
+                                // Guidance follows the participant's own status (never the case status).
+                                $fpNotStarted = ($fp['status'] ?? '') === \App\Models\ReformationParticipant::STATUS_PENDING;
                                 $fpBlockers = [];
-                                if (($fp['status'] ?? '') !== 'Completed') $fpBlockers[] = 'reformation is ' . $fpStatus;
-                                if (!$fpSessions) $fpBlockers[] = 'no session recorded';
+                                if ($fpNotStarted) $fpBlockers[] = 'reformation has not started';
+                                elseif (($fp['status'] ?? '') !== \App\Models\ReformationParticipant::STATUS_COMPLETED) $fpBlockers[] = 'the participant completes their reformation (currently ' . $fpStatus . ')';
+                                if (!$fpSessions && !$fpNotStarted) $fpBlockers[] = 'no session recorded';
                                 if (!$fpReports) $fpBlockers[] = 'final report not uploaded';
                                 $fpCanForward = !$fpBlockers && in_array($fpReview['state'], ['Not Forwarded', 'Returned'], true) && $canStartReformation;
                             @endphp
@@ -2849,7 +2922,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 @if ($fpReview['state'] === 'Returned')
                                 <div class="forward-returned" role="status"><i class="bi bi-arrow-return-left" aria-hidden="true"></i> Returned for revision: {{ $fpReview['approval']['review_remarks'] ?? '' }}</div>
                                 @endif
-                                @if ($fpBlockers)
+                                @if ($fpNotStarted)
+                                <p class="muted reformation-pending-note" data-participants-pending>Reformation has not started yet. Add the participant's first session to begin.</p>
+                                @elseif ($fpBlockers)
                                 <p class="muted reformation-pending-note" data-participants-pending>Forward opens once: {{ implode('; ', $fpBlockers) }}.</p>
                                 @endif
                                 <form class="action-form reformation-submit-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
@@ -2873,7 +2948,8 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 $forwardAwaiting = $awaitingReformationApproval || $reportReviewPending || $closurePending;
                                 $pendingParticipants = array_values(array_filter($reformationParticipants, fn ($p) => ($p['status'] ?? '') !== 'Completed'));
                                 $forwardBlockers = [];
-                                foreach ($pendingParticipants as $p) $forwardBlockers[] = $p['full_name'] . ' (' . ucfirst($p['participant_role']) . ') is ' . \App\Models\ReformationParticipant::statusLabel($p['status'] ?? '');
+                                foreach ($pendingParticipants as $p) $forwardBlockers[] = $p['full_name'] . ' (' . ucfirst($p['participant_role']) . ') '
+                                    . (($p['status'] ?? '') === \App\Models\ReformationParticipant::STATUS_PENDING ? 'has not started reformation yet' : 'has not completed reformation (currently ' . \App\Models\ReformationParticipant::statusLabel($p['status'] ?? '') . ')');
                                 if (!$hasReformationActivities) $forwardBlockers[] = 'no reformation session has been recorded';
                                 if (!$hasReformationReport) $forwardBlockers[] = 'the final Reformation Report has not been uploaded';
                                 $canForwardReport = !$forwardAwaiting && !$forwardBlockers && $canStartReformation;
@@ -2913,7 +2989,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             <div class="reformation-reports">
                                 <div class="reformation-reports-title"><h3>Uploaded Reports</h3><span>{!! count($reformationReports) !!}</span></div>
                                 @php
-                                    // Complainant + respondent(s): one group per participant (+ earlier case-level reports); otherwise one list.
+                                    // Two or more participants: one group per participant (+ earlier case-level reports); otherwise one list.
                                     $reportGroups = [['title' => null, 'reports' => $reformationReports]];
                                     if ($multiParticipantReformation) {
                                         $reportGroups = [];
@@ -2983,7 +3059,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                         {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}                                        data-swal-confirm="Reject this complaint? This action changes its workflow status.">Reject</button>
                                 </form>
                                 <button type="button" class="btn btn-return" id="openReturnModal"
-                                    {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}><i class="bi bi-arrow-return-left"></i> Return for Revision</button>
+                                    {!! $caseLocked ? 'disabled title="This case is closed."' : ($isStaffAssisted && !$complainantAccount ? 'disabled title="Link the complainant\'s DARIS account first (Staff-Assisted Intake). The complainant makes the revisions."' : '') !!}><i class="bi bi-arrow-return-left"></i> Return for Revision</button>
                             </div>
 
                             <div class="case-action-group">
@@ -3088,7 +3164,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         @endif
 
                         <section class="panel case-content-section" id="case-timeline" {!! $hasTimeline ? '' : 'hidden' !!}>
-                            <h2>Timeline</h2>
+                            <details class="timeline-disclosure" open>
+                                <summary><span>Timeline</span><span class="timeline-toggle-label hide-timeline">Hide timeline</span><span class="timeline-toggle-label show-timeline">Show timeline</span></summary>
+                                <div class="timeline-content">
                             @if ($canViewVersions && $versionCount > 0)
                                 <a class="btn btn-secondary" style="margin:-4px 0 10px" href="{{ route('cases.versions') }}?id={!! (int) $case['complaint_id'] !!}"><i class="bi bi-clock-history"></i> View Previous Versions ({{ $versionCount }})</a>
                             @endif
@@ -3114,6 +3192,8 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             </div>
                             @endforeach
                             </div>
+                                </div>
+                            </details>
                         </section>
                     </aside>
                 </div>
@@ -3126,7 +3206,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             <div class="case-modal-header">
                 <div>
                     <h3 id="returnModalTitle"><i class="bi bi-arrow-return-left"></i> Return for Revision</h3>
-                    <p>{!! $isStaffAssisted && !$complainantAccount ? 'Explain the correction and select every section SDRU staff may update with the complainant.' : 'Explain the correction and select every section the student may update.' !!}</p>
+                    <p>Explain the correction and select every section the student may update.</p>
                 </div>
                 <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
             </div>
@@ -3291,14 +3371,23 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
              <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" enctype="multipart/form-data" data-sicms-validate data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true" data-ajax-close="#reformationActivityModalOverlay">
                  @darisCsrf
                  <div class="case-modal-body">
+                     @php
+                         // Same participant status as everywhere else; Completed participants stay listed but cannot get a new session.
+                         $sessionReviewStates = $reformationParticipants ? \App\Models\ReformationParticipant::reviewStates((int) $case['complaint_id']) : [];
+                         $sessionChoices = array_map(fn ($p) => $p + ['accepts_sessions' => \App\Models\ReformationParticipant::acceptsSessions($p, $sessionReviewStates[(int) $p['participant_id']]['state'] ?? '')], $reformationParticipants);
+                         $noSessionParticipant = $sessionChoices && !array_filter(array_column($sessionChoices, 'accepts_sessions'));
+                     @endphp
                      @if (!empty($reformationParticipants))
                      <label class="case-modal-label" for="reformationParticipant">Participant</label>
-                     <select id="reformationParticipant" name="participant_id" required style="margin-bottom:8px;">
+                     <select id="reformationParticipant" name="participant_id" required style="margin-bottom:8px;" @disabled($noSessionParticipant)>
                          <option value="">Select the participant this session is for</option>
-                         @foreach ($reformationParticipants as $participant)
-                         <option value="{{ (int) $participant['participant_id'] }}">{{ $participant['full_name'] }} ({{ ucfirst($participant['participant_role']) }}) — {{ $participant['status'] }}</option>
+                         @foreach ($sessionChoices as $participant)
+                         <option value="{{ (int) $participant['participant_id'] }}" @disabled(!$participant['accepts_sessions'])>{{ $participant['full_name'] }} ({{ ucfirst($participant['participant_role']) }}) — {{ \App\Models\ReformationParticipant::statusLabel($participant['status']) }}{{ $participant['accepts_sessions'] ? '' : ' (no new sessions)' }}</option>
                          @endforeach
                      </select>
+                     @if ($noSessionParticipant)
+                     <p class="muted" role="status" style="font-size:12px;margin:-2px 0 10px">All assigned participants have completed their reformation.</p>
+                     @endif
                      @endif
                      <label class="case-modal-label" for="reformationActivityNameSelect">Activity / Intervention Type</label>
                      <select id="reformationActivityNameSelect" class="form-control" style="margin-bottom:8px;" onchange="if(this.value==='Other'){document.getElementById('reformationActivityNameInput').hidden=false;document.getElementById('reformationActivityNameInput').required=true;document.getElementById('reformationActivityNameInput').value='';}else{document.getElementById('reformationActivityNameInput').hidden=true;document.getElementById('reformationActivityNameInput').required=false;document.getElementById('reformationActivityNameInput').value=this.value;}">
@@ -3344,7 +3433,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                  </div>
                  <div class="case-modal-actions">
                      <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
-                      <button class="btn btn-assign" type="submit" name="case_action" value="reformation_activity" data-direct-case-action data-swal-confirm="Record this reformation session?" data-sicms-processing-label="Saving Reformation Session..." data-sicms-processing-modal="true">Record Session</button>
+                      <button class="btn btn-assign" type="submit" name="case_action" value="reformation_activity" data-direct-case-action data-swal-confirm="Record this reformation session?" data-sicms-processing-label="Saving Reformation Session..." data-sicms-processing-modal="true" {!! !empty($noSessionParticipant) ? 'disabled title="All assigned participants have completed their reformation."' : '' !!}>Record Session</button>
                  </div>
             </form>
         </div>
@@ -3352,7 +3441,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
 
     {{-- Outside every panel on purpose: a hovered .panel is transformed, which would trap this fixed overlay. --}}
     <div class="case-modal-overlay" id="reformationPdfModalOverlay">
-        @if ($multiParticipantReformation)
+        @if (count($reformationParticipants) >= 2)
         @php $pdfCompletedCount = count(array_filter($reformationParticipants, fn ($p) => ($p['status'] ?? '') === 'Completed')); @endphp
         <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="reformationPdfModalTitle">
                 <div class="case-modal-header">
@@ -3392,6 +3481,40 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
         @endif
     </div>
 
+    {{-- Chat with Respondent when two or more respondents are assigned to reformation: pick one (never the first by default). --}}
+    @if (!empty($respondentChatChoices))
+    <div class="case-modal-overlay" id="respondentChatModalOverlay">
+        <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="respondentChatModalTitle">
+            <div class="case-modal-header">
+                <div>
+                    <h3 id="respondentChatModalTitle"><i class="bi bi-chat-dots"></i> Select Respondent</h3>
+                    <p>Choose which respondent in this reformation to message.</p>
+                </div>
+                <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
+            </div>
+            <div class="case-modal-body">
+                <div class="pdf-participant-choices">
+                    @foreach ($respondentChatChoices as $chatChoice)
+                        @if ($chatChoice['account_id'] > 0)
+                        <a class="pdf-participant-choice" href="{{ route('messages.index') }}?conversation_id={!! (int) $chatChoice['account_id'] !!}" style="text-decoration:none;color:inherit">
+                            <span class="pdf-participant-name"><strong>{{ $chatChoice['name'] }}</strong><small>Respondent</small></span>
+                            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                        </a>
+                        @else
+                        <div class="pdf-participant-choice" aria-disabled="true" style="opacity:.6;cursor:not-allowed">
+                            <span class="pdf-participant-name"><strong>{{ $chatChoice['name'] }}</strong><small>Respondent &middot; No active DARIS account to message</small></span>
+                        </div>
+                        @endif
+                    @endforeach
+                </div>
+            </div>
+            <div class="case-modal-actions">
+                <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+            </div>
+        </div>
+    </div>
+    @endif
+
     <div class="case-modal-overlay" id="reformationReportModalOverlay">
         <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="reformationReportModalTitle">
             <div class="case-modal-header">
@@ -3404,14 +3527,15 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
              <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" enctype="multipart/form-data" data-sicms-validate data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true" data-ajax-close="#reformationReportModalOverlay">
                  @darisCsrf
                  <div class="case-modal-body">
-                    @if ($multiParticipantReformation)
+                    @if ($reformationParticipants)
+                    {{-- Only the people assigned to reformation; a single participant is preselected. --}}
                     @php $reportsByParticipant = array_count_values(array_map('intval', array_filter(array_column($reformationReports, 'participant_id')))); @endphp
                     <fieldset class="pdf-participant-choices">
                         <legend class="case-modal-label">Report for <span class="required">*</span></legend>
                         @foreach ($reformationParticipants as $reportParticipant)
                         @php $reportStatus = \App\Models\ReformationParticipant::statusLabel($reportParticipant['status'] ?? ''); $reportCount = $reportsByParticipant[(int) $reportParticipant['participant_id']] ?? 0; @endphp
                         <label class="pdf-participant-choice">
-                            <input type="radio" name="participant_id" value="{{ (int) $reportParticipant['participant_id'] }}" required>
+                            <input type="radio" name="participant_id" value="{{ (int) $reportParticipant['participant_id'] }}" required{!! count($reformationParticipants) === 1 ? ' checked' : '' !!}>
                             <span class="pdf-participant-name"><strong>{{ $reportParticipant['full_name'] }}</strong><small>{{ ucfirst($reportParticipant['participant_role']) }}{{ $reportCount ? ' · ' . $reportCount . ' report' . ($reportCount === 1 ? '' : 's') . ' uploaded' : '' }}</small></span>
                             <span class="participant-status is-{{ strtolower($reportStatus) }}">{{ $reportStatus }}</span>
                         </label>
@@ -3533,8 +3657,8 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
         <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="createRespondentAccountTitle">
             <div class="case-modal-header">
                 <div>
-                    <h3 id="createRespondentAccountTitle"><i class="bi bi-person-plus"></i> Create Respondent Account</h3>
-                    <p>Create a DARIS respondent account for <strong data-create-account-name></strong> and email an activation invitation.</p>
+                    <h3 id="createRespondentAccountTitle"><i class="bi bi-envelope-plus"></i> Send Respondent Invitation</h3>
+                    <p>Send a case-specific invitation to <strong data-create-account-name></strong>.</p>
                 </div>
                 <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
             </div>
@@ -3543,25 +3667,20 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 @darisCsrf
                 <input type="hidden" name="respondent_id" id="createAccountRespondentId" value="">
                 <div class="case-modal-body">
-                    <label class="case-modal-label" for="createAccountFirstName">First Name *</label>
-                    <input type="text" id="createAccountFirstName" name="account_first_name" maxlength="100" autocomplete="off" required>
-                    <label class="case-modal-label" for="createAccountLastName">Last Name *</label>
-                    <input type="text" id="createAccountLastName" name="account_last_name" maxlength="100" autocomplete="off" required>
                     <label class="case-modal-label" for="createAccountEmail">Email Address *</label>
                     <input type="email" id="createAccountEmail" name="account_email" maxlength="190" autocomplete="off" required placeholder="respondent@example.com">
                     <div class="create-account-note">
                         <i class="bi bi-info-circle"></i>
-                        The account is created with the <strong>Respondent</strong> role and stays inactive until the respondent sets a password
-                        through the emailed link, which is valid for {{ \App\Models\CaseRecord::INVITATION_VALID_HOURS }} hours. If an account already
-                        uses this email address, no new account is created.
+                        Sending this invitation does not create an account or grant case access. The student must open the link and sign in or register
+                        with this email within {{ \App\Models\CaseRecord::INVITATION_VALID_HOURS }} hours.
                     </div>
                 </div>
                 <div class="case-modal-actions">
                     <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
                     <button class="btn btn-primary" type="submit" name="case_action" value="create_respondent_account"
-                        data-sicms-success-title="Respondent Account Created"
-                        data-swal-confirm="A respondent account will be created and an activation invitation emailed to the address above.">
-                        <i class="bi bi-send"></i> Create Account &amp; Send Invitation
+                        data-sicms-success-title="Invitation Sent"
+                        data-swal-confirm="A secure case-specific invitation will be emailed to this address. No account will be created.">
+                        <i class="bi bi-send"></i> Send Invitation
                     </button>
                 </div>
             </form>
@@ -3574,8 +3693,8 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
         <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="linkRespondentAccountTitle">
             <div class="case-modal-header">
                 <div>
-                    <h3 id="linkRespondentAccountTitle"><i class="bi bi-link-45deg"></i> Link Existing Account</h3>
-                    <p>Link an existing DARIS account to <strong data-link-account-name></strong>.</p>
+                    <h3 id="linkRespondentAccountTitle"><i class="bi bi-envelope-plus"></i> Invite Existing Account</h3>
+                    <p>Send an invitation to the existing Student account for <strong data-link-account-name></strong>.</p>
                 </div>
                 <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
             </div>
@@ -3589,18 +3708,17 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         placeholder="e.g. juan.delacruz@clsu2.edu.ph">
                     <div class="create-account-note">
                         <i class="bi bi-info-circle"></i>
-                        Only an <strong>active student or respondent account</strong> whose email matches this respondent's recorded email
-                        (<span data-link-account-email>none recorded</span>) can be linked, and an account can be linked to only one respondent
-                        on a case. Linking does not forward the case: the respondent can view it only after you use
+                        Only an <strong>active Student account</strong> whose email matches this respondent's recorded email
+                        (<span data-link-account-email>none recorded</span>) can receive the invitation. This does not link the account; the student must open the invitation and verify it. The case can be viewed only after you use
                         <strong>Forward Case Information to Respondent</strong>.
                     </div>
                 </div>
                 <div class="case-modal-actions">
                     <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
                     <button class="btn btn-primary" type="submit" name="case_action" value="link_respondent_account"
-                        data-sicms-success-title="Account Linked"
-                        data-swal-confirm="The matching account will be linked to this respondent.">
-                        <i class="bi bi-link-45deg"></i> Link Account
+                        data-sicms-success-title="Invitation Sent"
+                        data-swal-confirm="A case-specific invitation will be sent. The account is linked only after the student verifies it.">
+                        <i class="bi bi-envelope-plus"></i> Send Invitation
                     </button>
                 </div>
             </form>
@@ -3624,7 +3742,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 <div class="case-modal-body">
                     <section class="forward-section" style="border-top:0;margin-top:0;padding-top:0">
                     <h4 class="forward-section-title">Respondent(s)</h4>
-                    <p class="forward-section-copy">Select who should receive this case. Linked accounts get portal access; others receive an email notice only.</p>
+                    <p class="forward-section-copy">Select Student accounts that have already verified their case-specific invitation.</p>
                     <div class="forward-respondent-list">
                     @foreach ($linkedForwardAccounts as $ra)
                     <label class="forward-respondent-card">
@@ -3638,11 +3756,10 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                     @endforeach
                     @foreach ($emailOnlyForwardAccounts as $ra)
                     <label class="forward-respondent-card">
-                        <input type="checkbox" name="respondent_email_ids[]" value="{!! (int) $ra['respondent_id'] !!}" checked>
                         <span>
                             <strong>{{ strtoupper($ra['full_name']) }}</strong>
                             <span class="forward-respondent-meta">@if (!empty($ra['student_no'])){{ $ra['student_no'] }} &middot; @endif<a href="mailto:{{ $ra['email'] }}">{{ $ra['email'] }}</a></span>
-                            <span class="forward-respondent-meta"><em>Email only &middot; no DARIS account yet</em></span>
+                            <span class="forward-respondent-meta"><em>Invitation verification required before case information can be forwarded</em></span>
                         </span>
                     </label>
                     @endforeach
@@ -3650,16 +3767,10 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                     @if (empty($linkedForwardAccounts) && empty($emailOnlyForwardAccounts))
                     <p class="forward-note">No respondents with an email or linked account are on this case yet.</p>
                     @elseif (!empty($emailOnlyForwardAccounts))
-                    <p class="forward-note">Email-only respondents receive a Gmail notice. They cannot log in or submit a counter-statement until an account is linked.</p>
+                    <p class="forward-note">Use Send Invitation in the Respondents section. The student must verify their Student account before they can be selected here.</p>
                     @else
                     <p class="forward-note">Only selected respondent(s) will receive the case.</p>
                     @endif
-                    </section>
-
-                    <section class="forward-section">
-                    <label class="forward-section-title" for="respondent_extra_email">Additional Respondent Email <em>(Optional)</em></label>
-                    <input type="email" id="respondent_extra_email" name="respondent_extra_email" class="form-control" placeholder="e.g. respondent@example.com" value="{{ request()->post('respondent_extra_email') ?? '' }}">
-                    <p class="forward-note">A copy of the case notification will also be sent to this email address.</p>
                     </section>
 
                     <section class="forward-section">
@@ -4078,14 +4189,13 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             const button = event.target.closest('[data-swal-confirm], [data-swal-action]');
             if (!button) return;
             event.preventDefault();
-            const action = button.dataset.swalAction || button.form?.querySelector('[name="case_action"]')?.value || button.value || '';
+            // The clicked button's own action first: one form can hold several case_action buttons (e.g. Resolve and Archive/Unarchive).
+            const action = button.dataset.swalAction || (button.name === 'case_action' ? button.value : '') || button.form?.querySelector('[name="case_action"]')?.value || button.value || '';
             const caseNumber = {!! json_encode((string) ($case['case_number'] ?? 'this case'), $jsonEncodeFlags) !!};
             const selectedCoordinator = button.form?.querySelector('select[name="coordinator_account_id"], select[name="reformation_coordinator_account_id"]')?.selectedOptions?.[0]?.textContent?.trim();
             const actionCopy = {
                 reject: ['Reject this complaint?', 'The complaint will be rejected and the complainant will be notified.'],
-                return: ['Return complaint for revision?', {!! json_encode($isStaffAssisted && !$complainantAccount
-                    ? 'The SDRU staff member who encoded this complaint will be notified to correct the selected information with the complainant.'
-                    : 'The complainant will be notified and asked to revise the selected information.', $jsonEncodeFlags) !!}],
+                return: ['Return complaint for revision?', 'The complainant will be notified and asked to revise the selected information.'],
                 assign: ['Assign this case' + (selectedCoordinator ? ` to ${selectedCoordinator}` : '') + '?', 'The selected discipline coordinator will become responsible for handling ' + caseNumber + '.'],
                 assign_reformation: ['Assign this Reformation Coordinator?', 'The selected coordinator will become responsible for the reformation stage of ' + caseNumber + '.'],
                 classify: ['Save this case classification?', 'The selected classification will be recorded for ' + caseNumber + '.'],
@@ -4103,13 +4213,13 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 forward_counter_statement: ['Forward Counter-Statement?', 'The permitted counter-statement information will be shared with the complainant.'],
                 request_counter_revision: ['Return Counter-Statement for Revision?', 'The respondent will be asked to revise the submitted counter-statement.'],
                 proceed_counter_statement: ['Continue Investigation?', 'Continue the investigation using the submitted counter-statement?'],
-                resend_respondent_invite: ['Resend Activation Invitation?', button.dataset.swalConfirm],
-                link_respondent_account: ['Link Existing Account?', 'The account matching '
+                resend_respondent_invite: ['Resend Invitation?', button.dataset.swalConfirm],
+                link_respondent_account: ['Send Invitation?', 'A case-specific invitation will be sent to the Student account matching '
                     + (button.form?.querySelector('[name="account_search"]')?.value.trim() || 'your search')
-                    + ' will be linked to this respondent. The case is not forwarded until you use Forward Case Information to Respondent.'],
-                create_respondent_account: ['Create Respondent Account?', 'An account will be created for '
+                    + '. It is linked only after the student opens the link and verifies the invited email.'],
+                create_respondent_account: ['Send Case Invitation?', 'A secure invitation will be sent to '
                     + (button.form?.querySelector('[name="account_email"]')?.value.trim() || 'this respondent')
-                    + ' and an activation invitation will be emailed. The link is valid for {{ \App\Models\CaseRecord::INVITATION_VALID_HOURS }} hours.'],
+                    + '. No account will be created. The link is valid for {{ \App\Models\CaseRecord::INVITATION_VALID_HOURS }} hours.'],
                 reformation_activity: ['Record this reformation session?', 'The session details, attendance, and notes will be added to the reformation record.'],
                 reformation_report_upload: ['Upload Reformation Report?', 'The selected report will become part of the case record.'],
                 case_update: ['Add this Case Update?', 'The update will be added without changing the current case status.'],
@@ -4168,10 +4278,8 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             }
             if (action === 'forward_to_respondents') {
                 const linkedRecipients = button.form?.querySelectorAll('[name="respondent_ids[]"]:checked') || [];
-                const emailRecipients = button.form?.querySelectorAll('[name="respondent_email_ids[]"]:checked') || [];
-                const extraEmail = button.form?.querySelector('[name="respondent_extra_email"]');
-                if (!linkedRecipients.length && !emailRecipients.length && !extraEmail?.value.trim()) {
-                    topNotice('warning', 'Respondent Required', 'Please select a respondent or provide an additional email before forwarding the case.', emailRecipients[0] || extraEmail);
+                if (!linkedRecipients.length) {
+                    topNotice('warning', 'Verified Student Required', 'Only students who have verified their case invitation can receive case information.', linkedRecipients[0]);
                     return;
                 }
             }
@@ -4307,7 +4415,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         request_counter_revision: 'Returning statement...', proceed_counter_statement: 'Continuing Investigation...',
                         reformation_activity: 'Recording reformation session...', reformation_report_upload: 'Uploading report...',
                         case_update: 'Saving case update...', forward_to_respondents: 'Forwarding case...',
-                        resend_respondent_invite: 'Sending invitation...', create_respondent_account: 'Creating account...', link_respondent_account: 'Linking account...'
+                        resend_respondent_invite: 'Sending invitation...', create_respondent_account: 'Sending invitation...', link_respondent_account: 'Sending invitation...'
                     };
                     if (!button.dataset.sicmsProcessingLabel) button.dataset.sicmsProcessingLabel = processingLabels[action] || 'Processing...';
                     button.dataset.sicmsProcessingModal = 'true';
@@ -4335,6 +4443,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             openReformationActivityModal: 'reformationActivityModalOverlay',
             openReformationReportModal: 'reformationReportModalOverlay',
             openReformationPdfModal: 'reformationPdfModalOverlay',
+            openRespondentChatModal: 'respondentChatModalOverlay',
             openUpdateModal: 'updateModalOverlay',
             openForwardModal: 'forwardModalOverlay',
         };
@@ -4373,16 +4482,13 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             if (!opener) return;
             const overlay = document.getElementById('createRespondentAccountModalOverlay');
             if (!overlay) return;
-            const nameParts = (opener.dataset.fullName || '').trim().split(/\s+/).filter(Boolean);
             const form = overlay.querySelector('form');
             form.reset();
             form.querySelector('#createAccountRespondentId').value = opener.dataset.respondentId || '';
-            form.querySelector('#createAccountFirstName').value = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : (nameParts[0] || '');
-            form.querySelector('#createAccountLastName').value = nameParts.length > 1 ? nameParts[nameParts.length - 1] : '';
             form.querySelector('#createAccountEmail').value = opener.dataset.email || '';
             overlay.querySelector('[data-create-account-name]').textContent = opener.dataset.fullName || 'this respondent';
             setModalOpen(overlay.id, true);
-            window.setTimeout(() => form.querySelector('#createAccountFirstName')?.focus(), 60);
+            window.setTimeout(() => form.querySelector('#createAccountEmail')?.focus(), 60);
         });
 
         document.addEventListener('click', event => {

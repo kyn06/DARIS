@@ -2,6 +2,7 @@
 @php
     $lockedCompletedAt = !empty($case['reformation_completed_at']) ? strtotime($case['reformation_completed_at']) : null;
     $lockedArchiveDays = \App\Models\CaseRecord::REFORMATION_AUTO_ARCHIVE_DAYS;
+    $lockedCanArchive = $lockedCanArchive ?? true; // SDRU staff cannot archive
 @endphp
 <div class="reformation-action-state" data-reformation-locked>
     <i class="bi bi-patch-check-fill"></i>
@@ -13,6 +14,7 @@
         </span>
     </div>
 </div>
+@if ($lockedCanArchive)
 <div class="case-action-group">
     <h3 class="case-action-label">Case Management</h3>
     <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
@@ -22,3 +24,4 @@
             data-swal-confirm="Archive this case now? It will be moved to Archived Cases before the automatic archive date.">Archive Case</button>
     </form>
 </div>
+@endif

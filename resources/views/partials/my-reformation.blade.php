@@ -5,7 +5,7 @@
 <section class="panel" id="my-reformation">
     <h2><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Your Reformation</h2>
     <div class="info-grid">
-        <div><div class="label">Status</div><div class="value">{{ $reformation['status'] }}</div></div>
+        <div><div class="label">Status</div><div class="value">{{ $reformation['status_label'] ?? \App\Models\ReformationParticipant::statusLabel($reformation['status'] ?? '') }}</div></div>
         <div><div class="label">Included since</div><div class="value">{{ date('M d, Y', strtotime($reformation['assigned_at'])) }}</div></div>
         <div><div class="label">Sessions attended</div><div class="value">{{ (int) $reformation['sessions_attended'] }}</div></div>
         <div><div class="label">Next session</div><div class="value">{{ $reformation['next_session'] ? date('M d, Y', strtotime($reformation['next_session'])) : 'To be scheduled' }}</div></div>

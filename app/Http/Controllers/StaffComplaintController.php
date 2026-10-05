@@ -7,7 +7,6 @@ use App\Helpers\OtherOption;
 use App\Helpers\PersonName;
 use App\Helpers\PhoneNumber;
 use App\Helpers\Security;
-use App\Http\Controllers\Concerns\RevisesComplaints;
 use App\Models\AuditLog;
 use App\Models\CaseRecord;
 use App\Models\Complaint;
@@ -35,14 +34,14 @@ use Throwable;
  * "Submitted" (shown to SDRU as "Pending Verification") until the SDRU Head verifies it by assigning a
  * discipline coordinator. The complainant needs no account; they may link one
  * later through ComplaintAccountLink (claim code or confirmed link request).
+ * After encoding, the case follows the normal workflow: revisions are made by
+ * the linked complainant, never by staff.
  *
  * Not to be confused with Migrated Cases (LegacyCaseController), which
  * digitize historical records.
  */
 class StaffComplaintController extends Controller
 {
-    use RevisesComplaints;
-
     /** Choices on the form; Parent/Guardian is a reporter, not a channel. */
     public const SOURCE_OPTIONS = ['Walk-in', 'Letter', 'Email', 'Parent/Guardian', 'Referral', 'Other'];
     private const DELIVERY_CHANNELS = ['Walk-in', 'Letter', 'Email', 'Other'];
@@ -68,13 +67,14 @@ class StaffComplaintController extends Controller
             'user' => $request->user()->getAttributes(),
             'errors' => session('staff_complaint_errors', []),
             'fieldErrors' => session('staff_complaint_field_errors', []),
+            'sectionErrors' => session('staff_complaint_section_errors', []),
             'possibleDuplicates' => session('staff_complaint_duplicates', []),
             'old' => $old,
             'submissionToken' => (string) $session->get('staff_complaint_token'),
             'sourceOptions' => self::SOURCE_OPTIONS,
             'deliveryChannels' => self::DELIVERY_CHANNELS,
             'reporterRelationships' => self::REPORTER_RELATIONSHIPS,
-            'oldIncident' => !empty($old['incident_datetime']) ? strtotime($old['incident_datetime']) : false,
+            'oldIncident' => ComplaintIntake::incidentTimestamp($old['incident_datetime'] ?? '') ?? false,
             'encodeDraft' => $draft,
             'restoringDraft' => $restoringDraft,
         ]);
@@ -104,12 +104,15 @@ class StaffComplaintController extends Controller
         $intake = $this->validateIntake($post);
         $errors = array_merge($validation['errors'], $intake['errors']);
         $fieldErrors = $validation['fields'] + $intake['fields'];
+        // Messages that belong to a form section (respondents, witnesses, evidence, staff confirmation) are shown there.
+        $sectionErrors = ($validation['sections'] ?? []) + $intake['sections'];
         if ($errors || $fieldErrors) {
-            return $back->with('staff_complaint_errors', $errors)->with('staff_complaint_field_errors', $fieldErrors)->with('staff_complaint_old', $post);
+            return $back->with('staff_complaint_errors', $errors)->with('staff_complaint_field_errors', $fieldErrors)
+                ->with('staff_complaint_section_errors', $sectionErrors)->with('staff_complaint_old', $post);
         }
 
         $complainant = ComplaintIntake::complainantRecord($post);
-        $incidentAt = date('Y-m-d H:i:s', strtotime((string) $post['incident_datetime']));
+        $incidentAt = date('Y-m-d H:i:s', (int) ComplaintIntake::incidentTimestamp($post['incident_datetime']));
         $duplicates = $this->possibleDuplicates($complainant, $incidentAt);
         if ($duplicates && empty($post['confirm_not_duplicate'])) {
             return $back->with('staff_complaint_errors', ['A similar complaint already exists. Review the case(s) below and confirm this is a separate complaint before submitting.'])
@@ -318,43 +321,27 @@ class StaffComplaintController extends Controller
         ]);
     }
 
-    // ---- Revise on the complainant's behalf ---------------------------------------
+    // ---- Legacy staff revision links ----------------------------------------------
 
-    public function revise(Request $request): View|Response
-    {
-        [$case, $revision, $error] = $this->staffRevisableCase($request);
-        if ($error) {
-            return $error;
-        }
-
-        return $this->revisionPage($request->user()->getAttributes(), $case, $revision);
-    }
-
-    public function submitRevision(Request $request): RedirectResponse|Response
-    {
-        [$case, $revision, $error] = $this->staffRevisableCase($request);
-        if ($error) {
-            return $error;
-        }
-
-        $failure = $this->applyRevision($request, $request->user()->getAttributes(), $case, $revision, route('cases.encode_revise'), true);
-
-        return $failure ?? redirect()->to(route('cases.show') . '?id=' . (int) $case['complaint_id'])
-            ->with('staff_intake_message', 'Revisions submitted on behalf of the complainant. The complaint is back with the SDRU Head for verification.');
-    }
-
-    private function staffRevisableCase(Request $request): array
+    /**
+     * Staff no longer revise complaints; the linked complainant does. Older notifications
+     * and emails still point at the removed staff revision page, so explain and send the
+     * user to the case (complainant account linking) instead of showing a 404.
+     */
+    public function legacyRevisionLink(Request $request): RedirectResponse
     {
         $case = $this->staffAssistedCase((int) $request->query('id', 0));
-        if (!$case || $case['status'] !== 'Returned for Revision') {
-            return [null, null, response('This complaint is not available for revision.', 403)];
+        if (!$case) {
+            return redirect()->route('cases.index');
         }
-        $revision = $this->revisionRequest((int) $case['complaint_id']);
-        if (!$revision) {
-            return [null, null, response('Revision instructions are incomplete. Please ask the SDRU Head to return the complaint again.', 409)];
-        }
+        $returned = ($case['status'] ?? '') === 'Returned for Revision';
+        $message = match (true) {
+            $returned && empty($case['submitted_by_account_id']) => 'SDRU staff no longer revise returned complaints. Link the complainant\'s DARIS account below; the complainant then makes the requested revisions from their account.',
+            $returned => 'This complaint is linked to the complainant, who makes the requested revisions from their DARIS account. No staff action is needed.',
+            default => 'This complaint is no longer awaiting revision.',
+        };
 
-        return [$case, $revision, null];
+        return redirect()->to(route('cases.show') . '?id=' . (int) $case['complaint_id'] . '#case-intake')->with('staff_intake_message', $message);
     }
 
     // ---- Claim codes and link requests (case page) --------------------------------
@@ -365,6 +352,10 @@ class StaffComplaintController extends Controller
         $case = $this->staffAssistedCase((int) $request->query('id', 0));
         if (!$case) {
             return response('This staff-assisted complaint was not found.', 404);
+        }
+        if (Security::normalizeRole($user['role'] ?? '') === 'coordinator'
+            && (int) ($case['assigned_coordinator_account_id'] ?? 0) !== (int) $user['account_id']) {
+            return response('You can only link the complainant on cases assigned to you.', 403);
         }
         $complaintId = (int) $case['complaint_id'];
         $back = redirect()->to(route('cases.show') . '?id=' . $complaintId . '#case-intake');
@@ -452,8 +443,8 @@ class StaffComplaintController extends Controller
         } elseif ($receivedAt > time()) {
             $fields['received_date'] = 'The date received cannot be in the future.';
         } else {
-            $incident = strtotime((string) ($post['incident_datetime'] ?? ''));
-            if ($incident !== false && date('Y-m-d', $receivedAt) < date('Y-m-d', $incident)) {
+            $incident = ComplaintIntake::incidentTimestamp($post['incident_datetime'] ?? '');
+            if ($incident !== null && date('Y-m-d', $receivedAt) < date('Y-m-d', $incident)) {
                 $fields['received_date'] = 'The date received cannot be before the incident date.';
             }
         }
@@ -468,6 +459,7 @@ class StaffComplaintController extends Controller
         return [
             'errors' => $errors,
             'fields' => $fields,
+            'sections' => $errors ? ['confirmation' => $errors] : [],
             'values' => [
                 'intake_channel' => $channel,
                 'intake_channel_other' => $channel === 'Other' ? $channelOther : null,

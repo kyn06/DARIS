@@ -39,7 +39,7 @@ class DashboardController extends Controller
         $isReformationCoordinator = $roleKey === 'reformation-coordinator';
         $isCoordinator = $isDisciplineCoordinator || $isReformationCoordinator;
         $isStudent = $roleKey === 'student';
-        $isRespondent = $roleKey === 'respondent';
+        $isRespondent = false;
         $profileIncomplete = $isStudent && !ProfileCompletion::isComplete($user);
         $profileMissingFields = $isStudent ? ProfileCompletion::missingFields($user) : [];
         $roleLabel = ucwords(str_replace(['-', '_'], ' ', $role));
@@ -47,13 +47,14 @@ class DashboardController extends Controller
 
         $canViewAnalytics = in_array($roleKey, self::ANALYTICS_ROLES, true);
         $canViewHearings = in_array($roleKey, self::HEARING_ROLES, true);
-        $studentCases = $isStudent ? Complaint::forStudent($accountId, 3) : [];
+        // During reformation, a participant whose own final report was approved sees their case as Reformation Completed.
+        $studentCases = $isStudent ? \App\Models\ReformationParticipant::withViewerStatus(Complaint::forStudent($accountId, 3), $accountId) : [];
         $studentForwardedCases = $isStudent
-            ? array_values(array_filter(CaseRecord::casesForRespondent($accountId), fn ($case) => !empty($case['respondent_released_at'])))
+            ? \App\Models\ReformationParticipant::withViewerStatus(CaseRecord::casesForRespondent($accountId), $accountId)
             : [];
 
         // Respondent summary.
-        $respondentCases = $isRespondent ? CaseRecord::casesForRespondent($accountId) : [];
+        $respondentCases = $isRespondent ? \App\Models\ReformationParticipant::withViewerStatus(CaseRecord::casesForRespondent($accountId), $accountId) : [];
         $respondentRequiredAction = [];
         $pending = $active = $resolved = 0;
         foreach ($respondentCases as $respondentCase) {
@@ -76,7 +77,7 @@ class DashboardController extends Controller
             }
         }
         $respondentSummary = ['total' => count($respondentCases), 'active' => $active, 'pending' => $pending, 'resolved' => $resolved];
-        $respondentUpcomingHearings = $isRespondent ? Hearing::getUpcomingForRespondent($accountId, 3) : [];
+        $respondentUpcomingHearings = $isStudent ? Hearing::getUpcomingForRespondent($accountId, 3) : [];
 
         // Office analytics (respecting the filter bar).
         $query = $request->query();
@@ -170,7 +171,7 @@ class DashboardController extends Controller
             ['label' => 'View Assigned Cases', 'href' => route('cases.index'), 'icon' => 'bi-folder-check', 'roles' => ['coordinator', 'reformation-coordinator']],
             ['label' => 'Chat', 'href' => route('messages.index'), 'icon' => 'bi-chat-dots', 'roles' => ['sdr-staff', 'sdru-staff', 'coordinator', 'reformation-coordinator']],
             ['label' => 'Notifications', 'href' => route('notifications.index'), 'icon' => 'bi-bell', 'roles' => ['coordinator', 'reformation-coordinator']],
-            ['label' => 'My Complaint Cases', 'href' => route('respondent.cases'), 'icon' => 'bi-folder-check', 'roles' => ['respondent']],
+            ['label' => 'Cases Involving Me', 'href' => route('student.involving_me'), 'icon' => 'bi-shield-shaded', 'roles' => ['student']],
         ];
 
         $statCards = $isCoordinator ? [

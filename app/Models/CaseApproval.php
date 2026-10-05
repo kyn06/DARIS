@@ -182,6 +182,10 @@ class CaseApproval extends Model
 
     public static function newerRequestExists($complaintId, $actionType, $approvalId): ?array
     {
+        // Case updates are independent submissions, not replacements for an
+        // earlier request of the same action type.
+        if ((string) $actionType === 'case_update') return null;
+
         // Only a newer request for the same participant replaces a participant-level request (NULL <=> NULL for all others).
         return static::selectRow('SELECT approval_id, status FROM case_approvals WHERE complaint_id = ? AND action_type = ? AND approval_id > ?
                 AND participant_id <=> (SELECT own.participant_id FROM (SELECT participant_id FROM case_approvals WHERE approval_id = ?) own)

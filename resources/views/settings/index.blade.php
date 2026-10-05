@@ -22,7 +22,7 @@
 
     <link rel="stylesheet" href="{{ asset('css/accounts.css') }}?v=restore-20260930f">
 
-    <link rel="stylesheet" href="{{ asset('css/settings.css') }}?v=restore-20260930f">
+    <link rel="stylesheet" href="{{ asset('css/settings.css') }}?v=restore-20261005a">
 
 </head>
 
@@ -368,9 +368,9 @@
 
                                     <label for="section">Year &amp; Section <span class="required">*</span></label>
 
-                                    <x-forms.year-section-input id="section" name="section" :value="$old['section'] ?? ''" :required="true" />
+                                    <x-forms.year-section-input id="section" name="section" :value="$old['section'] ?? ''" :required="true" placeholder="e.g., 4-2" aria-describedby="sectionHint" />
 
-                                    <small class="settings-hint">{{ \App\Helpers\Courses::SECTION_HINT }}</small>
+                                    <small id="sectionHint" class="settings-field-note settings-hint">Enter your year and section (e.g., 4-2).</small>
 
                                     {!! field_error_html($fieldErrors, 'section') !!}
 

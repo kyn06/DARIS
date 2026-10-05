@@ -9,7 +9,7 @@
 | working. Each page answers GET for the screen and POST for its form actions
 | (the posted `action` field selects the operation, as before).
 |
-| Roles: student (complainant / respondent), sdru-staff, coordinator
+| Roles: student (complainant and case-linked participant), sdru-staff, coordinator
 | (Discipline Coordinator), reformation-coordinator, head-of-sdru.
 */
 
@@ -22,6 +22,7 @@ use App\Http\Controllers\Auth\GoogleCalendarConnectController;
 use App\Http\Controllers\Auth\GoogleSignInController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Controllers\Auth\TermsAcknowledgmentController;
 use App\Http\Controllers\CaseController;
 use App\Http\Controllers\ComplaintController;
 use App\Http\Controllers\ComplaintLinkController;
@@ -72,7 +73,12 @@ Route::get('/web/api/session_status.php', [ApiController::class, 'sessionStatus'
 
 // ---- Authenticated -----------------------------------------------------------
 
-Route::middleware(['auth', 'active'])->group(function () {
+// One-time Terms of Service / Privacy Notice acknowledgment, submitted from the modal on the
+// login page after sign-in (outside the 'terms' gate below).
+Route::post('/terms/acknowledge', [TermsAcknowledgmentController::class, 'accept'])
+    ->middleware(['auth', 'active'])->name('terms.acknowledge');
+
+Route::middleware(['auth', 'active', 'terms'])->group(function () {
     Route::get('/', [DashboardController::class, 'index']);
     Route::get('/index.php', [DashboardController::class, 'index']);
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -126,13 +132,16 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/complaints/link.php', [ComplaintLinkController::class, 'action']);
     });
 
-    // Respondent portal (respondents are student accounts linked to a case).
-    Route::middleware('role:student,respondent')->group(function () {
-        Route::get('/respondent', [RespondentController::class, 'cases'])->name('respondent.cases');
-        Route::get('/respondent/cases.php', [RespondentController::class, 'cases']);
-        Route::get('/respondent/case', [RespondentController::class, 'show'])->name('respondent.case_show');
-        Route::get('/respondent/case_show.php', [RespondentController::class, 'show']);
-        Route::post('/respondent/case_show.php', [RespondentController::class, 'action'])->name('respondent.case_action');
+    // Case-linked respondent functions are part of the Student account area.
+    Route::middleware('role:student')->group(function () {
+        Route::get('/student/cases-involving-me', [RespondentController::class, 'cases'])->name('student.involving_me');
+        Route::get('/student/case-involving-me', [RespondentController::class, 'show'])->name('student.involved_case_show');
+        Route::post('/student/case-involving-me', [RespondentController::class, 'action'])->name('student.involved_case_action');
+        Route::get('/respondent', fn () => redirect()->route('student.involving_me', [], 301))->name('respondent.cases');
+        Route::get('/respondent/cases.php', fn () => redirect()->route('student.involving_me', [], 301));
+        Route::get('/respondent/case', fn () => redirect()->to(route('student.involved_case_show') . '?' . request()->getQueryString(), 301))->name('respondent.case_show');
+        Route::get('/respondent/case_show.php', fn () => redirect()->to(route('student.involved_case_show') . '?' . request()->getQueryString(), 301));
+        Route::post('/respondent/case_show.php', fn () => redirect()->to(route('student.involved_case_show') . '?' . request()->getQueryString(), 307))->name('respondent.case_action');
     });
 
     // Case management (SDRU staff, coordinators, Head of SDRU).
@@ -167,10 +176,11 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/cases/encode_receipt.php', [StaffComplaintController::class, 'receipt'])->name('cases.encode_receipt');
             Route::get('/cases/encode_receipt_pdf.php', [StaffComplaintController::class, 'receiptPdf'])->name('cases.encode_receipt_pdf');
             Route::post('/cases/encode_draft.php', [StaffComplaintController::class, 'draft'])->name('cases.encode_draft');
-            Route::get('/cases/encode_revise.php', [StaffComplaintController::class, 'revise'])->name('cases.encode_revise');
-            Route::post('/cases/encode_revise.php', [StaffComplaintController::class, 'submitRevision']);
         });
-        Route::post('/cases/intake.php', [StaffComplaintController::class, 'intakeAction'])->middleware('role:intake-manage')->name('cases.intake');
+        // Old "Encoded Complaint Returned" notifications/emails linked to the removed staff revision page; redirect them to the case.
+        Route::get('/cases/encode_revise.php', [StaffComplaintController::class, 'legacyRevisionLink'])->name('cases.encode_revise_legacy');
+        // Complainant account linking on staff-assisted complaints; a coordinator only on cases assigned to them (checked in the controller).
+        Route::post('/cases/intake.php', [StaffComplaintController::class, 'intakeAction'])->middleware('role:intake-manage,coordinator')->name('cases.intake');
     });
 
     // Reports: ReportController enforces the staff roles itself (legacy plain-text denial for other roles).

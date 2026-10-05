@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <title>Messages | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
@@ -125,16 +125,10 @@
         .archived-chat-notice.hidden { display: none; }
         .archived-chat-notice i { font-size: 17px; }
         html[data-theme="dark"] .archived-chat-notice { background: rgba(255, 180, 40, 0.12); border-color: rgba(255, 194, 77, 0.35); color: #ffd98a; }
-        @media (max-width: 1400px) {
-            .messenger-shell { grid-template-columns: 1fr; height: auto; min-height: 100vh; max-width: 100%; }
-            .conversation-sidebar { border-bottom: 1px solid #dce5da; border-right: 0; max-height: 42vh; }
-            .chat { min-height: 58vh; }
-            .bubble-wrap { max-width: 86%; }
-            .dashboard-link { display: none; }
-        }
+        /* Responsive layout (split pane, tablet, single-view mobile) lives in css/messages.css. */
     </style>
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
-    <link rel="stylesheet" href="{{ asset('css/messages.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/messages.css') }}?v=20261007b">
 </head>
 
 <body>
@@ -142,7 +136,7 @@
         @include('layouts.sidebar')
         <div class="app-content messages-content">
         @include('layouts.topbar', ['pageTitle' => 'Messages'])
-    <div class="messenger-shell">
+    <div class="messenger-shell" id="messengerShell">
         <aside class="conversation-sidebar">
             <div class="sidebar-top">
                 @if ($canStartConversation)
@@ -223,6 +217,7 @@ $person = conversation_person($conversation);
 
         <section class="chat">
             <header class="chat-header">
+                <button class="chat-back-btn" id="chatBackBtn" type="button" title="Back to messages" aria-label="Back to messages"><i class="bi bi-arrow-left"></i></button>
                 <div class="chat-person" id="chatHeader">
                     <span class="avatar large" id="chatAvatar">SD</span>
                     <div class="chat-person-text">
@@ -697,7 +692,54 @@ $person = conversation_person($conversation);
             });
         }
 
-        async function openConversation(id) {
+        // ---- Mobile: one view at a time (Messages list ⇄ full-width chat). Desktop/tablet keep the split pane.
+        const messengerShell = document.getElementById('messengerShell');
+        const messagesContent = document.querySelector('.messages-content');
+        const chatBackBtn = document.getElementById('chatBackBtn');
+        const mobileQuery = window.matchMedia('(max-width: 860px)');
+        const isMobile = () => mobileQuery.matches;
+
+        function scrollToLatest() {
+            requestAnimationFrame(() => { chatBody.scrollTop = chatBody.scrollHeight; });
+        }
+
+        function setChatView(open) {
+            messengerShell.classList.toggle('is-chat-open', open);
+            messagesContent?.classList.toggle('is-chat-open', open);
+            if (open) scrollToLatest();
+        }
+
+        // Back to the list: no conversation stays selected, so a hidden thread is never polled (and marked read) in the background.
+        function leaveChat() {
+            setChatView(false);
+            selectedConversationId = '';
+            selectedRecipient = null;
+            selectedCases = { complaints: [], involving_me: [] };
+            selectedIsStaff = false;
+            selectedReadOnly = false;
+            messages = [];
+            recipientInput.value = '';
+            complaintId.value = 0;
+            messageInput.value = '';
+            history.replaceState(null, '', MESSAGES_INDEX_URL);
+            renderAll();
+        }
+
+        chatBackBtn.addEventListener('click', () => {
+            if (history.state && history.state.darisChat) {
+                history.back(); // the popstate handler shows the list
+            } else {
+                leaveChat();
+            }
+        });
+
+        window.addEventListener('popstate', event => {
+            if (isMobile() && !(event.state && event.state.darisChat) && messengerShell.classList.contains('is-chat-open')) {
+                leaveChat();
+            }
+        });
+
+        async function openConversation(id, userOpened = false) {
             const response = await fetch(`${MESSAGES_INDEX_URL}?ajax=conversation&conversation_id=${encodeURIComponent(id)}`, {
                 headers: { 'X-Requested-With': 'XMLHttpRequest' }
             });
@@ -716,8 +758,14 @@ $person = conversation_person($conversation);
             conversations = data.conversations;
             complaintId.value = 0;
             recipientInput.value = selectedRecipient ? selectedRecipient.account_id : '';
-            history.replaceState(null, '', `${MESSAGES_INDEX_URL}/t/${encodeURIComponent(selectedConversationId)}`);
+            const threadUrl = `${MESSAGES_INDEX_URL}/t/${encodeURIComponent(selectedConversationId)}`;
+            if (userOpened && isMobile() && !messengerShell.classList.contains('is-chat-open')) {
+                history.pushState({ darisChat: true }, '', threadUrl); // the phone's Back button returns to the list
+            } else {
+                history.replaceState(history.state, '', threadUrl);
+            }
             renderAll();
+            if (userOpened && isMobile()) setChatView(true);
         }
 
         function filterConversations() {
@@ -765,8 +813,13 @@ $person = conversation_person($conversation);
                 closeAllMenus();
 
                 if (menu && !wasOpen) {
+                    menu.classList.remove('open-up');
                     menu.classList.remove('hidden');
                     menuButton.classList.add('open');
+                    // Open upwards when the menu would be clipped by the bottom of the scrolling list.
+                    if (menu.getBoundingClientRect().bottom > conversationList.getBoundingClientRect().bottom) {
+                        menu.classList.add('open-up');
+                    }
                 }
 
                 return;
@@ -783,7 +836,7 @@ $person = conversation_person($conversation);
             const card = event.target.closest('.conversation-card');
 
             if (card) {
-                openConversation(card.dataset.conversationId);
+                openConversation(card.dataset.conversationId, true);
                 return;
             }
 
@@ -869,7 +922,9 @@ $person = conversation_person($conversation);
                 conversations = data.conversations;
                 candidates = data.candidates;
 
-                if (conversations.some(item => String(item.counterpart_account_id) === String(selectedConversationId))) {
+                // On the mobile list no conversation is open: stay on the list instead of opening another one.
+                if ((!selectedConversationId && conversations.length && isMobile())
+                    || conversations.some(item => String(item.counterpart_account_id) === String(selectedConversationId))) {
                     renderAll();
                 } else if (conversations.length) {
                     await openConversation(String(conversations[0].counterpart_account_id));
@@ -900,7 +955,18 @@ $person = conversation_person($conversation);
             searchTimer = setTimeout(filterConversations, 250);
         });
 
-        messageInput.addEventListener('input', syncComposerState);
+        // The composer grows with its text (up to the CSS max-height), then scrolls.
+        function autoGrowComposer() {
+            messageInput.style.height = 'auto';
+            messageInput.style.height = `${Math.min(messageInput.scrollHeight + 2, 140)}px`;
+        }
+
+        messageInput.addEventListener('input', () => { syncComposerState(); autoGrowComposer(); });
+        // Mobile keyboard: keep the newest message in view above the composer.
+        messageInput.addEventListener('focus', () => { if (isMobile()) setTimeout(scrollToLatest, 300); });
+        window.visualViewport?.addEventListener('resize', () => {
+            if (isMobile() && document.activeElement === messageInput) scrollToLatest();
+        });
 
         messageInput.addEventListener('keydown', event => {
             if (event.key === 'Enter' && !event.shiftKey) {
@@ -968,6 +1034,7 @@ $person = conversation_person($conversation);
 
                 recipientNote.classList.remove('recipient-error');
                 messageInput.value = '';
+                messageInput.style.height = '';
                 messages = data.messages;
                 conversations = data.conversations;
                 renderAll();
@@ -1106,7 +1173,7 @@ $person = conversation_person($conversation);
                 conversations = data.conversations;
                 candidates = data.candidates;
                 closeNewConversationPopover();
-                await openConversation(counterpartId);
+                await openConversation(counterpartId, true);
             });
         }
 
@@ -1119,7 +1186,18 @@ $person = conversation_person($conversation);
             });
         }
 
+        // Mobile starts on the list unless a specific conversation was linked (notification, /t/, /c/, ?conversation_id=).
+        const linkedConversation = /\/messages\/(t|c)\//.test(window.location.pathname) || new URLSearchParams(window.location.search).has('conversation_id');
+        if (isMobile() && selectedConversationId && !linkedConversation) {
+            selectedConversationId = '';
+            selectedRecipient = null;
+            selectedCases = { complaints: [], involving_me: [] };
+            messages = [];
+            recipientInput.value = '';
+        }
+
         renderAll();
+        if (isMobile() && selectedConversationId) setChatView(true);
 
         if (selectedConversationId) {
             if (window.location.pathname.includes('/messages/c/')) {

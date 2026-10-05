@@ -224,28 +224,22 @@ class Complaint extends Model
      */
     public static function statusAfterRevision($complaintId): string
     {
-        $returned = static::selectRow("SELECT previous_status FROM case_history
-                WHERE complaint_id = ? AND new_status = 'Returned for Revision'
-                ORDER BY created_at DESC, history_id DESC LIMIT 1", [(int) $complaintId]);
+        $returned = CaseRecord::getLatestRevisionRequest($complaintId);
 
         $previous = (string) ($returned['previous_status'] ?? '');
         return CaseRecord::investigationNotStarted($previous) ? $previous : 'Under Investigation';
     }
 
     /**
-     * Applies a revision. $accountId is the complainant's account; for a
-     * staff-assisted complaint revised by SDRU staff, pass the staff account
-     * and $byStaff = true (the complainant-ownership check is then skipped).
+     * Applies a revision. $accountId is the complainant's (linked) account; a
+     * staff-assisted complaint is revised by its linked complainant like any other.
      * $newLinks / $removeLinkIds add and remove evidence links.
      */
-    public static function submitRevision($complaintId, $accountId, array $updates, ?array $respondents, ?array $witnesses, array $evidenceFiles, array $removeEvidenceIds, bool $byStaff = false, array $newLinks = [], array $removeLinkIds = []): array
+    public static function submitRevision($complaintId, $accountId, array $updates, ?array $respondents, ?array $witnesses, array $evidenceFiles, array $removeEvidenceIds, array $newLinks = [], array $removeLinkIds = []): array
     {
-        return DB::transaction(function () use ($complaintId, $accountId, $updates, $respondents, $witnesses, $evidenceFiles, $removeEvidenceIds, $byStaff, $newLinks, $removeLinkIds) {
-            $case = $byStaff
-                ? static::selectRow("SELECT * FROM complaints WHERE complaint_id = ? AND case_source = ? FOR UPDATE",
-                    [(int) $complaintId, CaseRecord::SOURCE_STAFF_ASSISTED])
-                : static::selectRow('SELECT * FROM complaints WHERE complaint_id = ? AND submitted_by_account_id = ? FOR UPDATE',
-                    [(int) $complaintId, (int) $accountId]);
+        return DB::transaction(function () use ($complaintId, $accountId, $updates, $respondents, $witnesses, $evidenceFiles, $removeEvidenceIds, $newLinks, $removeLinkIds) {
+            $case = static::selectRow('SELECT * FROM complaints WHERE complaint_id = ? AND submitted_by_account_id = ? FOR UPDATE',
+                [(int) $complaintId, (int) $accountId]);
 
             if (!$case || $case['status'] !== 'Returned for Revision') {
                 throw new RuntimeException('This complaint is not available for revision.');
@@ -304,7 +298,7 @@ class Complaint extends Model
             $updates['status'] = $restoredStatus;
             $updates['updated_at'] = $now;
             DB::table('complaints')->where('complaint_id', (int) $complaintId)->where('status', 'Returned for Revision')
-                ->when(!$byStaff, fn ($query) => $query->where('submitted_by_account_id', (int) $accountId))
+                ->where('submitted_by_account_id', (int) $accountId)
                 ->update($updates);
 
             if ($respondents !== null) {
@@ -342,9 +336,7 @@ class Complaint extends Model
                 'action' => 'Submitted Revised Complaint',
                 'previous_status' => 'Returned for Revision',
                 'new_status' => $restoredStatus,
-                'remarks' => $byStaff
-                    ? 'SDRU staff submitted the requested revisions on behalf of the complainant.'
-                    : 'Student submitted the requested revisions.',
+                'remarks' => 'Student submitted the requested revisions.',
                 'revision_fields' => $revisedFieldList ? json_encode($revisedFieldList) : null,
                 'assigned_coordinator_account_id' => null,
                 'created_by_account_id' => $accountId,
@@ -358,7 +350,6 @@ class Complaint extends Model
                 'official_remarks' => $revisionRequest['remarks'] ?? '',
                 'fields' => $requestedFields,
                 'revised_fields' => $revisedFieldList,
-                'by_staff' => $byStaff,
             ] : null, $now);
 
             return $removedPaths;

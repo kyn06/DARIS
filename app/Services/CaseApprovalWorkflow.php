@@ -178,7 +178,8 @@ class CaseApprovalWorkflow {
         if ($closedReason !== null) return $closedReason;
 
         $requestError = is_callable($context['request_validator'] ?? null)
-            ? call_user_func($context['request_validator'], $actionType, $case, $payload, (int) ($approval['complaint_id'] ?? 0))
+            // The pending request itself is passed along: re-checking an existing request (never creating one).
+            ? call_user_func($context['request_validator'], $actionType, $case, $payload, (int) ($approval['complaint_id'] ?? 0), $approval)
             : null;
         if ($requestError !== null) {
             return self::reason(self::codeForCaseStatus($caseStatus, $requestError), $requestError);

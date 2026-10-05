@@ -188,12 +188,6 @@ class AttachmentController extends Controller
         }
         if ($role === 'coordinator') return (int) $file['assigned_coordinator_account_id'] === $accountId;
         if ($role === 'reformation-coordinator') return (int) $file['assigned_reformation_coordinator_account_id'] === $accountId;
-        if ($role === 'respondent') {
-            if (empty($file['counter_statement_id'])) return false;
-            $owner = CounterStatement::respondentAccountId((int) $file['counter_statement_id']);
-            return $owner && (int) $owner['respondent_account_id'] === $accountId;
-        }
-
         return in_array($role, ['admin', 'sdr-staff', 'sdru-staff', 'head-of-sdru', 'sdru-head'], true);
     }
 

@@ -17,7 +17,7 @@ use Illuminate\Http\Response;
  */
 class GoogleCalendarConnectController extends Controller
 {
-    private const STAFF_ROLES = ['admin', 'sdr-staff', 'sdru-staff', 'coordinator', 'head-of-sdru', 'sdru-head'];
+    private const STAFF_ROLES = ['admin', 'sdr-staff', 'sdru-staff', 'coordinator', 'reformation-coordinator', 'head-of-sdru', 'sdru-head'];
     private const PER_USER_ROLES = ['head-of-sdru', 'sdru-head', 'coordinator', 'reformation-coordinator'];
 
     public function __invoke(Request $request): RedirectResponse|Response

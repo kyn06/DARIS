@@ -45,7 +45,7 @@ class CaseRecord extends Model
 
     const INVITATION_VALID_HOURS = 72;
     /* Account roles that may be linked to a case as a respondent. */
-    const RESPONDENT_ACCOUNT_ROLES = ['student', 'respondent'];
+    const RESPONDENT_ACCOUNT_ROLES = ['student'];
 
     /* Info sections a coordinator may release to the respondent when forwarding a case. */
     const RESPONDENT_VISIBILITY_KEYS = [
@@ -687,7 +687,8 @@ class CaseRecord extends Model
             ]);
 
             // Access is per respondent: only the linked accounts this forward was sent to may open the case.
-            $releasedLinks = DB::table('complaint_respondents')->where('complaint_id', $complaintId)->whereNotNull('account_id');
+            $releasedLinks = DB::table('complaint_respondents')->where('complaint_id', $complaintId)
+                ->whereNotNull('account_id')->whereNotNull('invitation_verified_at');
             if ($selected !== null) {
                 $releasedLinks->whereIn('account_id', $selected ?: [0]);
             }
@@ -721,7 +722,8 @@ class CaseRecord extends Model
                     'respondent_case_released',
                     'Case Forwarded to You',
                     'The SDRU has forwarded case ' . ($case['case_number'] ?? ('case #' . $complaintId)) . ' to you as a respondent. You may now review the permitted details and file your counter-statement.',
-                    'respondent/case_show.php?id=' . $complaintId
+                    'respondent/case_show.php?id=' . $complaintId,
+                    false
                 );
             }
 
@@ -748,9 +750,10 @@ class CaseRecord extends Model
                 INNER JOIN complaints c ON c.complaint_id = r.complaint_id
                 INNER JOIN accounts respondent_account
                     ON respondent_account.account_id = r.account_id
-                    AND respondent_account.role IN ('student', 'respondent')
+                    AND respondent_account.role = 'student'
                     AND respondent_account.status = 'active'
-                WHERE r.complaint_id = ? AND r.account_id = ? AND (c.case_source IS NULL OR c.case_source <> 'Legacy')
+                WHERE r.complaint_id = ? AND r.account_id = ? AND r.invitation_verified_at IS NOT NULL
+                  AND (c.case_source IS NULL OR c.case_source <> 'Legacy')
                 LIMIT 1", [(int) $complaintId, (int) $accountId]);
     }
 
@@ -786,31 +789,48 @@ class CaseRecord extends Model
                     ON r.complaint_id = c.complaint_id AND r.account_id = ?
                 INNER JOIN accounts respondent_account
                     ON respondent_account.account_id = r.account_id
-                    AND respondent_account.role IN ('student', 'respondent')
+                    AND respondent_account.role = 'student'
                     AND respondent_account.status = 'active'
-                WHERE (c.case_source IS NULL OR c.case_source <> 'Legacy')
+                WHERE r.invitation_verified_at IS NOT NULL AND (c.case_source IS NULL OR c.case_source <> 'Legacy')
                 ORDER BY c.created_at DESC", [(int) $accountId]);
     }
 
-    /* Link an existing account to a respondent row (email match validated by caller). */
-    public static function linkRespondent($complaintId, $respondentId, $accountId): bool
+    /* Claim the respondent row only through its valid case-specific invitation. */
+    public static function linkRespondent($complaintId, $respondentId, $accountId, $token): bool
     {
-        return DB::table('complaint_respondents')->where('respondent_id', (int) $respondentId)->where('complaint_id', (int) $complaintId)
-            ->update(['account_id' => (int) $accountId, 'invitation_token' => null, 'invited_at' => null, 'released_at' => null]) > 0;
+        $row = DB::table('complaint_respondents')->where('respondent_id', (int) $respondentId)->where('complaint_id', (int) $complaintId)->first();
+        $account = DB::table('accounts')->where('account_id', (int) $accountId)->where('role', 'student')->where('status', 'active')->first();
+        if (!$row || !$account || empty($row->invitation_token) || empty($row->invitation_email)
+            || !hash_equals((string) $row->invitation_token, hash('sha256', (string) $token))
+            || strtolower(trim((string) $account->email)) !== strtolower(trim((string) $row->invitation_email))
+            || self::invitationIsExpired((string) $row->invited_at)) return false;
+        $linked = DB::table('complaint_respondents')->where('respondent_id', (int) $respondentId)->where('complaint_id', (int) $complaintId)
+            ->where('invitation_token', $row->invitation_token)
+            ->update(['account_id' => (int) $accountId, 'invitation_token' => null, 'invitation_email' => null,
+                'invited_at' => null, 'invitation_verified_at' => now()->format('Y-m-d H:i:s'), 'released_at' => null]) > 0;
+        if ($linked) {
+            DB::table('reformation_participants')->where('complaint_id', (int) $complaintId)
+                ->where('participant_role', ReformationParticipant::RESPONDENT)->where('respondent_id', (int) $respondentId)
+                ->update(['account_id' => (int) $accountId]);
+        }
+        return $linked;
     }
 
-    /* Store the invitation token on a respondent row (used by activation). */
+    /* Store only a token hash and bind it to the respondent's recorded email. */
     public static function storeRespondentInvitation($complaintId, $respondentId, $token): bool
     {
+        $email = DB::table('complaint_respondents')->where('respondent_id', (int) $respondentId)->where('complaint_id', (int) $complaintId)->value('email');
+        if (!filter_var((string) $email, FILTER_VALIDATE_EMAIL)) return false;
         return DB::table('complaint_respondents')->where('respondent_id', (int) $respondentId)->where('complaint_id', (int) $complaintId)
-            ->update(['invitation_token' => $token, 'invited_at' => now()->format('Y-m-d H:i:s')]) > 0;
+            ->update(['invitation_token' => hash('sha256', (string) $token), 'invitation_email' => strtolower(trim((string) $email)),
+                'account_id' => null, 'released_at' => null, 'invited_at' => now()->format('Y-m-d H:i:s'), 'invitation_verified_at' => null]) > 0;
     }
 
     /* Clear invitation token once the respondent activates their account. */
     public static function clearRespondentInvitation($complaintId, $respondentId): bool
     {
         DB::table('complaint_respondents')->where('respondent_id', (int) $respondentId)->where('complaint_id', (int) $complaintId)
-            ->update(['invitation_token' => null]);
+            ->update(['invitation_token' => null, 'invitation_email' => null]);
         return true;
     }
 
@@ -820,7 +840,7 @@ class CaseRecord extends Model
         return static::selectRows("SELECT a.account_id, a.email, a.first_name, a.last_name, r.released_at
                 FROM complaint_respondents r
                 INNER JOIN accounts a ON a.account_id = r.account_id
-                WHERE r.complaint_id = ? AND a.status = 'active' AND a.role IN ('student', 'respondent')
+                WHERE r.complaint_id = ? AND r.invitation_verified_at IS NOT NULL AND a.status = 'active' AND a.role = 'student'
                 ORDER BY r.respondent_id ASC", [(int) $complaintId]);
     }
 
@@ -921,6 +941,8 @@ class CaseRecord extends Model
                 FROM case_history h
                 LEFT JOIN accounts actor ON h.created_by_account_id = actor.account_id
                 WHERE h.complaint_id = ? AND h.new_status = 'Returned for Revision'
+                  -- Entries recorded while the case is already returned (e.g. the complainant linking an account) are not the request.
+                  AND NOT (h.previous_status <=> 'Returned for Revision' AND h.revision_fields IS NULL)
                 ORDER BY h.created_at DESC, h.history_id DESC
                 LIMIT 1", [(int) $complaintId]);
 
@@ -1134,7 +1156,7 @@ class CaseRecord extends Model
             $now = now()->format('Y-m-d H:i:s');
             DB::table('complaints')->where('complaint_id', (int) $complaintId)->whereNull('reformation_started_at')
                 ->update(['reformation_started_at' => $now, 'status' => 'Reformation in Progress', 'updated_at' => $now]);
-            DB::table('reformation_participants')->where('complaint_id', (int) $complaintId)->where('status', 'Assigned')->update(['status' => 'In Progress']);
+            // Participants stay Pending: each one becomes Ongoing only with their own first session (ReformationParticipant::recordProgress).
 
             self::createHistory([
                 'complaint_id' => (int) $complaintId,
@@ -1353,11 +1375,15 @@ class CaseRecord extends Model
             return false;
         }
 
+        // The status the case had when it was archived: the latest transition INTO Archived (activity
+        // recorded while already archived has previous_status = Archived and is skipped).
         $historyRow = static::selectRow("SELECT previous_status FROM case_history WHERE complaint_id = ? AND new_status = 'Archived'
+                  AND NOT (previous_status <=> 'Archived')
                 ORDER BY created_at DESC, history_id DESC LIMIT 1", [$complaintId]);
 
+        // Every status that can be archived (see the archive action) can be restored.
         $previousStatus = $historyRow['previous_status'] ?? '';
-        if (!in_array($previousStatus, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Reformation Completed', 'Escalated'], true)) {
+        if (!in_array($previousStatus, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true)) {
             $previousStatus = 'Resolved';
         }
 
@@ -1420,19 +1446,17 @@ class CaseRecord extends Model
         );
 
         // Until a staff-assisted complainant links an account, the encoding
-        // staff member is SDRU's point of contact with them.
+        // staff member is SDRU's point of contact with them (informational only;
+        // revisions are made by the linked complainant).
         if (($case['case_source'] ?? '') === self::SOURCE_STAFF_ASSISTED
             && empty($case['submitted_by_account_id'])
             && (int) ($case['encoded_by_account_id'] ?? 0) > 0) {
-            $returned = $newStatus === 'Returned for Revision';
             Notification::createForUser(
                 (int) $case['encoded_by_account_id'],
-                $returned ? 'staff_complaint_returned' : 'case_status_updated',
-                $returned ? 'Encoded Complaint Returned for Revision' : 'Encoded Complaint Status Updated',
-                $returned
-                    ? 'Case ' . $case['case_number'] . ' was returned for revision. Contact the complainant and submit the corrections.'
-                    : 'Case ' . $case['case_number'] . ' is now ' . self::statusLabel($newStatus) . '. The complainant has no linked DARIS account; please inform them directly if needed.',
-                $returned ? 'cases/encode_revise.php?id=' . (int) $case['complaint_id'] : 'cases/show.php?id=' . (int) $case['complaint_id']
+                'case_status_updated',
+                'Encoded Complaint Status Updated',
+                'Case ' . $case['case_number'] . ' is now ' . self::statusLabel($newStatus) . '. The complainant has no linked DARIS account; please inform them directly if needed.',
+                'cases/show.php?id=' . (int) $case['complaint_id']
             );
         }
     }

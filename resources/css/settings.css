@@ -296,6 +296,20 @@
 
 
 
+.settings-field .settings-hint {
+
+    display: block;
+
+    line-height: 1.4;
+
+    margin-top: -1px;
+
+    overflow-wrap: anywhere;
+
+}
+
+
+
 .settings-actions {
 
     display: flex;

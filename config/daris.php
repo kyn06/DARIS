@@ -12,6 +12,10 @@ return [
     'mail_timeout' => (int) env('DARIS_MAIL_TIMEOUT', 4),
     'mail_request_budget' => (int) env('DARIS_MAIL_REQUEST_BUDGET', 8),
 
+    // Current Terms of Service / Privacy Notice version. Signed-in users acknowledge it once;
+    // changing this value asks everyone to acknowledge the new version on their next page view.
+    'terms_version' => '2026-10-04',
+
     // Hours a respondent invitation / activation link stays valid.
     'invitation_valid_hours' => 72,
 

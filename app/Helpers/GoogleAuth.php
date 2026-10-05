@@ -168,7 +168,8 @@ class GoogleAuth {
     ];
 
     /* Roles allowed to be created automatically on first Google sign-in. */
-    const SELF_PROVISION_ROLES = ['student', 'respondent'];
+    const SELF_PROVISION_ROLES = ['student'];
+
 
     public static function isStaffRole($role) {
         return in_array(strtolower(trim((string) $role)), self::STAFF_ROLES, true);

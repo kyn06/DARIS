@@ -143,7 +143,8 @@ class GoogleDriveService
     {
         if ($this->accountId > 0) {
             try {
-                $token = trim((string) DB::table('user_google_connections')->where('account_id', $this->accountId)->value('refresh_token'));
+                $connection = GoogleCalendarService::instance()->userConnectionRow($this->accountId);
+                $token = trim((string) ($connection['refresh_token'] ?? ''));
                 if ($token !== '') {
                     return $token;
                 }

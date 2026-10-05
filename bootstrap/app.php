@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureActiveAccount;
+use App\Http\Middleware\EnsureTermsAccepted;
 use App\Http\Middleware\PreventResponseCaching;
 use App\Http\Middleware\RequireRole;
 use App\Http\Middleware\ValidateCsrfToken;
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active' => EnsureActiveAccount::class,
             'role' => RequireRole::class,
+            'terms' => EnsureTermsAccepted::class,
         ]);
 
         $middleware->redirectGuestsTo(fn () => route('auth.login'));

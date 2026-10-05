@@ -44,7 +44,11 @@ class CaseApprovalValidator {
         return null;
     }
 
-    public static function requestError($action, array $case, array $input, $complaintId) {
+    /**
+     * $pendingApproval is given only when an EXISTING pending request is re-checked (CaseApprovalWorkflow::staleReason),
+     * never when a new request is created from user input.
+     */
+    public static function requestError($action, array $case, array $input, $complaintId, ?array $pendingApproval = null) {
         $status = $case['status'] ?? '';
         $remarks = trim((string) ($input['remarks'] ?? ''));
 
@@ -125,8 +129,9 @@ class CaseApprovalValidator {
             }
         }
         if ($action === 'reformation_report_submit'
-            && \App\Models\ReformationParticipant::isMultiParticipant(\App\Models\ReformationParticipant::forCase((int) $complaintId))) {
-            return 'With both the complainant and respondent(s) in reformation, each participant\'s final report is forwarded to the SDRU Head separately.';
+            && \App\Models\ReformationParticipant::isMultiParticipant(\App\Models\ReformationParticipant::forCase((int) $complaintId))
+            && !self::isLegacyCaseLevelReview($pendingApproval, (int) $complaintId)) {
+            return 'With two or more participants in reformation, each participant\'s final report is forwarded to the SDRU Head separately.';
         }
         if ($action === \App\Models\ReformationParticipant::REPORT_REVIEW_ACTION) {
             return self::participantReportError($case, $input, (int) $complaintId);
@@ -159,8 +164,24 @@ class CaseApprovalValidator {
     }
 
     /**
-     * Forwarding (and, at review time, approving) one participant's final report: only on a complainant +
-     * respondent(s) reformation still in progress, for a participant of this case who is Completed, has their
+     * A case-level Reformation Report review that was already pending before every multi-participant reformation
+     * moved to participant-specific forwarding (earlier, several respondents without the complainant used the
+     * case-level review). It can no longer be created for such a case, so a pending one is necessarily pre-existing:
+     * the Head may still approve or return it, with the usual case-level checks (every participant Completed, sessions
+     * and a report on file). New forwarding on these cases always uses the participant-specific workflow.
+     */
+    private static function isLegacyCaseLevelReview(?array $pendingApproval, int $complaintId): bool
+    {
+        return $pendingApproval !== null
+            && ($pendingApproval['action_type'] ?? '') === 'reformation_report_submit'
+            && ($pendingApproval['status'] ?? '') === CaseApproval::STATUS_PENDING
+            && (int) ($pendingApproval['complaint_id'] ?? 0) === $complaintId
+            && !empty($pendingApproval['approval_id']);
+    }
+
+    /**
+     * Forwarding (and, at review time, approving) one participant's final report: only on a reformation with two or
+     * more participants still in progress, for a participant of this case who is Completed, has their
      * own sessions and final report, and is not already approved. Other participants' progress does not matter.
      */
     private static function participantReportError(array $case, array $input, int $complaintId) {
@@ -169,7 +190,7 @@ class CaseApprovalValidator {
         }
         $participants = \App\Models\ReformationParticipant::forCase($complaintId);
         if (!\App\Models\ReformationParticipant::isMultiParticipant($participants)) {
-            return 'Participant-level forwarding applies only when both the complainant and respondent(s) are in reformation.';
+            return 'Participant-level forwarding applies only when two or more participants are in reformation.';
         }
         $participantId = (int) ($input['participant_id'] ?? 0);
         $participant = null;

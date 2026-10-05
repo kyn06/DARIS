@@ -72,7 +72,11 @@ class ReformationProgressPdf extends FPDF {
             $row = [];
             foreach ($pair as $label => $value) $row[] = [$this->clean($label), $this->clean($value ?: 'N/A')];
             $height = 7;
-            foreach ($row as $entry) $height = max($height, $this->lineCount($valueWidth - 2, $entry[1]) * 4.5 + 2);
+            // A value may hold several lines (e.g. one reformation participant per line); each line wraps on its own.
+            foreach ($row as $entry) {
+                $lines = array_sum(array_map(fn ($line) => $this->lineCount($valueWidth - 2, $line), explode("\n", $entry[1])));
+                $height = max($height, $lines * 4.5 + 2);
+            }
             $this->ensureSpace($height);
             foreach ($row as $entry) {
                 $x = $this->GetX(); $y = $this->GetY();

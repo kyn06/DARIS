@@ -545,6 +545,16 @@
         right: 0;
     }
 
+    /* While open, the menu floats on <body> against its three-dot button (public/js/action-menu.js), so table
+       wrappers (overflow) and transformed panels can no longer clip it or grow an inner scrollbar. */
+    .dropdown-menu.case-actions-menu.is-floating {
+        min-width: 210px;
+        padding: 6px;
+        position: fixed;
+        right: auto;
+        z-index: 1050;
+    }
+
     .case-actions-trigger {
         background: var(--sicms-green-600, #1A9D00) !important;
         border: 1.5px solid var(--sicms-green-600, #1A9D00);
@@ -613,7 +623,7 @@
                 <div>
                     <div class="welcome-label">Welcome back, {{ $displayName }}</div>
                     <h1 class="page-title">
-                        {!! $isCoordinator ? ($isReformationCoordinator ? 'Reformation Coordinator Workspace' : 'Discipline Coordinator Workspace') : ($isRespondent ? 'Respondent Portal' : 'DARIS Dashboard') !!}</h1>
+                        {!! $isCoordinator ? ($isReformationCoordinator ? 'Reformation Coordinator Workspace' : 'Discipline Coordinator Workspace') : 'DARIS Dashboard' !!}</h1>
                 </div>
 
                 <div class="topbar-actions">
@@ -883,22 +893,27 @@ $gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', '
                 </section>
 
                 @if (!empty($studentForwardedCases))
-                <section class="student-panel" aria-label="Cases involving you as respondent">
+                <section class="student-panel" aria-label="Cases involving me">
                     <div class="section-title"><i class="bi bi-shield-shaded"></i> Cases Involving Me</div>
-                    <p class="activity-description">Cases officially forwarded to you as a respondent. You can see only the information the SDRU chose to share.</p>
+                    <p class="activity-description">Cases linked to your Student account through a verified invitation. Case details are available after the SDRU releases them.</p>
                     <div class="student-case-list">
                         @foreach ($studentForwardedCases as $involvedCase)
                         <article class="student-case-card">
                             <div>
-                                <a class="student-case-number"
-                                    href="{{ route('respondent.case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}">{{ $involvedCase['case_classification'] }}</a>
-                                <div class="student-case-meta">{{ $involvedCase['case_number'] }} · Filed
+                                @if (!empty($involvedCase['respondent_released_at']))
+                                <a class="student-case-number" href="{{ route('respondent.case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}">{{ $involvedCase['case_classification'] }}</a>
+                                @else
+                                <strong class="student-case-number">{{ $involvedCase['case_number'] }}</strong>
+                                @endif
+                                <div class="student-case-meta">Filed
                                     {{ date('M d, Y', strtotime($involvedCase['submitted_at'])) }}</div>
                             </div>
                             <span class="status-pill status-{{ status_class($involvedCase['status']) }}">{{ case_status_label($involvedCase['status'], true) }}</span>
-                            <div class="student-case-action"><a class="btn btn-primary"
-                                    href="{{ route('respondent.case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}">
-                                    <i class="bi bi-eye"></i> Open Case</a></div>
+                            <div class="student-case-action">
+                                @if (!empty($involvedCase['respondent_released_at']))
+                                <a class="btn btn-primary" href="{{ route('respondent.case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}"><i class="bi bi-eye"></i> Open Case</a>
+                                @else <span class="muted">Awaiting SDRU release</span> @endif
+                            </div>
                         </article>
                         @endforeach
                     </div>
@@ -1788,7 +1803,7 @@ $profileGateMode = 'popup';
 
     </script>
     <script>window.SICMS_NOTIFY = { csrf: @json(csrf_token()), api: @json(route('api.notifications')) };</script>
-    <script src="{{ asset('js/system.js') }}?v=20261006b" defer></script>
+    <script src="{{ asset('js/system.js') }}?v=20261006c" defer></script>
 </body>
 
 </html>

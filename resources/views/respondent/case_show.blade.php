@@ -105,8 +105,6 @@
             <section class="panel" id="case-overview">
                 <h2><i class="bi bi-folder2-open"></i> Case Overview</h2>
                 <div class="details-grid">
-                    <div><div class="label">Case Number</div><div class="value"><strong>{{ $case['case_number'] }}</strong></div></div>
-                    <div><div class="label">Case Status</div><div class="value">{{ $caseStatus }}</div></div>
                     <div><div class="label">Classification</div><div class="value">{{ $case['case_classification'] }}</div></div>
                     <div><div class="label">Date Filed</div><div class="value">{{ date('M d, Y', strtotime($case['submitted_at'])) }}</div></div>
                     @if ($visibility['incident'])
@@ -395,6 +393,6 @@ $counterInfoText = is_array($counterInfo) ? implode(' ', $counterInfo) : (string
     @endif
 })();
 </script>
-<script src="{{ asset('js/system.js') }}?v=20261006b" defer></script>
+<script src="{{ asset('js/system.js') }}?v=20261006c" defer></script>
 </body>
 </html>

@@ -10,6 +10,20 @@
         return includeDate && match[1] ? `${match[1]} ${time}` : time;
     };
 
+    /** A time field's value as "HH:MM" (24-hour), whether it holds the picker's 12-hour display ("02:30 PM") or "14:30"; "" if unreadable. */
+    window.DARISDateTime = {
+        time24(value) {
+            const match = String(value || '').trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp][Mm])?$/);
+            if (!match) return '';
+            let hour = Number(match[1]);
+            const meridiem = (match[3] || '').toUpperCase();
+            if (meridiem === 'PM' && hour < 12) hour += 12;
+            if (meridiem === 'AM' && hour === 12) hour = 0;
+            if (hour > 23 || Number(match[2]) > 59) return '';
+            return String(hour).padStart(2, '0') + ':' + match[2];
+        },
+    };
+
     const initializeDatePickers = () => {
         if (!window.tempusDominus?.TempusDominus) return;
 
@@ -76,13 +90,17 @@
                     },
                 },
             });
+            // Locked (disabled/read-only) fields keep their value: the picker's Clear/Today would overwrite it.
+            const locked = () => input.disabled || input.readOnly;
             toggle.addEventListener('click', event => {
                 event.preventDefault();
                 event.stopPropagation();
+                if (locked()) return;
                 picker.show();
             });
             input.addEventListener('click', event => {
                 event.stopPropagation();
+                if (locked()) return;
                 picker.show();
             });
         });

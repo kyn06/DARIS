@@ -97,7 +97,7 @@ class AccountController extends Controller
 
         $target = User::findRow((int) $request->input('account_id', 0));
         $targetRole = $target ? Security::normalizeRole($target['role'] ?? '') : '';
-        if (!$target || in_array($targetRole, ['student', 'respondent'], true)) {
+        if (!$target || $targetRole === 'student') {
             return $fail('Only staff accounts can be enabled or disabled here.');
         }
         if ((int) $target['account_id'] === (int) $user['account_id']) {

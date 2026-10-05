@@ -61,7 +61,7 @@ trait RevisesComplaints
      * Validates and applies a posted revision. Returns a redirect back to the
      * form ($revisePath) on failure, or null once the revision is committed.
      */
-    protected function applyRevision(Request $request, array $user, array $case, array $revision, string $revisePath, bool $byStaff = false): ?RedirectResponse
+    protected function applyRevision(Request $request, array $user, array $case, array $revision, string $revisePath): ?RedirectResponse
     {
         $complaintId = (int) $case['complaint_id'];
         // Typed input only: uploaded files are read separately and cannot be kept in the session.
@@ -142,7 +142,7 @@ trait RevisesComplaints
             $removeIds = in_array('evidence', $allowed, true)
                 ? array_values(array_intersect(array_map('intval', array_column($this->studentVisibleEvidence($complaintId), 'evidence_id')), array_map('intval', (array) ($post['remove_evidence'] ?? []))))
                 : [];
-            $removedPaths = Complaint::submitRevision($complaintId, (int) $user['account_id'], $updates, $respondents, $witnesses, $savedFiles, $removeIds, $byStaff,
+            $removedPaths = Complaint::submitRevision($complaintId, (int) $user['account_id'], $updates, $respondents, $witnesses, $savedFiles, $removeIds,
                 $newLinks, $removeLinkIds);
             foreach ($removedPaths as $path) {
                 FileUploadService::deleteStoredFile((string) $path);
@@ -155,8 +155,7 @@ trait RevisesComplaints
                     Notification::createForUser($recipientId, 'complaint_revised', 'Revised Complaint Submitted',
                         $case['case_number'] . ' was revised and submitted for verification.', 'cases/show.php?id=' . $complaintId);
                 }
-                AuditLog::record($user, 'Complaint Revision', ($byStaff ? 'Submitted revisions on behalf of the complainant for ' : 'Submitted revisions for ')
-                    . $case['case_number'] . '. Fields: ' . implode(', ', $allowed) . '.');
+                AuditLog::record($user, 'Complaint Revision', 'Submitted revisions for ' . $case['case_number'] . '. Fields: ' . implode(', ', $allowed) . '.');
             } catch (Throwable) {
                 // The committed revision remains valid if a secondary notification fails.
             }

@@ -189,13 +189,17 @@ class CaseController extends Controller
         $accountId = (int) ($user['account_id'] ?? 0);
         $assignedCoordinator = (int) ($case['assigned_coordinator_account_id'] ?? 0) === $accountId;
         $assignedReformation = (int) ($case['assigned_reformation_coordinator_account_id'] ?? 0) === $accountId;
-        $canManageRespondentAccounts = $isHeadViewer
+        $canManageRespondentAccounts = in_array($viewerRoleKey, $viewOnlyStaffRoles, true)
+            || $isHeadViewer
             || ($viewerRoleKey === 'coordinator' && $assignedCoordinator)
             || ($viewerRoleKey === 'reformation-coordinator' && $assignedReformation);
 
         $caseRefreshTargets = '#caseStatusBanner,#case-overview,#complaint-details,#case-actions,#case-timeline,#case-approval-slot,#case-outcome-slot,#reformation-records-slot,#respondents';
         if (!$isReformationCoordinator) {
             $caseRefreshTargets .= ',#case-updates,#updateModalOverlay';
+        } else {
+            // The Add Reformation Session participant list shows each participant's current status; refresh it after every action.
+            $caseRefreshTargets .= ',#reformationActivityModalOverlay';
         }
         if ($canManageRespondentAccounts) {
             $caseRefreshTargets .= ',#forwardModalOverlay';
@@ -206,9 +210,10 @@ class CaseController extends Controller
         }
 
         $linkedForwardAccounts = array_values(array_filter($respondentAccounts,
-            fn ($account) => !empty($account['linked_account_id']) && ($account['account_status'] ?? '') === 'active'));
+            fn ($account) => !empty($account['linked_account_id']) && !empty($account['invitation_verified_at'])
+                && ($account['account_status'] ?? '') === 'active' && ($account['account_role'] ?? '') === 'student'));
         $emailOnlyForwardAccounts = array_values(array_filter($respondentAccounts,
-            fn ($account) => empty($account['linked_account_id']) && trim((string) ($account['email'] ?? '')) !== ''));
+            fn ($account) => empty($account['invitation_verified_at']) && trim((string) ($account['email'] ?? '')) !== ''));
 
         // Counter-statement submissions are grouped into one timeline entry.
         $history = $viewData['history'];
@@ -245,7 +250,7 @@ class CaseController extends Controller
         if ($canManageRespondentAccounts) {
             foreach ($respondentAccounts as $respondentRow) {
                 $recordedEmail = trim((string) ($respondentRow['email'] ?? ''));
-                if (!empty($respondentRow['linked_account_id']) || $recordedEmail === '') continue;
+                if ((!empty($respondentRow['linked_account_id']) && !empty($respondentRow['invitation_verified_at'])) || $recordedEmail === '') continue;
                 $match = User::findByEmailInexact($recordedEmail);
                 if (!$match) continue;
                 $respondentAccountMatches[(int) $respondentRow['respondent_id']] = [
@@ -622,16 +627,16 @@ class CaseController extends Controller
      * complainant account link (claim code / link requests). */
     private function intakeData(int $complaintId, array $case): array {
         $isStaffAssisted = ($case['case_source'] ?? '') === CaseRecord::SOURCE_STAFF_ASSISTED;
+        // Complainant linking: SDRU staff, the Head, or the case's assigned discipline coordinator.
         $canManageIntake = $isStaffAssisted
-            && in_array($this->roleKey(), RequireRole::GROUPS['intake-manage'], true);
+            && (in_array($this->roleKey(), RequireRole::GROUPS['intake-manage'], true)
+                || ($this->roleKey() === 'coordinator' && (int) ($case['assigned_coordinator_account_id'] ?? 0) === (int) ($this->user['account_id'] ?? 0)));
         $claimCodeFlash = session('staff_intake_claim_code');
         $unlinked = $isStaffAssisted && empty($case['submitted_by_account_id']);
 
         return [
             'isStaffAssisted' => $isStaffAssisted,
             'canManageIntake' => $canManageIntake,
-            'canStaffRevise' => $isStaffAssisted && ($case['status'] ?? '') === 'Returned for Revision'
-                && in_array($this->roleKey(), RequireRole::GROUPS['intake'], true),
             'complainantAccount' => $isStaffAssisted && !$unlinked ? User::findRow((int) $case['submitted_by_account_id']) : null,
             'activeClaimCode' => $canManageIntake && $unlinked ? ComplaintAccountLink::activeClaimCode($complaintId) : null,
             'pendingLinkInvites' => $canManageIntake && $unlinked ? ComplaintAccountLink::pendingInvitesForComplaint($complaintId) : [],
@@ -955,6 +960,12 @@ class CaseController extends Controller
                         if (!CaseApproval::decide($approvalId, $actorAccountId, 'Approved', $reviewRemarks)) {
                             throw new UserFacingError('This report submission was already reviewed.');
                         }
+                        // Safeguard (also for a legacy case-level review on a multi-participant case): the case is
+                        // completed only when every assigned participant has completed; otherwise nothing changes
+                        // and the request stays pending.
+                        if ($incomplete = \App\Models\ReformationParticipant::incompleteError((int) $complaintId)) {
+                            throw new UserFacingError($incomplete . ' The report review stays pending.');
+                        }
                         if (!CaseRecord::markReformationCompleted($complaintId, $actorAccountId,
                                 'Reformation Report approved by the SDRU Head.' . ($reviewRemarks !== '' ? ' Remarks: ' . $reviewRemarks : ''))) {
                             throw new UserFacingError('The reformation could not be marked as completed.');
@@ -1072,7 +1083,8 @@ class CaseController extends Controller
                 : $actorAccountId;
 
             $isViewOnlyStaff = in_array($this->roleKey(), ['sdr-staff', 'sdru-staff'], true);
-            $staffAllowedActions = ['classify', 'case_update', 'resolve', 'reopen', 'archive', 'unarchive', 'escalate', 'withdraw_escalation', 'identify_witness'];
+            // Case outcome decisions (resolve/unresolve, escalate/withdraw) and archiving belong to the coordinator (with Head approval) and the Head.
+            $staffAllowedActions = ['classify', 'case_update', 'identify_witness', 'create_respondent_account', 'link_respondent_account', 'resend_respondent_invite'];
             if ($action === 'identify_witness' && !in_array($this->roleKey(), RequireRole::GROUPS['intake-manage'], true)) {
                 session()->put('case_errors', ['Only SDRU staff or the SDRU Head can record a witness\'s identity.']);
                 $this->redirectTo($this->caseRedirect($complaintId));
@@ -1090,9 +1102,12 @@ class CaseController extends Controller
 
             $headRoles = ['head-of-sdru', 'sdru-head'];
             $respondentManagerRoles = ['coordinator', 'reformation-coordinator', 'head-of-sdru', 'sdru-head'];
+            $respondentInviteStaffRoles = ['sdr-staff', 'sdru-staff'];
+            $respondentInvitationOnlyActions = ['create_respondent_account', 'link_respondent_account', 'resend_respondent_invite'];
             $respondentInvitationActions = ['create_respondent_account', 'link_respondent_account', 'resend_respondent_invite', 'toggle_respondent_account', 'forward_to_respondents', 'forward_case_to_respondent', 'confirm_forward_case_to_respondent', 'cancel_forward_case_to_respondent'];
             if (in_array($action, $respondentInvitationActions, true)
                 && !in_array($this->roleKey(), $respondentManagerRoles, true)
+                && !(in_array($this->roleKey(), $respondentInviteStaffRoles, true) && in_array($action, $respondentInvitationOnlyActions, true))
             ) {
                 session()->put('case_errors', ['Only the assigned coordinator, assigned reformation coordinator, or SDRU head can manage respondents or forward case information to them.']);
                 $this->redirectTo($this->caseRedirect($complaintId));
@@ -1202,7 +1217,7 @@ class CaseController extends Controller
             }
 
             if ($action === \App\Models\ReformationParticipant::REPORT_REVIEW_ACTION && !$approvalExecution) {
-                // Complainant + respondent(s): the coordinator forwards ONE participant's final report. Other
+                // Two or more participants: the coordinator forwards ONE participant's final report. Other
                 // participants' progress does not block it; a pending request for the same participant does.
                 if ($this->roleKey() !== 'reformation-coordinator') {
                     session()->put('case_errors', ['Only the assigned reformation coordinator can forward a participant\'s final report.']);
@@ -1253,7 +1268,11 @@ class CaseController extends Controller
                     session()->put('case_errors', [$approvalValidationError]);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
-                $pendingApproval = CaseApproval::findPendingForCaseAction($complaintId, $actorAccountId, $action);
+                // Each case update is a distinct record for the Head to review;
+                // other approval actions remain single-pending requests per case.
+                $pendingApproval = $action === 'case_update'
+                    ? null
+                    : CaseApproval::findPendingForCaseAction($complaintId, $actorAccountId, $action);
                 if ($pendingApproval) {
                     session()->put('case_message', 'This action is already waiting for head approval.');
                     $this->redirectTo($this->caseRedirect($complaintId));
@@ -1433,7 +1452,6 @@ class CaseController extends Controller
                     }
                 }
                 $this->post['details'] = 'Added the following respondent details: ' . implode(', ', $changedLabels) . '.';
-                $this->autoLinkRespondent($complaintId, $respondentId, $caseLabel, (int) ($this->post['respondent_linked_account_id'] ?? 0));
             }
 
             if ($action === 'classify') {
@@ -1467,6 +1485,12 @@ class CaseController extends Controller
 
                 if ($remarks === '' || empty($revisionFields)) {
                     session()->put('case_errors', ['Revision remarks and at least one field to revise are required.']);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+                // Revisions are made by the complainant through the normal revision flow, so a
+                // staff-assisted complaint must be linked to the complainant's account first.
+                if (($case['case_source'] ?? '') === CaseRecord::SOURCE_STAFF_ASSISTED && (int) ($case['submitted_by_account_id'] ?? 0) <= 0) {
+                    session()->put('case_errors', ['Link the complainant\'s DARIS account to this case before returning it for revision. The complainant makes the revisions.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
 
@@ -1802,6 +1826,12 @@ class CaseController extends Controller
                             : 'This participant\'s final report is awaiting the SDRU Head\'s review; their record is locked until it is returned or approved.']);
                         $this->redirectTo($this->caseRedirect($complaintId));
                     }
+                    // A Completed participant receives no further sessions (unless their final report was returned for revision).
+                    $sessionParticipant = array_values(array_filter($caseParticipants, fn ($p) => (int) $p['participant_id'] === $sessionParticipantId))[0];
+                    if (!\App\Models\ReformationParticipant::acceptsSessions($sessionParticipant, $reviewState)) {
+                        session()->put('case_errors', [$sessionParticipant['full_name'] . ' has already completed their reformation; a new session cannot be added.']);
+                        $this->redirectTo($this->caseRedirect($complaintId));
+                    }
                 }
 
                 if ($activityName === '') {
@@ -1849,11 +1879,11 @@ class CaseController extends Controller
                 $reportTitle = trim((string) ($this->post['report_title'] ?? 'Reformation Report'));
                 $reportFile = $this->files['reformation_report_file'] ?? [];
 
-                // With both the complainant and respondent(s) in reformation, each report belongs to one participant
-                // of this case. Uploading never changes the participant's status.
+                // With reformation participants, each report belongs to one assigned participant of this case
+                // ("Report for"). Uploading never changes the participant's status.
                 $reportParticipant = null;
                 $caseParticipants = \App\Models\ReformationParticipant::forCase((int) $complaintId);
-                if (\App\Models\ReformationParticipant::isMultiParticipant($caseParticipants)) {
+                if ($caseParticipants) {
                     $reportParticipantId = (int) ($this->post['participant_id'] ?? 0);
                     foreach ($caseParticipants as $candidate) {
                         if ((int) $candidate['participant_id'] === $reportParticipantId) $reportParticipant = $candidate;
@@ -1862,6 +1892,9 @@ class CaseController extends Controller
                         session()->put('case_errors', ['Please select which participant this reformation report belongs to.']);
                         $this->redirectTo($this->caseRedirect($complaintId));
                     }
+                }
+                // Per-participant final-report reviews exist only with two or more participants.
+                if ($reportParticipant && \App\Models\ReformationParticipant::isMultiParticipant($caseParticipants)) {
                     $reviewState = \App\Models\ReformationParticipant::reviewStates((int) $complaintId)[(int) $reportParticipant['participant_id']]['state'] ?? '';
                     if (in_array($reviewState, ['Awaiting Approval', 'Approved'], true)) {
                         session()->put('case_errors', ['The final report of this participant is ' . ($reviewState === 'Approved' ? 'already approved' : 'awaiting the SDRU Head\'s review')
@@ -1936,74 +1969,15 @@ class CaseController extends Controller
                     session()->put('case_errors', ['Please select a valid respondent.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
-                if (!empty($respondent['linked_account_id'])) {
-                    session()->put('case_errors', ['This respondent already has a linked account.']);
-                    $this->redirectTo($this->caseRedirect($complaintId));
-                }
-
                 $email = strtolower(trim((string) ($this->post['account_email'] ?? ($respondent['email'] ?? ''))));
-                if ($email === '') {
-                    session()->put('case_errors', ['Respondent email is required before sending the invitation.']);
-                    $this->redirectTo($this->caseRedirect($complaintId));
-                }
-                if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                    session()->put('case_errors', ['Please provide a valid email address for the respondent invitation.']);
-                    $this->redirectTo($this->caseRedirect($complaintId));
-                }
-                if (User::findByEmailInexact($email)) {
-                    session()->put('case_errors', ['A DARIS account already uses ' . $email . ', so no new account was created. Check the email address; if this person already has a DARIS account, that account must be linked to the respondent instead of creating a new one.']);
-                    $this->redirectTo($this->caseRedirect($complaintId));
-                }
-
-                $firstName = PersonName::normalize($this->post['account_first_name'] ?? '');
-                $lastName = PersonName::normalize($this->post['account_last_name'] ?? '');
-                if ($firstName === '' || $lastName === '') {
-                    session()->put('case_errors', ['First name and last name are required for the new account.']);
-                    $this->redirectTo($this->caseRedirect($complaintId));
-                }
-
-                $accountData = [
-                    'first_name' => $firstName,
-                    'last_name' => $lastName,
-                    'email' => $email,
-                    'password_hash' => null,
-                    'role' => 'respondent',
-                    'status' => 'inactive',
-                    'phone_number' => (string) ($respondent['contact_info'] ?? '') !== '' ? substr($respondent['contact_info'], 0, 20) : '',
-                    'gender' => (string) ($respondent['gender'] ?? '') !== '' ? $respondent['gender'] : '',
-                    'birthday' => (string) ($respondent['birthday'] ?? '') !== '' ? $respondent['birthday'] : null,
-                    'address' => (string) ($respondent['address'] ?? '') !== '' ? $respondent['address'] : '',
-                    'student_number' => (string) ($respondent['student_no'] ?? '') !== '' ? $respondent['student_no'] : null,
-                    'college' => (string) ($respondent['college'] ?? '') !== '' ? $respondent['college'] : null,
-                    'course' => (string) ($respondent['course_year'] ?? '') !== '' ? $respondent['course_year'] : null,
-                ];
-                $createdAccount = User::createAccount($accountData);
-                if (!$createdAccount) {
-                    session()->put('case_errors', ['Could not create the respondent account. Please try again.']);
-                    $this->redirectTo($this->caseRedirect($complaintId));
-                }
-
-                CaseRecord::linkRespondent($complaintId, $respondent['respondent_id'], (int) $createdAccount->account_id);
-
-                $token = bin2hex(random_bytes(32));
-                CaseRecord::storeRespondentInvitation($complaintId, $respondent['respondent_id'], $token);
-                $activationUrl = $this->siteUrl('web/views/auth/activate.php?token=' . $token);
-                $invitationSent = Mailer::send(
-                    $email,
-                    'Activate Your DARIS Respondent Account',
-                    Mailer::invitationEmailBody($firstName . ' ' . $lastName, $activationUrl, $caseLabel)
-                );
-                AuditLog::record($this->user, 'Respondent Account Created', 'Created respondent account ' . $email . ' for ' . $respondent['full_name'] . ' on ' . $caseLabel . '.');
-                session()->put('case_message', $invitationSent
-                    ? 'Respondent account created. Activation invitation sent to ' . $email . '.'
-                    : 'Respondent account created. Invitation prepared for ' . $email . '; delivery to a mail server could not be confirmed on this host. A copy is kept in storage/outbound_emails.');
+                $this->sendRespondentInvitation($complaintId, $respondent, $email, $caseLabel, false);
             } elseif ($action === 'link_respondent_account') {
                 $respondent = $this->respondentRowForAction($complaintId, (int) ($this->post['respondent_id'] ?? 0));
                 if (!$respondent) {
                     session()->put('case_errors', ['Please select a valid respondent.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
-                if (!empty($respondent['linked_account_id'])) {
+                if (!empty($respondent['linked_account_id']) && !empty($respondent['invitation_verified_at'])) {
                     session()->put('case_errors', ['This respondent already has a linked account.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
@@ -2028,11 +2002,11 @@ class CaseController extends Controller
                 }
 
                 if (($account['status'] ?? '') !== 'active') {
-                    session()->put('case_errors', ['Only active accounts can be linked to a respondent.']);
+                    session()->put('case_errors', ['Only active Student accounts can receive an invitation.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
                 if (!$this->isRespondentAccountRole($account['role'] ?? '')) {
-                    session()->put('case_errors', ['Only student or respondent accounts can be linked as respondents.']);
+                    session()->put('case_errors', ['Only Student accounts can receive respondent invitations.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
                 if (strtolower((string) ($account['email'] ?? '')) !== strtolower((string) trim((string) ($respondent['email'] ?? '')))) {
@@ -2040,68 +2014,32 @@ class CaseController extends Controller
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
                 foreach (CaseRecord::respondentsWithAccounts($complaintId) as $otherRespondent) {
-                    if ((int) ($otherRespondent['linked_account_id'] ?? 0) === (int) $account['account_id']) {
+                    if (!empty($otherRespondent['invitation_verified_at']) && (int) ($otherRespondent['linked_account_id'] ?? 0) === (int) $account['account_id']) {
                         session()->put('case_errors', ['This account is already linked to another respondent on this case (' . $otherRespondent['full_name'] . ').']);
                         $this->redirectTo($this->caseRedirect($complaintId));
                     }
                 }
 
-                CaseRecord::linkRespondent($complaintId, $respondent['respondent_id'], (int) $account['account_id']);
-                AuditLog::record($this->user, 'Respondent Account Linked', 'Linked account ' . $account['email'] . ' to respondent ' . $respondent['full_name'] . ' on ' . $caseLabel . '.');
-                session()->put('case_message', 'Existing account linked to the respondent.');
+                $this->sendRespondentInvitation($complaintId, $respondent, (string) $account['email'], $caseLabel, false);
             } elseif ($action === 'resend_respondent_invite') {
                 $respondent = $this->respondentRowForAction($complaintId, (int) ($this->post['respondent_id'] ?? 0));
                 if (!$respondent) {
                     session()->put('case_errors', ['Please select a valid respondent.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
-                if (empty($respondent['linked_account_id'])) {
-                    session()->put('case_errors', ['This respondent has no linked account to invite.']);
-                    $this->redirectTo($this->caseRedirect($complaintId));
-                }
-                if (!$this->isRespondentAccountRole($respondent['account_role'] ?? '')) {
-                    session()->put('case_errors', ['Only respondent accounts can receive respondent invitations.']);
-                    $this->redirectTo($this->caseRedirect($complaintId));
-                }
-                if (($respondent['account_status'] ?? '') === 'active') {
-                    session()->put('case_errors', ['This respondent\'s account is already active. No invitation is needed.']);
-                    $this->redirectTo($this->caseRedirect($complaintId));
-                }
-                if (empty($respondent['account_pending_activation'])) {
-                    session()->put('case_errors', ['This respondent already activated their account. Use the account status controls instead of sending a new invitation.']);
-                    $this->redirectTo($this->caseRedirect($complaintId));
-                }
-
-                // Every resend issues a fresh token; storing it replaces (and so invalidates) the previous link and restarts the 72-hour window.
-                $token = bin2hex(random_bytes(32));
-                CaseRecord::storeRespondentInvitation($complaintId, $respondent['respondent_id'], $token);
-                $activationUrl = $this->siteUrl('web/views/auth/activate.php?token=' . $token);
-                $invitationSent = Mailer::send(
-                    $respondent['account_email'],
-                    'Your DARIS Respondent Account Activation Link',
-                    Mailer::invitationEmailBody(
-                        trim(($respondent['account_first_name'] ?? '') . ' ' . ($respondent['account_last_name'] ?? '')),
-                        $activationUrl,
-                        $caseLabel,
-                        true
-                    )
-                );
-                AuditLog::record($this->user, 'Respondent Account Invited', 'Re-sent activation invitation to ' . $respondent['account_email'] . ' for ' . $caseLabel . ' (new link issued; the previous link no longer works).');
-                session()->put('case_message', $invitationSent
-                    ? 'A new activation invitation was sent to ' . $respondent['account_email'] . '. The previous link no longer works, and the new link is valid for ' . CaseRecord::INVITATION_VALID_HOURS . ' hours.'
-                    : 'Activation invitation re-prepared for ' . $respondent['account_email'] . '; delivery to a mail server could not be confirmed on this host. A copy is kept in storage/outbound_emails.');
+                $this->sendRespondentInvitation($complaintId, $respondent, (string) ($respondent['email'] ?? ''), $caseLabel, true);
             } elseif ($action === 'toggle_respondent_account') {
                 $respondent = $this->respondentRowForAction($complaintId, (int) ($this->post['respondent_id'] ?? 0));
                 if (!$respondent) {
                     session()->put('case_errors', ['Please select a valid respondent.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
-                if (empty($respondent['linked_account_id'])) {
+                if (empty($respondent['linked_account_id']) || empty($respondent['invitation_verified_at'])) {
                     session()->put('case_errors', ['This respondent has no linked account yet.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
                 if (!$this->isRespondentAccountRole($respondent['account_role'] ?? '')) {
-                    session()->put('case_errors', ['Only respondent accounts can be managed from a case.']);
+                    session()->put('case_errors', ['Only linked Student accounts can be managed from a case.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
                 if (($respondent['account_status'] ?? '') === 'active') {
@@ -2130,7 +2068,7 @@ class CaseController extends Controller
                     session()->put('case_errors', ['Please select a valid respondent.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
-                if (!empty($respondent['linked_account_id'])) {
+                if (!empty($respondent['linked_account_id']) && !empty($respondent['invitation_verified_at'])) {
                     session()->put('case_errors', ['This respondent already has a linked account.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
@@ -2181,7 +2119,7 @@ class CaseController extends Controller
                     session()->put('case_errors', ['Please select a valid respondent.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
-                if (!empty($respondent['linked_account_id'])) {
+                if (!empty($respondent['linked_account_id']) && !empty($respondent['invitation_verified_at'])) {
                     session()->forget(['case_forward_pending']);
                     session()->put('case_errors', ['This respondent already has a linked account.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
@@ -2206,14 +2144,12 @@ class CaseController extends Controller
                 }
                 if (!$this->isRespondentAccountRole($selected['role'] ?? '')) {
                     session()->forget(['case_forward_pending']);
-                    session()->put('case_errors', ['Only student or respondent accounts can be linked as respondents.']);
+                    session()->put('case_errors', ['Only Student accounts can receive respondent invitations.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
 
                 session()->forget(['case_forward_pending']);
-                CaseRecord::linkRespondent($complaintId, $respondentId, $accountId);
-                AuditLog::record($this->user, 'Respondent Account Linked', 'Linked existing account ' . ($selected['email'] ?? '') . ' to respondent ' . $respondent['full_name'] . ' on ' . $caseLabel . '.');
-                session()->put('case_message', 'Respondent linked to the existing account. You can now forward the case information to them using the "Forward Case Information to Respondent" section.');
+                $this->sendRespondentInvitation($complaintId, $respondent, (string) ($selected['email'] ?? ''), $caseLabel, false);
             } elseif ($action === 'cancel_forward_case_to_respondent') {
                 $pending = session('case_forward_pending') ?? null;
                 if ($pending && (int) ($pending['complaint_id'] ?? 0) === (int) $complaintId) {
@@ -2228,8 +2164,6 @@ class CaseController extends Controller
 
                 $linked = CaseRecord::linkedRespondentAccounts($complaintId);
                 $selectedIds = array_filter(array_map('intval', (array) ($this->post['respondent_ids'] ?? [])), fn($id) => $id > 0);
-                $selectedEmailRespondentIds = array_filter(array_map('intval', (array) ($this->post['respondent_email_ids'] ?? [])), fn($id) => $id > 0);
-                $typedEmail = trim((string) ($this->post['respondent_extra_email'] ?? ''));
 
                 $linkedById = [];
                 foreach ($linked as $account) {
@@ -2242,22 +2176,8 @@ class CaseController extends Controller
                     }
                 }
 
-                $emailOnlyRespondents = [];
-                foreach ($selectedEmailRespondentIds as $respondentId) {
-                    $respondent = $this->respondentRowForAction($complaintId, $respondentId);
-                    if (!$respondent || !empty($respondent['linked_account_id'])) continue;
-                    $respEmail = trim((string) ($respondent['email'] ?? ''));
-                    if ($respEmail === '' || !filter_var($respEmail, FILTER_VALIDATE_EMAIL)) continue;
-                    $emailOnlyRespondents[] = $respondent;
-                }
-
-                if ($typedEmail !== '' && !filter_var($typedEmail, FILTER_VALIDATE_EMAIL)) {
-                    session()->put('case_errors', ['Please provide a valid additional respondent email, or leave that field blank.']);
-                    $this->redirectTo($this->caseRedirect($complaintId));
-                }
-
-                if (empty($recipients) && empty($emailOnlyRespondents) && $typedEmail === '') {
-                    session()->put('case_errors', ['Select at least one respondent, or provide a respondent email, before forwarding the case.']);
+                if (!$selectedIds || count($recipients) !== count(array_unique($selectedIds))) {
+                    session()->put('case_errors', ['Only students who have verified their case invitation can receive case information. Send the invitation and wait for verification first.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
 
@@ -2267,28 +2187,15 @@ class CaseController extends Controller
                     $visibility[$key] = in_array($key, $visibleKeys, true);
                 }
 
-                if (!empty($recipients)) {
-                    CaseRecord::releaseToRespondents($complaintId, $actorAccountId, $visibility, array_keys($recipients));
-                } else {
-                    CaseRecord::recordCaseActivity(
-                        $complaintId,
-                        'Forwarded to Respondent',
-                        'Sent an email notice for ' . $caseLabel . ' to respondent(s) who do not yet have a DARIS account.',
-                        $actorAccountId
-                    );
-                }
+                CaseRecord::releaseToRespondents($complaintId, $actorAccountId, $visibility, array_keys($recipients));
 
-                $caseUrl = $this->siteUrl('respondent/case_show.php?id=' . $complaintId);
+                $caseUrl = $this->siteUrl('student/case-involving-me?id=' . $complaintId);
                 $gmailer = UserGoogleMailer::instance();
                 $toEmails = [];
                 foreach ($recipients as $account) {
                     $em = trim((string) ($account['email'] ?? ''));
                     if ($em !== '') $toEmails[$em] = $em;
                 }
-                if ($typedEmail !== '') {
-                    $toEmails[$typedEmail] = $typedEmail;
-                }
-
                 foreach ($toEmails as $em) {
                     $subject = 'Case Information Forwarded to You';
                     $body = Mailer::noticeEmailBody(
@@ -2303,32 +2210,12 @@ class CaseController extends Controller
                     }
                 }
 
-                $emailOnlyNotified = [];
-                foreach ($emailOnlyRespondents as $respondent) {
-                    $respEmail = trim((string) ($respondent['email'] ?? ''));
-                    $subject = 'You Are Named as a Respondent on ' . $caseLabel;
-                    $body = Mailer::respondentNoticeEmailBody(
-                        'Dear ' . ($respondent['full_name'] ?? 'Respondent'),
-                        'The SDRU has forwarded case ' . $caseLabel . ' information regarding you. Since you do not yet have a DARIS account, please contact the SDRU office directly to review the details and respond.',
-                        null,
-                        null
-                    );
-                    $sent = $gmailer->sendFromUser((int) $actorAccountId, $respEmail, $subject, $body, 'DARIS');
-                    if (empty($sent['sent'])) {
-                        Mailer::send($respEmail, $subject, $body);
-                    }
-                    $emailOnlyNotified[] = trim((string) ($respondent['full_name'] ?? $respEmail));
-                }
-
                 $releasedNames = array_map(
                     fn($account) => trim(($account['first_name'] ?? '') . ' ' . ($account['last_name'] ?? '') ?: $account['email']),
                     $recipients
                 );
-                $allNotifiedNames = array_values(array_filter(array_merge($releasedNames, $emailOnlyNotified, $typedEmail !== '' ? [$typedEmail] : [])));
-                AuditLog::record($this->user, 'Case Forwarded to Respondent', 'Forwarded ' . $caseLabel . ' to respondent(s): ' . implode(', ', $allNotifiedNames) . (empty($emailOnlyNotified) ? '' : ' (email-only recipients received a notice without DARIS portal access).'));
-                session()->put('case_message', empty($recipients)
-                    ? 'Email notice sent to the selected respondent(s). They have no DARIS account, so they cannot log in to view the case or submit a counter-statement.'
-                    : 'Case information forwarded to the respondent(s). They can now review the permitted details and file their counter-statement.');
+                AuditLog::record($this->user, 'Case Forwarded to Respondent', 'Forwarded ' . $caseLabel . ' to verified Student account(s): ' . implode(', ', $releasedNames) . '.');
+                session()->put('case_message', 'Case information forwarded to verified Student account(s). They can now review the permitted details and file their counter-statement.');
             } elseif ($action === 'request_counter_revision') {
                 $counterStatementId = (int) ($this->post['counter_statement_id'] ?? 0);
                 if ($counterStatementId <= 0) {
@@ -2357,17 +2244,22 @@ class CaseController extends Controller
                     session()->put('case_errors', ['This counter-statement is no longer awaiting a decision. Refresh the page to see its current state.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
-                Notification::createForUser(
-                    (int) $statement['respondent_account_id'],
-                    'counter_revision_requested',
-                    'Counter-Statement Revision Requested',
-                    'Your counter-statement for ' . $caseLabel . ' was returned for revision. SDRU remarks: ' . mb_strimwidth($officialRemarks, 0, 300, '…') . ' Please edit and resubmit it.',
-                    'respondent/case_show.php?id=' . $complaintId
-                );
-
                 $respondent = $this->respondentRowForAction($complaintId, (int) $statement['respondent_id']);
-                if ($respondent && !empty($respondent['account_email'])) {
-                    $respondentUrl = $this->siteUrl('respondent/case_show.php?id=' . $complaintId);
+                if ($respondent && !empty($respondent['invitation_verified_at'])
+                    && (int) ($respondent['linked_account_id'] ?? 0) === (int) $statement['respondent_account_id']) {
+                    Notification::createForUser(
+                        (int) $statement['respondent_account_id'],
+                        'counter_revision_requested',
+                        'Counter-Statement Revision Requested',
+                        'Your counter-statement for ' . $caseLabel . ' was returned for revision. SDRU remarks: ' . mb_strimwidth($officialRemarks, 0, 300, '…') . ' Please edit and resubmit it.',
+                        'student/case-involving-me?id=' . $complaintId
+                    );
+                }
+
+                if ($respondent && !empty($respondent['invitation_verified_at'])
+                    && (int) ($respondent['linked_account_id'] ?? 0) === (int) $statement['respondent_account_id']
+                    && !empty($respondent['account_email'])) {
+                    $respondentUrl = $this->siteUrl('student/case-involving-me?id=' . $complaintId);
                     Mailer::send(
                         $respondent['account_email'],
                         'Counter-Statement Returned for Revision',
@@ -2614,85 +2506,35 @@ private function respondentRowForAction($complaintId, $respondentId) {
         return null;
     }
 
-    /* Automatic account linking whenever a respondent's details are added or
-     * updated. Links only when an active SICMS account already exists with the
-     * exact recorded email or student number. Never auto-creates accounts:
-     * if only an email is present and no account matches, the respondent is
-     * sent an external notice that they are named on the case. When an account
-     * id was explicitly chosen in the respondent details form, that account is
-     * linked directly instead of being resolved by email or student number. */
-    /* Accounts that can act as a case respondent: invited respondent accounts and
-     * existing student accounts named on a case. */
+    /* Only Student accounts may verify respondent invitations. */
     private function isRespondentAccountRole($role): bool {
         return in_array(Security::normalizeRole($role), CaseRecord::RESPONDENT_ACCOUNT_ROLES, true);
     }
 
-    private function autoLinkRespondent($complaintId, $respondentId, $caseLabel, $preferredAccountId = 0) {
-        if ($respondentId <= 0) return;
-        $respondent = $this->respondentRowForAction($complaintId, $respondentId);
-        if (!$respondent) return;
-
-        if (!empty($respondent['linked_account_id'])) return;
-
-        $account = null;
-
-        if ((int) $preferredAccountId > 0) {
-            $candidate = User::findRow((int) $preferredAccountId);
-            if ($candidate && ($candidate['status'] ?? '') === 'active'
-                && $this->isRespondentAccountRole($candidate['role'] ?? '')) {
-                $account = $candidate;
-            }
+    private function sendRespondentInvitation(int $complaintId, array $respondent, string $email, string $caseLabel, bool $isResend): void
+    {
+        $email = strtolower(trim($email));
+        $recordedEmail = strtolower(trim((string) ($respondent['email'] ?? '')));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $email !== $recordedEmail) {
+            session()->put('case_errors', ['A valid respondent email address is required before sending the invitation.']);
+            $this->redirectTo($this->caseRedirect($complaintId));
         }
 
-        $email = strtolower(trim((string) ($respondent['email'] ?? '')));
-        $studentNo = trim((string) ($respondent['student_no'] ?? ''));
-
-        if (!$account && $email !== '') {
-            $candidate = User::findByEmailInexact($email);
-            if ($candidate
-                && ($candidate['status'] ?? '') === 'active'
-                && $this->isRespondentAccountRole($candidate['role'] ?? '')) {
-                $account = $candidate;
-            }
-        }
-        if (!$account && $studentNo !== '') {
-            $candidate = User::findActiveByStudentNumber($studentNo);
-            if ($candidate && $this->isRespondentAccountRole($candidate['role'] ?? '')) {
-                $account = $candidate;
-            }
+        $token = bin2hex(random_bytes(32));
+        if (!CaseRecord::storeRespondentInvitation($complaintId, (int) $respondent['respondent_id'], $token)) {
+            session()->put('case_errors', ['The respondent invitation could not be prepared. Check the email address and try again.']);
+            $this->redirectTo($this->caseRedirect($complaintId));
         }
 
-        if (!$account) {
-            if ($email !== '') {
-                Mailer::send(
-                    $email,
-                    'You Are Named as a Respondent on ' . $caseLabel,
-                    Mailer::respondentNoticeEmailBody((string) ($respondent['full_name'] ?? 'A Respondent'), $caseLabel)
-                );
-                AuditLog::record($this->user, 'Respondent Notice Sent', 'Sent external respondent notice to ' . $email . ' for ' . ($respondent['full_name'] ?? '') . ' on ' . $caseLabel . '. No matching active account was available for automatic linking.');
-                $this->post['details'] = trim((string) ($this->post['details'] ?? '')) . ' An external notice was sent to ' . $email . ' (no matching account was available for automatic linking).';
-            }
-            return;
-        }
-
-        CaseRecord::linkRespondent($complaintId, $respondentId, (int) $account['account_id']);
-        $accountName = trim(($account['first_name'] ?? '') . ' ' . ($account['last_name'] ?? ''));
-        Notification::createForUser(
-            (int) $account['account_id'],
-            'case_respondent_linked',
-            'Linked as Respondent on ' . $caseLabel,
-            'Your DARIS account has been automatically linked to case ' . $caseLabel . ' as the respondent. You can now view the case and submit a response.',
-            'respondent/case_show.php?id=' . $complaintId
-        );
-        if ((int) $this->user['account_id'] !== (int) $account['account_id']) {
-            Message::createMessage(
-                (int) $this->user['account_id'],
-                (int) $account['account_id'],
-                'Your DARIS account has been automatically linked to case ' . $caseLabel . ' as the respondent. You can view the case and submit a response there.'
-            );
-        }
-        AuditLog::record($this->user, 'Respondent Account Auto-Linked', 'Automatically linked account ' . $accountName . ' (' . $account['email'] . ') to respondent ' . ($respondent['full_name'] ?? '') . ' on ' . $caseLabel . '.');
-        $this->post['details'] = trim((string) ($this->post['details'] ?? '')) . ' The respondent was automatically linked to the active DARIS account ' . $account['email'] . '.';
+        $activationUrl = $this->siteUrl('web/views/auth/activate.php?token=' . $token);
+        $sent = Mailer::send($email, 'DARIS Case Invitation', Mailer::invitationEmailBody(
+            (string) ($respondent['full_name'] ?? 'Student'), $activationUrl, $caseLabel, $isResend
+        ));
+        AuditLog::record($this->user, $isResend ? 'Respondent Invitation Resent' : 'Respondent Invitation Sent',
+            'Issued a case-specific invitation to ' . $email . ' for respondent ' . ($respondent['full_name'] ?? '') . ' on ' . $caseLabel . '.');
+        session()->put('case_message', $sent
+            ? 'Invitation sent to ' . $email . '. The student must use this link and verify that email before the case is linked.'
+            : 'Invitation prepared for ' . $email . '; delivery could not be confirmed on this host. A copy is kept in storage/outbound_emails.');
     }
 
     private function siteUrl($path) {

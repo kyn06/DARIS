@@ -147,7 +147,7 @@ class Hearing extends Model
                 INNER JOIN complaints c ON h.complaint_id = c.complaint_id
                 INNER JOIN complaint_respondents r ON r.complaint_id = c.complaint_id AND r.account_id = ?
                 WHERE (c.case_source IS NULL OR c.case_source <> 'Legacy')
-                  AND r.released_at IS NOT NULL
+                  AND r.invitation_verified_at IS NOT NULL AND r.released_at IS NOT NULL
                 ORDER BY h.hearing_datetime DESC", [(int) $accountId]);
     }
 
@@ -159,7 +159,7 @@ class Hearing extends Model
                 INNER JOIN complaints c ON h.complaint_id = c.complaint_id
                 INNER JOIN complaint_respondents r ON r.complaint_id = c.complaint_id AND r.account_id = ?
                 WHERE (c.case_source IS NULL OR c.case_source <> 'Legacy')
-                  AND r.released_at IS NOT NULL
+                  AND r.invitation_verified_at IS NOT NULL AND r.released_at IS NOT NULL
                   AND h.status = 'Scheduled' AND h.hearing_datetime >= NOW()
                 ORDER BY h.hearing_datetime ASC
                 LIMIT ?", [(int) $accountId, (int) $limit]);

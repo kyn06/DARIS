@@ -94,6 +94,18 @@ class Notification extends Model
             }
         }
 
+        // Staff case notifications used to store the PHP-style query URL. Send
+        // coordinators to the clean thread route instead, preserving any other
+        // notification query parameters such as an approval id.
+        if ($role !== '' && $role !== 'student' && $path === 'cases/show.php'
+            && preg_match('/(?:^|&)id=(\d+)(?:&|$)/', $query, $matches)) {
+            $complaintId = (int) $matches[1];
+            if (!self::isLegacyCase($complaintId)) {
+                $path = 'cases/show/' . $complaintId;
+                $query = trim(preg_replace('/(?:^|&)id=\d+/', '', $query), '&');
+            }
+        }
+
         // Submission confirmations saved before they carried a case id point at the
         // complaint form; send the student to their most recent case instead.
         if ($path === 'complaints/create.php' && $query === '' && $role === 'student') {
@@ -165,7 +177,7 @@ class Notification extends Model
         }
     }
 
-    public static function createForUser($accountId, $type, $title, $message, $link = null): ?array
+    public static function createForUser($accountId, $type, $title, $message, $link = null, bool $sendEmail = true): ?array
     {
         if (!$accountId) {
             return null;
@@ -187,7 +199,7 @@ class Notification extends Model
                 'created_at' => now()->format('Y-m-d H:i:s'),
             ]);
 
-            if ($notification) {
+            if ($notification && $sendEmail) {
                 self::sendEmailForNotification((int) $accountId, $title, $message, $link);
             }
 

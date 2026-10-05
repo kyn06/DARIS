@@ -60,12 +60,9 @@ class ReformationController extends Controller
         }
 
         // Whose records to include: "all" (default) or one participant of THIS case, filtered here by participant id.
-        // Only when both the complainant and respondent(s) are in reformation; a single-participant case keeps
-        // the original one-list report.
+        // Only the people assigned to reformation are included (never the whole case by default); a reformation
+        // assigned before participants existed keeps the original one-list report.
         $participants = ReformationParticipant::forCase($complaintId);
-        if (!ReformationParticipant::isMultiParticipant($participants)) {
-            $participants = [];
-        }
         $selection = $participants ? (string) $request->query('participant', 'all') : 'all';
         $selected = $participants;
         if ($selection !== 'all') {
@@ -131,8 +128,7 @@ class ReformationController extends Controller
             $pdf->keyValues([
                 'Case Number' => $case['case_number'] ?? 'N/A',
                 'Classification' => $case['case_classification'] ?? 'N/A',
-                'Participant Name' => $person['full_name'],
-                'Role' => ucfirst((string) $person['participant_role']),
+                'Reformation Participant' => $label($person),
                 'Reformation Status' => ReformationParticipant::statusLabel($person['status'] ?? ''),
                 'Assigned Coordinator' => $coordinatorName,
                 'Sessions Recorded' => (string) count($includedRecords),
@@ -146,7 +142,11 @@ class ReformationController extends Controller
             $pdf->keyValues([
                 'Case Number' => $case['case_number'] ?? 'N/A',
                 'Classification' => $case['case_classification'] ?? 'N/A',
-                'Respondent(s)' => $respondentNames,
+                // The people assigned to reformation, with their role, one per line (an older reformation without
+                // participants has no such list and keeps the case's respondents).
+                ...($participants
+                    ? ['Reformation Participant(s)' => implode("\n", array_map($label, $selected))]
+                    : ['Respondent(s)' => $respondentNames]),
                 'Reformation Status' => $case['status'] ?? 'N/A',
                 'Assigned Coordinator' => $coordinatorName,
                 'Date Referred' => !empty($case['reformation_referred_at']) ? date('M d, Y', strtotime($case['reformation_referred_at'])) : 'N/A',

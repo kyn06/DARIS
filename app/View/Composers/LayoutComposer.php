@@ -62,10 +62,10 @@ class LayoutComposer
                 ['route' => 'reports.index', 'label' => 'Reports', 'icon' => 'bi-bar-chart-line', 'roles' => $staff],
                 ['route' => 'complaints.create', 'label' => 'Submit Complaint', 'icon' => 'bi-send-plus', 'roles' => ['student']],
                 ['route' => 'complaints.my_cases', 'label' => 'Track My Cases', 'icon' => 'bi-folder-check', 'roles' => ['student']],
-                ['route' => 'respondent.cases', 'label' => 'Complaint Cases', 'icon' => 'bi-folder-check', 'roles' => ['respondent']],
+                ['route' => 'student.involving_me', 'label' => 'Cases Involving Me', 'icon' => 'bi-shield-shaded', 'roles' => ['student']],
             ],
             'MANAGEMENT' => [
-                ['route' => 'messages.index', 'label' => 'Chat & Messaging', 'icon' => 'bi-chat-dots', 'roles' => array_merge(['student', 'respondent'], $staff)],
+                ['route' => 'messages.index', 'label' => 'Chat & Messaging', 'icon' => 'bi-chat-dots', 'roles' => array_merge(['student'], $staff)],
                 ['route' => 'accounts.index', 'label' => 'Users', 'icon' => 'bi-people', 'roles' => ['head-of-sdru', 'sdru-head']],
                 ['route' => 'audit_logs.index', 'label' => 'Audit Logs', 'icon' => 'bi-shield-check', 'roles' => ['head-of-sdru', 'sdru-head']],
                 ['route' => 'hearings.index', 'label' => 'Hearings', 'icon' => 'bi-calendar-event', 'roles' => ['admin', 'sdr-staff', 'sdru-staff', 'coordinator', 'head-of-sdru', 'sdru-head']],

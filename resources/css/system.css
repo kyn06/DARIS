@@ -2172,6 +2172,15 @@ html[data-theme="dark"] .main-panel textarea {
     outline-offset: -2px;
 }
 
+/* Locked (disabled/read-only) date and time fields: the picker does not open. */
+.sicms-date-picker-group:has(.sicms-date-picker-input:disabled) .sicms-date-picker-toggle,
+.sicms-date-picker-group:has(.sicms-date-picker-input[readonly]) .sicms-date-picker-toggle {
+    color: var(--text-muted, #5f6f5c);
+    cursor: not-allowed;
+    opacity: 0.6;
+    outline: none;
+}
+
 .tempus-dominus-widget {
     border: 1px solid var(--border-primary, #dce5da) !important;
     border-radius: 10px !important;

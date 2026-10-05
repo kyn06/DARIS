@@ -45,6 +45,14 @@ class GoogleCalendarService
     {
         try {
             $row = DB::table('user_google_connections')->where('account_id', (int) $accountId)->first(['refresh_token', 'email', 'sub']);
+            if ($row && $this->googleIdentityInUseByAnotherAccount(
+                (int) $accountId,
+                (string) ($row->email ?? ''),
+                (string) ($row->sub ?? '')
+            )) {
+                DB::table('user_google_connections')->where('account_id', (int) $accountId)->delete();
+                return null;
+            }
         } catch (Throwable) {
             return null;
         }
@@ -69,6 +77,10 @@ class GoogleCalendarService
         $accountId = (int) $accountId;
         $refreshToken = (string) $refreshToken;
         if ($accountId <= 0 || $refreshToken === '') {
+            return false;
+        }
+
+        if ($this->googleIdentityInUseByAnotherAccount($accountId, (string) $email, (string) $sub)) {
             return false;
         }
 
@@ -112,9 +124,48 @@ class GoogleCalendarService
             return ['success' => false, 'message' => 'Google did not return a verified identity. No changes were made. Please reconnect and try again.'];
         }
 
+        $currentSub = trim((string) DB::table('accounts')->where('account_id', $accountId)->value('google_sub'));
+        if ($currentSub !== '' && !hash_equals($currentSub, $subject)) {
+            return ['success' => false, 'message' => 'This DARIS account is already linked to a different Google account. No Google services were connected.'];
+        }
+
+        if ($this->googleIdentityInUseByAnotherAccount($accountId, $email, $subject)) {
+            return ['success' => false, 'message' => 'This Google account is already in use by another DARIS account. It cannot be connected to Calendar, Gmail, or Drive here.'];
+        }
+
         return $this->userConnect($accountId, $refreshToken, $email, $subject)
             ? ['success' => true, 'email' => $email, 'sub' => $subject]
             : ['success' => false, 'message' => 'Could not save your Google connection. Please try again.'];
+    }
+
+    /** A personal Google identity may belong to only one DARIS account. */
+    private function googleIdentityInUseByAnotherAccount(int $accountId, string $email, string $sub): bool
+    {
+        $email = strtolower(trim($email));
+        $sub = trim($sub);
+        if ($accountId <= 0 || ($email === '' && $sub === '')) return false;
+
+        $usedByAccount = DB::table('accounts')
+            ->where('account_id', '<>', $accountId)
+            ->where(function ($query) use ($email, $sub) {
+                if ($email !== '') $query->whereRaw('LOWER(TRIM(email)) = ?', [$email]);
+                if ($sub !== '') {
+                    $email !== '' ? $query->orWhere('google_sub', $sub) : $query->where('google_sub', $sub);
+                }
+            })
+            ->exists();
+
+        if ($usedByAccount) return true;
+
+        return DB::table('user_google_connections')
+            ->where('account_id', '<>', $accountId)
+            ->where(function ($query) use ($email, $sub) {
+                if ($email !== '') $query->whereRaw('LOWER(TRIM(email)) = ?', [$email]);
+                if ($sub !== '') {
+                    $email !== '' ? $query->orWhere('sub', $sub) : $query->where('sub', $sub);
+                }
+            })
+            ->exists();
     }
 
     // ---- Shared connection (system_settings) --------------------------------

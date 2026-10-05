@@ -684,7 +684,9 @@ $profileGateMode = 'auto';
         }
 
         function composeIncidentDatetime() {
-            incidentDatetime.value = incidentDate.value && incidentTime.value ? `${incidentDate.value}T${incidentTime.value}` : '';
+            // The date/time picker shows 12-hour time ("02:30 PM"); submit it as "HH:MM" so the server can read it.
+            const incidentTime24 = window.DARISDateTime ? window.DARISDateTime.time24(incidentTime.value) : incidentTime.value;
+            incidentDatetime.value = incidentDate.value && incidentTime24 ? `${incidentDate.value}T${incidentTime24}` : '';
         }
 
         function restoreIncidentFields() {

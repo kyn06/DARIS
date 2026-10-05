@@ -58,6 +58,14 @@
         .draft-banner { align-items: center; background: var(--status-info-bg, #eef5ff); border: 1px solid var(--status-info-border, #c9dcf5); border-radius: 8px; color: var(--text-primary, #172017); display: flex; flex-wrap: wrap; font-size: 13px; gap: 10px; justify-content: space-between; margin-bottom: 12px; padding: 10px 12px; }
         .draft-banner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
         .draft-evidence-note { background: var(--status-warning-bg, #fff4d6); border: 1px solid var(--status-warning-border, #f0d48a); border-radius: 8px; color: var(--status-warning-text, #8a5a00); font-size: 13px; margin: 0 0 14px; padding: 9px 12px; }
+        /* A server message for a whole section (respondents, witnesses, evidence, staff confirmation). */
+        .section-error {
+            border-left: 3px solid var(--sicms-danger);
+            font-size: 12px;
+            margin: 10px 0 0;
+            min-height: 0;
+            padding: 4px 0 4px 10px;
+        }
     </style>
 </head>
 
@@ -75,15 +83,21 @@
                         For historical records, use <a href="{{ route('legacy_cases.create') }}">Digitize Migrated Case</a> instead.</div>
                 </div>
 
-                @if (!empty($errors))
-                    <div class="alert alert-error" role="alert">
-                        @foreach ($errors as $error)
+                @php
+                    // Section messages are shown in their section; the summary counts every highlighted item and lists only
+                    // messages that belong to no section (for example an outdated form or a possible duplicate).
+                    $sectionErrors = $sectionErrors ?? [];
+                    $sectionMessages = $sectionErrors ? array_merge(...array_values($sectionErrors)) : [];
+                    $generalErrors = array_values(array_diff($errors ?? [], $sectionMessages));
+                    $problemCount = count($fieldErrors) + count($sectionMessages);
+                @endphp
+                @if ($generalErrors || $problemCount)
+                    <div class="alert alert-error" role="alert" id="encodeErrorSummary">
+                        @foreach ($generalErrors as $error)
                             <div>{{ $error }}</div>
                         @endforeach
-                        @if ($fieldErrors)<div>Please correct the highlighted fields.</div>@endif
+                        @if ($problemCount)<div>Please correct {{ $problemCount }} highlighted {{ $problemCount === 1 ? 'item' : 'items' }} below.</div>@endif
                     </div>
-                @elseif ($fieldErrors)
-                    <div class="alert alert-error" role="alert">Please correct the highlighted fields.</div>
                 @endif
 
                 <form class="complaint-form" id="encodeForm" action="{{ route('cases.encode') }}" method="POST" enctype="multipart/form-data"
@@ -335,11 +349,13 @@
                     <section class="form-section" id="respondentSection">
                         <div class="complaint-section-heading"><span><i class="bi bi-people"></i></span><div><h2>Respondent Information</h2><p class="required-note">At least one respondent &mdash; known or unknown</p></div></div>
                         @include('complaints.partials.people-respondents', ['old' => $old])
+                        @if (!empty($sectionErrors['respondents']))<div class="field-error section-error" role="alert" data-section-error>@foreach ($sectionErrors['respondents'] as $sectionMessage)<div>{{ $sectionMessage }}</div>@endforeach</div>@endif
                     </section>
 
                     <section class="form-section" id="witnessSection">
                         <div class="complaint-section-heading"><span><i class="bi bi-person-lines-fill"></i></span><div><h2>Witness Information</h2><p class="required-note">Choose No Witness, Known Witness or Unknown Witness</p></div></div>
                         @include('complaints.partials.people-witnesses', ['old' => $old])
+                        @if (!empty($sectionErrors['witnesses']))<div class="field-error section-error" role="alert" data-section-error>@foreach ($sectionErrors['witnesses'] as $sectionMessage)<div>{{ $sectionMessage }}</div>@endforeach</div>@endif
                     </section>
 
                     <section class="form-section">
@@ -351,6 +367,7 @@
                                 <label class="radio-item"><input type="radio" name="has_evidence" value="no" {!! ($old['has_evidence'] ?? '') === 'no' ? 'checked' : '' !!}> No</label>
                             </div>
                         </div>
+                        @if (!empty($sectionErrors['evidence']))<div class="field-error section-error" role="alert" data-section-error>@foreach ($sectionErrors['evidence'] as $sectionMessage)<div>{{ $sectionMessage }}</div>@endforeach</div>@endif
                         <div id="evidenceUploadField" hidden style="margin-top:12px">
                             <x-forms.evidence-field label="Supporting Evidence Files" :links="$old['evidence_links'] ?? []" :disabled="true"
                                 help="Include every item received: photos or scans of paper evidence, the complainant's letter, the email printout, the referral memo, or the signed walk-in intake form. Files must be attached again if the form is returned with errors; links are kept." />
@@ -363,6 +380,7 @@
                             <span>The encoded details were read back to and confirmed by the complainant, or they match the letter, email, or referral received.</span></label>
                         <label class="check-row"><input type="checkbox" name="confirm_privacy_notice" value="1" required {!! !empty($old['confirm_privacy_notice']) ? 'checked' : '' !!}>
                             <span>The complainant was informed how DARIS will collect, use, and protect their personal information.</span></label>
+                        @if (!empty($sectionErrors['confirmation']))<div class="field-error section-error" role="alert" data-section-error>@foreach ($sectionErrors['confirmation'] as $sectionMessage)<div>{{ $sectionMessage }}</div>@endforeach</div>@endif
                         <p class="hint" style="margin-top:8px">You are recorded as the encoding staff member. The complainant is recorded separately and is not given a DARIS account automatically.</p>
                     </section>
 
@@ -428,7 +446,9 @@
 
         const composeDerivedFields = () => {
             const date = document.getElementById('incident_date').value;
-            const time = document.getElementById('incident_time').value;
+            // The date/time picker shows 12-hour time ("02:30 PM"); submit it as "HH:MM" so the server can read it.
+            const rawTime = document.getElementById('incident_time').value;
+            const time = window.DARISDateTime ? window.DARISDateTime.time24(rawTime) : rawTime;
             document.getElementById('incident_datetime').value = date && time ? `${date}T${time}` : '';
         };
 
@@ -460,6 +480,71 @@
         // evidence-field.js is deferred: set the field up once it has loaded.
         if (window.DARISEvidence) updateEvidence(); else window.addEventListener('DOMContentLoaded', updateEvidence);
         composeDerivedFields();
+
+        // ---- Validation feedback ------------------------------------------------------------------
+        // A staff-assisted complaint needs a contact number or an email (the same rule the server applies).
+        const contactInput = document.getElementById('complainant_contact');
+        const emailInput = document.getElementById('complainant_email');
+        const syncReachable = () => {
+            if (!contactInput || !emailInput) return;
+            const missing = !contactInput.value.trim() && !emailInput.value.trim();
+            contactInput.setCustomValidity(missing ? 'Record at least a contact number or an email so SDRU can reach the complainant.' : '');
+        };
+        contactInput?.addEventListener('input', syncReachable);
+        emailInput?.addEventListener('input', () => {
+            syncReachable();
+            // Re-check the contact field so its message clears once an email is entered.
+            if (contactInput?.closest('.field')?.classList.contains('is-invalid')) contactInput.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        syncReachable();
+
+        const visibleInvalidFields = () => {
+            const marked = [...form.querySelectorAll('.field.is-invalid, input.is-invalid, select.is-invalid, textarea.is-invalid, [data-section-error]')]
+                .filter(element => element.offsetParent !== null);
+            return marked.filter(element => !marked.some(other => other !== element && other.contains(element)));
+        };
+        const revealAndFocus = (target) => {
+            target.closest('details:not([open])')?.setAttribute('open', '');
+            const area = target.closest('.field, .form-section') || target;
+            area.scrollIntoView({ block: 'center' });
+            area.querySelector('input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])')?.focus({ preventScroll: true });
+        };
+
+        // Browser-side check failed: say how many fields need attention and bring the first one into view.
+        form.addEventListener('submit', () => {
+            syncReachable();
+            setTimeout(() => {
+                const invalid = visibleInvalidFields();
+                let summary = document.getElementById('encodeClientSummary');
+                if (!invalid.length) { summary?.remove(); return; }
+                if (!summary) {
+                    summary = document.createElement('div');
+                    summary.id = 'encodeClientSummary';
+                    summary.className = 'alert alert-error';
+                    summary.setAttribute('role', 'alert');
+                    form.before(summary);
+                }
+                summary.textContent = `Please correct ${invalid.length} highlighted ${invalid.length === 1 ? 'field' : 'fields'} below.`;
+                revealAndFocus(invalid[0]);
+            });
+        });
+
+        // Returned by the server: highlight each field with a message, then show the first problem.
+        const serverMessages = [...form.querySelectorAll('.field-error')].filter(error => error.textContent.trim() && error.offsetParent !== null);
+        serverMessages.forEach(error => {
+            const field = error.closest('.field');
+            if (!field || error.hasAttribute('data-section-error')) return;
+            field.classList.add('is-invalid');
+            field.querySelectorAll('input:not([type="hidden"]), select, textarea').forEach(control => control.setAttribute('aria-invalid', 'true'));
+        });
+        // A section message (respondents, witnesses, evidence, confirmation) clears once that section is edited.
+        form.querySelectorAll('[data-section-error]').forEach(message => {
+            const section = message.closest('.form-section');
+            const clear = () => message.remove();
+            section?.addEventListener('input', clear, { once: true });
+            section?.addEventListener('change', clear, { once: true });
+        });
+        if (serverMessages.length) setTimeout(() => revealAndFocus(serverMessages[0]), 400);
 
         // ---- Draft: manual Save Draft + auto-save (no files), stopped once the complaint is submitted.
         const draftStatus = document.getElementById('encodeDraftStatus');

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Complaint Cases | DARIS</title>
+    <title>Cases Involving Me | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
@@ -67,7 +67,7 @@ $total = count($cases);
             $csRequiredCases = array_values(array_filter($releasedCases, fn($c) => !in_array($c['status'], $finalStatuses, true) && ($c['statement_status'] ?? null) !== 'Submitted'));
 @endphp
             <header class="track-intro">
-                <div><h1>Complaint Cases</h1><p>View the cases where you are named as a respondent, submit your counter-statement, and check your hearings.</p></div>
+                <div><h1>Cases Involving Me</h1><p>View cases linked to your Student account, submit your counter-statement, and check your hearings.</p></div>
             </header>
 
             <section class="summary-grid" aria-label="Respondent case summary">

@@ -156,24 +156,132 @@ class StaffAssistedComplaintTest extends TestCase
         $this->assertDatabaseHas('case_history', ['complaint_id' => $case['complaint_id'], 'action' => 'Complaint Verified', 'previous_status' => 'Submitted', 'new_status' => 'Verified']);
     }
 
-    public function test_return_for_revision_goes_to_encoder_and_staff_revision_returns_to_pending_verification(): void
+    public function test_unlinked_encoded_complaint_cannot_be_returned_and_staff_has_no_revision_page(): void
     {
         [$case] = $this->encode();
-        $this->actingAs($this->accounts['head'])->post(route('cases.show') . '?id=' . $case['complaint_id'], [
+        $show = route('cases.show') . '?id=' . $case['complaint_id'];
+        $this->actingAs($this->accounts['head'])->post($show, [
             'case_action' => 'return', 'remarks' => 'Clarify the location.', 'revision_fields' => ['incident_location'],
         ]);
-        $this->assertSame('Returned for Revision', CaseRecord::findCase($case['complaint_id'])['status']);
-        $this->assertDatabaseHas('notifications', ['account_id' => $this->accounts['staff']->account_id, 'type' => 'staff_complaint_returned']);
+        $this->assertSame('Submitted', CaseRecord::findCase($case['complaint_id'])['status'], 'The complainant must be linked first.');
+        $this->assertStringContainsString('Link the complainant', implode(' ', session('case_errors') ?? []));
+        $this->get($show)->assertOk()->assertSee("Link the complainant's DARIS account first", false);
 
-        $revise = route('cases.encode_revise') . '?id=' . $case['complaint_id'];
-        $this->actingAs($this->accounts['staff'])->get($revise)->assertOk();
-        $this->post($revise, ['incident_location' => 'Main Gate, guard house', 'revision_confirmation' => '1'])->assertRedirect();
+        // Staff only encode: there is no staff revision page or submission any more.
+        $this->actingAs($this->accounts['staff'])->post('/cases/encode_revise.php?id=' . $case['complaint_id'], ['incident_location' => 'x', 'revision_confirmation' => '1'])->assertStatus(405);
+        $this->get($show)->assertOk()->assertDontSee('Revise on Complainant', false);
+    }
 
-        $after = CaseRecord::findCase($case['complaint_id']);
+    public function test_legacy_returned_encoded_complaint_link_redirects_to_the_case_and_the_linked_complainant_revises(): void
+    {
+        $student = $this->accounts['student'];
+        [$case, $code] = $this->encode(['complainant_email' => $student->email]);
+        $id = $case['complaint_id'];
+        // State left by the previous release: returned while the complainant was not linked, with a staff notification
+        // pointing at the removed staff revision page.
+        ComplaintAccountLink::revokeActive($id, ComplaintAccountLink::TYPE_ACCOUNT_INVITE);
+        CaseRecord::updateStatus($id, 'Returned for Revision', null, $this->accounts['head']->account_id, ['incident_location'], 'Clarify the location.');
+        DB::table('notifications')->insert(['account_id' => $this->accounts['staff']->account_id, 'type' => 'staff_complaint_returned',
+            'title' => 'Encoded Complaint Returned for Revision', 'message' => 'Old notice.', 'link' => 'cases/encode_revise.php?id=' . $id, 'is_read' => 0, 'created_at' => now()]);
+        $notification = (array) DB::table('notifications')->where('account_id', $this->accounts['staff']->account_id)->where('link', 'cases/encode_revise.php?id=' . $id)->first();
+
+        $legacy = \App\Models\Notification::destinationUrl($notification, $this->accounts['staff']);
+        $this->actingAs($this->accounts['staff'])->get($legacy)
+            ->assertRedirect(route('cases.show') . '?id=' . $id . '#case-intake');
+        $this->assertStringContainsString('Link the complainant', session('staff_intake_message'));
+        $this->get(route('cases.show') . '?id=' . $id)->assertOk()->assertSee('no longer revise returned complaints', false)->assertSee('Complainant Account Linking');
+        $this->assertDatabaseHas('notifications', ['notification_id' => $notification['notification_id'], 'link' => 'cases/encode_revise.php?id=' . $id]);
+
+        // The complainant links with the claim code and revises through the normal flow.
+        $this->actingAs($student)->post(route('complaints.link'), ['link_action' => 'claim', 'case_number' => $case['case_number'], 'claim_code' => $code]);
+        $this->assertSame((int) $student->account_id, (int) CaseRecord::findCase($id)['submitted_by_account_id']);
+        $this->get(route('complaints.revise') . '?id=' . $id)->assertOk();
+        $this->post(route('complaints.revise_submit') . '?id=' . $id, ['incident_location' => 'Main Gate, guard house', 'revision_confirmation' => '1'])
+            ->assertRedirect(route('complaints.my_cases'));
+        $this->assertSame('Submitted', CaseRecord::findCase($id)['status']);
+
+        // Afterwards the old link explains that no revision is pending.
+        $this->actingAs($this->accounts['staff'])->get($legacy)->assertRedirect();
+        $this->assertSame('This complaint is no longer awaiting revision.', session('staff_intake_message'));
+    }
+
+    public function test_linked_complainant_revises_a_returned_encoded_complaint_through_the_normal_flow(): void
+    {
+        $student = $this->accounts['student'];
+        [$case] = $this->encode(['complainant_email' => $student->email]);
+        $id = $case['complaint_id'];
+        $show = route('cases.show') . '?id=' . $id;
+        // The automatic link request is accepted, as with any confirmed link.
+        $invite = ComplaintAccountLink::pendingInvitesForAccount((int) $student->account_id)[0];
+        $this->actingAs($student)->post(route('complaints.link'), ['link_action' => 'accept_invite', 'link_id' => $invite['link_id']]);
+        $this->assertSame((int) $student->account_id, (int) CaseRecord::findCase($id)['submitted_by_account_id']);
+
+        $this->actingAs($this->accounts['head'])->post($show, [
+            'case_action' => 'return', 'remarks' => 'Clarify the location.', 'revision_fields' => ['incident_location'],
+        ]);
+        $this->assertSame('Returned for Revision', CaseRecord::findCase($id)['status']);
+        $this->assertDatabaseHas('notifications', ['account_id' => $student->account_id, 'link' => CaseRecord::caseDetailLink($id)]);
+        $this->assertDatabaseMissing('notifications', ['account_id' => $this->accounts['staff']->account_id, 'type' => 'staff_complaint_returned']);
+
+        $this->actingAs($student)->get(route('complaints.revise') . '?id=' . $id)->assertOk();
+        $this->post(route('complaints.revise_submit') . '?id=' . $id, ['incident_location' => 'Main Gate, guard house', 'revision_confirmation' => '1'])
+            ->assertRedirect(route('complaints.my_cases'));
+        $after = CaseRecord::findCase($id);
         $this->assertSame('Submitted', $after['status']);
         $this->assertSame('Main Gate, guard house', $after['incident_location']);
-        // The complainant-side revise page is not reachable for an unlinked case.
-        $this->actingAs($this->accounts['student'])->get(route('complaints.revise') . '?id=' . $case['complaint_id'])->assertForbidden();
+        $this->assertDatabaseHas('case_history', ['complaint_id' => $id, 'action' => 'Submitted Revised Complaint', 'created_by_account_id' => $student->account_id]);
+
+        // Then the normal workflow continues.
+        $this->actingAs($this->accounts['head'])->post($show, ['case_action' => 'assign', 'coordinator_account_id' => $this->accounts['coordinator']->account_id]);
+        $this->assertSame('Verified', CaseRecord::findCase($id)['status']);
+    }
+
+    public function test_only_the_assigned_coordinator_can_send_a_complainant_link_request(): void
+    {
+        [$case] = $this->encode();
+        $other = $this->account('coordinator', 'other_coordinator');
+        $intake = route('cases.intake') . '?id=' . $case['complaint_id'];
+        $request = ['intake_action' => 'send_link_request', 'account_email' => $this->accounts['student']->email];
+
+        $this->actingAs($this->accounts['head'])->post(route('cases.show') . '?id=' . $case['complaint_id'], [
+            'case_action' => 'assign', 'coordinator_account_id' => $this->accounts['coordinator']->account_id]);
+        $this->actingAs($other)->post($intake, $request)->assertForbidden();
+        $this->actingAs($this->accounts['coordinator'])->post($intake, $request)->assertRedirect();
+        $this->assertCount(1, ComplaintAccountLink::pendingInvitesForAccount((int) $this->accounts['student']->account_id));
+        $this->get(route('cases.show') . '?id=' . $case['complaint_id'])->assertSee('Complainant Account Linking');
+    }
+
+    public function test_staff_cannot_start_investigate_resolve_escalate_or_unresolve_an_encoded_case(): void
+    {
+        [$case] = $this->encode();
+        $id = $case['complaint_id'];
+        $show = route('cases.show') . '?id=' . $id;
+        $staff = $this->accounts['staff'];
+        $this->actingAs($this->accounts['head'])->post($show, ['case_action' => 'assign', 'coordinator_account_id' => $this->accounts['coordinator']->account_id]);
+        $this->actingAs($staff)->post($show, ['case_action' => 'start_investigation']);
+        $this->assertSame('Verified', CaseRecord::findCase($id)['status']);
+        $this->actingAs($this->accounts['coordinator'])->post($show, ['case_action' => 'start_investigation']);
+        $this->assertSame('Under Investigation', CaseRecord::findCase($id)['status']);
+
+        foreach ([['case_action' => 'resolve', 'outcome' => 'Staff outcome'], ['case_action' => 'escalate', 'remarks' => 'Staff escalation']] as $attempt) {
+            $this->actingAs($staff)->post($show, $attempt);
+            $this->assertSame('Under Investigation', CaseRecord::findCase($id)['status'], $attempt['case_action']);
+            $this->assertSame(['Your role cannot perform this case action.'], session('case_errors'));
+        }
+        $html = $this->get($show)->assertOk()->getContent();
+        foreach (['resolve', 'reopen', 'escalate', 'withdraw_escalation', 'start_investigation'] as $action) {
+            $this->assertStringNotContainsString('value="' . $action . '"', $html, $action . ' is not offered to staff');
+        }
+
+        // The coordinator requests the resolution and the Head approves it, as for any case.
+        $this->actingAs($this->accounts['coordinator'])->post($show, ['case_action' => 'resolve', 'outcome' => 'Written warning.']);
+        $this->assertSame('Under Investigation', CaseRecord::findCase($id)['status']);
+        $approvalId = (int) DB::table('case_approvals')->where('complaint_id', $id)->where('action_type', 'resolve')->where('status', 'Pending')->value('approval_id');
+        $this->actingAs($this->accounts['head'])->post($show, ['case_action' => 'approval_decision', 'approval_id' => $approvalId, 'approval_decision' => 'approve']);
+        $this->assertSame('Resolved', CaseRecord::findCase($id)['status']);
+
+        $this->actingAs($staff)->post($show, ['case_action' => 'reopen']);
+        $this->assertSame('Resolved', CaseRecord::findCase($id)['status'], 'Staff cannot unresolve.');
     }
 
     public function test_claim_code_links_only_a_matching_account(): void
@@ -281,5 +389,22 @@ class StaffAssistedComplaintTest extends TestCase
         $this->assertSame('Submitted', $row['status']);
         $this->assertSame('Online Submission', $row['case_source']);
         $this->assertNull($row['encoded_by_account_id']);
+    }
+
+    public function test_online_submission_with_the_picker_time_format_saves_the_real_incident_time(): void
+    {
+        // The date/time picker shows "02:30 PM"; it used to be composed as "Y-m-d\T02:30 PM" and saved as 1970-01-01.
+        $student = $this->accounts['student'];
+        $day = date('Y-m-d', strtotime('-1 day'));
+        $this->actingAs($student)->get(route('complaints.create'))->assertOk();
+        $this->post(route('complaints.create'), [
+            'submission_token' => session('complaint_submission_token'),
+            'complainant_type' => 'Private Individual', 'complainant_name' => 'Picker Person', 'complainant_age' => '30',
+            'complainant_email' => 'picker.person@example.test', 'complainant_contact' => '09181234567',
+            'incident_datetime' => $day . 'T02:30 PM', 'incident_location' => 'Library',
+            'complaint_details' => 'Online complaint.', 'respondent_unknown' => '1', 'witness_none' => '1', 'has_evidence' => 'no',
+        ])->assertRedirect(route('complaints.create'));
+        $this->assertStringContainsString('Case Number', (string) session('complaint_success'), json_encode(session('complaint_errors')) . json_encode(session('complaint_field_errors')));
+        $this->assertSame($day . ' 14:30:00', DB::table('complaints')->where('submitted_by_account_id', $student->account_id)->orderByDesc('complaint_id')->value('incident_datetime'));
     }
 }

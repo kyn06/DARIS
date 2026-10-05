@@ -101,16 +101,14 @@ class Mailer
 
         return '<p>Dear ' . e($fullName) . ',</p>'
             . ($isResend
-                ? '<p>Here is a new activation link for your DARIS respondent account in connection with case '
-                    . '<strong>' . e($caseNumber) . '</strong>. Any activation link sent to you earlier no longer works.</p>'
-                : '<p>A respondent account has been created for you in DARIS in connection with case '
-                    . '<strong>' . e($caseNumber) . '</strong>.</p>')
-            . '<p>To activate your account and set your password, click the button below:</p>'
-            . '<p><a href="' . e($activationUrl) . '" style="background:#1a9d00;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;display:inline-block">Activate My Account</a></p>'
-            . '<p>You will need this one-time link to set your password and access the case assigned to you.</p>'
+                ? '<p>Here is a new secure invitation link for the case where you are named as a respondent. Any earlier invitation link no longer works.</p>'
+                : '<p>You have been invited to access a DARIS case where you are named as a respondent.</p>')
+            . '<p>Open the secure invitation below, then sign in to your existing Student account or create a Student account. The case will only be linked after DARIS verifies your invitation and account email.</p>'
+            . '<p><a href="' . e($activationUrl) . '" style="background:#1a9d00;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;display:inline-block">Open Case Invitation</a></p>'
+            . '<p>This one-time link is specific to this case and respondent record.</p>'
             . '<p style="background:#fff8e1;border-left:4px solid #b8860b;padding:10px 12px"><strong>This link expires in ' . $validHours
             . ' hours, on ' . e($expiresAt) . '.</strong> If it expires before you use it, contact the SDRU office or your assigned '
-            . 'coordinator to have a new link sent. Your account and case details will not be affected.</p>'
+            . 'coordinator to have a new link sent.</p>'
             . '<p style="color:#71806e;font-size:13px">If the button does not work, copy this link into your browser:<br>'
             . e($activationUrl) . '</p>';
     }

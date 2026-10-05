@@ -28,6 +28,19 @@ class ComplaintIntake
     public const PERSON_TYPES = ['Student', 'Employee', 'Private Individual', 'Other'];
 
     /** @param UploadedFile[] $evidence */
+    /**
+     * The incident date/time posted by the complaint forms: "Y-m-d\TH:i", also accepted with the 12-hour time the
+     * date/time picker displays ("Y-m-d\Th:i AM"). Null when it cannot be read.
+     */
+    public static function incidentTimestamp($value): ?int
+    {
+        $value = trim((string) $value);
+        if ($value === '') return null;
+        $timestamp = strtotime(preg_replace('/^(\d{4}-\d{2}-\d{2})T/', '$1 ', $value));
+
+        return $timestamp === false ? null : $timestamp;
+    }
+
     public static function validateComplaint(array $post, array $evidence, bool $staffAssisted = false): array
     {
         $errors = [];
@@ -67,8 +80,14 @@ class ComplaintIntake
         }
 
         $incident = trim((string) ($post['incident_datetime'] ?? ''));
-        if ($incident !== '' && strtotime($incident) !== false && strtotime($incident) > time()) {
-            $fieldErrors['incident_datetime'] = 'Incident date cannot be in the future.';
+        if ($incident !== '') {
+            // An unreadable value is an error, never saved (it used to become 1970-01-01).
+            $incidentAt = self::incidentTimestamp($incident);
+            if ($incidentAt === null) {
+                $fieldErrors['incident_datetime'] = 'Please enter a valid incident date and time.';
+            } elseif ($incidentAt > time()) {
+                $fieldErrors['incident_datetime'] = 'Incident date cannot be in the future.';
+            }
         }
 
         if ($complainantType === 'Student') {
@@ -110,15 +129,22 @@ class ComplaintIntake
             $fieldErrors['complainant_email'] = 'Please enter a valid complainant email address.';
         }
 
+        $evidenceErrors = [];
         $hasEvidenceValue = trim((string) ($post['has_evidence'] ?? ''));
         if (!in_array($hasEvidenceValue, ['yes', 'no'], true)) {
-            $errors[] = $staffAssisted
+            $evidenceErrors[] = $staffAssisted
                 ? 'Please indicate whether the complainant submitted supporting evidence.'
                 : 'Please indicate whether you have supporting evidence to submit.';
         }
-        $errors = array_merge($errors, self::validateRespondents($post), self::validateWitnesses($post), self::validateSupportingEvidence($post, $evidence));
+        // The same messages grouped by form section, so a form can show each one in its section.
+        $sections = array_filter([
+            'respondents' => self::validateRespondents($post),
+            'witnesses' => self::validateWitnesses($post),
+            'evidence' => array_merge($evidenceErrors, self::validateSupportingEvidence($post, $evidence)),
+        ]);
+        $errors = array_merge($errors, ...array_values($sections));
 
-        return ['errors' => $errors, 'fields' => $fieldErrors];
+        return ['errors' => $errors, 'fields' => $fieldErrors, 'sections' => $sections];
     }
 
     /**

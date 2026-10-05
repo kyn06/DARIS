@@ -15,7 +15,7 @@ use Throwable;
 /**
  * A DARIS account (table `accounts`).
  *
- * Roles: student (complainant; also the respondent role once linked to a case),
+ * Roles: student (complainant; may also be linked to a case as respondent),
  * sdru-staff, coordinator (Discipline Coordinator), reformation-coordinator,
  * head-of-sdru. The legacy "admin"/"sdr-staff"/"sdru-head" spellings are still
  * honoured wherever roles are checked.
@@ -127,7 +127,7 @@ class User extends Authenticatable
 
         $matches = static::selectRows("SELECT account_id, first_name, last_name, email, role, status, student_number, college, course
                 FROM accounts
-                WHERE role IN ('student', 'respondent')
+                WHERE role = 'student'
                   AND LOWER(TRIM(student_number)) = LOWER(TRIM(?))
                 ORDER BY last_name ASC, first_name ASC
                 LIMIT ?", [$studentNo, (int) $limit]);
@@ -638,7 +638,7 @@ class User extends Authenticatable
         $roleKey = "LOWER(REPLACE(REPLACE(role, '_', '-'), ' ', '-'))";
         $sql = 'SELECT account_id, first_name, last_name, email, role, status, phone_number, address, created_at, updated_at
                 FROM accounts
-                WHERE ' . ($group === 'complainants' ? "$roleKey = 'student'" : "$roleKey NOT IN ('student', 'respondent')");
+                WHERE ' . ($group === 'complainants' ? "$roleKey = 'student'" : "$roleKey <> 'student'");
         $params = [];
 
         if (!empty($filters['search'])) {

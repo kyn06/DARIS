@@ -19,7 +19,7 @@ class ReformationParticipant extends Model
     public const COMPLAINANT = 'complainant';
     public const RESPONDENT = 'respondent';
     public const CHOICES = ['none', 'complainant', 'respondent', 'both'];
-    /* Approval request for one participant's final report (complainant + respondent(s) cases only). */
+    /* Approval request for one participant's final report (cases with two or more participants). */
     public const REPORT_REVIEW_ACTION = 'participant_report_submit';
 
     protected $table = 'reformation_participants';
@@ -39,7 +39,7 @@ class ReformationParticipant extends Model
     {
         $respondents = DB::table('complaint_respondents')->where('complaint_id', (int) $case['complaint_id'])
             ->where(fn ($query) => $query->whereNull('identity_status')->orWhere('identity_status', '<>', 'unknown'))
-            ->where('full_name', '<>', '')->orderBy('respondent_id')->get(['respondent_id', 'full_name', 'account_id', 'respondent_type'])
+            ->where('full_name', '<>', '')->orderBy('respondent_id')->get(['respondent_id', 'full_name', 'account_id', 'invitation_verified_at', 'respondent_type'])
             ->map(fn ($row) => (array) $row)->all();
 
         return [
@@ -71,7 +71,8 @@ class ReformationParticipant extends Model
             foreach ($ids as $id) {
                 if (!isset($byId[$id])) return [[], 'Select respondents who are identified on this case.'];
                 $selected[] = ['participant_role' => self::RESPONDENT, 'respondent_id' => $id,
-                    'account_id' => (int) ($byId[$id]['account_id'] ?? 0) ?: null, 'full_name' => (string) $byId[$id]['full_name']];
+                    'account_id' => !empty($byId[$id]['invitation_verified_at']) ? ((int) ($byId[$id]['account_id'] ?? 0) ?: null) : null,
+                    'full_name' => (string) $byId[$id]['full_name']];
             }
         }
 
@@ -99,14 +100,53 @@ class ReformationParticipant extends Model
      * marked completed automatically.
      */
     /**
-     * Both the complainant and at least one respondent are in reformation. Only then does the coordinator
-     * choose a participant for the PDF and for each uploaded report; single-participant cases stay simple.
+     * Two or more people are in reformation (complainant + respondent(s), or several respondents). Each one's final
+     * report is then forwarded and approved on its own, without waiting for the others; the case is completed only
+     * when every participant is approved. A single-participant case keeps the one case-level Head review.
      */
     public static function isMultiParticipant(array $participants): bool
     {
-        $roles = array_column($participants, 'participant_role');
+        return count($participants) >= 2;
+    }
 
-        return in_array(self::COMPLAINANT, $roles, true) && in_array(self::RESPONDENT, $roles, true);
+    /**
+     * Case rows as a complainant/respondent sees them: while the official case is still in its reformation stage,
+     * a viewer whose OWN final report the Head approved sees "Reformation Completed" (their reformation is done),
+     * even though the case stays Reformation in Progress for the others. Only the viewer's own participant record
+     * and approval are read; the shared case status is never changed and nothing about other participants shows.
+     */
+    public static function withViewerStatus(array $cases, int $accountId): array
+    {
+        $stage = ['Reformation in Progress', CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL];
+        $ids = array_values(array_unique(array_map('intval', array_column(array_filter($cases, fn ($c) => in_array($c['status'] ?? '', $stage, true)), 'complaint_id'))));
+        if ($accountId <= 0 || !$ids) return $cases;
+
+        // The viewer's own participant rows (a respondent may have linked their account after being assigned).
+        $own = DB::table('reformation_participants as p')->leftJoin('complaint_respondents as r', 'r.respondent_id', '=', 'p.respondent_id')
+            ->whereIn('p.complaint_id', $ids)
+            ->where(fn ($q) => $q->where(fn ($person) => $person->where('p.participant_role', self::COMPLAINANT)->where('p.account_id', $accountId))
+                ->orWhere(fn ($person) => $person->where('p.participant_role', self::RESPONDENT)->where('r.account_id', $accountId)->whereNotNull('r.invitation_verified_at')))
+            ->pluck('p.complaint_id', 'p.participant_id')->all();
+        if (!$own) return $cases;
+
+        // Latest final-report review of each of those participants (as in reviewStates()).
+        $latest = [];
+        foreach (DB::table('case_approvals')->where('action_type', self::REPORT_REVIEW_ACTION)->whereIn('participant_id', array_keys($own))
+                     ->orderBy('approval_id')->get(['participant_id', 'status']) as $row) {
+            $latest[(int) $row->participant_id] = $row->status;
+        }
+        $approvedCases = [];
+        foreach ($own as $participantId => $complaintId) {
+            if (($latest[(int) $participantId] ?? '') === 'Approved') $approvedCases[(int) $complaintId] = true;
+        }
+
+        return array_map(fn ($c) => isset($approvedCases[(int) ($c['complaint_id'] ?? 0)]) && in_array($c['status'] ?? '', $stage, true)
+            ? ['status' => 'Reformation Completed', 'official_status' => $c['status']] + $c : $c, $cases);
+    }
+
+    public static function withViewerStatusOne(array $case, int $accountId): array
+    {
+        return self::withViewerStatus([$case], $accountId)[0];
     }
 
     /**
@@ -138,29 +178,57 @@ class ReformationParticipant extends Model
         return $states !== [] && count(array_filter($states, fn ($s) => $s['state'] === 'Approved')) === count($states);
     }
 
+    /*
+     * Each participant's own status (reformation_participants.status) is the single source of truth, shown everywhere
+     * through statusLabel(). It is never derived from the case status:
+     *   Assigned (Pending)  - assigned by the Head; their own reformation has not started (no session yet)
+     *   In Progress (Ongoing) - set by their first recorded session (recordProgress)
+     *   Completed           - set by a session recorded as Completed (recordProgress)
+     * Forwarding / Head review / approval are tracked separately (reviewStates()).
+     */
+    public const STATUS_PENDING = 'Assigned';
+    public const STATUS_ONGOING = 'In Progress';
+    public const STATUS_COMPLETED = 'Completed';
+
     /** Display label of a participant's stored status: Assigned -> Pending, In Progress -> Ongoing, Completed. */
     public static function statusLabel($status): string
     {
-        return ['Assigned' => 'Pending', 'In Progress' => 'Ongoing', 'Completed' => 'Completed'][(string) $status] ?? (string) $status;
+        return [self::STATUS_PENDING => 'Pending', self::STATUS_ONGOING => 'Ongoing', self::STATUS_COMPLETED => 'Completed'][(string) $status] ?? (string) $status;
+    }
+
+    /**
+     * Whether a new reformation session may be recorded for this participant. A Completed participant receives no
+     * further sessions, unless the Head returned their final report for revision (the existing revision path).
+     * $reviewState is the participant's reviewStates() state.
+     */
+    public static function acceptsSessions(array $participant, string $reviewState = ''): bool
+    {
+        if (in_array($reviewState, ['Awaiting Approval', 'Approved'], true)) return false;
+
+        return ($participant['status'] ?? '') !== self::STATUS_COMPLETED || $reviewState === 'Returned';
     }
 
     public static function incompleteError(int $complaintId): ?string
     {
-        $pending = DB::table('reformation_participants')->where('complaint_id', $complaintId)->where('status', '<>', 'Completed')
+        $pending = DB::table('reformation_participants')->where('complaint_id', $complaintId)->where('status', '<>', self::STATUS_COMPLETED)
             ->orderBy('participant_id')->get(['full_name', 'participant_role', 'status']);
         if ($pending->isEmpty()) return null;
 
         return 'Every participant must complete their reformation first. Not yet completed: '
-            . $pending->map(fn ($p) => $p->full_name . ' (' . $p->participant_role . ', ' . $p->status . ')')->implode('; ') . '.';
+            . $pending->map(fn ($p) => $p->full_name . ' (' . $p->participant_role . ', ' . self::statusLabel($p->status) . ')')->implode('; ') . '.';
     }
 
-    /** After a session: Completed marks the participant's reformation completed (with the remarks as outcome). */
+    /**
+     * After a session is recorded for ONE participant (no one else changes): Completed marks their reformation completed
+     * (with the remarks as outcome); any other session moves them to Ongoing (Pending -> Ongoing on their first session,
+     * or back to Ongoing when sessions resume after a returned report).
+     */
     public static function recordProgress(int $participantId, string $progressStatus, string $remarks): void
     {
         $now = now()->format('Y-m-d H:i:s');
         DB::table('reformation_participants')->where('participant_id', $participantId)->update($progressStatus === 'Completed'
-            ? ['status' => 'Completed', 'completed_at' => $now, 'outcome' => trim($remarks) !== '' ? trim($remarks) : 'Completed']
-            : ['status' => 'In Progress']);
+            ? ['status' => self::STATUS_COMPLETED, 'completed_at' => $now, 'outcome' => trim($remarks) !== '' ? trim($remarks) : 'Completed']
+            : ['status' => self::STATUS_ONGOING]);
     }
 
     /** A participant's own reformation (for their case page): status, sessions held, next session. Never other people's. */
@@ -177,6 +245,6 @@ class ReformationParticipant extends Model
             if (!empty($session['next_session_date']) && $session['next_session_date'] >= date('Y-m-d')) { $next = $session['next_session_date']; break; }
         }
 
-        return $participant + ['sessions_attended' => count(array_filter($sessions, fn ($s) => ($s['attendance'] ?? '') === 'Attended')), 'next_session' => $next];
+        return $participant + ['status_label' => self::statusLabel($participant['status'] ?? ''), 'sessions_attended' => count(array_filter($sessions, fn ($s) => ($s['attendance'] ?? '') === 'Attended')), 'next_session' => $next];
     }
 }

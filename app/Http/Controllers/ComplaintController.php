@@ -106,7 +106,7 @@ class ComplaintController extends Controller
             'submissionToken' => (string) $session->get('complaint_submission_token'),
             'complaintDraft' => $draft,
             'restoringDraft' => $restoringDraft,
-            'oldIncident' => !empty($old['incident_datetime']) ? strtotime($old['incident_datetime']) : false,
+            'oldIncident' => \App\Services\ComplaintIntake::incidentTimestamp($old['incident_datetime'] ?? '') ?? false,
             'successCaseNumber' => $success && preg_match('/Case Number:\s*([^\s]+)/', $success, $caseMatch) ? $caseMatch[1] : '',
             'complainantProgram' => $complainantProgram,
             'complainantCourseSource' => $courseSource,
@@ -182,7 +182,7 @@ class ComplaintController extends Controller
                 'submitted_by_account_id' => (int) $user['account_id'],
             ] + ComplaintIntake::complainantRecord($post, $user) + [
                 'case_classification' => 'Unclassified',
-                'incident_datetime' => date('Y-m-d H:i:s', strtotime((string) $post['incident_datetime'])),
+                'incident_datetime' => date('Y-m-d H:i:s', (int) \App\Services\ComplaintIntake::incidentTimestamp($post['incident_datetime'])),
                 'incident_location' => trim((string) $post['incident_location']),
                 'complaint_details' => trim((string) $post['complaint_details']),
                 // Stays Submitted until SDRU verifies it (assigns a discipline coordinator).
@@ -260,7 +260,8 @@ class ComplaintController extends Controller
     {
         $user = $request->user()->getAttributes();
         $accountId = (int) $user['account_id'];
-        $allCases = Complaint::forStudent($accountId, 10000, ['sort' => 'newest'], 0);
+        // During reformation, a participant whose own final report was approved sees their case as Reformation Completed.
+        $allCases = \App\Models\ReformationParticipant::withViewerStatus(Complaint::forStudent($accountId, 10000, ['sort' => 'newest'], 0), $accountId);
         $filteredCases = $this->filteredStudentCases($allCases, $request->query());
 
         if ($request->query('ajax') === '1') {
@@ -281,7 +282,7 @@ class ComplaintController extends Controller
         return view('complaints.my_cases', [
             'user' => $user,
             'filters' => $filters,
-            'cases' => Complaint::forStudent($accountId, $perPage, $filters, ($page - 1) * $perPage),
+            'cases' => \App\Models\ReformationParticipant::withViewerStatus(Complaint::forStudent($accountId, $perPage, $filters, ($page - 1) * $perPage), $accountId),
             'total' => $total,
             'page' => $page,
             'perPage' => $perPage,
@@ -291,7 +292,7 @@ class ComplaintController extends Controller
             'profileMissingFields' => ProfileCompletion::isStudentAccount($user) ? ProfileCompletion::missingFields($user) : [],
             'statuses' => self::STATUSES,
             'allCases' => $allCases,
-            'forwardedCases' => array_values(array_filter(CaseRecord::casesForRespondent($accountId), fn ($case) => !empty($case['respondent_released_at']))),
+            'forwardedCases' => \App\Models\ReformationParticipant::withViewerStatus(CaseRecord::casesForRespondent($accountId), $accountId),
             'filteredCases' => $filteredCases,
             'summary' => summary_payload($filteredCases),
             'successMessage' => session('complaint_success', ''),
@@ -309,6 +310,7 @@ class ComplaintController extends Controller
         if (!$case) {
             return response('Access denied.', 403);
         }
+        $case = \App\Models\ReformationParticipant::withViewerStatusOne($case, (int) $user['account_id']);
 
         Message::markAllRead((int) $user['account_id']);
         $messagePeer = Message::defaultCounterpartForCase($case, $user);

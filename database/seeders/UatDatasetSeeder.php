@@ -28,7 +28,7 @@ use RuntimeException;
  * APP_ENV=local and the database is daris_dev. Re-running replaces only the records it created
  * itself (its test.*@clsu.edu.ph accounts and the cases they submitted or encoded).
  *
- * Creates 4 SDRU accounts, 5 student complainants, 2 respondent accounts (not linked to any case),
+ * Creates 4 SDRU accounts, 5 student complainants, 2 additional Student accounts for invitation testing,
  * and 13 unprocessed cases through the same code the forms use:
  *   - 5 online complaints (status Submitted, unassigned; respondents unknown),
  *   - 3 migrated cases (historical status + migration review Pending Review, awaiting the Head),
@@ -122,8 +122,8 @@ class UatDatasetSeeder extends Seeder
             'student3' => ['Clarisse', 'Manalo', 'test.complainant3@clsu.edu.ph', 'student', 'Female', $student('26-90003', $business, 0, '1-3')],
             'student4' => ['Dennis', 'Soriano', 'test.complainant4@clsu.edu.ph', 'student', 'Male', $student('26-90004', $engineering, 1, '4-1')],
             'student5' => ['Ella', 'Fajardo', 'test.complainant5@clsu.edu.ph', 'student', 'Female', $student('26-90005', $science, 1, '2-1')],
-            'respondent1' => ['Rico', 'Valdez', 'test.respondent1@clsu.edu.ph', 'respondent', 'Male', $student('26-90011', $engineering, 0, '3-2')],
-            'respondent2' => ['Liza', 'Tolentino', 'test.respondent2@clsu.edu.ph', 'respondent', 'Female', $student('26-90012', $business, 0, '2-3')],
+            'respondent1' => ['Rico', 'Valdez', 'test.respondent1@clsu.edu.ph', 'student', 'Male', $student('26-90011', $engineering, 0, '3-2')],
+            'respondent2' => ['Liza', 'Tolentino', 'test.respondent2@clsu.edu.ph', 'student', 'Female', $student('26-90012', $business, 0, '2-3')],
         ];
 
         $phone = 9175550100;
@@ -134,7 +134,7 @@ class UatDatasetSeeder extends Seeder
                 'password_hash' => password_hash($password, PASSWORD_DEFAULT),
                 'role' => $role, 'status' => 'active',
                 'phone_number' => '0' . (++$phone), 'gender' => $gender,
-                'birthday' => in_array($role, ['student', 'respondent'], true) ? '2005-0' . random_int(1, 9) . '-1' . random_int(0, 9) : '1985-06-15',
+                'birthday' => $role === 'student' ? '2005-0' . random_int(1, 9) . '-1' . random_int(0, 9) : '1985-06-15',
                 'address' => 'Science City of Muñoz, Nueva Ecija',
             ] + $extra);
             if (!$account) {
@@ -384,7 +384,7 @@ class UatDatasetSeeder extends Seeder
     private function roleLabel(string $role): string
     {
         return ['head-of-sdru' => 'Head of SDRU', 'coordinator' => 'Discipline Coordinator', 'reformation-coordinator' => 'Reformation Coordinator',
-            'sdru-staff' => 'SDRU Staff', 'student' => 'Student (Complainant)', 'respondent' => 'Respondent'][$role] ?? $role;
+            'sdru-staff' => 'SDRU Staff', 'student' => 'Student'][$role] ?? $role;
     }
 
     private function report(): void

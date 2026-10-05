@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Helpers\GoogleAuth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -66,13 +65,7 @@ class UserGoogleMailer
 
     private function userConnectionRow(int $accountId): ?array
     {
-        try {
-            $row = DB::table('user_google_connections')->where('account_id', $accountId)->first(['refresh_token', 'email']);
-        } catch (Throwable) {
-            return null;
-        }
-
-        return $row ? (array) $row : null;
+        return GoogleCalendarService::instance()->userConnectionRow($accountId);
     }
 
     private function userAccessToken(array $row): ?string

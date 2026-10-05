@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Helpers\Security;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnsureTermsAccepted;
 use App\Models\AuditLog;
 use App\Models\LoginSession;
 use App\Models\User;
@@ -17,18 +18,28 @@ class LoginController extends Controller
 {
     public function show(Request $request): View|RedirectResponse
     {
+        $invitationToken = trim((string) $request->query('invitation', ''));
+        if ($invitationToken !== '') $request->session()->put('respondent_invitation_token', $invitationToken);
+        $termsRequired = false;
         if ($request->user()) {
-            return redirect()->route('dashboard');
+            // Signed in but the current Terms/Privacy version is not acknowledged yet: show the blocking modal here.
+            $termsRequired = EnsureTermsAccepted::required($request->user()->getAttributes());
+            if (!$termsRequired) {
+                return redirect()->route('dashboard');
+            }
         }
 
         return view('auth.login', [
+            'termsRequired' => $termsRequired,
+            'termsUser' => $termsRequired ? $request->user()->getAttributes() : [],
+            'termsError' => session('terms_error'),
             // logout redirects here with logged_out=1 so this page can raise the
             // browser-side flag protected pages read on a back/forward restore.
             'justLoggedOut' => $request->query('logged_out') === '1',
             'logoutFlagValue' => json_encode(Security::LOGOUT_FLAG),
             'successMessage' => session('success'),
             'errorMessage' => session('error'),
-            'privacyError' => session('privacy_error'),
+            'invitationPending' => trim((string) $request->session()->get('respondent_invitation_token', '')) !== '',
         ]);
     }
 
@@ -47,13 +58,7 @@ class LoginController extends Controller
         $email = strtolower(trim((string) $request->input('email', '')));
         $password = (string) $request->input('password', '');
 
-        // The Terms and Conditions agreement is required server-side too (the disabled button is only a convenience).
-        // Checked before the credentials, so a missing agreement is never counted as a failed login attempt.
-        if (!self::agreedToPrivacyPolicy($request)) {
-            return redirect()->route('auth.login')->withInput($request->only('email'))
-                ->with('privacy_error', self::PRIVACY_AGREEMENT_MESSAGE);
-        }
-
+        // The Terms of Service / Privacy Notice are acknowledged once after sign-in (EnsureTermsAccepted).
         if (Security::isLoginLocked($email)) {
             return $this->lockedResponse($email);
         }
@@ -68,6 +73,11 @@ class LoginController extends Controller
             Security::clearLoginAttempts($email);
             User::startSession($userData, 'User logged in successfully.');
 
+            $invitationToken = (string) $request->session()->get('respondent_invitation_token', '');
+            if ($invitationToken !== '') {
+                return redirect()->to(route('respondent.activate') . '?token=' . urlencode($invitationToken));
+            }
+
             return redirect()->route('dashboard');
         }
 
@@ -77,14 +87,6 @@ class LoginController extends Controller
         }
 
         return redirect()->route('auth.login')->withInput($request->only('email'))->with('error', 'Invalid email or password.');
-    }
-
-    public const PRIVACY_AGREEMENT_MESSAGE = 'Please confirm that you have read and agree to the Terms and Conditions before logging in.';
-
-    /** The login form's "I have read and agree to the Terms and Conditions" checkbox (also sent by the Google sign-in link). */
-    public static function agreedToPrivacyPolicy(Request $request): bool
-    {
-        return (string) $request->input('privacy_agreement', '') === '1';
     }
 
     public function logout(Request $request): RedirectResponse

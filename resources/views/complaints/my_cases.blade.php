@@ -94,15 +94,15 @@
                     <h2 style="font-size:15px;color:#123c1b;margin:0;white-space:nowrap"><i class="bi bi-shield-shaded"></i> Cases Involving Me</h2>
                     <hr style="flex:1;border:none;border-top:1px solid #dce5da">
                 </div>
-                <p style="font-size:12px;padding:6px 16px 0;margin:0;color:#637060">Cases officially forwarded to you as a respondent. You can see only the information the SDRU chose to share.</p>
+                <p style="font-size:12px;padding:6px 16px 0;margin:0;color:#637060">Cases linked to your Student account through a verified invitation. Case details are available after the SDRU releases them.</p>
                 <div class="table-scroll"><table class="cases-table"><thead><tr><th>Case Number</th><th>Classification</th><th>Date Filed</th><th>Current Status</th><th>Actions</th></tr></thead><tbody>
                     @foreach ($forwardedCases as $involvedCase)
                     <tr>
-                        <td><a class="case-link" href="{{ route('respondent.case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}">{{ $involvedCase['case_number'] }}</a></td>
-                        <td>{{ $involvedCase['case_classification'] }}</td>
+                        <td>@if (!empty($involvedCase['respondent_released_at']))<a class="case-link" href="{{ route('respondent.case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}">{{ $involvedCase['case_number'] }}</a>@else<strong>{{ $involvedCase['case_number'] }}</strong>@endif</td>
+                        <td>@if (!empty($involvedCase['respondent_released_at'])){{ $involvedCase['case_classification'] }}@else<span class="muted">Awaiting release</span>@endif</td>
                         <td>{{ date('M d, Y', strtotime($involvedCase['submitted_at'])) }}</td>
                         <td><span class="status-pill status-{{ status_class($involvedCase['status']) }}">{{ case_status_label($involvedCase['status'], true) }}</span></td>
-                        <td><div class="row-actions"><a class="btn btn-primary" href="{{ route('respondent.case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}"><i class="bi bi-eye"></i> Open Case</a></div></td>
+                        <td><div class="row-actions">@if (!empty($involvedCase['respondent_released_at']))<a class="btn btn-primary" href="{{ route('respondent.case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}"><i class="bi bi-eye"></i> Open Case</a>@else<span class="muted">Awaiting SDRU release</span>@endif</div></td>
                     </tr>
                     @endforeach
                 </tbody></table></div>

@@ -135,7 +135,7 @@ class Message extends Model
 
                 if (self::isAssignmentRole($user['role'])) {
                     $counterpartRoleKey = strtolower((string) ($counterpart['role'] ?? ''));
-                    if (in_array($counterpartRoleKey, ['student', 'respondent'], true)
+                    if ($counterpartRoleKey === 'student'
                         && !self::staffCanReachStudent($user['role'], $peerId, $accountId)) {
                         continue;
                     }
@@ -192,7 +192,7 @@ class Message extends Model
         $sql = "SELECT DISTINCT c.status FROM complaints c
                 WHERE COALESCE(c.case_source, 'Online Submission') <> 'Legacy'
                   AND (c.submitted_by_account_id = ?
-                       OR EXISTS (SELECT 1 FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id AND r.account_id = ?))";
+                       OR EXISTS (SELECT 1 FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id AND r.account_id = ? AND r.invitation_verified_at IS NOT NULL))";
         $params = [$partyId, $partyId];
         // From the student's side, an active case with any staff member keeps
         // their conversation available. Do not let the current staff peer's
@@ -402,7 +402,7 @@ class Message extends Model
                     FROM complaint_respondents r
                     INNER JOIN complaints c ON c.complaint_id = r.complaint_id
                     LEFT JOIN accounts coordinator ON coordinator.account_id = c.assigned_coordinator_account_id
-                    WHERE r.account_id = ?
+                    WHERE r.account_id = ? AND r.invitation_verified_at IS NOT NULL
                       AND COALESCE(c.case_source, 'Online Submission') <> 'Legacy'
                     ORDER BY c.complaint_id DESC", [(int) $accountId]);
     }
@@ -426,7 +426,7 @@ class Message extends Model
         return self::rows("SELECT r.complaint_id
                     FROM complaint_respondents r
                     INNER JOIN complaints c ON c.complaint_id = r.complaint_id
-                    WHERE r.account_id = ?
+                    WHERE r.account_id = ? AND r.invitation_verified_at IS NOT NULL
                       AND c.$column = ?
                       AND COALESCE(c.case_source, 'Online Submission') <> 'Legacy'
                     LIMIT 1", [(int) $respondentId, (int) $staffId]) !== [];
@@ -556,7 +556,7 @@ class Message extends Model
 
     public static function isRespondentRole($role): bool
     {
-        return strtolower(str_replace(['_', ' '], '-', (string) $role)) === 'respondent';
+        return false;
     }
 
     /**
@@ -645,7 +645,7 @@ class Message extends Model
                     FROM complaint_respondents r
                     INNER JOIN complaints c ON c.complaint_id = r.complaint_id
                     INNER JOIN accounts acct ON acct.account_id = r.account_id
-                    WHERE c.$column = ?
+                    WHERE c.$column = ? AND r.invitation_verified_at IS NOT NULL
                       AND COALESCE(c.case_source, 'Online Submission') <> 'Legacy'
                       AND acct.status = 'active'
                     ORDER BY acct.first_name, acct.last_name", [(int) $staffId]);
@@ -657,7 +657,7 @@ class Message extends Model
                     FROM complaint_respondents r
                     INNER JOIN complaints c ON c.complaint_id = r.complaint_id
                     INNER JOIN accounts acct ON acct.account_id = r.account_id
-                    WHERE acct.status = 'active'
+                    WHERE acct.status = 'active' AND r.invitation_verified_at IS NOT NULL
                       AND COALESCE(c.case_source, 'Online Submission') <> 'Legacy'
                     ORDER BY acct.first_name, acct.last_name");
     }
@@ -735,7 +735,7 @@ class Message extends Model
             $case = static::selectRow("SELECT c.complaint_id, c.assigned_coordinator_account_id, c.assigned_reformation_coordinator_account_id
                     FROM complaint_respondents r
                     INNER JOIN complaints c ON c.complaint_id = r.complaint_id
-                    WHERE r.account_id = ?
+                    WHERE r.account_id = ? AND r.invitation_verified_at IS NOT NULL
                       AND (c.assigned_coordinator_account_id IS NOT NULL
                            OR c.assigned_reformation_coordinator_account_id IS NOT NULL)
                       AND COALESCE(c.case_source, 'Online Submission') <> 'Legacy'

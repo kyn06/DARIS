@@ -1,5 +1,5 @@
 {{--
-    The Head's review of ONE participant's forwarded final report (complainant + respondent(s) cases).
+    The Head's review of ONE participant's forwarded final report (cases with two or more participants).
     Shows only that participant's record: no other participant's sessions, reports or outcome.
     Expects: $reviewApproval (case_approvals row), $case.
 --}}
