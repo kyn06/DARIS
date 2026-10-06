@@ -148,13 +148,19 @@ class StudentProfileComplaintTest extends TestCase
         $this->assertSame(0, DB::table('complaints')->where('complaint_details', 'Second attempt')->count());
     }
 
-    public function test_other_complainant_types_stay_editable(): void
+    public function test_the_complainant_role_follows_the_account_not_the_request(): void
     {
+        // A student account cannot file as another category: the complainant role comes
+        // from the signed-in account, and the saved details are used as they are.
         $this->actingAs($this->student)->get(route('complaints.create'))->assertOk();
         $this->post(route('complaints.create'), $this->complaintPayload(['complainant_type' => 'Private Individual', 'complainant_name' => 'Pedro Parent',
             'complainant_age' => '48', 'complainant_contact' => '09175556666', 'complainant_relationship' => 'Parent', 'complainant_gender' => 'Male', 'complainant_email' => 'pedro.parent@example.test']));
         $this->assertStringContainsString('Case Number', (string) session('complaint_success'), json_encode(session('complaint_errors')) . json_encode(session('complaint_field_errors')));
         $case = $this->latestComplaint();
-        $this->assertSame(['Private Individual', 'Pedro Parent', 48, '09175556666', ''], [$case['complainant_type'], $case['complainant_name'], (int) $case['complainant_age'], $case['complainant_contact'], (string) $case['complainant_student_no']]);
+        $this->assertSame('Student', $case['complainant_type']);
+        $this->assertSame('Sofia Settings', $case['complainant_name'], 'The request could not rename the complainant.');
+        $this->assertSame(20, (int) $case['complainant_age']);
+        $this->assertSame('09171234567', $case['complainant_contact']);
+        $this->assertSame('26-55555', (string) $case['complainant_student_no'], 'The student profile was still applied.');
     }
 }

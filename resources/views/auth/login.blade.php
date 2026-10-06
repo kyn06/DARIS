@@ -692,6 +692,8 @@ html[data-theme="dark"] .sdruchat-avatar {
             <span class="divider-line"></span>
         </div>
 
+         <a href="{{ route('auth.create_acc') }}" class="btn-create-account" style="margin-bottom:14px;">Create Account</a>
+
          <a href="{{ route('auth.google_signin') }}" class="btn-google" id="googleSignIn">
             <svg class="google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
@@ -702,11 +704,13 @@ html[data-theme="dark"] .sdruchat-avatar {
             Sign in with Google
         </a>
 
+
+
         {{-- Informational only; the one-time acknowledgment is asked after sign-in (terms-modal). --}}
         <p class="auth-legal-note">
             By continuing, you acknowledge the
             <a href="{{ route('auth.terms') }}">Terms of Service</a> and
-            <a href="{{ route('auth.privacy') }}">Privacy Notice</a>.
+            <a href="{{ route('auth.privacy') }}?from=login">Privacy Notice</a>.
         </p>
 
     </form>
@@ -755,7 +759,7 @@ html[data-theme="dark"] .sdruchat-avatar {
     </section>
 
     <div class="auth-footer">
-        <a href="{{ route('auth.privacy') }}">Privacy Policy</a>
+        <a href="{{ route('auth.privacy') }}?from=login">Privacy Policy</a>
     </div>
 
     <script>

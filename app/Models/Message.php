@@ -135,7 +135,7 @@ class Message extends Model
 
                 if (self::isAssignmentRole($user['role'])) {
                     $counterpartRoleKey = strtolower((string) ($counterpart['role'] ?? ''));
-                    if ($counterpartRoleKey === 'student'
+                    if (in_array($counterpartRoleKey, ['student', 'employee', 'private-individual'], true)
                         && !self::staffCanReachStudent($user['role'], $peerId, $accountId)) {
                         continue;
                     }
@@ -198,7 +198,7 @@ class Message extends Model
         // their conversation available. Do not let the current staff peer's
         // assignment hide another ongoing case for the same student.
         $studentViewing = !self::isStaffRole($user['role'] ?? '')
-            && strtolower((string) ($user['role'] ?? '')) === 'student';
+            && in_array(strtolower((string) ($user['role'] ?? '')), ['student', 'employee', 'private-individual'], true);
         if (!$studentViewing && self::isAssignmentRole($staff['role'] ?? '')) {
             $sql .= ' AND c.' . self::assignmentColumn($staff['role']) . ' = ?';
             $params[] = (int) $staff['account_id'];
@@ -369,7 +369,7 @@ class Message extends Model
 
         $peer = self::findAccount((int) $peerAccountId);
         if ($peer && self::isAssignmentRole($currentUser['role'])
-            && strtolower((string) ($peer['role'] ?? '')) === 'student'
+            && in_array(strtolower((string) ($peer['role'] ?? '')), ['student', 'employee', 'private-individual'], true)
             && !self::staffCanReachStudent($currentUser['role'], (int) $peerAccountId, (int) $currentUser['account_id'])) {
             return false;
         }
@@ -693,7 +693,7 @@ class Message extends Model
     {
         return self::rows("SELECT account_id, first_name, last_name, email, role
                     FROM accounts
-                    WHERE status = 'active' AND LOWER(role) = 'student'
+                    WHERE status = 'active' AND LOWER(role) IN ('student', 'employee', 'private-individual')
                     ORDER BY first_name, last_name");
     }
 

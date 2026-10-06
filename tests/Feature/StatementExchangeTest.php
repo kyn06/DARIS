@@ -33,7 +33,7 @@ class StatementExchangeTest extends TestCase
         }
         config(['mail.default' => 'array']);
         URL::forceRootUrl('http://localhost');
-        foreach (['head' => 'head-of-sdru', 'coordinator' => 'coordinator', 'respondent' => 'respondent', 'staff' => 'sdru-staff'] as $key => $role) {
+        foreach (['head' => 'head-of-sdru', 'coordinator' => 'coordinator', 'respondent' => 'student', 'staff' => 'sdru-staff'] as $key => $role) {
             $this->a[$key] = User::findOrFail(DB::table('accounts')->insertGetId([
                 'first_name' => 'Sx', 'last_name' => ucfirst($key), 'address' => 'Test', 'role' => $role, 'status' => 'active',
                 'email' => 'sx-test-' . $key . '-' . bin2hex(random_bytes(3)) . '@example.test', 'gender' => 'Male', 'phone_number' => '09170000000', 'birthday' => '2004-01-01',
@@ -44,7 +44,8 @@ class StatementExchangeTest extends TestCase
             'incident_datetime' => now()->subDays(5), 'incident_location' => 'Library', 'complaint_details' => 'Test', 'status' => 'Under Investigation',
             'assigned_coordinator_account_id' => $this->a['coordinator']->account_id, 'submitted_at' => now()->subDays(5), 'respondent_released_at' => now()->subDay()]);
         DB::table('complaint_respondents')->insert(['complaint_id' => $this->caseId, 'full_name' => 'Sx Respondent', 'respondent_type' => 'Student',
-            'account_id' => $this->a['respondent']->account_id, 'released_at' => now()->subDay()]);
+            'account_id' => $this->a['respondent']->account_id, 'released_at' => now()->subDay(),
+            'invitation_email' => $this->a['respondent']->email, 'invitation_verified_at' => now()->subDay()]);
     }
 
     protected function tearDown(): void
@@ -62,12 +63,12 @@ class StatementExchangeTest extends TestCase
 
     private function respondentPage()
     {
-        return $this->actingAs($this->a['respondent'])->get(route('respondent.case_show') . '?id=' . $this->caseId)->assertOk();
+        return $this->actingAs($this->a['respondent'])->get(route('student.involved_case_show') . '?id=' . $this->caseId)->assertOk();
     }
 
     private function respond(array $post, array $headers = [])
     {
-        return $this->actingAs($this->a['respondent'])->post(route('respondent.case_action') . '?id=' . $this->caseId,
+        return $this->actingAs($this->a['respondent'])->post(route('student.involved_case_action') . '?id=' . $this->caseId,
             $post + ['csrf_token' => Security::csrfToken()], $headers);
     }
 
@@ -97,7 +98,7 @@ class StatementExchangeTest extends TestCase
     {
         $this->respondentPage();
         $this->respond(['case_action' => 'submit_counter_statement', 'statement_content' => $text])
-            ->assertRedirect(route('respondent.case_show') . '?id=' . $this->caseId);
+            ->assertRedirect(route('student.involved_case_show') . '?id=' . $this->caseId);
         $this->assertSame('Submitted', $this->statement()->status, json_encode(session('counter_errors')));
     }
 

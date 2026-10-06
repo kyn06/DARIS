@@ -40,7 +40,7 @@ class ReformationAssignmentTest extends TestCase
         URL::forceRootUrl('http://localhost');
         $college = Colleges::all()[0];
         foreach (['head' => 'head-of-sdru', 'staff' => 'sdru-staff', 'reformer' => 'reformation-coordinator', 'other_reformer' => 'reformation-coordinator',
-                     'student' => 'student', 'respondent_a' => 'respondent', 'respondent_b' => 'respondent'] as $key => $role) {
+                     'student' => 'student', 'respondent_a' => 'student', 'respondent_b' => 'student'] as $key => $role) {
             $this->a[$key] = User::findOrFail(DB::table('accounts')->insertGetId([
                 'first_name' => 'Reform', 'last_name' => ucfirst(str_replace('_', '', $key)), 'address' => 'Test', 'role' => $role, 'status' => 'active',
                 'email' => 'ra-test-' . $key . '-' . bin2hex(random_bytes(3)) . '@example.test', 'gender' => 'Female', 'phone_number' => '09170000000',
@@ -54,9 +54,11 @@ class ReformationAssignmentTest extends TestCase
             'status' => 'Resolved', 'outcome' => 'Sanction with reformation', 'submitted_at' => now()->subDays(9),
             'respondent_released_at' => now()->subDays(5), 'respondent_released_by_account_id' => $this->a['head']->account_id]);
         $this->respondentA = DB::table('complaint_respondents')->insertGetId(['complaint_id' => $this->caseId, 'full_name' => 'Rudy Respondent',
-            'respondent_type' => 'Student', 'account_id' => $this->a['respondent_a']->account_id, 'released_at' => now()->subDays(5)]);
+            'respondent_type' => 'Student', 'account_id' => $this->a['respondent_a']->account_id, 'released_at' => now()->subDays(5),
+            'invitation_email' => $this->a['respondent_a']->email, 'invitation_verified_at' => now()->subDays(5)]);
         $this->respondentB = DB::table('complaint_respondents')->insertGetId(['complaint_id' => $this->caseId, 'full_name' => 'Bea Bystander',
-            'respondent_type' => 'Student', 'account_id' => $this->a['respondent_b']->account_id, 'released_at' => now()->subDays(5)]);
+            'respondent_type' => 'Student', 'account_id' => $this->a['respondent_b']->account_id, 'released_at' => now()->subDays(5),
+            'invitation_email' => $this->a['respondent_b']->email, 'invitation_verified_at' => now()->subDays(5)]);
     }
 
     protected function tearDown(): void
@@ -181,9 +183,9 @@ class ReformationAssignmentTest extends TestCase
 
         $this->actingAs($this->a['student'])->get(route('complaints.case_details') . '?id=' . $this->caseId)->assertOk()
             ->assertSee('Your Reformation')->assertDontSee('Rudy Respondent');
-        $this->actingAs($this->a['respondent_a'])->get(route('respondent.case_show') . '?id=' . $this->caseId)->assertOk()
+        $this->actingAs($this->a['respondent_a'])->get(route('student.involved_case_show') . '?id=' . $this->caseId)->assertOk()
             ->assertSee('Your Reformation')->assertDontSee('Carla Complainant (complainant)');
-        $this->actingAs($this->a['respondent_b'])->get(route('respondent.case_show') . '?id=' . $this->caseId)->assertOk()
+        $this->actingAs($this->a['respondent_b'])->get(route('student.involved_case_show') . '?id=' . $this->caseId)->assertOk()
             ->assertDontSee('Your Reformation');
     }
 
@@ -626,10 +628,10 @@ class ReformationAssignmentTest extends TestCase
     /** The case status a respondent sees on their own case page and case list: [page, list, page HTML]. */
     private function respondentSees(string $key): array
     {
-        $page = $this->actingAs($this->a[$key])->get(route('respondent.case_show') . '?id=' . $this->caseId)->assertOk()->getContent();
-        $list = $this->actingAs($this->a[$key])->get(route('respondent.cases'))->assertOk()->getContent();
+        $page = $this->actingAs($this->a[$key])->get(route('student.involved_case_show') . '?id=' . $this->caseId)->assertOk()->getContent();
+        $list = $this->actingAs($this->a[$key])->get(route('student.involving_me'))->assertOk()->getContent();
         preg_match('/<div class="label">Case Status<\/div><div class="value">([^<]*)<\/div>/', $page, $onPage);
-        $this->assertSame(1, preg_match('/' . preg_quote('class="case-link" href="' . route('respondent.case_show') . '?id=' . $this->caseId . '">', '/') . '.*?<\/tr>/s', $list, $row));
+        $this->assertSame(1, preg_match('/' . preg_quote('class="case-link" href="' . route('student.involved_case_show') . '?id=' . $this->caseId . '">', '/') . '.*?<\/tr>/s', $list, $row));
         $this->assertSame(1, preg_match('/class="status-pill[^"]*">([^<]*)<\/span>/', $row[0], $inList));
 
         return [$onPage[1] ?? null, trim($inList[1]), $page];
@@ -863,7 +865,7 @@ class ReformationAssignmentTest extends TestCase
         $this->assertSame('For Reformation', $this->caseStatus());
         $this->assertSame(['complainant'], DB::table('reformation_participants')->where('complaint_id', $this->caseId)->pluck('participant_role')->all(), 'Respondents posted with "Complainant" are ignored.');
         $this->assertSame([1, 0, 0], [$this->notices('student'), $this->notices('respondent_a'), $this->notices('respondent_b')]);
-        $this->actingAs($this->a['respondent_a'])->get(route('respondent.case_show') . '?id=' . $this->caseId)->assertOk()->assertDontSee('Your Reformation');
+        $this->actingAs($this->a['respondent_a'])->get(route('student.involved_case_show') . '?id=' . $this->caseId)->assertOk()->assertDontSee('Your Reformation');
 
         $this->act($this->a['reformer'], ['case_action' => 'reformation_start']);
         $participant = (int) DB::table('reformation_participants')->where('complaint_id', $this->caseId)->value('participant_id');

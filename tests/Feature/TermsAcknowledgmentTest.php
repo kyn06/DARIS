@@ -59,7 +59,7 @@ class TermsAcknowledgmentTest extends TestCase
         $this->assertMatchesRegularExpression('/<button type="submit" class="btn-login" id="loginButton">/', $html, 'Log In is enabled.');
         $this->assertStringContainsString('By continuing, you acknowledge the', $html);
         $this->assertStringContainsString('<a href="' . route('auth.terms') . '">Terms of Service</a>', $html);
-        $this->assertStringContainsString('<a href="' . route('auth.privacy') . '">Privacy Notice</a>', $html);
+        $this->assertStringContainsString('<a href="' . route('auth.privacy') . '?from=login">Privacy Notice</a>', $html);
     }
 
     public function test_login_keeps_the_existing_authentication_rules(): void

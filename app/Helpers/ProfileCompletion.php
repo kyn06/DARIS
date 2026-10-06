@@ -9,12 +9,24 @@ class ProfileCompletion {
         return self::roleKey($user) === 'student';
     }
 
+    public static function isPortalAccount(array $user) {
+        return in_array(self::roleKey($user), ['student', 'employee', 'private-individual'], true);
+    }
+
+    public static function isEmployeeAccount(array $user) {
+        return self::roleKey($user) === 'employee';
+    }
+
+    public static function isPrivateIndividualAccount(array $user) {
+        return self::roleKey($user) === 'private-individual';
+    }
+
     public static function roleKey($user) {
         return strtolower(str_replace(['_', ' '], '-', (string) ($user['role'] ?? '')));
     }
 
-    public static function requiredFields() {
-        return [
+    public static function requiredFields(array $user = []) {
+        $fields = [
             'first_name' => 'First name',
             'last_name' => 'Last name',
             'phone_number' => 'Phone number',
@@ -26,15 +38,28 @@ class ProfileCompletion {
             'section' => 'Year & Section',
             'birthday' => 'Birthday',
         ];
+        if (self::isEmployeeAccount($user)) {
+            unset($fields['student_number'], $fields['college'], $fields['course'], $fields['section']);
+            $fields += ['employee_number' => 'Employee number', 'department' => 'College/Office/Department', 'position' => 'Position'];
+        } elseif (self::isPrivateIndividualAccount($user)) {
+            unset($fields['student_number'], $fields['college'], $fields['course'], $fields['section']);
+            $fields += ['relationship_to_clsu' => 'Relationship to CLSU'];
+        }
+        return $fields;
     }
 
     public static function missingFields(array $user) {
         $missing = [];
 
-        foreach (self::requiredFields() as $field => $label) {
+        foreach (self::requiredFields($user) as $field => $label) {
             if (trim((string) ($user[$field] ?? '')) === '') {
                 $missing[] = $label;
             }
+        }
+
+        if (!self::isStudentAccount($user)) {
+            if ((string) ($user['auth_provider'] ?? '') === 'google' && empty($user['password_hash'])) $missing[] = 'Password';
+            return $missing;
         }
 
         $college = trim((string) ($user['college'] ?? ''));

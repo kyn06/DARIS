@@ -34,7 +34,7 @@ class RespondentCaseActionTest extends TestCase
         config(['mail.default' => 'array']);
         URL::forceRootUrl('http://localhost');
         $account = fn (string $key) => User::findOrFail(DB::table('accounts')->insertGetId([
-            'first_name' => 'Resp', 'last_name' => ucfirst($key), 'address' => 'Test', 'role' => 'respondent', 'status' => 'active',
+            'first_name' => 'Resp', 'last_name' => ucfirst($key), 'address' => 'Test', 'role' => 'student', 'status' => 'active',
             'email' => 'rca-test-' . $key . '-' . bin2hex(random_bytes(3)) . '@example.test', 'gender' => 'Male', 'phone_number' => '09170000000', 'birthday' => '2004-01-01',
         ]));
         $this->respondent = $account('linked');
@@ -44,13 +44,14 @@ class RespondentCaseActionTest extends TestCase
             'incident_datetime' => now()->subDays(5), 'incident_location' => 'Library', 'complaint_details' => 'Test', 'status' => 'Under Investigation',
             'submitted_at' => now()->subDays(5), 'respondent_released_at' => now()->subDay()]);
         DB::table('complaint_respondents')->insert(['complaint_id' => $this->caseId, 'full_name' => 'Resp Linked', 'respondent_type' => 'Student',
-            'account_id' => $this->respondent->account_id, 'released_at' => now()->subDay()]);
+            'account_id' => $this->respondent->account_id, 'released_at' => now()->subDay(),
+            'invitation_email' => $this->respondent->email, 'invitation_verified_at' => now()->subDay()]);
     }
 
     /** Opens the case page and returns the action URL its counter-statement form posts to. */
     private function formAction(): string
     {
-        $html = $this->actingAs($this->respondent)->get(route('respondent.case_show') . '?id=' . $this->caseId)->assertOk()->getContent();
+        $html = $this->actingAs($this->respondent)->get(route('student.involved_case_show') . '?id=' . $this->caseId)->assertOk()->getContent();
         $this->assertSame(1, preg_match('/<form[^>]*id="counterStatementForm"[^>]*action="([^"]+)"/', $html, $match), 'Counter-statement form is shown.');
         preg_match_all('/<form[^>]*method="POST"[^>]*action="([^"]+)"/i', $html, $all);
         foreach ($all[1] as $action) {
@@ -68,7 +69,7 @@ class RespondentCaseActionTest extends TestCase
     public function test_counter_statement_draft_autosave_and_submit_work_through_the_rendered_form(): void
     {
         $action = $this->formAction();
-        $this->assertSame(route('respondent.case_action') . '?id=' . $this->caseId, $action);
+        $this->assertSame(route('student.involved_case_action') . '?id=' . $this->caseId, $action);
         $token = \App\Helpers\Security::csrfToken();
 
         // Autosave (AJAX, posts to form.action).
@@ -79,16 +80,16 @@ class RespondentCaseActionTest extends TestCase
 
         // Save Draft.
         $this->post($action, ['csrf_token' => $token, 'case_action' => 'save_draft', 'statement_content' => 'My draft.'])
-            ->assertRedirect(route('respondent.case_show') . '?id=' . $this->caseId);
+            ->assertRedirect(route('student.involved_case_show') . '?id=' . $this->caseId);
         $this->assertSame(['Draft', 'My draft.'], [$this->statement()->status, $this->statement()->content]);
         $this->assertSame('Draft counter-statement saved.', session('counter_info'));
 
         // Submit: statement submitted, case status unchanged.
         $this->post($action, ['csrf_token' => $token, 'case_action' => 'submit_counter_statement', 'statement_content' => 'My final statement.'])
-            ->assertRedirect(route('respondent.case_show') . '?id=' . $this->caseId);
+            ->assertRedirect(route('student.involved_case_show') . '?id=' . $this->caseId);
         $this->assertSame(['Submitted', 'My final statement.'], [$this->statement()->status, $this->statement()->content], json_encode(session('counter_errors')));
         $this->assertSame('Under Investigation', CaseRecord::findCase($this->caseId)['status']);
-        $this->get(route('respondent.case_show') . '?id=' . $this->caseId)->assertOk();
+        $this->get(route('student.involved_case_show') . '?id=' . $this->caseId)->assertOk();
     }
 
     public function test_access_rules_are_unchanged(): void
@@ -96,14 +97,14 @@ class RespondentCaseActionTest extends TestCase
         $this->formAction();
         $token = \App\Helpers\Security::csrfToken();
         // Another respondent cannot post to this case; the GET-only route still rejects POST.
-        $this->actingAs($this->outsider)->post(route('respondent.case_action') . '?id=' . $this->caseId,
+        $this->actingAs($this->outsider)->post(route('student.involved_case_action') . '?id=' . $this->caseId,
             ['csrf_token' => $token, 'case_action' => 'save_draft', 'statement_content' => 'Intruder.'])->assertForbidden();
         $this->assertNotSame('Intruder.', $this->statement()->content);
         $this->actingAs($this->respondent)->post(route('respondent.case_show') . '?id=' . $this->caseId, [])->assertStatus(405);
 
         // A closed case is read-only.
         DB::table('complaints')->where('complaint_id', $this->caseId)->update(['status' => 'Resolved']);
-        $this->actingAs($this->respondent)->post(route('respondent.case_action') . '?id=' . $this->caseId,
+        $this->actingAs($this->respondent)->post(route('student.involved_case_action') . '?id=' . $this->caseId,
             ['csrf_token' => $token, 'case_action' => 'save_draft', 'statement_content' => 'Late.']);
         $this->assertContains('This case is closed. Counter-statements can no longer be edited.', (array) session('counter_errors'));
     }

@@ -47,10 +47,17 @@
     margin: 0;
 }
 
-.complaint-form input[readonly] {
+.complaint-form input[readonly],
+.complaint-form textarea[readonly],
+.complaint-form select:disabled,
+.complaint-form input:disabled {
     background: var(--surface-soft, #f1f4f0) !important;
     color: var(--text-secondary, #435241) !important;
     cursor: not-allowed;
+}
+
+.complaint-form .is-profile-locked label {
+    color: var(--text-secondary, #435241);
 }
 
 .complaint-form textarea#complaint_details {

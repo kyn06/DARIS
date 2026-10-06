@@ -2,18 +2,18 @@
 
 namespace Tests\Feature;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
     /**
-     * A basic test example.
+     * The dashboard is behind auth/active/terms, so a guest is sent to the login page
+     * rather than served the application shell.
      */
     public function test_the_application_returns_a_successful_response(): void
     {
-        $response = $this->get('/');
+        $this->get('/')->assertRedirect(route('auth.login'));
 
-        $response->assertStatus(200);
+        $this->get(route('auth.login'))->assertOk();
     }
 }

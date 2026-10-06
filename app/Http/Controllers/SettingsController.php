@@ -181,6 +181,9 @@ class SettingsController extends Controller
         $user = $this->currentUser($request);
         $roleKey = Security::normalizeRole($user['role'] ?? '');
         $isStudent = ProfileCompletion::isStudentAccount($user);
+        $isPortalAccount = ProfileCompletion::isPortalAccount($user);
+        $isEmployee = ProfileCompletion::isEmployeeAccount($user);
+        $isPrivateIndividual = ProfileCompletion::isPrivateIndividualAccount($user);
         $isStaffView = in_array($roleKey, self::STAFF_ROLES, true);
 
         $old = ($state['old'] ?? []) ?: $user;
@@ -196,6 +199,9 @@ class SettingsController extends Controller
         return view('settings.index', [
             'user' => $user,
             'isStudent' => $isStudent,
+            'isPortalAccount' => $isPortalAccount,
+            'isEmployee' => $isEmployee,
+            'isPrivateIndividual' => $isPrivateIndividual,
             'roleKey' => $roleKey,
             'staffRoles' => self::STAFF_ROLES,
             'isStaffView' => $isStaffView,
@@ -402,6 +408,12 @@ class SettingsController extends Controller
         $college = trim((string) $request->input('college', ''));
         $course = Courses::canonical($request->input('course', ''));
         $section = trim((string) $request->input('section', ''));
+        $employeeNumber = trim((string) $request->input('employee_number', ''));
+        $department = trim((string) $request->input('department', ''));
+        $position = trim((string) $request->input('position', ''));
+        $relationship = trim((string) $request->input('relationship_to_clsu', ''));
+        $isEmployee = ProfileCompletion::isEmployeeAccount($user);
+        $isPrivateIndividual = ProfileCompletion::isPrivateIndividualAccount($user);
         $fieldErrors = [];
 
         if ($firstName === '') $fieldErrors['first_name'][] = 'First name is required.';
@@ -432,10 +444,6 @@ class SettingsController extends Controller
         }
 
         if ($isStudent) {
-            if ($birthday === '') $fieldErrors['birthday'][] = 'Birthday is required.';
-            elseif (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $birthday)) $fieldErrors['birthday'][] = 'Please select a valid birthday (YYYY-MM-DD).';
-            elseif ($birthday > now()->format('Y-m-d')) $fieldErrors['birthday'][] = 'Birthday cannot be in the future.';
-
             if ($studentNumber === '') $fieldErrors['student_number'][] = 'Student number is required.';
             elseif (strlen($studentNumber) > 50) $fieldErrors['student_number'][] = 'Student number must be 50 characters or fewer.';
 
@@ -448,6 +456,23 @@ class SettingsController extends Controller
             if ($section === '') $fieldErrors['section'][] = 'Year & Section is required.';
             elseif (!Courses::isValidSection($section)) $fieldErrors['section'][] = Courses::SECTION_ERROR;
             else $section = Courses::normalizeSection($section);
+        }
+        if (ProfileCompletion::isPortalAccount($user)) {
+            if ($birthday === '') $fieldErrors['birthday'][] = 'Birthday is required.';
+            elseif (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $birthday)) $fieldErrors['birthday'][] = 'Please select a valid birthday (YYYY-MM-DD).';
+            elseif ($birthday > now()->format('Y-m-d')) $fieldErrors['birthday'][] = 'Birthday cannot be in the future.';
+        }
+        if ($isEmployee) {
+            if ($employeeNumber === '') $fieldErrors['employee_number'][] = 'Employee number is required.';
+            elseif (strlen($employeeNumber) > 50) $fieldErrors['employee_number'][] = 'Employee number must be 50 characters or fewer.';
+            if ($department === '') $fieldErrors['department'][] = 'College/Office/Department is required.';
+            elseif (strlen($department) > 255) $fieldErrors['department'][] = 'College/Office/Department must be 255 characters or fewer.';
+            if ($position === '') $fieldErrors['position'][] = 'Position is required.';
+            elseif (strlen($position) > 255) $fieldErrors['position'][] = 'Position must be 255 characters or fewer.';
+        }
+        if ($isPrivateIndividual) {
+            if ($relationship === '') $fieldErrors['relationship_to_clsu'][] = 'Relationship to CLSU is required.';
+            elseif (strlen($relationship) > 255) $fieldErrors['relationship_to_clsu'][] = 'Relationship to CLSU must be 255 characters or fewer.';
         }
 
         $errors = [];
@@ -476,6 +501,13 @@ class SettingsController extends Controller
             $updateData['section'] = $section;
             $updateData['birthday'] = $birthday !== '' ? $birthday : null;
         }
+        if (ProfileCompletion::isPortalAccount($user) && !$isStudent) $updateData['birthday'] = $birthday !== '' ? $birthday : null;
+        if ($isEmployee) {
+            $updateData['employee_number'] = $employeeNumber;
+            $updateData['department'] = $department;
+            $updateData['position'] = $position;
+        }
+        if ($isPrivateIndividual) $updateData['relationship_to_clsu'] = $relationship;
 
         if (!$request->user()->updateAccount($updateData)) {
             return ['errors' => ['Unable to update profile. Please try again.'], 'fieldErrors' => $fieldErrors, 'old' => $request->except(['csrf_token', '_token'])];

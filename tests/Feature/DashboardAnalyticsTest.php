@@ -95,7 +95,7 @@ class DashboardAnalyticsTest extends TestCase
         $staffOnly = Report::getDashboardData(Report::normalizeFilters(['case_source' => 'Staff-Assisted']), false);
         $onlineOnly = Report::getDashboardData(Report::normalizeFilters(['case_source' => 'Online Submission']), false);
         $this->assertSame(self::countWhere('Submitted', 'Staff-Assisted'), $staffOnly['summary']['pending_verification_cases']);
-        $this->assertSame(0, $onlineOnly['summary']['pending_verification_cases']);
+        $this->assertSame(self::countWhere('Submitted', 'Online Submission'), $onlineOnly['summary']['pending_verification_cases']);
         $this->assertSame(self::countWhere('Under Investigation', 'Online Submission'), $onlineOnly['summary']['under_investigation_cases']);
         $this->assertSame(0, $staffOnly['summary']['under_investigation_cases'] - self::countWhere('Under Investigation', 'Staff-Assisted'));
     }
@@ -117,7 +117,7 @@ class DashboardAnalyticsTest extends TestCase
         $staff = $this->account('sdru-staff');
         $this->complaint('Submitted', 'Staff-Assisted', null, (int) $staff->account_id);
 
-        foreach (['sdru-staff', 'head-of-sdru', 'coordinator', 'reformation-coordinator', 'student', 'respondent'] as $role) {
+        foreach (['sdru-staff', 'head-of-sdru', 'coordinator', 'reformation-coordinator', 'student', 'employee', 'private-individual', 'respondent'] as $role) {
             $this->actingAs($role === 'sdru-staff' ? $staff : $this->account($role))
                 ->get(route('dashboard'))->assertOk();
             $this->getJson(route('dashboard') . '?ajax=1')->assertOk();

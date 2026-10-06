@@ -16,7 +16,8 @@
     <button type="button" class="theme-toggle auth-theme-toggle" aria-label="Toggle dark mode"></button>
     @include('auth.partials.brand')
 
-    <a class="legal-back" href="{{ route('auth.login') }}" onclick="if (window.history.length > 1) { window.history.back(); return false; }">&#8592; Back</a>
+    {{-- Reached from the login page it goes back there; a direct visit has no account yet. --}}
+<a class="legal-back" href="{{ route(request('from') === 'login' ? 'auth.login' : 'auth.create_acc') }}" onclick="if (window.history.length > 1) { window.history.back(); return false; }">&#8592; Back</a>
 
     <div class="legal-page">
         <h1>Terms of Service</h1>

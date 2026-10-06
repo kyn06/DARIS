@@ -41,7 +41,7 @@ class SubmissionHistoryTest extends TestCase
         URL::forceRootUrl('http://localhost');
         $this->lastEvidenceId = (int) DB::table('complaint_evidence')->max('evidence_id');
         $college = Colleges::all()[0];
-        foreach (['head' => 'head-of-sdru', 'staff' => 'sdru-staff', 'coordinator' => 'coordinator', 'other_coordinator' => 'coordinator', 'student' => 'student', 'respondent' => 'respondent'] as $key => $role) {
+        foreach (['head' => 'head-of-sdru', 'staff' => 'sdru-staff', 'coordinator' => 'coordinator', 'other_coordinator' => 'coordinator', 'student' => 'student', 'respondent' => 'student'] as $key => $role) {
             $this->accounts[$key] = User::findOrFail(DB::table('accounts')->insertGetId([
                 'first_name' => 'History', 'last_name' => ucfirst(str_replace('_', '', $key)), 'address' => 'Test', 'role' => $role, 'status' => 'active',
                 'email' => 'sh-test-' . $key . '-' . bin2hex(random_bytes(3)) . '@example.test', 'gender' => 'Female', 'phone_number' => '09170000000',
@@ -195,7 +195,8 @@ class SubmissionHistoryTest extends TestCase
         $case = $this->submitComplaint();
         $complaintId = (int) $case['complaint_id'];
         $respondentId = (int) DB::table('complaint_respondents')->where('complaint_id', $complaintId)->value('respondent_id');
-        DB::table('complaint_respondents')->where('respondent_id', $respondentId)->update(['account_id' => $this->accounts['respondent']->account_id, 'released_at' => now()]);
+        DB::table('complaint_respondents')->where('respondent_id', $respondentId)->update(['account_id' => $this->accounts['respondent']->account_id,
+            'released_at' => now(), 'invitation_email' => $this->accounts['respondent']->email, 'invitation_verified_at' => now()]);
         DB::table('complaints')->where('complaint_id', $complaintId)->update(['status' => 'Under Investigation', 'respondent_released_at' => now(), 'respondent_released_by_account_id' => $this->accounts['head']->account_id]);
         $statementId = DB::table('counter_statements')->insertGetId(['complaint_id' => $complaintId, 'respondent_id' => $respondentId,
             'respondent_account_id' => $this->accounts['respondent']->account_id, 'content' => 'Counter V1: I was not there.', 'status' => 'Draft']);
@@ -210,7 +211,7 @@ class SubmissionHistoryTest extends TestCase
         $this->assertStringContainsString('OFFICIAL: state where you were at 10:00.', $notification);
         $this->assertStringNotContainsString('INTERNAL:', $notification);
 
-        $respondentPage = $this->actingAs($this->accounts['respondent'])->get(route('respondent.case_show') . '?id=' . $complaintId);
+        $respondentPage = $this->actingAs($this->accounts['respondent'])->get(route('student.involved_case_show') . '?id=' . $complaintId);
         $respondentPage->assertOk();
         $respondentPage->assertSee('SDRU Decision: Returned for Revision')->assertSee('OFFICIAL: state where you were at 10:00.')->assertDontSee('INTERNAL:');
 

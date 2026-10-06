@@ -379,8 +379,8 @@ class StaffComplaintController extends Controller
         if ($action === 'send_link_request') {
             $email = trim((string) $request->input('account_email', ''));
             $account = $email !== '' ? User::findByEmailInexact($email) : null;
-            if (!$account || ($account['status'] ?? '') !== 'active' || Security::normalizeRole($account['role'] ?? '') !== 'student') {
-                return $back->with('staff_intake_error', 'No active student account uses that email address.');
+            if (!$account || ($account['status'] ?? '') !== 'active' || !in_array(Security::normalizeRole($account['role'] ?? ''), ['student', 'employee', 'private-individual'], true)) {
+                return $back->with('staff_intake_error', 'No active DARIS portal account uses that email address.');
             }
             $this->sendLinkRequest($case, $account, $user);
 
@@ -507,7 +507,7 @@ class StaffComplaintController extends Controller
             $candidates[] = User::findActiveByStudentNumber($case['complainant_student_no']);
         }
         foreach ($candidates as $account) {
-            if ($account && ($account['status'] ?? '') === 'active' && Security::normalizeRole($account['role'] ?? '') === 'student') {
+            if ($account && ($account['status'] ?? '') === 'active' && in_array(Security::normalizeRole($account['role'] ?? ''), ['student', 'employee', 'private-individual'], true)) {
                 return $account;
             }
         }

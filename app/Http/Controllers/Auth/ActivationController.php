@@ -11,6 +11,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\DB;
+use App\Helpers\PhoneNumber;
+use App\Helpers\Sex;
 
 /** Case-specific respondent invitation verification and Student registration. */
 class ActivationController extends Controller
@@ -60,7 +62,7 @@ class ActivationController extends Controller
         }
         if (User::findByEmailInexact($email)) {
             return redirect()->route('auth.login')->with('respondent_invitation_token', $token)
-                ->withInput(['email' => $email])->with('error', 'A Student account already uses this email. Sign in to that account to verify the invitation.');
+                ->withInput(['email' => $email])->with('error', 'A DARIS account already uses this email. Sign in to that account to verify the invitation.');
         }
 
         $firstName = trim((string) $request->input('first_name', ''));
@@ -71,21 +73,48 @@ class ActivationController extends Controller
         $passwordErrors = Security::strongPasswordErrors($password);
         if ($passwordErrors) return $this->retry($token, implode(' ', $passwordErrors));
 
+        $role = trim((string) $request->input('role', 'student'));
+        if (!in_array($role, ['student', 'employee', 'private-individual'], true)) return $this->retry($token, 'Choose Student, Employee, or Private Individual.');
+        $profileData = ['phone_number' => '', 'gender' => '', 'address' => ''];
+        if ($role !== 'student') {
+            if (!in_array(substr(strrchr($email, '@') ?: '', 1), ['gmail.com', 'clsu.edu.ph'], true)) return $this->retry($token, 'Use a @gmail.com or @clsu.edu.ph email address.');
+            $profileData = [
+                'phone_number' => PhoneNumber::normalize($request->input('phone_number', '')) ?: '',
+                'gender' => trim((string) $request->input('gender', '')),
+                'address' => trim((string) $request->input('address', '')),
+                'birthday' => trim((string) $request->input('birthday', '')),
+            ];
+            if ($profileData['phone_number'] === '' || !Sex::isOption($profileData['gender']) || $profileData['address'] === '') return $this->retry($token, 'Enter your phone number, sex, and address.');
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $profileData['birthday']) || $profileData['birthday'] > now()->format('Y-m-d')) return $this->retry($token, 'Enter a valid date of birth.');
+            if ($role === 'employee') {
+                foreach (['employee_number', 'department', 'position'] as $field) {
+                    $profileData[$field] = trim((string) $request->input($field, ''));
+                    if ($profileData[$field] === '') return $this->retry($token, 'Enter your employee number, College/Office/Department, and position.');
+                }
+            } else {
+                $profileData['relationship_to_clsu'] = trim((string) $request->input('relationship_to_clsu', ''));
+                if ($profileData['relationship_to_clsu'] === '') return $this->retry($token, 'Enter your relationship to CLSU.');
+            }
+        }
+
         $created = User::createAccount([
             'first_name' => $firstName, 'last_name' => $lastName, 'email' => $email,
-            'password_hash' => password_hash($password, PASSWORD_DEFAULT), 'role' => 'student', 'status' => 'active',
-            'phone_number' => '', 'gender' => '', 'address' => '',
+            'password_hash' => password_hash($password, PASSWORD_DEFAULT), 'role' => $role, 'status' => 'active',
+            'phone_number' => $profileData['phone_number'] ?? '', 'gender' => $profileData['gender'] ?? '',
+            'address' => $profileData['address'] ?? '', 'birthday' => $profileData['birthday'] ?? null,
+            'employee_number' => $profileData['employee_number'] ?? null, 'department' => $profileData['department'] ?? null,
+            'position' => $profileData['position'] ?? null, 'relationship_to_clsu' => $profileData['relationship_to_clsu'] ?? null,
         ]);
-        if (!$created) return $this->retry($token, 'Could not create your Student account. Please try again.');
+        if (!$created) return $this->retry($token, 'Could not create your account. Please try again.');
 
         $account = User::findByEmail($email);
         if (!$account || !$this->claim($request, $token, (int) $account['account_id'], $email)) {
-            return $this->retry($token, 'Your account was created, but the invitation could not be verified. Please sign in with this Student account and open the invitation again.');
+            return $this->retry($token, 'Your account was created, but the invitation could not be verified. Sign in with this account and open the invitation again.');
         }
 
-        User::startSession($account, 'Student account created through a case invitation.');
+        User::startSession($account, ucwords(str_replace('-', ' ', $role)) . ' account created through a case invitation.');
         $request->session()->forget('respondent_invitation_token');
-        return redirect()->route('dashboard')->with('success', 'Student account created and invitation verified. The case is now available under Cases Involving Me.');
+        return redirect()->route('dashboard')->with('success', 'Account created and invitation verified. The case is now available under Cases Involving Me.');
     }
 
     private function claim(Request $request, string $token, ?int $accountId = null, ?string $emailOverride = null): bool

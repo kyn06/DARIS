@@ -27,7 +27,7 @@ class RequireRole
         // Users, Audit Logs, backups
         'head' => ['head-of-sdru', 'sdru-head'],
         // Complainant / respondent portal
-        'student' => ['student'],
+        'student' => ['student', 'employee', 'private-individual'],
     ];
 
     public function handle(Request $request, Closure $next, string ...$roles): Response

@@ -31,7 +31,7 @@ class ReformationParticipantDisplayTest extends TestCase
             $this->markTestSkipped('Set DARIS_MYSQL_TESTS=1 with DB_CONNECTION=mysql DB_DATABASE=daris_dev to run.');
         }
         URL::forceRootUrl('http://localhost');
-        foreach (['head' => 'head-of-sdru', 'reformer' => 'reformation-coordinator', 'student' => 'student', 'respondent_a' => 'respondent', 'respondent_b' => 'respondent'] as $key => $role) {
+        foreach (['head' => 'head-of-sdru', 'reformer' => 'reformation-coordinator', 'student' => 'student', 'respondent_a' => 'student', 'respondent_b' => 'student'] as $key => $role) {
             $this->a[$key] = User::findOrFail(DB::table('accounts')->insertGetId([
                 'first_name' => 'Rpd', 'last_name' => ucfirst(str_replace('_', '', $key)), 'address' => 'Test', 'role' => $role, 'status' => 'active',
                 'email' => 'rpd-test-' . $key . '-' . bin2hex(random_bytes(3)) . '@example.test', 'gender' => 'Female', 'phone_number' => '09170000000', 'birthday' => '2004-01-01',
@@ -44,9 +44,11 @@ class ReformationParticipantDisplayTest extends TestCase
             'assigned_reformation_coordinator_account_id' => $this->a['reformer']->account_id, 'reformation_referred_at' => now()->subDays(3), 'reformation_started_at' => now()->subDays(2),
             'respondent_released_at' => now()->subDays(5), 'respondent_released_by_account_id' => $this->a['head']->account_id]);
         $this->respondentA = DB::table('complaint_respondents')->insertGetId(['complaint_id' => $this->caseId, 'full_name' => 'Alexa Gabriel',
-            'respondent_type' => 'Student', 'account_id' => $this->a['respondent_a']->account_id, 'released_at' => now()->subDays(5)]);
+            'respondent_type' => 'Student', 'account_id' => $this->a['respondent_a']->account_id, 'released_at' => now()->subDays(5),
+            'invitation_email' => $this->a['respondent_a']->email, 'invitation_verified_at' => now()->subDays(5)]);
         $this->respondentB = DB::table('complaint_respondents')->insertGetId(['complaint_id' => $this->caseId, 'full_name' => 'Kwin',
-            'respondent_type' => 'Student', 'account_id' => $this->a['respondent_b']->account_id, 'released_at' => now()->subDays(5)]);
+            'respondent_type' => 'Student', 'account_id' => $this->a['respondent_b']->account_id, 'released_at' => now()->subDays(5),
+            'invitation_email' => $this->a['respondent_b']->email, 'invitation_verified_at' => now()->subDays(5)]);
     }
 
     /** Assigns reformation participants: 'complainant', 'a', 'b'. Returns participant ids keyed the same way. */

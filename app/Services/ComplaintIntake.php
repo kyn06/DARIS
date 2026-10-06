@@ -67,6 +67,11 @@ class ComplaintIntake
                 $fieldErrors[$fieldName] = $message;
             }
         }
+        if (!$staffAssisted) {
+            if (trim((string) ($post['complainant_address'] ?? '')) === '') $fieldErrors['complainant_address'] = 'Complainant address is required.';
+            $birthday = trim((string) ($post['complainant_birthday'] ?? ''));
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $birthday) || $birthday > date('Y-m-d')) $fieldErrors['complainant_birthday'] = 'Please enter a valid date of birth.';
+        }
 
         $contact = trim((string) ($post['complainant_contact'] ?? ''));
         if ($staffAssisted) {
@@ -104,11 +109,8 @@ class ComplaintIntake
             foreach (['complainant_employee_no' => 'Employee number', 'complainant_department' => 'College, office, or department', 'complainant_position' => 'Position'] as $fieldName => $label) {
                 if (trim((string) ($post[$fieldName] ?? '')) === '') $fieldErrors[$fieldName] = $label . ' is required for employee complainants.';
             }
-        } elseif ($complainantType === 'Private Individual' && !in_array(trim((string) ($post['complainant_relationship'] ?? '')), ['', 'Parent', 'Guardian', 'Alumni', 'Visitor', 'Community Member', 'Other'], true)) {
-            $fieldErrors['complainant_relationship'] = 'Please select a valid relationship to CLSU.';
-        } elseif ($complainantType === 'Private Individual'
-            && ($error = OtherOption::error($post['complainant_relationship'] ?? '', $post['complainant_relationship_other'] ?? '', 'Relationship to CLSU'))) {
-            $fieldErrors['complainant_relationship_other'] = $error;
+        } elseif ($complainantType === 'Private Individual' && strlen(trim((string) ($post['complainant_relationship'] ?? ''))) > 255) {
+            $fieldErrors['complainant_relationship'] = 'Relationship to CLSU must be 255 characters or fewer.';
         }
         if ($complainantType === 'Others' && ($error = OtherOption::error('Others', $post['complainant_type_other'] ?? '', 'Complainant Type'))) {
             $fieldErrors['complainant_type_other'] = $error;
@@ -149,43 +151,87 @@ class ComplaintIntake
 
     /**
      * The complainant_* columns of a new complaint. For an online complaint,
-     * $account is the signed-in student whose name/email are authoritative
-     * when they file as a Student; staff-assisted complaints pass null.
+     * $account is the signed-in complainant whose saved details are
+     * authoritative; staff-assisted complaints pass null.
      */
-    /** Complainant fields a student complainant cannot edit on the complaint form: they come from Settings. */
-    public const STUDENT_PROFILE_FIELDS = [
+    /** Complainant details every signed-in complainant supplies in Settings, so the complaint form cannot edit them. */
+    public const ACCOUNT_PROFILE_FIELDS = [
         'complainant_name' => 'Full name', 'complainant_gender' => 'Sex', 'complainant_age' => 'Birthday (for your age)',
-        'complainant_student_no' => 'Student number', 'complainant_email' => 'Email', 'complainant_contact' => 'Phone number',
-        'complainant_college' => 'College', 'complainant_course' => 'Course/Program', 'complainant_section' => 'Year & Section',
+        'complainant_birthday' => 'Birthday', 'complainant_address' => 'Address', 'complainant_email' => 'Email', 'complainant_contact' => 'Phone number',
     ];
 
+    /** Complainant fields a student complainant cannot edit on the complaint form: they come from Settings. */
+    public const STUDENT_PROFILE_FIELDS = [
+        'complainant_student_no' => 'Student number', 'complainant_college' => 'College',
+        'complainant_course' => 'Course/Program', 'complainant_section' => 'Year & Section',
+    ] + self::ACCOUNT_PROFILE_FIELDS;
+
+    /** Employee specifics; relationship to CLSU stays optional on the complaint form. */
+    public const EMPLOYEE_PROFILE_FIELDS = [
+        'complainant_employee_no' => 'Employee number', 'complainant_department' => 'College, office, or department',
+        'complainant_position' => 'Position',
+    ] + self::ACCOUNT_PROFILE_FIELDS;
+
+    /** A private individual has no role-specific details beyond the shared ones. */
+    public const PRIVATE_INDIVIDUAL_PROFILE_FIELDS = self::ACCOUNT_PROFILE_FIELDS;
+
+    /** The locked complainant fields for a complainant type, keyed by field name with their form label. */
+    public static function profileFields(string $complainantType): array
+    {
+        return match ($complainantType) {
+            'Employee' => self::EMPLOYEE_PROFILE_FIELDS,
+            'Private Individual' => self::PRIVATE_INDIVIDUAL_PROFILE_FIELDS,
+            default => self::STUDENT_PROFILE_FIELDS,
+        };
+    }
+
     /**
-     * The signed-in student's own complainant details, as saved in Settings, in
-     * the shape of the complaint form. Used to display them read-only and to
-     * replace whatever was posted, so the form cannot override them.
+     * The signed-in complainant's own details, as saved in Settings, in the shape
+     * of the complaint form. Used to display them read-only and to replace
+     * whatever was posted, so the form cannot override them.
+     *
+     * Every complainant_* key the form knows is present, so a post or draft
+     * cannot smuggle in a detail belonging to another complainant type.
      *
      * @return array{values: array<string, string>, missing: string[]}
      */
-    public static function studentProfileComplainant(array $account): array
+    public static function accountProfileComplainant(array $account, string $complainantType = 'Student'): array
     {
         $birthday = trim((string) ($account['birthday'] ?? ''));
         $age = '';
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $birthday) && strtotime($birthday) !== false && $birthday <= date('Y-m-d')) {
             $age = (string) (new \DateTime($birthday))->diff(new \DateTime('today'))->y;
         }
-        $values = [
+        $shared = [
             'complainant_name' => trim(($account['first_name'] ?? '') . ' ' . ($account['last_name'] ?? '')),
             'complainant_gender' => trim((string) ($account['gender'] ?? '')),
             'complainant_age' => $age,
-            'complainant_student_no' => trim((string) ($account['student_number'] ?? '')),
+            'complainant_birthday' => $birthday,
+            'complainant_address' => trim((string) ($account['address'] ?? '')),
             'complainant_email' => trim((string) ($account['email'] ?? '')),
             'complainant_contact' => trim((string) ($account['phone_number'] ?? '')),
-            'complainant_college' => trim((string) ($account['college'] ?? '')),
-            'complainant_course' => Courses::canonical($account['course'] ?? ''),
-            'complainant_section' => trim((string) ($account['section'] ?? '')),
         ];
+        $values = array_merge([
+            'complainant_student_no' => '', 'complainant_college' => '', 'complainant_course' => '', 'complainant_section' => '',
+            'complainant_employee_no' => '', 'complainant_department' => '', 'complainant_position' => '',
+            'complainant_relationship' => '',
+        ], $shared);
+
+        if ($complainantType === 'Student') {
+            $values['complainant_student_no'] = trim((string) ($account['student_number'] ?? ''));
+            $values['complainant_college'] = trim((string) ($account['college'] ?? ''));
+            $values['complainant_course'] = Courses::canonical($account['course'] ?? '');
+            $values['complainant_section'] = trim((string) ($account['section'] ?? ''));
+        } elseif ($complainantType === 'Employee') {
+            $values['complainant_employee_no'] = trim((string) ($account['employee_number'] ?? ''));
+            $values['complainant_department'] = trim((string) ($account['department'] ?? ''));
+            $values['complainant_position'] = trim((string) ($account['position'] ?? ''));
+        } else {
+            $values['complainant_relationship'] = trim((string) ($account['relationship_to_clsu'] ?? ''));
+        }
+
         $missing = [];
-        foreach (self::STUDENT_PROFILE_FIELDS as $field => $label) {
+        foreach (self::profileFields($complainantType) as $field => $label) {
             if ($values[$field] === '' || ($field === 'complainant_age' && (int) $values[$field] < 1)) $missing[] = $label;
         }
 
@@ -196,7 +242,9 @@ class ComplaintIntake
     {
         $complainantType = in_array($post['complainant_type'] ?? '', self::COMPLAINANT_TYPES, true) ? $post['complainant_type'] : 'Student';
         $isStudentComplainant = $complainantType === 'Student';
-        $useAccount = $isStudentComplainant && $account !== null;
+        // An online complaint is filed by a signed-in complainant, so the account
+        // is the authority for their name and email whatever their role is.
+        $useAccount = $account !== null;
         $course = Courses::canonical($post['complainant_course'] ?? '');
         $section = Courses::normalizeSection($post['complainant_section'] ?? '');
 
@@ -205,10 +253,11 @@ class ComplaintIntake
             'complainant_name' => PersonName::normalize($useAccount ? ($account['first_name'] . ' ' . $account['last_name']) : ($post['complainant_name'] ?? '')),
             'complainant_gender' => self::normalizedGender($post['complainant_gender'] ?? ($useAccount ? ($account['gender'] ?? '') : '')),
             'complainant_age' => (int) ($post['complainant_age'] ?? 0),
+            'complainant_birthday' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($post['complainant_birthday'] ?? '')) ? $post['complainant_birthday'] : null,
+            'complainant_address' => trim((string) ($post['complainant_address'] ?? '')),
             'complainant_type_other' => OtherOption::specified($complainantType, $post['complainant_type_other'] ?? ''),
             'complainant_relationship' => $complainantType === 'Private Individual' ? trim((string) ($post['complainant_relationship'] ?? '')) : '',
-            'complainant_relationship_other' => $complainantType === 'Private Individual'
-                ? OtherOption::specified($post['complainant_relationship'] ?? '', $post['complainant_relationship_other'] ?? '') : null,
+            'complainant_relationship_other' => null,
             'complainant_employee_no' => $complainantType === 'Employee' ? trim((string) ($post['complainant_employee_no'] ?? '')) : '',
             'complainant_department' => $complainantType === 'Employee' ? trim((string) ($post['complainant_department'] ?? '')) : '',
             'complainant_position' => $complainantType === 'Employee' ? trim((string) ($post['complainant_position'] ?? '')) : '',

@@ -268,7 +268,7 @@
 
                             </div>
 
-                            @if ($isStudent)
+                            @if ($isPortalAccount)
 
                                 <div class="settings-field">
 
@@ -378,6 +378,26 @@
 
                             </div>
 
+                        @endif
+
+                        @if ($isEmployee)
+                            <div class="settings-section-header">
+                                <h3 class="settings-section-title"><i class="bi bi-briefcase"></i> Employee Information</h3>
+                                <p class="settings-section-description">These details identify your role at CLSU and prefill your complaint submissions.</p>
+                            </div>
+                            <div class="settings-fields">
+                                <div class="settings-field"><label for="employee_number">Employee Number <span class="required">*</span></label><input id="employee_number" name="employee_number" value="{{ $old['employee_number'] ?? '' }}" maxlength="50" required>{!! field_error_html($fieldErrors, 'employee_number') !!}</div>
+                                <div class="settings-field"><label for="department">College/Office/Department <span class="required">*</span></label><input id="department" name="department" value="{{ $old['department'] ?? '' }}" maxlength="255" required>{!! field_error_html($fieldErrors, 'department') !!}</div>
+                                <div class="settings-field"><label for="position">Position <span class="required">*</span></label><input id="position" name="position" value="{{ $old['position'] ?? '' }}" maxlength="255" required>{!! field_error_html($fieldErrors, 'position') !!}</div>
+                            </div>
+                        @elseif ($isPrivateIndividual)
+                            <div class="settings-section-header">
+                                <h3 class="settings-section-title"><i class="bi bi-person-vcard"></i> Individual Information</h3>
+                                <p class="settings-section-description">Tell us how you are connected to CLSU.</p>
+                            </div>
+                            <div class="settings-fields">
+                                <div class="settings-field"><label for="relationship_to_clsu">Relationship to CLSU <span class="required">*</span></label><input id="relationship_to_clsu" name="relationship_to_clsu" value="{{ $old['relationship_to_clsu'] ?? '' }}" maxlength="255" required>{!! field_error_html($fieldErrors, 'relationship_to_clsu') !!}</div>
+                            </div>
                         @endif
 
                         <div class="settings-actions">

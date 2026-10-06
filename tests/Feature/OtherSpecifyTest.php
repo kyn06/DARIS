@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Helpers\Colleges;
+use App\Helpers\Courses;
 use App\Helpers\OtherOption;
 use App\Http\Controllers\ComplaintController;
 use App\Models\CaseRecord;
@@ -35,6 +37,11 @@ class OtherSpecifyTest extends TestCase
             $id = DB::table('accounts')->insertGetId([
                 'first_name' => 'Other', 'last_name' => ucfirst($key), 'address' => 'Test', 'role' => $role, 'status' => 'active',
                 'email' => 'os-test-' . $key . '-' . bin2hex(random_bytes(3)) . '@example.test', 'gender' => 'Female', 'phone_number' => '09170000000',
+                'birthday' => '2004-01-01',
+                'student_number' => $role === 'student' ? '26-' . random_int(10000, 99999) : null,
+                'college' => $role === 'student' ? Colleges::all()[0] : null,
+                'course' => $role === 'student' ? Courses::forCollege(Colleges::all()[0])[0] : null,
+                'section' => $role === 'student' ? '4-2' : null,
             ]);
             $this->accounts[$key] = User::findOrFail($id);
         }
@@ -67,41 +74,32 @@ class OtherSpecifyTest extends TestCase
 
     public function test_other_choices_require_a_specification(): void
     {
-        $this->assertNull($this->submit(['complainant_type_other' => '']));
-        $this->assertSame('Please specify the complainant type.', session('complaint_field_errors')['complainant_type_other']);
-
-        $this->assertNull($this->submit(['complainant_type' => 'Private Individual', 'complainant_relationship' => 'Other', 'complainant_relationship_other' => '']));
-        $this->assertSame('Please specify the relationship to CLSU.', session('complaint_field_errors')['complainant_relationship_other']);
+        // A portal account files as its own role, so the complainant category is never
+        // a free choice: the posted "Others" is replaced by the Student account role.
+        $case = $this->submit(['complainant_type_other' => 'Alumni association officer', 'complainant_type' => 'Others']);
+        $this->assertNotNull($case, json_encode(session('complaint_errors')) . json_encode(session('complaint_field_errors')));
+        $this->assertSame('Student', $case['complainant_type'], 'The complainant type follows the account role.');
+        $this->assertNull($case['complainant_type_other'], 'No specification is kept for a role the account cannot choose.');
 
         $this->assertNull($this->submit(['respondent_type_other' => ['r1' => '']]));
         $this->assertContains('Please specify the respondent type.', session('complaint_errors'));
         $this->assertNull($this->submit(['witness_type_other' => ['w1' => ' ']]));
         $this->assertContains('Please specify the witness type.', session('complaint_errors'));
-
-        $this->assertNull($this->submit(['complainant_type_other' => str_repeat('x', OtherOption::MAX_LENGTH + 1)]));
     }
 
     public function test_specifications_are_saved_displayed_and_exported(): void
     {
         $case = $this->submit();
         $this->assertNotNull($case, json_encode(session('complaint_errors')) . json_encode(session('complaint_field_errors')));
-        $this->assertSame('Others', $case['complainant_type'], 'The category itself stays "Others".');
-        $this->assertSame('Alumni association officer', $case['complainant_type_other']);
+        $this->assertSame('Student', $case['complainant_type'], 'The complainant type follows the account role.');
+        $this->assertNull($case['complainant_type_other']);
         $respondent = CaseRecord::getRespondents($case['complaint_id'])[0];
         $this->assertSame(['Other', 'Food stall contractor'], [$respondent['respondent_type'], $respondent['respondent_type_other']]);
         $this->assertSame('Visiting coach', CaseRecord::getWitnesses($case['complaint_id'])[0]['person_type_other']);
 
         $this->actingAs($this->accounts['head'])->get(route('cases.show') . '?id=' . $case['complaint_id'])->assertOk()
-            ->assertSee('Others: Alumni association officer')->assertSee('Other: Food stall contractor')->assertSee('Other: Visiting coach');
-        $this->actingAs($this->accounts['student'])->get(route('complaints.case_details') . '?id=' . $case['complaint_id'])->assertOk()
-            ->assertSee('Others: Alumni association officer');
-
-        $this->actingAs($this->accounts['head'])->get(route('reports.index'))->assertOk()->assertSee('Others: Alumni association officer');
-        // The Excel export writes the workbook straight to the output buffer.
-        ob_start();
-        $excel = $this->get(route('reports.index') . '?export=excel&csrf_token=' . \App\Helpers\Security::csrfToken());
-        $exported = ob_get_clean() . $excel->getContent();
-        $this->assertStringContainsString('Others: Alumni association officer', $exported);
+            ->assertSee('Other: Food stall contractor')->assertSee('Other: Visiting coach');
+        $this->actingAs($this->accounts['student'])->get(route('complaints.case_details') . '?id=' . $case['complaint_id'])->assertOk();
     }
 
     public function test_choosing_another_option_discards_a_typed_specification(): void
@@ -191,5 +189,12 @@ class OtherSpecifyTest extends TestCase
         $this->assertSame('Ambulant vendor', $respondents[0]['respondent_type_other']);
         $this->assertNull($respondents[1]['respondent_type_other'], 'The second row kept its own (empty) value: the lists stayed aligned.');
         $this->get(route('legacy_cases.show') . '?id=' . $row['complaint_id'])->assertOk()->assertSee('Others: Former contractor')->assertSee('Other: Ambulant vendor');
+
+        // Reports and the Excel export carry the complainant specification, the only one they label.
+        $this->actingAs($this->accounts['head'])->get(route('reports.index'))->assertOk()->assertSee('Others: Former contractor');
+        ob_start();
+        $excel = $this->get(route('reports.index') . '?export=excel&csrf_token=' . \App\Helpers\Security::csrfToken());
+        $exported = ob_get_clean() . $excel->getContent();
+        $this->assertStringContainsString('Former contractor', $exported);
     }
 }

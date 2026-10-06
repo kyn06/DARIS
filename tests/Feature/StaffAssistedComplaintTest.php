@@ -41,11 +41,17 @@ class StaffAssistedComplaintTest extends TestCase
 
     private function account(string $role, string $key): User
     {
+        $college = $role === 'student' ? \App\Helpers\Colleges::all()[0] : null;
         $id = DB::table('accounts')->insertGetId([
             'first_name' => 'Test', 'last_name' => ucfirst(str_replace('_', '', $key)),
             'email' => 'sa-test-' . $key . '-' . bin2hex(random_bytes(3)) . '@example.test',
             'address' => 'Test', 'role' => $role, 'status' => 'active',
+            'gender' => 'Female', 'phone_number' => '09170000000',
+            'birthday' => $role === 'student' ? '2004-01-01' : null,
             'student_number' => $role === 'student' ? '26-' . random_int(10000, 99999) : null,
+            'college' => $college,
+            'course' => $college ? \App\Helpers\Courses::forCollege($college)[0] : null,
+            'section' => $role === 'student' ? '4-2' : null,
         ]);
 
         return User::findOrFail($id);

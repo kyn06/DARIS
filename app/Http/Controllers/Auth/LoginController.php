@@ -105,15 +105,83 @@ class LoginController extends Controller
             ->header('Clear-Site-Data', '"cache"');
     }
 
-    /** "Registration is closed" — kept for old links to the sign-up page. */
-    public function createAccount(Request $request): RedirectResponse
+    /** Public registration for non-student portal accounts. */
+    public function createAccount(Request $request): View|RedirectResponse
     {
         if ($request->user()) {
             return redirect()->route('dashboard');
         }
 
-        return redirect()->route('auth.login')
-            ->with('error', 'New account registration is closed. Please contact the SDRU office if you need an account.');
+        return view('auth.register', [
+            'errorMessage' => session('error'),
+            'old' => session()->getOldInput(),
+            'invitationPending' => trim((string) $request->session()->get('respondent_invitation_token', '')) !== '',
+        ]);
+    }
+
+    public function register(Request $request): RedirectResponse
+    {
+        if ($request->user()) return redirect()->route('dashboard');
+
+        $role = trim((string) $request->input('role', ''));
+        $allowedRoles = ['employee', 'private-individual'];
+        $firstName = \App\Helpers\PersonName::normalize($request->input('first_name', ''));
+        $lastName = \App\Helpers\PersonName::normalize($request->input('last_name', ''));
+        $email = strtolower(trim((string) $request->input('email', '')));
+        $phoneInput = trim((string) $request->input('phone_number', ''));
+        $phone = \App\Helpers\PhoneNumber::normalize($phoneInput);
+        $gender = trim((string) $request->input('gender', ''));
+        $address = trim((string) $request->input('address', ''));
+        $birthday = trim((string) $request->input('birthday', ''));
+        $employeeNumber = trim((string) $request->input('employee_number', ''));
+        $department = trim((string) $request->input('department', ''));
+        $position = trim((string) $request->input('position', ''));
+        $relationship = trim((string) $request->input('relationship_to_clsu', ''));
+        $password = (string) $request->input('password', '');
+        $errors = [];
+
+        if (!in_array($role, $allowedRoles, true)) $errors[] = 'Select Employee or Private Individual as your account type.';
+        if ($firstName === '' || strlen($firstName) > 100) $errors[] = 'Enter a valid first name (up to 100 characters).';
+        if ($lastName === '' || strlen($lastName) > 100) $errors[] = 'Enter a valid last name (up to 100 characters).';
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 255) {
+            $errors[] = 'Enter a valid email address.';
+        } elseif (!in_array(substr(strrchr($email, '@') ?: '', 1), ['gmail.com', 'clsu.edu.ph'], true)) {
+            $errors[] = 'Use a @gmail.com or @clsu.edu.ph email address.';
+        } elseif (User::findByEmailInexact($email)) {
+            $errors[] = 'That email address already has a DARIS account. Sign in instead.';
+        }
+        if ($phone === null) $errors[] = \App\Helpers\PhoneNumber::ERROR_MESSAGE;
+        if (!\App\Helpers\Sex::isOption($gender)) $errors[] = 'Select Male or Female for sex.';
+        if ($address === '' || strlen($address) > 1000) $errors[] = 'Enter your address (up to 1000 characters).';
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $birthday) || $birthday > now()->format('Y-m-d')) $errors[] = 'Enter a valid date of birth that is not in the future.';
+        if ($role === 'employee') {
+            if ($employeeNumber === '' || strlen($employeeNumber) > 50) $errors[] = 'Enter your employee number (up to 50 characters).';
+            if ($department === '' || strlen($department) > 255) $errors[] = 'Enter your College, Office, or Department (up to 255 characters).';
+            if ($position === '' || strlen($position) > 255) $errors[] = 'Enter your position (up to 255 characters).';
+        }
+        if ($role === 'private-individual' && ($relationship === '' || strlen($relationship) > 255)) $errors[] = 'Enter your relationship to CLSU (up to 255 characters).';
+        $errors = array_merge($errors, Security::strongPasswordErrors($password));
+        if ($password !== (string) $request->input('confirm_password', '')) $errors[] = 'Passwords do not match.';
+
+        if ($errors) return redirect()->route('auth.create_acc')->withInput($request->except(['password', 'confirm_password']))->with('register_errors', array_values(array_unique($errors)));
+
+        try {
+            $account = User::createAccount([
+                'first_name' => $firstName, 'last_name' => $lastName, 'email' => $email,
+                'password_hash' => password_hash($password, PASSWORD_DEFAULT), 'role' => $role, 'status' => 'active',
+                'phone_number' => $phone, 'gender' => $gender, 'address' => $address, 'birthday' => $birthday,
+                'employee_number' => $role === 'employee' ? $employeeNumber : null,
+                'department' => $role === 'employee' ? $department : null,
+                'position' => $role === 'employee' ? $position : null,
+                'relationship_to_clsu' => $role === 'private-individual' ? $relationship : null,
+            ]);
+        } catch (\Throwable $exception) {
+            report($exception);
+            $account = null;
+        }
+        if (!$account) return redirect()->route('auth.create_acc')->withInput($request->except(['password', 'confirm_password']))->with('register_errors', ['An account could not be created. The email may already be registered; please sign in or try again.']);
+
+        return redirect()->route('auth.login')->with('success', 'Account created. Sign in with your email and password.');
     }
 
     private function chatbot(Request $request): JsonResponse

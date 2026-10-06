@@ -222,6 +222,36 @@ html[data-theme="dark"] .forgot-link {
     transform: scale(0.97);
 }
 
+/* Secondary action under the Log In button: same weight as Log In, centred
+   label, and a slightly lighter fill so the primary action stays dominant. */
+.btn-create-account {
+    display: block;
+    width: 100%;
+    margin: -6px 0 18px;
+    background: #1A9D00;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 17px;
+    height: 44px;
+    line-height: 44px;
+    padding: 0;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 10px 22px rgba(26, 157, 0, 0.20);
+    transition: opacity 0.15s, transform 0.1s;
+}
+
+.btn-create-account:hover {
+    opacity: 0.88;
+}
+
+.btn-create-account:active {
+    transform: scale(0.97);
+}
+
 .divider {
     display: flex;
     align-items: center;

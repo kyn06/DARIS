@@ -106,6 +106,7 @@
                 <h2><i class="bi bi-folder2-open"></i> Case Overview</h2>
                 <div class="details-grid">
                     <div><div class="label">Classification</div><div class="value">{{ $case['case_classification'] }}</div></div>
+                    <div><div class="label">Case Status</div><div class="value">{{ $caseStatus }}</div></div>
                     <div><div class="label">Date Filed</div><div class="value">{{ date('M d, Y', strtotime($case['submitted_at'])) }}</div></div>
                     @if ($visibility['incident'])
                     @if ($incidentDatetime)
@@ -142,7 +143,7 @@
                 @endif
                 @if ($caseActive && $statementDraft)
                     <p class="muted" style="font-size:12px;margin:0 0 8px">Your statement is saved as a draft until you submit it to the SDRU.</p>
-                    <form class="action-form" id="counterStatementForm" method="POST" action="{{ route('respondent.case_action') }}?id={{ (int) $complaintId }}" data-sicms-validate>
+                    <form class="action-form" id="counterStatementForm" method="POST" action="{{ route('student.involved_case_action') }}?id={{ (int) $complaintId }}" data-sicms-validate>
                         {!! \App\Helpers\Security::csrfField() !!}
                         <div class="form-group">
                             <label for="statement_content">Your Counter-Statement</label>
@@ -164,7 +165,7 @@
                             <a class="btn btn-secondary" target="_blank" href="{{ route('complaints.attachment') }}?id={{ (int) $attachment['evidence_id'] }}&amp;mode=view"><i class="bi bi-eye"></i> View</a>
                             <a class="btn btn-secondary" href="{{ route('complaints.attachment') }}?id={{ (int) $attachment['evidence_id'] }}&amp;mode=download"><i class="bi bi-download"></i> Download</a>
                             <span class="muted" style="font-size:13px">{{ $attachment['original_filename'] }} ({{ number_format($attachment['file_size'] / 1024, 1) }} KB)</span>
-                            <form method="POST" action="{{ route('respondent.case_action') }}?id={{ (int) $complaintId }}" style="display:inline" data-ajax-target="#evidence">
+                            <form method="POST" action="{{ route('student.involved_case_action') }}?id={{ (int) $complaintId }}" style="display:inline" data-ajax-target="#evidence">
                                 {!! \App\Helpers\Security::csrfField() !!}
                                 <input type="hidden" name="case_action" value="remove_counter_evidence">
                                 <input type="hidden" name="evidence_id" value="{{ (int) $attachment['evidence_id'] }}">
@@ -173,7 +174,7 @@
                         </div>
                         @endforeach
                     @endif
-                    <form class="action-form" method="POST" action="{{ route('respondent.case_action') }}?id={{ (int) $complaintId }}" enctype="multipart/form-data" data-sicms-validate data-ajax-target="#evidence" data-ajax-reset="true">
+                    <form class="action-form" method="POST" action="{{ route('student.involved_case_action') }}?id={{ (int) $complaintId }}" enctype="multipart/form-data" data-sicms-validate data-ajax-target="#evidence" data-ajax-reset="true">
                         {!! \App\Helpers\Security::csrfField() !!}
                         <input type="hidden" name="case_action" value="upload_counter_evidence">
                         <div class="form-group">

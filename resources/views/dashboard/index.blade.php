@@ -746,7 +746,7 @@ $respondentStatCards = [
                         </div>
                         <span class="status-pill status-{{ strtolower(str_replace(' ', '-', $respondentCase['status'])) }}">{{ $respondentCase['status'] }}</span>
                         <div class="student-case-action">
-                            <a class="btn btn-primary" href="{{ route('respondent.case_show') }}?id={{ (int) $respondentCase['complaint_id'] }}#counter-statement"><i class="bi bi-pencil-square"></i> Submit Counter-Statement</a>
+                            <a class="btn btn-primary" href="{{ route('student.involved_case_show') }}?id={{ (int) $respondentCase['complaint_id'] }}#counter-statement"><i class="bi bi-pencil-square"></i> Submit Counter-Statement</a>
                         </div>
                     </article>
                     @endforeach
@@ -770,7 +770,7 @@ $respondentProgressStatement = ($respondentCase['counter_updated_at'] ?? 0) > 0
                 <div class="student-case-card" style="margin-top:12px">
                     <div>
                         <div>
-                            <a class="student-case-number" href="{{ route('respondent.case_show') }}?id={{ (int) $respondentCase['complaint_id'] }}">{{ $respondentCase['case_classification'] ?? $respondentCase['case_number'] }}</a>
+                            <a class="student-case-number" href="{{ route('student.involved_case_show') }}?id={{ (int) $respondentCase['complaint_id'] }}">{{ $respondentCase['case_classification'] ?? $respondentCase['case_number'] }}</a>
                             <span style="font-size:12px;font-weight:400">{{ $respondentCase['case_number'] }}</span>
                         </div>
                         <div class="student-case-meta">Filed {{ date('M d, Y', strtotime($respondentCase['submitted_at'])) }}</div>
@@ -786,11 +786,11 @@ $respondentStepState = $respondentStepIndex + 1 < $respondentCurrentStep ? 'is-d
                     </div>
                     <div class="student-case-action">
                         <span class="muted" style="font-size:12px;align-self:center;margin-right:12px">Current Status: <strong>{{ $respondentCase['status'] }}</strong></span>
-                        <a class="btn btn-primary" href="{{ route('respondent.case_show') }}?id={{ (int) $respondentCase['complaint_id'] }}"><i class="bi bi-eye"></i> View Case</a>
+                        <a class="btn btn-primary" href="{{ route('student.involved_case_show') }}?id={{ (int) $respondentCase['complaint_id'] }}"><i class="bi bi-eye"></i> View Case</a>
                     </div>
                 </div>
                 @endforeach @endif
-                <a class="text-button" href="{{ route('respondent.cases') }}" style="display:inline-block;margin-top:14px"><i class="bi bi-arrow-right"></i> View All Complaint Cases</a>
+                <a class="text-button" href="{{ route('student.involving_me') }}" style="display:inline-block;margin-top:14px"><i class="bi bi-arrow-right"></i> View All Complaint Cases</a>
             </section>
 
             <section class="dashboard-grid" style="margin-bottom:18px">
@@ -901,7 +901,7 @@ $gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', '
                         <article class="student-case-card">
                             <div>
                                 @if (!empty($involvedCase['respondent_released_at']))
-                                <a class="student-case-number" href="{{ route('respondent.case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}">{{ $involvedCase['case_classification'] }}</a>
+                                <a class="student-case-number" href="{{ route('student.involved_case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}">{{ $involvedCase['case_classification'] }}</a>
                                 @else
                                 <strong class="student-case-number">{{ $involvedCase['case_number'] }}</strong>
                                 @endif
@@ -911,7 +911,7 @@ $gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', '
                             <span class="status-pill status-{{ status_class($involvedCase['status']) }}">{{ case_status_label($involvedCase['status'], true) }}</span>
                             <div class="student-case-action">
                                 @if (!empty($involvedCase['respondent_released_at']))
-                                <a class="btn btn-primary" href="{{ route('respondent.case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}"><i class="bi bi-eye"></i> Open Case</a>
+                                <a class="btn btn-primary" href="{{ route('student.involved_case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}"><i class="bi bi-eye"></i> Open Case</a>
                                 @else <span class="muted">Awaiting SDRU release</span> @endif
                             </div>
                         </article>

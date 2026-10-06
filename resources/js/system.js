@@ -173,6 +173,24 @@
         return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     };
 
+    /* A date/month value carries no time of day, so comparing it as an instant
+       makes today's own date look like the future before midnight local time and
+       the past for the rest of the day. Compare those as plain calendar values
+       instead; only datetime-local keeps a real instant. */
+    const isBeyondNow = (control, value, intoPast) => {
+        if (control.type === 'date') {
+            const today = todayLocal();
+            return intoPast ? value < today : value > today;
+        }
+        if (control.type === 'month') {
+            const month = todayLocal().slice(0, 7);
+            return intoPast ? value < month : value > month;
+        }
+        const parsed = new Date(value);
+        if (isNaN(parsed.getTime())) return false;
+        return intoPast ? parsed < new Date() : parsed > new Date();
+    };
+
     const constraintMessage = (control) => {
         const validity = control.validity;
         const label = sentenceCase(String(fieldLabel(control)).toLowerCase());
@@ -268,17 +286,11 @@
         const value = String(control.value || '').trim();
         const label = sentenceCase(String(fieldLabel(control)).toLowerCase());
 
-        if (rules.sicmsFuture === '0' && value) {
-            const parsed = new Date(value);
-            if (!isNaN(parsed.getTime()) && parsed > new Date()) {
-                return validationError(control, `The ${lowerFirst(label)} cannot be in the future.`);
-            }
+        if (rules.sicmsFuture === '0' && value && isBeyondNow(control, value, false)) {
+            return validationError(control, `The ${lowerFirst(label)} cannot be in the future.`);
         }
-        if (rules.sicmsPast === '0' && value) {
-            const parsed = new Date(value);
-            if (!isNaN(parsed.getTime()) && parsed < new Date()) {
-                return validationError(control, `The ${lowerFirst(label)} cannot be in the past.`);
-            }
+        if (rules.sicmsPast === '0' && value && isBeyondNow(control, value, true)) {
+            return validationError(control, `The ${lowerFirst(label)} cannot be in the past.`);
         }
         if (phoneControl(control) && value && normalizePhilippineMobile(value) === null) {
             return validationError(control, SICMS_PHONE_ERROR);

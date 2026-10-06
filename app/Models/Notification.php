@@ -83,7 +83,8 @@ class Notification extends Model
 
         $account = is_object($account) ? (array) (method_exists($account, 'toArray') ? $account->toArray() : $account) : $account;
         $role = strtolower(str_replace(['_', ' '], '-', (string) ($account['role'] ?? '')));
-        if ($role !== '' && $role !== 'student' && in_array($path, self::STUDENT_ONLY_PATHS, true)) {
+        $isPortalRole = in_array($role, ['student', 'employee', 'private-individual'], true);
+        if ($role !== '' && !$isPortalRole && in_array($path, self::STUDENT_ONLY_PATHS, true)) {
             if (preg_match('/(?:^|&)id=(\d+)/', $query, $matches)) {
                 $complaintId = (int) $matches[1];
                 $path = self::isLegacyCase($complaintId) ? 'legacy-cases/show.php' : 'cases/show.php';
@@ -97,7 +98,7 @@ class Notification extends Model
         // Staff case notifications used to store the PHP-style query URL. Send
         // coordinators to the clean thread route instead, preserving any other
         // notification query parameters such as an approval id.
-        if ($role !== '' && $role !== 'student' && $path === 'cases/show.php'
+        if ($role !== '' && !$isPortalRole && $path === 'cases/show.php'
             && preg_match('/(?:^|&)id=(\d+)(?:&|$)/', $query, $matches)) {
             $complaintId = (int) $matches[1];
             if (!self::isLegacyCase($complaintId)) {
@@ -108,7 +109,7 @@ class Notification extends Model
 
         // Submission confirmations saved before they carried a case id point at the
         // complaint form; send the student to their most recent case instead.
-        if ($path === 'complaints/create.php' && $query === '' && $role === 'student') {
+        if ($path === 'complaints/create.php' && $query === '' && $isPortalRole) {
             $latestComplaintId = self::latestComplaintId((int) ($account['account_id'] ?? 0));
             if ($latestComplaintId > 0) {
                 $path = 'complaints/case_details.php';

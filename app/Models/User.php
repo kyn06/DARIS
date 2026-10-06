@@ -283,6 +283,10 @@ class User extends Authenticatable
             if ($userData['status'] != 'active') {
                 return $fail('Your account is deactivated. Please contact the SDRU office.');
             }
+            if (GoogleAuth::emailDomain($userData['email'] ?? '') === 'gmail.com'
+                && in_array(strtolower(trim((string) ($userData['role'] ?? ''))), ['employee', 'private-individual'], true)) {
+                return $fail('Gmail-registered Employee and Private Individual accounts must sign in with their DARIS email and password.');
+            }
 
             $accountEmail = strtolower(trim((string) ($userData['email'] ?? '')));
             if ($accountEmail !== '' && $accountEmail !== $email) {
@@ -303,6 +307,9 @@ class User extends Authenticatable
             }
 
             $role = strtolower(trim((string) ($userData['role'] ?? '')));
+            if (GoogleAuth::emailDomain($email) === 'gmail.com' && in_array($role, ['employee', 'private-individual'], true)) {
+                return $fail('Gmail-registered Employee and Private Individual accounts must sign in with their DARIS email and password.');
+            }
             if (GoogleAuth::isStaffRole($role)) {
                 return $fail('Staff accounts must be linked to Google once from Settings before Google sign-in is allowed. Until then, please sign in with your email address and password.');
             }

@@ -70,11 +70,13 @@ class ComplaintController extends Controller
 
         // A student complainant's own details always show what is saved in Settings now,
         // whatever a failed post or an older draft contained.
-        $studentProfile = ComplaintIntake::studentProfileComplainant($user);
-        if (($old['complainant_type'] ?? 'Student') === 'Student') {
-            $old = array_replace($old, $studentProfile['values']);
-            unset($old['complainant_course_year']);
-        }
+        $accountComplainantType = $this->accountComplainantType($user);
+        $accountProfile = ComplaintIntake::accountProfileComplainant($user, $accountComplainantType);
+        $old['complainant_type'] = $accountComplainantType;
+        // Every signed-in complainant's own details come from Settings, whatever
+        // a failed post or an older draft contained.
+        $old = array_replace($old, $accountProfile['values']);
+        unset($old['complainant_course_year']);
 
         // Complainant fields pre-filled from the profile.
         $complainantProgram = Courses::split($old['complainant_course_year'] ?? '');
@@ -84,7 +86,7 @@ class ComplaintController extends Controller
         $complainantSection = trim((string) ($old['complainant_section'] ?? ''));
         if ($complainantSection === '') $complainantSection = trim((string) ($complainantProgram['section'] ?? ''));
         if ($complainantSection === '') $complainantSection = trim((string) ($user['section'] ?? ''));
-        $complainantType = $old['complainant_type'] ?? 'Student';
+        $complainantType = $accountComplainantType;
 
         $complainantAge = $old['complainant_age'] ?? null;
         if ($complainantAge === '') $complainantAge = null;
@@ -113,15 +115,15 @@ class ComplaintController extends Controller
             'complainantCourse' => Courses::canonical($courseSource),
             'complainantSection' => $complainantSection,
             'complainantType' => $complainantType,
-            'complainantName' => $complainantType === 'Student' ? trim($user['first_name'] . ' ' . $user['last_name']) : ($old['complainant_name'] ?? ''),
-            'complainantGender' => $old['complainant_gender'] ?? ($complainantType === 'Student' ? trim($user['gender'] ?? '') : ''),
+            'complainantName' => $old['complainant_name'] ?? trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')),
+            'complainantGender' => $old['complainant_gender'] ?? trim((string) ($user['gender'] ?? '')),
             'complainantStudentNo' => $old['complainant_student_no'] ?? ($user['student_number'] ?? ''),
             'complainantCollege' => $old['complainant_college'] ?? ($user['college'] ?? ''),
             'complainantContact' => $old['complainant_contact'] ?? ($user['phone_number'] ?? ''),
             'complainantAge' => $complainantAge === null ? '' : (int) $complainantAge,
-            'profileIncomplete' => ProfileCompletion::isStudentAccount($user) && !ProfileCompletion::isComplete($user),
-            'profileMissingFields' => ProfileCompletion::isStudentAccount($user) ? ProfileCompletion::missingFields($user) : [],
-            'studentProfile' => $studentProfile,
+            'profileIncomplete' => ProfileCompletion::isPortalAccount($user) && !ProfileCompletion::isComplete($user),
+            'profileMissingFields' => ProfileCompletion::isPortalAccount($user) ? ProfileCompletion::missingFields($user) : [],
+            'accountProfile' => $accountProfile,
         ]);
     }
 
@@ -144,23 +146,20 @@ class ComplaintController extends Controller
         }
 
         // A student complainant's own details are taken from Settings, never from the post.
-        $studentProfile = null;
-        if (($post['complainant_type'] ?? '') === 'Student') {
-            $studentProfile = ComplaintIntake::studentProfileComplainant($user);
-            $post = array_replace($post, $studentProfile['values']);
-            unset($post['complainant_course_year']);
-        }
+        $accountComplainantType = $this->accountComplainantType($user);
+        $post['complainant_type'] = $accountComplainantType;
+        $accountProfile = ComplaintIntake::accountProfileComplainant($user, $accountComplainantType);
+        $post = array_replace($post, $accountProfile['values']);
+        unset($post['complainant_course_year']);
 
         $evidence = FileUploadService::normalizeUploadedFiles($request->file('evidence'));
         $validation = ComplaintIntake::validateComplaint($post, $evidence);
-        if ($studentProfile !== null) {
-            if ($studentProfile['missing']) {
-                array_unshift($validation['errors'], 'Your ' . implode(', ', $studentProfile['missing']) . ' ' . (count($studentProfile['missing']) === 1 ? 'is' : 'are') . ' missing in Settings. Please update your Settings, then submit again.');
-            }
-            // A problem with a Settings-provided value can only be fixed in Settings.
-            foreach (array_intersect_key($validation['fields'], ComplaintIntake::STUDENT_PROFILE_FIELDS) as $field => $message) {
-                $validation['fields'][$field] = rtrim($message, '.') . '. Update it in Settings.';
-            }
+        if ($accountProfile['missing']) {
+            array_unshift($validation['errors'], 'Your ' . implode(', ', $accountProfile['missing']) . ' ' . (count($accountProfile['missing']) === 1 ? 'is' : 'are') . ' missing in Settings. Please update your Settings, then submit again.');
+        }
+        // A problem with a Settings-provided value can only be fixed in Settings.
+        foreach (array_intersect_key($validation['fields'], ComplaintIntake::profileFields($accountComplainantType)) as $field => $message) {
+            $validation['fields'][$field] = rtrim($message, '.') . '. Update it in Settings.';
         }
         if (!empty($validation['errors']) || !empty($validation['fields'])) {
             return $back->with('complaint_errors', $validation['errors'])
@@ -178,7 +177,7 @@ class ComplaintController extends Controller
             $now = now()->format('Y-m-d H:i:s');
 
             $complaint = [
-                'complaint_title' => 'Student Complaint',
+                'complaint_title' => $accountComplainantType . ' Complaint',
                 'submitted_by_account_id' => (int) $user['account_id'],
             ] + ComplaintIntake::complainantRecord($post, $user) + [
                 'case_classification' => 'Unclassified',
@@ -288,8 +287,8 @@ class ComplaintController extends Controller
             'perPage' => $perPage,
             'totalPages' => max(1, (int) ceil($total / $perPage)),
             'classifications' => self::CLASSIFICATIONS,
-            'profileIncomplete' => ProfileCompletion::isStudentAccount($user) && !ProfileCompletion::isComplete($user),
-            'profileMissingFields' => ProfileCompletion::isStudentAccount($user) ? ProfileCompletion::missingFields($user) : [],
+            'profileIncomplete' => ProfileCompletion::isPortalAccount($user) && !ProfileCompletion::isComplete($user),
+            'profileMissingFields' => ProfileCompletion::isPortalAccount($user) ? ProfileCompletion::missingFields($user) : [],
             'statuses' => self::STATUSES,
             'allCases' => $allCases,
             'forwardedCases' => \App\Models\ReformationParticipant::withViewerStatus(CaseRecord::casesForRespondent($accountId), $accountId),
@@ -460,6 +459,15 @@ class ComplaintController extends Controller
             $matchesYear = $year === '' || date('Y', strtotime($case['submitted_at'])) === $year;
             return $matchesSearch && $matchesStatus && $matchesYear;
         }));
+    }
+
+    private function accountComplainantType(array $user): string
+    {
+        return match (\App\Helpers\Security::normalizeRole($user['role'] ?? '')) {
+            'employee' => 'Employee',
+            'private-individual' => 'Private Individual',
+            default => 'Student',
+        };
     }
 
 

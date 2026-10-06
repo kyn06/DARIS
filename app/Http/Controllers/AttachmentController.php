@@ -176,7 +176,7 @@ class AttachmentController extends Controller
         if (!empty($file['removed_at'])) {
             return \App\Models\SubmissionVersion::canView($user, $file);
         }
-        if ($role === 'student') {
+        if (in_array($role, ['student', 'employee', 'private-individual'], true)) {
             if (!empty($file['counter_statement_id'])) {
                 $owner = CounterStatement::respondentAccountId((int) $file['counter_statement_id']);
                 return $owner && (int) $owner['respondent_account_id'] === $accountId;

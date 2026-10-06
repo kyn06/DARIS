@@ -349,25 +349,19 @@
                     <button type="button" class="btn btn-secondary" id="saveComplaintDraft"><i class="bi bi-save"></i> Save as Draft</button>
                 </div>
                 <section class="form-section" id="complainantSection">
-                    <div class="complaint-section-heading"><span><i class="bi bi-person-badge"></i></span><div><h2>Complainant Information</h2><p id="complainantHelp">Student or private-individual details</p></div></div>
+                    <div class="complaint-section-heading"><span><i class="bi bi-person-badge"></i></span><div><h2>Complainant Information</h2><p id="complainantHelp">Your account details</p></div></div>
                     <div class="form-grid">
                         <div class="field full">
-                            <label for="complainant_type">Complainant Type <span class="required">*</span></label>
-                            <select id="complainant_type" name="complainant_type" required>
-                                <option value="">Select Complainant Type</option>
-                                <option value="Student" {!! $complainantType === 'Student' ? 'selected' : '' !!}>Student</option>
-                                <option value="Employee" {!! $complainantType === 'Employee' ? 'selected' : '' !!}>Employee</option>
-                                <option value="Private Individual" {!! $complainantType === 'Private Individual' ? 'selected' : '' !!}>Private Individual</option>
-                                <option value="Others" {!! $complainantType === 'Others' ? 'selected' : '' !!}>Others</option>
-                            </select>
-                            {!! field_error_html($fieldErrors, 'complainant_type') !!}
+                            <span>Role</span>
+                            <input id="complainant_type" type="hidden" name="complainant_type" value="{{ $complainantType }}">
+                            <p class="profile-locked-note">{{ $complainantType }} (from your account)</p>
                         </div>
-                        <div class="field full profile-locked-note" data-complainant-types="Student" {!! type_field_hidden('Student', $complainantType) !!}>
+                        <div class="field full profile-locked-note">
                             <p><i class="bi bi-info-circle" aria-hidden="true"></i> Your details below come from your Settings and cannot be changed on this form.
                                 If anything is wrong or missing, <a href="{{ route('settings.index') }}" data-settings-link><i class="bi bi-pencil-square" aria-hidden="true"></i> Update in Settings</a>.
                                 Your draft is kept, and this form shows your updated details when you come back.</p>
-                            @if (!empty($studentProfile['missing']))
-                                <p class="profile-locked-missing" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Missing in Settings: {{ implode(', ', $studentProfile['missing']) }}.</p>
+                            @if (!empty($accountProfile['missing']))
+                                <p class="profile-locked-missing" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Missing in Settings: {{ implode(', ', $accountProfile['missing']) }}.</p>
                             @endif
                         </div>
                             <x-forms.other-specify class="full" data-complainant-types="Others" name="complainant_type_other" label="Complainant Type" input-id="complainant_type_other"
@@ -375,37 +369,47 @@
                             {!! field_error_html($fieldErrors, 'complainant_type_other') !!}
                         <div class="field">
                             <label for="complainant_name">Full Name <span class="required">*</span></label>
-                            <input id="complainant_name" name="complainant_name" value="{{ $complainantName }}" required>
+                            <input id="complainant_name" name="complainant_name" value="{{ $complainantName }}" required readonly>
                             {!! field_error_html($fieldErrors, 'complainant_name') !!}
                         </div>
                         <div class="field">
                             <label for="complainant_gender">Sex</label>
-                            <x-forms.sex-select id="complainant_gender" name="complainant_gender" :value="\App\Helpers\Sex::normalize($complainantGender)" />
+                            <x-forms.sex-select id="complainant_gender" name="complainant_gender" :value="\App\Helpers\Sex::normalize($complainantGender)" :disabled="true" />
                             {!! field_error_html($fieldErrors, 'complainant_gender') !!}
                         </div>
                         <div class="field">
                             <label for="complainant_age">Age <span class="required">*</span></label>
-                            <input id="complainant_age" name="complainant_age" type="number" min="1" max="120" value="{{ $complainantAge }}" required>
+                            <input id="complainant_age" name="complainant_age" type="number" min="1" max="120" value="{{ $complainantAge }}" required readonly>
                             {!! field_error_html($fieldErrors, 'complainant_age') !!}
+                        </div>
+                        <div class="field">
+                            <label for="complainant_birthday">Birthday / Date of Birth <span class="required">*</span></label>
+                            <input id="complainant_birthday" name="complainant_birthday" type="date" max="{{ date('Y-m-d') }}" value="{{ $old['complainant_birthday'] ?? $user['birthday'] ?? '' }}" required readonly>
+                            {!! field_error_html($fieldErrors, 'complainant_birthday') !!}
+                        </div>
+                        <div class="field full">
+                            <label for="complainant_address">Address <span class="required">*</span></label>
+                            <textarea id="complainant_address" name="complainant_address" rows="2" required readonly>{{ $old['complainant_address'] ?? $user['address'] ?? '' }}</textarea>
+                            {!! field_error_html($fieldErrors, 'complainant_address') !!}
                         </div>
                         <div class="field" data-complainant-types="Student" {!! type_field_hidden('Student', $complainantType) !!}>
                             <label for="complainant_student_no">Student Number <span class="required">*</span></label>
-                            <input id="complainant_student_no" name="complainant_student_no" value="{{ $complainantStudentNo }}" required {!! type_field_disabled('Student', $complainantType) !!}>
+                            <input id="complainant_student_no" name="complainant_student_no" value="{{ $complainantStudentNo }}" required readonly {!! type_field_disabled('Student', $complainantType) !!}>
                             {!! field_error_html($fieldErrors, 'complainant_student_no') !!}
                         </div>
                         <div class="field">
                             <label for="complainant_email">Email <span class="required">*</span></label>
-                            <input id="complainant_email" type="email" name="complainant_email" value="{{ $old['complainant_email'] ?? $user['email'] }}" required>
+                            <input id="complainant_email" type="email" name="complainant_email" value="{{ $old['complainant_email'] ?? $user['email'] }}" required readonly>
                             {!! field_error_html($fieldErrors, 'complainant_email') !!}
                         </div>
                         <div class="field">
                             <label for="complainant_contact">Contact Number <span class="required">*</span></label>
-                            <input id="complainant_contact" name="complainant_contact" value="{{ $complainantContact }}" required data-sicms-phone>
+                            <input id="complainant_contact" name="complainant_contact" value="{{ $complainantContact }}" required data-sicms-phone readonly>
                             {!! field_error_html($fieldErrors, 'complainant_contact') !!}
                         </div>
                         <div class="field" data-complainant-types="Student" {!! type_field_hidden('Student', $complainantType) !!}>
                             <label for="complainant_college">College <span class="required">*</span></label>
-                            <select id="complainant_college" name="complainant_college" required {!! type_field_disabled('Student', $complainantType) !!}>
+                            <select id="complainant_college" name="complainant_college" required disabled>
                                 <option value="">Select College</option>
                                 @foreach (\App\Helpers\Colleges::all() as $college)
                                     <option value="{{ $college }}" {!! $complainantCollege === $college ? 'selected' : '' !!}>{{ $college }}</option>
@@ -415,7 +419,7 @@
                         </div>
                         <div class="field" data-complainant-types="Student" {!! type_field_hidden('Student', $complainantType) !!}>
                             <label for="complainant_course">Course/Program <span class="required">*</span></label>
-                            <select id="complainant_course" name="complainant_course" required {!! type_field_disabled('Student', $complainantType) !!} {!! $complainantCollege === '' ? 'disabled' : '' !!}>
+                            <select id="complainant_course" name="complainant_course" required disabled>
                                 <option value="">{!! $complainantCollege === '' ? 'Select a college first' : 'Select Course/Program' !!}</option>
                                 @foreach (\App\Helpers\Courses::forCollege($complainantCollege) as $course)
                                     <option value="{{ $course }}" {!! $complainantCourse === $course ? 'selected' : '' !!}>{{ $course }}</option>
@@ -425,35 +429,27 @@
                         </div>
                         <div class="field" data-complainant-types="Student" {!! type_field_hidden('Student', $complainantType) !!}>
                             <label for="complainant_section">Year &amp; Section <span class="required">*</span></label>
-                            <x-forms.year-section-input id="complainant_section" name="complainant_section" :value="$complainantSection" :required="true" :disabled="!type_visible('Student', $complainantType)" />
+                            <x-forms.year-section-input id="complainant_section" name="complainant_section" :value="$complainantSection" :required="true" :disabled="true" />
                             {!! field_error_html($fieldErrors, 'complainant_section') !!}
                         </div>
                         <div class="field" data-complainant-types="Private Individual" {!! type_field_hidden('Private Individual', $complainantType) !!}>
                             <label for="complainant_relationship">Relationship to CLSU <span class="optional">(Optional)</span></label>
-                            <select id="complainant_relationship" name="complainant_relationship" {!! type_field_disabled('Private Individual', $complainantType) !!}>
-                                <option value="">Select Relationship</option>
-                                @foreach (['Parent', 'Guardian', 'Visitor', 'Alumni', 'Community Member', 'Other'] as $relationship)
-                                    <option value="{{ $relationship }}" {!! (($old['complainant_relationship'] ?? '') === $relationship) ? 'selected' : '' !!}>{{ $relationship }}</option>
-                                @endforeach
-                            </select>
+                            <input id="complainant_relationship" name="complainant_relationship" value="{{ $old['complainant_relationship'] ?? '' }}" maxlength="255" readonly {!! type_field_disabled('Private Individual', $complainantType) !!}>
                             {!! field_error_html($fieldErrors, 'complainant_relationship') !!}
                         </div>
-                            <x-forms.other-specify for="#complainant_relationship" values="Other" name="complainant_relationship_other" label="Relationship to CLSU" input-id="complainant_relationship_other"
-                                :value="$old['complainant_relationship_other'] ?? ''" :shown="$complainantType === 'Private Individual' && ($old['complainant_relationship'] ?? '') === 'Other'" placeholder="e.g. Neighbor of the university, former employee" />
-                            {!! field_error_html($fieldErrors, 'complainant_relationship_other') !!}
                         <div class="field" data-complainant-types="Employee" {!! type_field_hidden('Employee', $complainantType) !!}>
                             <label for="complainant_employee_no">Employee Number <span class="required">*</span></label>
-                            <input id="complainant_employee_no" name="complainant_employee_no" value="{!! old_value($old, 'complainant_employee_no') !!}" required {!! type_field_disabled('Employee', $complainantType) !!}>
+                            <input id="complainant_employee_no" name="complainant_employee_no" value="{!! old_value($old, 'complainant_employee_no') !!}" required readonly {!! type_field_disabled('Employee', $complainantType) !!}>
                             {!! field_error_html($fieldErrors, 'complainant_employee_no') !!}
                         </div>
                         <div class="field" data-complainant-types="Employee" {!! type_field_hidden('Employee', $complainantType) !!}>
                             <label for="complainant_department">College / Office / Department <span class="required">*</span></label>
-                            <input id="complainant_department" name="complainant_department" value="{!! old_value($old, 'complainant_department') !!}" required {!! type_field_disabled('Employee', $complainantType) !!}>
+                            <input id="complainant_department" name="complainant_department" value="{!! old_value($old, 'complainant_department') !!}" required readonly {!! type_field_disabled('Employee', $complainantType) !!}>
                             {!! field_error_html($fieldErrors, 'complainant_department') !!}
                         </div>
                         <div class="field" data-complainant-types="Employee" {!! type_field_hidden('Employee', $complainantType) !!}>
                             <label for="complainant_position">Position <span class="required">*</span></label>
-                            <input id="complainant_position" name="complainant_position" value="{!! old_value($old, 'complainant_position') !!}" required {!! type_field_disabled('Employee', $complainantType) !!}>
+                            <input id="complainant_position" name="complainant_position" value="{!! old_value($old, 'complainant_position') !!}" required readonly {!! type_field_disabled('Employee', $complainantType) !!}>
                             {!! field_error_html($fieldErrors, 'complainant_position') !!}
                         </div>
                         <div class="field" data-complainant-types="Others" {!! type_field_hidden('Others', $complainantType) !!}>
@@ -641,34 +637,6 @@ $profileGateMode = 'auto';
         });
         const submissionProgress = document.getElementById('submissionProgress');
         const complainantTypeInput = document.getElementById('complainant_type');
-        const complainantNameInput = document.getElementById('complainant_name');
-        const complainantGenderInput = document.getElementById('complainant_gender');
-        const complainantEmailInput = document.getElementById('complainant_email');
-        const complainantContactInput = document.getElementById('complainant_contact');
-        const programsByCollege = {!! json_encode(\App\Helpers\Courses::byCollege(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};
-        const studentAccountName = {!! json_encode(trim($user['first_name'] . ' ' . $user['last_name'])) !!};
-        const studentAccountEmail = {!! json_encode($user['email']) !!};
-        const studentAccountGender = {!! json_encode(trim($user['gender'] ?? '')) !!};
-        const studentAccountStudentNo = {!! json_encode($user['student_number'] ?? '') !!};
-        const studentAccountCollege = {!! json_encode($user['college'] ?? '') !!};
-        const studentAccountCourse = {!! json_encode($user['course'] ?? '') !!};
-        const studentAccountSection = {!! json_encode($user['section'] ?? '') !!};
-        const studentAccountPhone = {!! json_encode($user['phone_number'] ?? '') !!};
-        const studentAccountBirthday = {!! json_encode($user['birthday'] ?? '') !!};
-        let studentAccountAge = '';
-        if (/^\d{4}-\d{2}-\d{2}$/.test(studentAccountBirthday)) {
-            const parts = studentAccountBirthday.split('-').map(Number);
-            const birth = new Date(parts[0], parts[1] - 1, parts[2]);
-            const now = new Date();
-            if (birth <= now) {
-                studentAccountAge = now.getFullYear() - birth.getFullYear();
-                const monthDifference = now.getMonth() - birth.getMonth();
-                if (monthDifference < 0 || (monthDifference === 0 && now.getDate() < birth.getDate())) studentAccountAge--;
-            }
-        }
-        const complainantAgeInput = document.getElementById('complainant_age');
-        let activeComplainantType = complainantTypeInput.value;
-        const complainantIdentityCache = {};
         let confirmed = false;
 
         const populatePrograms = (collegeSelect, courseSelect, preserveSelection = false) =>
@@ -707,36 +675,27 @@ $profileGateMode = 'auto';
             return match ? labels[match[1]] : '';
         }
 
-        // A student complainant's own details: the values saved in Settings, locked on this form.
-        // (The server replaces them with the saved values anyway.)
-        const studentProfileValues = {!! json_encode($studentProfile['values'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};
-        function lockStudentProfile(lock) {
-            Object.keys(studentProfileValues).forEach((id) => {
+        // The complainant's own details: the values saved in Settings, locked on this
+        // form for every role. (The server replaces them with the saved values anyway.)
+        const accountProfileValues = {!! json_encode($accountProfile['values'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};
+        function lockAccountProfile() {
+            Object.keys(accountProfileValues).forEach((id) => {
                 const control = document.getElementById(id);
                 if (!control) return;
-                if (lock) {
-                    if (id === 'complainant_course') syncComplainantPrograms(false);
-                    control.value = studentProfileValues[id];
-                    if (control.value !== studentProfileValues[id] && control.tagName === 'SELECT' && studentProfileValues[id]) {
-                        control.add(new Option(studentProfileValues[id], studentProfileValues[id], true, true));
-                    }
+                if (id === 'complainant_course') syncComplainantPrograms(false);
+                control.value = accountProfileValues[id];
+                if (control.tagName === 'SELECT' && accountProfileValues[id] && !Array.from(control.options).some(option => option.value === accountProfileValues[id])) {
+                    control.add(new Option(accountProfileValues[id], accountProfileValues[id], true, true));
                 }
-                if (control.tagName === 'SELECT') {
-                    if (lock) control.disabled = true;
-                    else if (!control.closest('[data-complainant-types]')) control.disabled = false;
-                } else {
-                    control.readOnly = lock;
-                }
-                control.closest('.field')?.classList.toggle('is-profile-locked', lock);
+                if (control.tagName === 'SELECT') control.disabled = true;
+                else control.readOnly = true;
+                control.closest('.field')?.classList.add('is-profile-locked');
             });
         }
 
-        function updateComplainantFields(initial = false) {
+        function updateComplainantFields() {
             const selectedType = complainantTypeInput.value;
             const isStudent = selectedType === 'Student';
-            if (!initial && activeComplainantType && activeComplainantType !== 'Student') {
-                complainantIdentityCache[activeComplainantType] = {name: complainantNameInput.value, email: complainantEmailInput.value, contact: complainantContactInput.value};
-            }
             document.querySelectorAll('[data-complainant-types]').forEach(field => {
                 const visible = field.dataset.complainantTypes.split(',').includes(selectedType);
                 field.hidden = !visible;
@@ -746,38 +705,9 @@ $profileGateMode = 'auto';
                     control.required = visible && control.dataset.typeRequired === '1';
                 });
             });
-            if (isStudent) {
-                complainantNameInput.value = studentAccountName;
-                complainantEmailInput.value = studentAccountEmail;
-                complainantNameInput.readOnly = true;
-                complainantEmailInput.readOnly = true;
-                if (!initial) complainantGenderInput.value = studentAccountGender;
-                [
-                    ['complainant_student_no', studentAccountStudentNo],
-                    ['complainant_college', studentAccountCollege],
-                    ['complainant_course', studentAccountCourse],
-                    ['complainant_section', studentAccountSection],
-                    ['complainant_contact', studentAccountPhone],
-                ].forEach(([id, value]) => {
-                    if (!value) return;
-                    const control = document.getElementById(id);
-                    if (control && !control.value.trim()) control.value = value;
-                });
-                if (studentAccountAge && !complainantAgeInput.value.trim()) complainantAgeInput.value = studentAccountAge;
-            } else {
-                complainantNameInput.readOnly = false;
-                complainantEmailInput.readOnly = false;
-                if (!initial) {
-                    const cached = complainantIdentityCache[selectedType] || {};
-                    complainantNameInput.value = cached.name || '';
-                    complainantEmailInput.value = cached.email || '';
-                    complainantContactInput.value = cached.contact || '';
-                }
-            }
-            activeComplainantType = selectedType;
             document.getElementById('complainantHelp').textContent = isStudent ? 'Authenticated student information' : selectedType === 'Employee' ? 'Employee and department information' : 'Personal contact information';
             if (isStudent) syncComplainantPrograms(true);
-            lockStudentProfile(isStudent);
+            lockAccountProfile();
             composeCourseSections();
         }
 
@@ -884,7 +814,6 @@ $profileGateMode = 'auto';
         complaintDetails.addEventListener('input', () => { complaintCharacterCount.textContent = complaintDetails.value.length; });
         incidentDate.addEventListener('change', composeIncidentDatetime);
         incidentTime.addEventListener('change', composeIncidentDatetime);
-        complainantTypeInput.addEventListener('change', () => updateComplainantFields(false));
         document.getElementById('complainant_college').addEventListener('change', () => syncComplainantPrograms(false));
         document.querySelectorAll('input[name="has_evidence"]').forEach(radio => {
             radio.addEventListener('change', updateEvidenceField);
@@ -943,7 +872,7 @@ $profileGateMode = 'auto';
         restoreIncidentFields();
         composeIncidentDatetime();
         composeCourseSections();
-        updateComplainantFields(true);
+        updateComplainantFields();
 
 
         const submissionModalBackdrop = document.getElementById('submissionModal');

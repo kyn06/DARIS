@@ -43,6 +43,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/login', [LoginController::class, 'show'])->name('auth.login');
 Route::post('/login', [LoginController::class, 'login'])->name('auth.login.submit');
+Route::post('/register', [LoginController::class, 'register'])->name('auth.register');
 Route::get('/login.php', [LoginController::class, 'show']);
 Route::post('/login.php', [LoginController::class, 'login']);
 Route::get('/auth/login.php', fn () => redirect()->route('auth.login'));

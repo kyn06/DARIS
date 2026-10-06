@@ -86,7 +86,7 @@ $total = count($cases);
                         </div>
                         <p>You are named as a respondent on this case. Please review the case details and file your counter-statement at your earliest convenience.</p>
                     </div>
-                    <a class="btn btn-primary" href="{{ route('respondent.case_show') }}?id={{ (int) $csCase['complaint_id'] }}"><i class="bi bi-eye"></i> View Case</a>
+                    <a class="btn btn-primary" href="{{ route('student.involved_case_show') }}?id={{ (int) $csCase['complaint_id'] }}"><i class="bi bi-eye"></i> View Case</a>
                 </section>
                 @endforeach
             @endif
@@ -101,7 +101,7 @@ $total = count($cases);
                         </td></tr>
                     @else @foreach ($cases as $case)
                         <tr>
-                            <td>@if (!empty($case['is_released']))<a class="case-link" href="{{ route('respondent.case_show') }}?id={{ (int) $case['complaint_id'] }}">{{ $case['case_number'] }}</a>@else<strong>{{ $case['case_number'] }}</strong>@endif</td>
+                            <td>@if (!empty($case['is_released']))<a class="case-link" href="{{ route('student.involved_case_show') }}?id={{ (int) $case['complaint_id'] }}">{{ $case['case_number'] }}</a>@else<strong>{{ $case['case_number'] }}</strong>@endif</td>
                             <td>{!! !empty($case['is_released']) ? h($case['case_classification']) : '<span class="muted">Awaiting release</span>' !!}</td>
                             <td>{{ date('M d, Y', strtotime($case['submitted_at'])) }}</td>
                             <td><span class="status-pill status-{{ status_class($case['status']) }}">{{ $case['status'] }}</span></td>
@@ -118,7 +118,7 @@ $total = count($cases);
                                     <span class="muted">No statement yet</span>
                                 @endif
                             </td>
-                            <td><div class="row-actions">@if (!empty($case['is_released']))<a class="btn btn-primary" href="{{ route('respondent.case_show') }}?id={{ (int) $case['complaint_id'] }}"><i class="bi bi-eye"></i> View Details</a>@else<span class="muted">Awaiting SDRU release</span>@endif</div></td>
+                            <td><div class="row-actions">@if (!empty($case['is_released']))<a class="btn btn-primary" href="{{ route('student.involved_case_show') }}?id={{ (int) $case['complaint_id'] }}"><i class="bi bi-eye"></i> View Details</a>@else<span class="muted">Awaiting SDRU release</span>@endif</div></td>
                         </tr>
                     @endforeach @endif
                     </tbody>

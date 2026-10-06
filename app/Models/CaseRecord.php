@@ -45,7 +45,7 @@ class CaseRecord extends Model
 
     const INVITATION_VALID_HOURS = 72;
     /* Account roles that may be linked to a case as a respondent. */
-    const RESPONDENT_ACCOUNT_ROLES = ['student'];
+    const RESPONDENT_ACCOUNT_ROLES = ['student', 'employee', 'private-individual'];
 
     /* Info sections a coordinator may release to the respondent when forwarding a case. */
     const RESPONDENT_VISIBILITY_KEYS = [
@@ -750,7 +750,7 @@ class CaseRecord extends Model
                 INNER JOIN complaints c ON c.complaint_id = r.complaint_id
                 INNER JOIN accounts respondent_account
                     ON respondent_account.account_id = r.account_id
-                    AND respondent_account.role = 'student'
+                    AND respondent_account.role IN ('student', 'employee', 'private-individual')
                     AND respondent_account.status = 'active'
                 WHERE r.complaint_id = ? AND r.account_id = ? AND r.invitation_verified_at IS NOT NULL
                   AND (c.case_source IS NULL OR c.case_source <> 'Legacy')
@@ -789,7 +789,7 @@ class CaseRecord extends Model
                     ON r.complaint_id = c.complaint_id AND r.account_id = ?
                 INNER JOIN accounts respondent_account
                     ON respondent_account.account_id = r.account_id
-                    AND respondent_account.role = 'student'
+                    AND respondent_account.role IN ('student', 'employee', 'private-individual')
                     AND respondent_account.status = 'active'
                 WHERE r.invitation_verified_at IS NOT NULL AND (c.case_source IS NULL OR c.case_source <> 'Legacy')
                 ORDER BY c.created_at DESC", [(int) $accountId]);
@@ -799,7 +799,7 @@ class CaseRecord extends Model
     public static function linkRespondent($complaintId, $respondentId, $accountId, $token): bool
     {
         $row = DB::table('complaint_respondents')->where('respondent_id', (int) $respondentId)->where('complaint_id', (int) $complaintId)->first();
-        $account = DB::table('accounts')->where('account_id', (int) $accountId)->where('role', 'student')->where('status', 'active')->first();
+        $account = DB::table('accounts')->where('account_id', (int) $accountId)->whereIn('role', ['student', 'employee', 'private-individual'])->where('status', 'active')->first();
         if (!$row || !$account || empty($row->invitation_token) || empty($row->invitation_email)
             || !hash_equals((string) $row->invitation_token, hash('sha256', (string) $token))
             || strtolower(trim((string) $account->email)) !== strtolower(trim((string) $row->invitation_email))
@@ -840,7 +840,7 @@ class CaseRecord extends Model
         return static::selectRows("SELECT a.account_id, a.email, a.first_name, a.last_name, r.released_at
                 FROM complaint_respondents r
                 INNER JOIN accounts a ON a.account_id = r.account_id
-                WHERE r.complaint_id = ? AND r.invitation_verified_at IS NOT NULL AND a.status = 'active' AND a.role = 'student'
+                WHERE r.complaint_id = ? AND r.invitation_verified_at IS NOT NULL AND a.status = 'active' AND a.role IN ('student', 'employee', 'private-individual')
                 ORDER BY r.respondent_id ASC", [(int) $complaintId]);
     }
 

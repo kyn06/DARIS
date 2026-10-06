@@ -165,14 +165,30 @@
             || phoneControl(control)
             || dataset.sicmsMatch !== undefined
             || dataset.sicmsSizeMb !== undefined
-            || dataset.sicmsAcceptExt !== undefined
-            || dataset.sicmsMaxFiles !== undefined
-            || dataset.sicmsTotalMb !== undefined;
+            || dataset.sicmsAcceptExt !== undefined;
     };
 
     const todayLocal = () => {
         const now = new Date();
         return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    };
+
+    /* A date/month value carries no time of day, so comparing it as an instant
+       makes today's own date look like the future before midnight local time and
+       the past for the rest of the day. Compare those as plain calendar values
+       instead; only datetime-local keeps a real instant. */
+    const isBeyondNow = (control, value, intoPast) => {
+        if (control.type === 'date') {
+            const today = todayLocal();
+            return intoPast ? value < today : value > today;
+        }
+        if (control.type === 'month') {
+            const month = todayLocal().slice(0, 7);
+            return intoPast ? value < month : value > month;
+        }
+        const parsed = new Date(value);
+        if (isNaN(parsed.getTime())) return false;
+        return intoPast ? parsed < new Date() : parsed > new Date();
     };
 
     const constraintMessage = (control) => {
@@ -224,9 +240,6 @@
         if (validity.badInput) {
             return `Please enter a valid value for the ${lowerFirst(label)}.`;
         }
-        if (validity.customError) {
-            return control.validationMessage;
-        }
         return '';
     };
 
@@ -273,17 +286,11 @@
         const value = String(control.value || '').trim();
         const label = sentenceCase(String(fieldLabel(control)).toLowerCase());
 
-        if (rules.sicmsFuture === '0' && value) {
-            const parsed = new Date(value);
-            if (!isNaN(parsed.getTime()) && parsed > new Date()) {
-                return validationError(control, `The ${lowerFirst(label)} cannot be in the future.`);
-            }
+        if (rules.sicmsFuture === '0' && value && isBeyondNow(control, value, false)) {
+            return validationError(control, `The ${lowerFirst(label)} cannot be in the future.`);
         }
-        if (rules.sicmsPast === '0' && value) {
-            const parsed = new Date(value);
-            if (!isNaN(parsed.getTime()) && parsed < new Date()) {
-                return validationError(control, `The ${lowerFirst(label)} cannot be in the past.`);
-            }
+        if (rules.sicmsPast === '0' && value && isBeyondNow(control, value, true)) {
+            return validationError(control, `The ${lowerFirst(label)} cannot be in the past.`);
         }
         if (phoneControl(control) && value && normalizePhilippineMobile(value) === null) {
             return validationError(control, SICMS_PHONE_ERROR);
@@ -301,22 +308,12 @@
                 .split(',')
                 .map((ext) => ext.trim().toLowerCase().replace(/^\./, ''))
                 .filter(Boolean);
-            const maxFiles = Number(rules.sicmsMaxFiles) || 0;
-            const totalMb = Number(rules.sicmsTotalMb) || 0;
-            if (maxFiles && control.files.length > maxFiles) {
-                return validationError(control, `You can attach up to ${maxFiles} files at a time.`);
-            }
-            if (totalMb && Array.from(control.files).reduce((sum, file) => sum + file.size, 0) > totalMb * 1024 * 1024) {
-                return validationError(control, `The selected files add up to more than ${totalMb} MB. Please attach fewer or smaller files.`);
-            }
-            // Same wording as the server (FileUploadService) and the evidence field.
-            const typesLabel = accepted.map((ext) => ext.toUpperCase()).join(', ').replace(/, ([^,]+)$/, ' or $1');
             for (const file of control.files) {
-                if (accepted.length && !accepted.includes((file.name.split('.').pop() || '').toLowerCase())) {
-                    return validationError(control, `${file.name} is not an allowed file type. Allowed: ${typesLabel}.`);
-                }
                 if (maxMb && file.size > maxMb * 1024 * 1024) {
-                    return validationError(control, `${file.name} is larger than ${maxMb} MB.`);
+                    return validationError(control, `${file.name} is larger than ${maxMb}MB. Please choose a smaller file.`);
+                }
+                if (accepted.length && !accepted.includes((file.name.split('.').pop() || '').toLowerCase())) {
+                    return validationError(control, `${file.name} has an invalid file type. Allowed: ${String(rules.sicmsAcceptExt || '')}`);
                 }
             }
         }

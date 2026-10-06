@@ -98,11 +98,11 @@
                 <div class="table-scroll"><table class="cases-table"><thead><tr><th>Case Number</th><th>Classification</th><th>Date Filed</th><th>Current Status</th><th>Actions</th></tr></thead><tbody>
                     @foreach ($forwardedCases as $involvedCase)
                     <tr>
-                        <td>@if (!empty($involvedCase['respondent_released_at']))<a class="case-link" href="{{ route('respondent.case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}">{{ $involvedCase['case_number'] }}</a>@else<strong>{{ $involvedCase['case_number'] }}</strong>@endif</td>
+                        <td>@if (!empty($involvedCase['respondent_released_at']))<a class="case-link" href="{{ route('student.involved_case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}">{{ $involvedCase['case_number'] }}</a>@else<strong>{{ $involvedCase['case_number'] }}</strong>@endif</td>
                         <td>@if (!empty($involvedCase['respondent_released_at'])){{ $involvedCase['case_classification'] }}@else<span class="muted">Awaiting release</span>@endif</td>
                         <td>{{ date('M d, Y', strtotime($involvedCase['submitted_at'])) }}</td>
                         <td><span class="status-pill status-{{ status_class($involvedCase['status']) }}">{{ case_status_label($involvedCase['status'], true) }}</span></td>
-                        <td><div class="row-actions">@if (!empty($involvedCase['respondent_released_at']))<a class="btn btn-primary" href="{{ route('respondent.case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}"><i class="bi bi-eye"></i> Open Case</a>@else<span class="muted">Awaiting SDRU release</span>@endif</div></td>
+                        <td><div class="row-actions">@if (!empty($involvedCase['respondent_released_at']))<a class="btn btn-primary" href="{{ route('student.involved_case_show') }}?id={{ (int) $involvedCase['complaint_id'] }}"><i class="bi bi-eye"></i> Open Case</a>@else<span class="muted">Awaiting SDRU release</span>@endif</div></td>
                     </tr>
                     @endforeach
                 </tbody></table></div>

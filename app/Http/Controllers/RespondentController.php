@@ -48,7 +48,7 @@ class RespondentController extends Controller
     public function cases(Request $request): View|Response
     {
         $user = $request->user()->getAttributes();
-        if (Security::normalizeRole($user['role'] ?? '') !== 'student') {
+        if (!in_array(Security::normalizeRole($user['role'] ?? ''), ['student', 'employee', 'private-individual'], true)) {
             return response('Access denied.', 403);
         }
 
@@ -95,7 +95,7 @@ class RespondentController extends Controller
         $caseStatus = $case['status'] ?? '';
         $finalStatuses = ['Resolved', 'Reformation Completed', 'Archived', 'Rejected', 'Escalated'];
         $statementStatus = $statement ? ($statement['status'] ?? '') : '';
-        $isStudentAccount = Security::normalizeRole($user['role'] ?? '') === 'student';
+        $isStudentAccount = in_array(Security::normalizeRole($user['role'] ?? ''), ['student', 'employee', 'private-individual'], true);
         $stageLabels = self::STAGE_LABELS;
 
         return view('respondent.case_show', [
@@ -116,7 +116,7 @@ class RespondentController extends Controller
             'pageTitle' => 'Case Details',
             'caseStatus' => $caseStatus,
             'isStudentAccount' => $isStudentAccount,
-            'backHref' => $isStudentAccount ? route('complaints.my_cases') : route('respondent.cases'),
+            'backHref' => $isStudentAccount ? route('complaints.my_cases') : route('student.involving_me'),
             'stageLabels' => $stageLabels,
             'stageLabel' => fn ($action) => $stageLabels[$action] ?? $action,
             'incidentDatetime' => !empty($case['incident_datetime']) ? strtotime((string) $case['incident_datetime']) : null,
@@ -143,7 +143,7 @@ class RespondentController extends Controller
         $caseActive = in_array($case['status'], ['Under Investigation', 'Returned for Revision'], true);
         $caseLabel = $case['case_number'] ?? ('Case #' . $complaintId);
         $isAutoSave = $action === 'autosave_counter_statement';
-        $back = redirect()->to(route('respondent.case_show') . '?id=' . $complaintId);
+        $back = redirect()->to(route('student.involved_case_show') . '?id=' . $complaintId);
 
         try {
             if (!$caseActive) {

@@ -38,7 +38,7 @@ class DashboardController extends Controller
         $isDisciplineCoordinator = $roleKey === 'coordinator';
         $isReformationCoordinator = $roleKey === 'reformation-coordinator';
         $isCoordinator = $isDisciplineCoordinator || $isReformationCoordinator;
-        $isStudent = $roleKey === 'student';
+        $isStudent = ProfileCompletion::isPortalAccount($user);
         $isRespondent = false;
         $profileIncomplete = $isStudent && !ProfileCompletion::isComplete($user);
         $profileMissingFields = $isStudent ? ProfileCompletion::missingFields($user) : [];
@@ -159,8 +159,8 @@ class DashboardController extends Controller
             : [];
 
         $quickActions = [
-            ['label' => 'Submit Complaint', 'href' => route('complaints.create'), 'icon' => 'bi-send-plus', 'roles' => ['student']],
-            ['label' => 'My Cases', 'href' => route('complaints.my_cases'), 'icon' => 'bi-folder-check', 'roles' => ['student']],
+            ['label' => 'Submit Complaint', 'href' => route('complaints.create'), 'icon' => 'bi-send-plus', 'roles' => ['student', 'employee', 'private-individual']],
+            ['label' => 'My Cases', 'href' => route('complaints.my_cases'), 'icon' => 'bi-folder-check', 'roles' => ['student', 'employee', 'private-individual']],
             ['label' => 'Create User', 'href' => route('accounts.index'), 'icon' => 'bi-person-plus', 'roles' => ['head-of-sdru', 'sdru-head']],
             ['label' => 'Assign to Discipline Coordinator', 'href' => route('cases.index'), 'icon' => 'bi-person-check', 'roles' => ['admin', 'head-of-sdru', 'sdru-head']],
             ['label' => 'View Cases', 'href' => route('cases.index'), 'icon' => 'bi-folder2-open', 'roles' => ['sdr-staff', 'sdru-staff']],
@@ -171,7 +171,7 @@ class DashboardController extends Controller
             ['label' => 'View Assigned Cases', 'href' => route('cases.index'), 'icon' => 'bi-folder-check', 'roles' => ['coordinator', 'reformation-coordinator']],
             ['label' => 'Chat', 'href' => route('messages.index'), 'icon' => 'bi-chat-dots', 'roles' => ['sdr-staff', 'sdru-staff', 'coordinator', 'reformation-coordinator']],
             ['label' => 'Notifications', 'href' => route('notifications.index'), 'icon' => 'bi-bell', 'roles' => ['coordinator', 'reformation-coordinator']],
-            ['label' => 'Cases Involving Me', 'href' => route('student.involving_me'), 'icon' => 'bi-shield-shaded', 'roles' => ['student']],
+            ['label' => 'Cases Involving Me', 'href' => route('student.involving_me'), 'icon' => 'bi-shield-shaded', 'roles' => ['student', 'employee', 'private-individual']],
         ];
 
         $statCards = $isCoordinator ? [

@@ -31,7 +31,7 @@ class ReformationParticipantStatusTest extends TestCase
             $this->markTestSkipped('Set DARIS_MYSQL_TESTS=1 with DB_CONNECTION=mysql DB_DATABASE=daris_dev to run.');
         }
         URL::forceRootUrl('http://localhost');
-        foreach (['head' => 'head-of-sdru', 'reformer' => 'reformation-coordinator', 'student' => 'student', 'respondent_a' => 'respondent', 'respondent_b' => 'respondent'] as $key => $role) {
+        foreach (['head' => 'head-of-sdru', 'reformer' => 'reformation-coordinator', 'student' => 'student', 'respondent_a' => 'student', 'respondent_b' => 'student'] as $key => $role) {
             $this->a[$key] = User::findOrFail(DB::table('accounts')->insertGetId([
                 'first_name' => 'Rps', 'last_name' => ucfirst(str_replace('_', '', $key)), 'address' => 'Test', 'role' => $role, 'status' => 'active',
                 'email' => 'rps-test-' . $key . '-' . bin2hex(random_bytes(3)) . '@example.test', 'gender' => 'Female', 'phone_number' => '09170000000', 'birthday' => '2004-01-01',
@@ -48,7 +48,8 @@ class ReformationParticipantStatusTest extends TestCase
             'kwin' => ['respondent', 'Kwin', 'respondent_b', 'Kwin']];
         foreach ($people as $key => [$role, $respondentName, $accountKey, $name]) {
             $respondentId = $respondentName ? DB::table('complaint_respondents')->insertGetId(['complaint_id' => $this->caseId, 'full_name' => $respondentName,
-                'respondent_type' => 'Student', 'account_id' => $this->a[$accountKey]->account_id, 'released_at' => now()->subDays(5)]) : null;
+                'respondent_type' => 'Student', 'account_id' => $this->a[$accountKey]->account_id, 'released_at' => now()->subDays(5),
+                'invitation_email' => $this->a[$accountKey]->email, 'invitation_verified_at' => now()->subDays(5)]) : null;
             $this->p[$key] = (int) DB::table('reformation_participants')->insertGetId(['complaint_id' => $this->caseId, 'participant_role' => $role, 'respondent_id' => $respondentId,
                 'account_id' => $this->a[$accountKey]->account_id, 'full_name' => $name, 'status' => 'Assigned',
                 'assigned_by_account_id' => $this->a['head']->account_id, 'assigned_at' => now()->subDays(3)]);
@@ -196,7 +197,7 @@ class ReformationParticipantStatusTest extends TestCase
     {
         $this->start();
         $this->recordSession('alexa');
-        $this->actingAs($this->a['respondent_a'])->get(route('respondent.case_show') . '?id=' . $this->caseId)->assertOk()
+        $this->actingAs($this->a['respondent_a'])->get(route('student.involved_case_show') . '?id=' . $this->caseId)->assertOk()
             ->assertSee('Your Reformation')->assertSee('Ongoing')->assertDontSee('In Progress</div>', false);
     }
 

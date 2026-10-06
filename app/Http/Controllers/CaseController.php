@@ -211,7 +211,7 @@ class CaseController extends Controller
 
         $linkedForwardAccounts = array_values(array_filter($respondentAccounts,
             fn ($account) => !empty($account['linked_account_id']) && !empty($account['invitation_verified_at'])
-                && ($account['account_status'] ?? '') === 'active' && ($account['account_role'] ?? '') === 'student'));
+                && ($account['account_status'] ?? '') === 'active' && in_array(($account['account_role'] ?? ''), CaseRecord::RESPONDENT_ACCOUNT_ROLES, true)));
         $emailOnlyForwardAccounts = array_values(array_filter($respondentAccounts,
             fn ($account) => empty($account['invitation_verified_at']) && trim((string) ($account['email'] ?? '')) !== ''));
 
