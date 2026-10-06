@@ -723,7 +723,7 @@ html[data-theme="dark"] .sdruchat-avatar {
             <strong>Need help?</strong>
             <small>Ask the DARIS Assistant</small>
         </span>
-        <span class="sdruchat-launcher-arrow">↗</span>
+        <span class="sdruchat-launcher-arrow">†</span>
     </button>
 
     <section id="sdruchatPanel" class="sdruchat-panel" aria-label="SDRU Assistant chatbot">
