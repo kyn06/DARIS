@@ -16,6 +16,11 @@ return [
     // changing this value asks everyone to acknowledge the new version on their next page view.
     'terms_version' => '2026-10-04',
 
+    // Encrypt personal information and confidential case text on write
+    // (App\Support\FieldEncryption). Reads always decrypt, so this can be
+    // switched on only after the encryption migration has been tested.
+    'field_encryption' => (bool) env('DARIS_FIELD_ENCRYPTION', false),
+
     // Hours a respondent invitation / activation link stays valid.
     'invitation_valid_hours' => 72,
 

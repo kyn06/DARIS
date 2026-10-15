@@ -2,14 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Helpers\Security;
 use App\Http\Controllers\Concerns\HandlesLegacyRequest;
 use App\Models\AuditLog;
 use App\Models\CaseApproval;
 use App\Models\CaseRecord;
 use App\Models\Hearing;
 use App\Models\Notification;
-use App\Models\User;
 use App\Services\GoogleCalendarService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;

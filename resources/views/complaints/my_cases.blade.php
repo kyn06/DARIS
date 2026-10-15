@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Track My Cases | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
@@ -149,7 +149,7 @@ $profileGateMode = 'auto';
             : 'You have not submitted any complaints yet. Click Submit Complaint to file your first complaint.';
         document.querySelector('.table-scroll').hidden = cases.length === 0;
         pagination.hidden = cases.length === 0;
-        paginationInfo.textContent = cases.length ? `Page ${currentPage} of ${totalPages} · ${cases.length} complaint${cases.length === 1 ? '' : 's'}` : '';
+        paginationInfo.textContent = cases.length ? `Page ${currentPage} of ${totalPages} Â· ${cases.length} complaint${cases.length === 1 ? '' : 's'}` : '';
         paginationButtons.replaceChildren();
         for (let page = 1; page <= totalPages; page++) {
             const button = document.createElement('button'); button.type = 'button'; button.className = `btn ${page === currentPage ? 'btn-primary' : 'btn-secondary'}`; button.textContent = page;

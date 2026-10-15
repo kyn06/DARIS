@@ -29,7 +29,7 @@ class PortalRoleAccountsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        if (!getenv('DARIS_MYSQL_TESTS') || DB::connection()->getDriverName() !== 'mysql' || DB::connection()->getDatabaseName() !== 'daris_dev') {
+        if (!getenv('DARIS_MYSQL_TESTS') || DB::connection()->getDriverName() !== 'mysql' || !in_array(DB::connection()->getDatabaseName(), ['daris_dev', 'daris_dev_enc_test'], true)) {
             $this->markTestSkipped('Set DARIS_MYSQL_TESTS=1 with DB_CONNECTION=mysql DB_DATABASE=daris_dev to run.');
         }
         config(['mail.default' => 'array']);
@@ -69,7 +69,7 @@ class PortalRoleAccountsTest extends TestCase
     {
         return array_merge([
             'role' => 'employee',
-            'first_name' => 'Nina', 'last_name' => 'Registrar', 'email' => 'nina.registrar' . bin2hex(random_bytes(3)) . '@gmail.com',
+            'first_name' => 'Nina', 'last_name' => 'Registrar', 'email' => 'nina.registrar' . bin2hex(random_bytes(3)) . '@clsu.edu.ph',
             'phone_number' => '09171234567', 'gender' => 'Female', 'address' => 'Science City of Munoz',
             'birthday' => '1992-04-01',
             'employee_number' => 'EMP-7788', 'department' => 'Registrar Office', 'position' => 'Registrar',
@@ -120,7 +120,7 @@ class PortalRoleAccountsTest extends TestCase
 
     /* ------------------------------------------------------------- registration */
 
-    public function test_an_employee_can_register_with_a_gmail_address(): void
+    public function test_an_employee_can_register_with_a_clsu_address(): void
     {
         $payload = $this->registerPayload();
         $this->post(route('auth.register'), $payload)->assertRedirect(route('auth.login'));
@@ -136,7 +136,7 @@ class PortalRoleAccountsTest extends TestCase
         $this->assertTrue(password_verify(self::PASSWORD, $account['password_hash']));
     }
 
-    public function test_a_private_individual_can_register_with_a_gmail_address(): void
+    public function test_a_private_individual_can_register_with_a_clsu_address(): void
     {
         $payload = $this->registerPayload(['role' => 'private-individual', 'relationship_to_clsu' => 'Alumni association officer']);
         $this->post(route('auth.register'), $payload)->assertRedirect(route('auth.login'));
@@ -152,25 +152,30 @@ class PortalRoleAccountsTest extends TestCase
 
     public function test_a_clsu_address_is_accepted_for_both_roles(): void
     {
-        foreach (['employee', 'private-individual'] as $role) {
-            $payload = $this->registerPayload([
-                'role' => $role,
-                'email' => 'clsu-' . $role . '-' . bin2hex(random_bytes(3)) . '@clsu.edu.ph',
-                'relationship_to_clsu' => 'Parent of a student',
-            ]);
-            $this->post(route('auth.register'), $payload)->assertRedirect(route('auth.login'));
-            $this->assertSame($role, User::findByEmail($payload['email'])['role']);
+        foreach (['clsu.edu.ph', 'clsu2.edu.ph'] as $domain) {
+            foreach (['employee', 'private-individual'] as $role) {
+                $payload = $this->registerPayload([
+                    'role' => $role,
+                    'email' => 'clsu-' . $role . '-' . bin2hex(random_bytes(3)) . '@' . $domain,
+                    'relationship_to_clsu' => 'Parent of a student',
+                ]);
+                $this->post(route('auth.register'), $payload)->assertRedirect(route('auth.login'));
+                $this->assertSame($role, User::findByEmail($payload['email'])['role']);
+            }
         }
     }
 
     public function test_registration_rejects_other_email_domains_and_duplicates(): void
     {
         $this->from(route('auth.create_acc'));
+        $this->post(route('auth.register'), $this->registerPayload(['email' => 'someone@gmail.com']))
+            ->assertRedirect(route('auth.create_acc'))
+            ->assertSessionHas('register_errors', fn ($errors) => in_array('Use a @clsu.edu.ph or @clsu2.edu.ph email address.', $errors, true));
         $this->post(route('auth.register'), $this->registerPayload(['email' => 'someone@yahoo.com']))
             ->assertRedirect(route('auth.create_acc'))
-            ->assertSessionHas('register_errors', fn ($errors) => in_array('Use a @gmail.com or @clsu.edu.ph email address.', $errors, true));
+            ->assertSessionHas('register_errors', fn ($errors) => in_array('Use a @clsu.edu.ph or @clsu2.edu.ph email address.', $errors, true));
 
-        $existing = $this->createAccount('employee', ['email' => 'taken.' . bin2hex(random_bytes(3)) . '@gmail.com']);
+        $existing = $this->createAccount('employee', ['email' => 'taken.' . bin2hex(random_bytes(3)) . '@clsu.edu.ph']);
         $this->post(route('auth.register'), $this->registerPayload(['email' => $existing['email']]))
             ->assertRedirect(route('auth.create_acc'))
             ->assertSessionHas('register_errors', fn ($errors) => in_array('That email address already has a DARIS account. Sign in instead.', $errors, true));
@@ -218,7 +223,7 @@ class PortalRoleAccountsTest extends TestCase
             ->assertSee('name="department"', false)
             ->assertSee('name="position"', false)
             ->assertSee('name="relationship_to_clsu"', false)
-            ->assertSee('Use your @gmail.com or @clsu.edu.ph address.');
+            ->assertSee('Use your @clsu.edu.ph or @clsu2.edu.ph address.');
 
         // The login page offers a way in.
         $this->get(route('auth.login'))->assertOk()->assertSee(route('auth.create_acc'), false);
@@ -372,8 +377,12 @@ class PortalRoleAccountsTest extends TestCase
 
     /* ------------------------------------------------------ invitation activation */
 
-    /** Creates a case with one invited respondent and returns [token, email, complaintId, respondentId]. */
-    private function invitedRespondent(string $email): array
+    /**
+     * Creates a case with one invited respondent and returns [token, email, complaintId, respondentId].
+     * The recorded respondent type fixes the account type the invitation can create (Student,
+     * Employee, Private Individual); "Other" leaves the choice to the respondent.
+     */
+    private function invitedRespondent(string $email, string $respondentType = 'Private Individual'): array
     {
         $now = now()->format('Y-m-d H:i:s');
         $complaintId = (int) DB::table('complaints')->insertGetId([
@@ -383,7 +392,7 @@ class PortalRoleAccountsTest extends TestCase
             'case_source' => 'Staff-Assisted', 'submitted_at' => $now, 'created_at' => $now, 'updated_at' => $now,
         ]);
         $respondentId = (int) DB::table('complaint_respondents')->insertGetId([
-            'complaint_id' => $complaintId, 'identity_status' => 'Known', 'respondent_type' => 'Private Individual',
+            'complaint_id' => $complaintId, 'identity_status' => 'Known', 'respondent_type' => $respondentType,
             'full_name' => 'Invited Person', 'email' => $email,
         ]);
         $token = bin2hex(random_bytes(24));
@@ -397,12 +406,13 @@ class PortalRoleAccountsTest extends TestCase
 
     public function test_an_invited_respondent_can_register_as_employee_or_private_individual(): void
     {
-        foreach (['employee', 'private-individual'] as $role) {
-            [$token, $email, $complaintId, $respondentId] = $this->invitedRespondent('invited-' . $role . '-' . bin2hex(random_bytes(3)) . '@gmail.com');
+        foreach (['employee' => 'Employee', 'private-individual' => 'Private Individual'] as $role => $type) {
+            [$token, $email, $complaintId, $respondentId] = $this->invitedRespondent('invited-' . $role . '-' . bin2hex(random_bytes(3)) . '@gmail.com', $type);
 
+            // The account type recorded on the case is shown read-only.
             $this->get(route('respondent.activate') . '?token=' . $token)->assertOk()
-                ->assertSee('Employee')
-                ->assertSee('Private Individual');
+                ->assertSee('value="' . $type . '" readonly', false)
+                ->assertSee('Set by your case invitation.');
 
             $this->post('/web/views/auth/activate.php', [
                 'invitation_token' => $token, 'email' => $email, 'role' => $role,
@@ -445,7 +455,7 @@ class PortalRoleAccountsTest extends TestCase
 
     public function test_an_invitation_refuses_an_incomplete_role_profile(): void
     {
-        [$token, $email, , ] = $this->invitedRespondent('incomplete-' . bin2hex(random_bytes(3)) . '@gmail.com');
+        [$token, $email, , ] = $this->invitedRespondent('incomplete-' . bin2hex(random_bytes(3)) . '@gmail.com', 'Employee');
 
         // Employee without the work details.
         $this->post('/web/views/auth/activate.php', [
@@ -457,7 +467,10 @@ class PortalRoleAccountsTest extends TestCase
         ])->assertRedirect(route('respondent.activate') . '?token=' . $token)
             ->assertSessionHas('activate_error', 'Enter your employee number, College/Office/Department, and position.');
 
+        $this->assertNull(User::findByEmail($email), 'No account was created by the refused attempt.');
+
         // Private individual without a relationship.
+        [$token, $email, , ] = $this->invitedRespondent('incomplete-pi-' . bin2hex(random_bytes(3)) . '@gmail.com', 'Private Individual');
         $this->post('/web/views/auth/activate.php', [
             'invitation_token' => $token, 'email' => $email, 'role' => 'private-individual',
             'first_name' => 'Invited', 'last_name' => 'Person', 'phone_number' => '09171234567',
@@ -467,7 +480,10 @@ class PortalRoleAccountsTest extends TestCase
         ])->assertRedirect(route('respondent.activate') . '?token=' . $token)
             ->assertSessionHas('activate_error', 'Enter your relationship to CLSU.');
 
-        // An unsupported role is refused outright.
+        $this->assertNull(User::findByEmail($email), 'No account was created by the refused attempt.');
+
+        // An unsupported role is refused outright (an "Other" respondent chooses the type).
+        [$token, $email, , ] = $this->invitedRespondent('incomplete-other-' . bin2hex(random_bytes(3)) . '@gmail.com', 'Other');
         $this->post('/web/views/auth/activate.php', [
             'invitation_token' => $token, 'email' => $email, 'role' => 'coordinator',
             'first_name' => 'Invited', 'last_name' => 'Person',
@@ -488,9 +504,28 @@ class PortalRoleAccountsTest extends TestCase
         $this->assertNull(User::findByEmail($email), 'No account was created by any refused attempt.');
     }
 
+    public function test_the_account_type_recorded_on_the_case_cannot_be_changed_by_the_form(): void
+    {
+        [$token, $email, , $respondentId] = $this->invitedRespondent('locked-' . bin2hex(random_bytes(3)) . '@gmail.com', 'Employee');
+
+        // A tampered request asks for a Private Individual account; the invitation still creates an Employee one.
+        $this->post('/web/views/auth/activate.php', [
+            'invitation_token' => $token, 'email' => $email, 'role' => 'private-individual',
+            'first_name' => 'Invited', 'last_name' => 'Person', 'phone_number' => '09171234567',
+            'gender' => 'Male', 'address' => 'Science City of Munoz', 'birthday' => '1990-02-02',
+            'employee_number' => 'EMP-4242', 'department' => 'Cash Office', 'position' => 'Cashier',
+            'relationship_to_clsu' => 'Sibling of a student',
+            'password' => self::PASSWORD, 'confirm_password' => self::PASSWORD,
+        ])->assertRedirect(route('dashboard'));
+
+        $account = User::findByEmail($email);
+        $this->assertSame('employee', $account['role']);
+        $this->assertSame((int) $account['account_id'], (int) DB::table('complaint_respondents')->where('respondent_id', $respondentId)->value('account_id'));
+    }
+
     public function test_an_invited_respondent_only_sees_the_case_once_it_is_released(): void
     {
-        [$token, $email, $complaintId, ] = $this->invitedRespondent('unreleased-' . bin2hex(random_bytes(3)) . '@gmail.com');
+        [$token, $email, $complaintId, ] = $this->invitedRespondent('unreleased-' . bin2hex(random_bytes(3)) . '@gmail.com', 'Employee');
 
         $this->post('/web/views/auth/activate.php', [
             'invitation_token' => $token, 'email' => $email, 'role' => 'employee',

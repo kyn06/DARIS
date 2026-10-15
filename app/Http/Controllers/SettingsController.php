@@ -19,6 +19,9 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Throwable;
+use App\Services\GoogleDriveService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Account settings (every role): profile, profile picture, password, Google
@@ -30,7 +33,7 @@ class SettingsController extends Controller
 {
     private const STAFF_ROLES = ['admin', 'sdr-staff', 'sdru-staff', 'coordinator', 'reformation-coordinator', 'head-of-sdru', 'sdru-head'];
     private const HEAD_ROLES = ['head-of-sdru', 'sdru-head'];
-    private const PERSONAL_GOOGLE_ROLES = ['head-of-sdru', 'sdru-head', 'coordinator', 'reformation-coordinator'];
+    private const PERSONAL_GOOGLE_ROLES = GoogleCalendarService::PERSONAL_CONNECTION_ROLES;
 
     public function index(Request $request): View
     {
@@ -226,6 +229,8 @@ class SettingsController extends Controller
             'calEmail' => $isPerUserCalendarRole ? $calendarService->userConnectedEmail((int) $user['account_id']) : $calendarService->connectedEmail(),
             'calMessage' => session('cal_message'),
             'calError' => session('cal_error'),
+            // Evidence kept in the Drive this page's Google connection controls (personal, or the shared office one).
+            'driveEvidenceCount' => $this->driveEvidenceCount($isPerUserCalendarRole, (int) ($user['account_id'] ?? 0)),
             // Calendar/Gmail/Drive connection and Google sign-in are separate questions.
             'googleLinked' => trim((string) ($user['google_sub'] ?? '')) !== '',
             'googleLinkedAt' => trim((string) ($user['google_linked_at'] ?? '')),
@@ -509,6 +514,20 @@ class SettingsController extends Controller
         }
         if ($isPrivateIndividual) $updateData['relationship_to_clsu'] = $relationship;
 
+        // Nothing was edited: skip the write and stay quiet instead of reporting
+        // a save that never happened.
+        $changed = false;
+        foreach ($updateData as $field => $value) {
+            if ($field === 'updated_at') continue;
+            if ((string) ($user[$field] ?? '') !== (string) ($value ?? '')) {
+                $changed = true;
+                break;
+            }
+        }
+        if (!$changed) {
+            return [];
+        }
+
         if (!$request->user()->updateAccount($updateData)) {
             return ['errors' => ['Unable to update profile. Please try again.'], 'fieldErrors' => $fieldErrors, 'old' => $request->except(['csrf_token', '_token'])];
         }
@@ -517,5 +536,19 @@ class SettingsController extends Controller
         }
 
         return ['success' => 'Profile updated successfully.'];
+    }
+    /** Evidence files (not removed) kept in the Drive of this page's Google connection; 0 if unknown. */
+    private function driveEvidenceCount(bool $personal, int $accountId): int
+    {
+        try {
+            if (!Schema::hasColumn('complaint_evidence', 'drive_owner_connection')) return 0;
+            $query = DB::table('complaint_evidence')->where('storage_provider', 'google_drive')->whereNull('removed_at');
+
+            return (int) ($personal
+                ? $query->where('drive_owner_connection', GoogleDriveService::CONNECTION_PERSONAL)->where('drive_owner_account_id', $accountId)
+                : $query->where('drive_owner_connection', GoogleDriveService::CONNECTION_OFFICE))->count();
+        } catch (Throwable) {
+            return 0;
+        }
     }
 }

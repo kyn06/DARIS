@@ -12,7 +12,11 @@ use App\Models\ReformationReport;
 use App\Services\FileUploadService;
 use App\Services\GoogleDriveService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
+use App\Models\ReformationParticipant;
+use App\Models\SubmissionVersion;
 
 /**
  * Serves case evidence and reformation reports after a per-file access check.
@@ -36,11 +40,24 @@ class AttachmentController extends Controller
         $filename = preg_replace('/[^A-Za-z0-9._ -]/', '_', basename($file['original_filename'])) ?: 'attachment';
 
         if (($file['storage_provider'] ?? 'local') === 'google_drive' && !empty($file['drive_file_id'])) {
-            $contents = (new GoogleDriveService(null, (int) ($user['account_id'] ?? 0)))->download($file['drive_file_id']);
+            // Read through the Drive owner's connection (the viewer has no access to someone
+            // else's Drive); files stored before owners were recorded use the old lookup.
+            $drive = !empty($file['drive_owner_connection'])
+                ? GoogleDriveService::forOwner(isset($file['drive_owner_account_id']) ? (int) $file['drive_owner_account_id'] : null, (string) $file['drive_owner_connection'])
+                : new GoogleDriveService(null, (int) ($user['account_id'] ?? 0));
+            $contents = $drive->download($file['drive_file_id']);
             if ($contents === null) {
-                return response('Attachment not found in Google Drive.', 404);
+                Log::warning('DARIS Drive: evidence #' . (int) $file['evidence_id'] . ' could not be read from the owner\'s Drive. ' . $drive->lastError());
+                return response($this->driveUnavailableMessage($user, $file, $drive), 404);
             }
             AuditLog::record($user, 'Attachment Access', ucfirst($disposition) . ' access to ' . $filename . ' for ' . $file['case_number'] . '.');
+
+            if ($disposition === 'inline' && in_array($file['mime_type'], ['image/jpeg', 'image/png'], true)) {
+                $stamped = $this->stampedImage($user, $contents, $file['mime_type']);
+                if ($stamped !== null) {
+                    return $this->fileResponse($stamped, $file['mime_type'], $filename, $disposition);
+                }
+            }
 
             return $this->fileResponse($contents, $file['mime_type'], $filename, $disposition);
         }
@@ -53,7 +70,7 @@ class AttachmentController extends Controller
         AuditLog::record($user, 'Attachment Access', ucfirst($disposition) . ' access to ' . $filename . ' for ' . $file['case_number'] . '.');
 
         if ($disposition === 'inline' && in_array($file['mime_type'], ['image/jpeg', 'image/png'], true)) {
-            $stamped = $this->stampedImage($user, $absolutePath, $file['mime_type']);
+            $stamped = $this->stampedImage($user, (string) @file_get_contents($absolutePath), $file['mime_type']);
             if ($stamped !== null) {
                 return $this->fileResponse($stamped, $file['mime_type'], $filename, $disposition);
             }
@@ -83,6 +100,29 @@ class AttachmentController extends Controller
         return $this->fileResponse((string) file_get_contents($absolutePath), $report['mime_type'], $filename, $disposition);
     }
 
+    /**
+     * Why a Drive file could not be opened. SDRU users are told whose Drive holds it
+     * so they know who must reconnect; complainants and respondents get a neutral message.
+     */
+    private function driveUnavailableMessage(array $user, array $file, GoogleDriveService $drive): string
+    {
+        $isPortal = in_array(Security::normalizeRole($user['role'] ?? ''), ['student', 'employee', 'private-individual'], true);
+        if ($isPortal) {
+            return 'This attachment is temporarily unavailable. Please contact the SDRU office.';
+        }
+
+        $ownerId = (int) ($file['drive_owner_account_id'] ?? 0);
+        $owner = $ownerId > 0 ? DB::table('accounts')->where('account_id', $ownerId)->first(['first_name', 'last_name']) : null;
+        $where = $owner ? trim($owner->first_name . ' ' . $owner->last_name) . "'s Google Drive" : 'an SDRU Google Drive';
+        if (($file['drive_owner_connection'] ?? '') === GoogleDriveService::CONNECTION_OFFICE) {
+            $where = 'the shared office Google account' . ($owner ? ' (connected by ' . trim($owner->first_name . ' ' . $owner->last_name) . ')' : '');
+        }
+
+        return $drive->isAvailable()
+            ? 'This attachment could not be found in ' . $where . '. It may have been deleted or moved out of the DARIS Evidence folder.'
+            : 'This attachment is stored in ' . $where . ', which DARIS can no longer access (the account was disconnected or its access was revoked). Ask the owner to reconnect Google in Settings.';
+    }
+
     /** Absolute path of a stored evidence file, only if it is inside the evidence folder. */
     private function evidencePath(string $relativePath): ?string
     {
@@ -107,14 +147,13 @@ class AttachmentController extends Controller
     }
 
     /** JPG/PNG with a "Viewed by <name> (<id>) | <time>" strip, or null when it cannot be stamped. */
-    private function stampedImage(array $user, string $absolutePath, string $mimeType): ?string
+    private function stampedImage(array $user, string $contents, string $mimeType): ?string
     {
         if (!function_exists('imagecreatefromstring') || !function_exists('imagecreatetruecolor')) {
             return null;
         }
 
-        $contents = @file_get_contents($absolutePath);
-        $source = $contents === false ? false : @imagecreatefromstring($contents);
+        $source = $contents === '' ? false : @imagecreatefromstring($contents);
         if ($source === false) {
             return null;
         }
@@ -174,7 +213,7 @@ class AttachmentController extends Controller
         }
         // Evidence removed from a later version is kept only for the submission history.
         if (!empty($file['removed_at'])) {
-            return \App\Models\SubmissionVersion::canView($user, $file);
+            return SubmissionVersion::canView($user, $file);
         }
         if (in_array($role, ['student', 'employee', 'private-individual'], true)) {
             if (!empty($file['counter_statement_id'])) {
@@ -203,7 +242,7 @@ class AttachmentController extends Controller
                     return true;
                 }
                 // A participant's report: only after THAT participant's report was forwarded to the Head.
-                if (($approval['action_type'] ?? '') === \App\Models\ReformationParticipant::REPORT_REVIEW_ACTION
+                if (($approval['action_type'] ?? '') === ReformationParticipant::REPORT_REVIEW_ACTION
                     && !empty($report['participant_id']) && (int) ($approval['participant_id'] ?? 0) === (int) $report['participant_id']
                     && in_array($approval['status'] ?? '', ['Pending', 'Approved', 'Rejected'], true)) {
                     return true;

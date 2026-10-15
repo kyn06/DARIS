@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="{{ asset('css/complaint-form.css') }}">
     <link rel="stylesheet" href="{{ asset('css/legacy_cases.css') }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
 </head>
 
 <body>
@@ -460,7 +460,7 @@
                 if (!response.ok || !result.success) throw new Error(result.message || 'Save failed');
                 draftVersion = Number(result.version);
                 dirty = false;
-                saveStatus.textContent = 'Saved · Last saved: ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+                saveStatus.textContent = 'Saved Â· Last saved: ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
                 return true;
             } catch (error) {
                 saveStatus.textContent = error.message || 'Unable to save';

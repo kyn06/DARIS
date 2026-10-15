@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
 use Throwable;
+use App\Models\ReformationParticipant;
 
 /**
  * Student case functions: the cases an account is linked to as respondent, and for a
@@ -69,7 +70,7 @@ class RespondentController extends Controller
         }
 
         // During reformation, a respondent whose own final report was approved sees their case as Reformation Completed.
-        $cases = \App\Models\ReformationParticipant::withViewerStatus($cases, (int) $user['account_id']);
+        $cases = ReformationParticipant::withViewerStatus($cases, (int) $user['account_id']);
 
         return view('respondent.cases', ['user' => $user, 'cases' => $cases, 'pageTitle' => 'Cases Involving Me']);
     }
@@ -83,7 +84,7 @@ class RespondentController extends Controller
             return response('Access denied.', 403);
         }
 
-        $case = \App\Models\ReformationParticipant::withViewerStatusOne($case, (int) $user['account_id']);
+        $case = ReformationParticipant::withViewerStatusOne($case, (int) $user['account_id']);
         $caseActive = in_array($case['status'], ['Under Investigation', 'Returned for Revision'], true);
         $statement = CounterStatement::forRespondentCase($complaintId, (int) $link['respondent_id']);
         if ($caseActive && (!$statement || $statement['status'] !== 'Submitted')) {
@@ -112,7 +113,7 @@ class RespondentController extends Controller
             'timeline' => array_map(fn (array $event) => array_diff_key($event, ['remarks' => true, 'official_remarks' => true]), CaseRecord::respondentHistory($complaintId, (int) $user['account_id'])),
             'caseActive' => $caseActive,
             'statementDraft' => $statement && ($statement['status'] ?? '') === 'Draft',
-            'myReformation' => \App\Models\ReformationParticipant::ownSummary($complaintId, (int) $user['account_id']),
+            'myReformation' => ReformationParticipant::ownSummary($complaintId, (int) $user['account_id']),
             'pageTitle' => 'Case Details',
             'caseStatus' => $caseStatus,
             'isStudentAccount' => $isStudentAccount,
@@ -216,7 +217,7 @@ class RespondentController extends Controller
                     return $back->with('counter_errors', ['Please choose at least one file to attach.']);
                 }
 
-                $savedFiles = FileUploadService::saveToEvidence($files, $accountId);
+                $savedFiles = FileUploadService::saveToEvidence($files, $accountId, (int) $complaintId);
                 foreach ($savedFiles as $savedFile) {
                     CounterStatement::addAttachment($complaintId, (int) $statement['counter_statement_id'], $savedFile);
                 }

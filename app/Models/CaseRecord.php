@@ -4,12 +4,14 @@ namespace App\Models;
 
 use App\Helpers\PersonName;
 use App\Models\Concerns\QueriesRows;
+use App\Support\FieldEncryption;
 use Exception;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Throwable;
+use Illuminate\Support\Carbon;
 
 /**
  * A disciplinary case. Online complaints, staff-assisted complaints (received
@@ -147,15 +149,36 @@ class CaseRecord extends Model
         return in_array((string) $status, [self::STATUS_SUBMITTED, self::STATUS_VERIFIED], true);
     }
 
-    private static function searchClause(string $dateExpr): string
+    /*
+     * Free-text and name searches run in PHP, after the SQL filters, because
+     * complainant and respondent names are encrypted at rest (FieldEncryption)
+     * and SQL LIKE cannot see them. The search matches the same fields the
+     * former SQL clause did: case number, complainant name, status,
+     * classification, the case date (2026-10-05 / October 5, 2026 /
+     * Oct 5, 2026) and any respondent name.
+     */
+    private static function applyTextFilters(array $rows, array $filters, string $nameFilterKey, callable $caseDate): array
     {
-        return " AND (c.case_number LIKE ? OR c.complainant_name LIKE ?
-                    OR c.status LIKE ? OR c.case_classification LIKE ?
-                    OR DATE_FORMAT($dateExpr, '%Y-%m-%d') LIKE ?
-                    OR DATE_FORMAT($dateExpr, '%M %e, %Y') LIKE ?
-                    OR DATE_FORMAT($dateExpr, '%b %e, %Y') LIKE ? OR EXISTS (
-                        SELECT 1 FROM complaint_respondents rr WHERE rr.complaint_id = c.complaint_id AND rr.full_name LIKE ?
-                    ))";
+        $search = trim((string) ($filters['search'] ?? ''));
+        $name = trim((string) ($filters[$nameFilterKey] ?? ''));
+        if ($search === '' && $name === '') return $rows;
+
+        return array_values(array_filter($rows, static function (array $row) use ($search, $name, $caseDate) {
+            if ($name !== '' && !FieldEncryption::contains($row['complainant_name'] ?? '', $name)) return false;
+            if ($search === '') return true;
+
+            $fields = [$row['case_number'] ?? '', $row['complainant_name'] ?? '', $row['status'] ?? '', $row['case_classification'] ?? ''];
+            $timestamp = strtotime((string) $caseDate($row));
+            if ($timestamp) array_push($fields, date('Y-m-d', $timestamp), date('F j, Y', $timestamp), date('M j, Y', $timestamp));
+            if (array_key_exists('respondent_names', $row)) {
+                $fields[] = str_replace('Unidentified respondent', '', (string) $row['respondent_names']);
+            }
+            foreach ($fields as $field) {
+                if (FieldEncryption::contains($field, $search)) return true;
+            }
+
+            return false;
+        }));
     }
 
     /* Case Source filter for non-migrated cases: 'online' (submitted through
@@ -180,15 +203,10 @@ class CaseRecord extends Model
         if (!empty($filters['status'])) { $sql .= ' AND c.status = ?'; $params[] = $filters['status']; }
         if (!empty($filters['classification'])) { $sql .= ' AND c.case_classification = ?'; $params[] = $filters['classification']; }
         if (!empty($filters['case_number'])) { $sql .= ' AND c.case_number LIKE ?'; $params[] = '%' . $filters['case_number'] . '%'; }
-        if (!empty($filters['student_name'])) { $sql .= ' AND c.complainant_name LIKE ?'; $params[] = '%' . $filters['student_name'] . '%'; }
         if (!empty($filters['date_from'])) { $sql .= ' AND c.submitted_at >= ?'; $params[] = $filters['date_from'] . ' 00:00:00'; }
         if (!empty($filters['date_to'])) { $sql .= ' AND c.submitted_at <= ?'; $params[] = $filters['date_to'] . ' 23:59:59'; }
         if (!empty($filters['month'])) { $sql .= ' AND MONTH(c.submitted_at) = ?'; $params[] = (int) $filters['month']; }
         if (!empty($filters['year'])) { $sql .= ' AND YEAR(c.submitted_at) = ?'; $params[] = (int) $filters['year']; }
-        if (!empty($filters['search'])) {
-            $sql .= self::searchClause('c.submitted_at');
-            array_push($params, ...array_fill(0, 8, '%' . $filters['search'] . '%'));
-        }
         if (!empty($filters['assigned_coordinator_account_id'])) {
             $sql .= ' AND c.assigned_coordinator_account_id = ?';
             $params[] = (int) $filters['assigned_coordinator_account_id'];
@@ -205,7 +223,7 @@ class CaseRecord extends Model
         $sql .= self::sourceClause($filters['case_source'] ?? '');
         $sql .= ' ORDER BY c.submitted_at DESC';
 
-        return static::selectRows($sql, $params);
+        return self::applyTextFilters(static::selectRows($sql, $params), $filters, 'student_name', static fn ($row) => $row['submitted_at'] ?? null);
     }
 
     /* Archived rows for the Case Management "Archived" status filter. Unlike
@@ -231,20 +249,15 @@ class CaseRecord extends Model
 
         if (!empty($filters['classification'])) { $sql .= ' AND c.case_classification = ?'; $params[] = $filters['classification']; }
         if (!empty($filters['case_number'])) { $sql .= ' AND c.case_number LIKE ?'; $params[] = '%' . $filters['case_number'] . '%'; }
-        if (!empty($filters['student_name'])) { $sql .= ' AND c.complainant_name LIKE ?'; $params[] = '%' . $filters['student_name'] . '%'; }
         if (!empty($filters['assigned_coordinator_account_id'])) { $sql .= ' AND c.assigned_coordinator_account_id = ?'; $params[] = (int) $filters['assigned_coordinator_account_id']; }
         if (!empty($filters['assigned_reformation_coordinator_account_id'])) { $sql .= ' AND c.assigned_reformation_coordinator_account_id = ?'; $params[] = (int) $filters['assigned_reformation_coordinator_account_id']; }
         if (!empty($filters['date_from'])) { $sql .= " AND $dateExpr >= ?"; $params[] = $filters['date_from'] . ' 00:00:00'; }
         if (!empty($filters['date_to'])) { $sql .= " AND $dateExpr <= ?"; $params[] = $filters['date_to'] . ' 23:59:59'; }
         if (!empty($filters['month'])) { $sql .= " AND MONTH($dateExpr) = ?"; $params[] = (int) $filters['month']; }
         if (!empty($filters['year'])) { $sql .= " AND YEAR($dateExpr) = ?"; $params[] = (int) $filters['year']; }
-        if (!empty($filters['search'])) {
-            $sql .= self::searchClause($dateExpr);
-            array_push($params, ...array_fill(0, 8, '%' . $filters['search'] . '%'));
-        }
         $sql .= " ORDER BY $dateExpr DESC, c.complaint_id DESC";
 
-        return static::selectRows($sql, $params);
+        return self::applyTextFilters(static::selectRows($sql, $params), $filters, 'student_name', static fn ($row) => $row['effective_date'] ?? null);
     }
 
     public static function listArchivedCases(array $filters = []): array
@@ -259,13 +272,12 @@ class CaseRecord extends Model
         $params = [];
 
         if (!empty($filters['case_number'])) { $sql .= ' AND c.case_number LIKE ?'; $params[] = '%' . $filters['case_number'] . '%'; }
-        if (!empty($filters['student_name'])) { $sql .= ' AND c.complainant_name LIKE ?'; $params[] = '%' . $filters['student_name'] . '%'; }
         if (!empty($filters['assigned_coordinator_account_id'])) { $sql .= ' AND c.assigned_coordinator_account_id = ?'; $params[] = (int) $filters['assigned_coordinator_account_id']; }
         if (!empty($filters['assigned_reformation_coordinator_account_id'])) { $sql .= ' AND c.assigned_reformation_coordinator_account_id = ?'; $params[] = (int) $filters['assigned_reformation_coordinator_account_id']; }
 
         $sql .= ' ORDER BY c.updated_at DESC';
 
-        return static::selectRows($sql, $params);
+        return self::applyTextFilters(static::selectRows($sql, $params), ['student_name' => $filters['student_name'] ?? ''], 'student_name', static fn ($row) => $row['submitted_at'] ?? null);
     }
 
     public static function getClassifications(): array
@@ -454,11 +466,6 @@ class CaseRecord extends Model
         if (!empty($filters['date_to'])) { $sql .= " AND $dateExpr <= ?"; $params[] = $filters['date_to'] . ' 23:59:59'; }
         if (!empty($filters['month'])) { $sql .= " AND MONTH($dateExpr) = ?"; $params[] = (int) $filters['month']; }
         if (!empty($filters['case_number'])) { $sql .= ' AND c.case_number LIKE ?'; $params[] = '%' . $filters['case_number'] . '%'; }
-        if (!empty($filters['complainant_name'])) { $sql .= ' AND c.complainant_name LIKE ?'; $params[] = '%' . $filters['complainant_name'] . '%'; }
-        if (!empty($filters['search'])) {
-            $sql .= self::searchClause($dateExpr);
-            array_push($params, ...array_fill(0, 8, '%' . $filters['search'] . '%'));
-        }
 
         if (!empty($filters['assigned_coordinator_account_id'])) {
             $sql .= ' AND c.assigned_coordinator_account_id = ?';
@@ -471,7 +478,7 @@ class CaseRecord extends Model
 
         $sql .= " ORDER BY $dateExpr DESC, c.complaint_id DESC";
 
-        return static::selectRows($sql, $params);
+        return self::applyTextFilters(static::selectRows($sql, $params), $filters, 'complainant_name', static fn ($row) => ($row['original_case_date'] ?? null) ?: ($row['submitted_at'] ?? null));
     }
 
     public static function findLegacyCase($complaintId): ?array
@@ -1329,7 +1336,7 @@ class CaseRecord extends Model
     public static function autoArchiveCompletedReformations(?\DateTimeInterface $now = null): array
     {
         $timezone = (string) config('app.timezone');
-        $now = $now ? \Illuminate\Support\Carbon::instance($now)->setTimezone($timezone) : now($timezone);
+        $now = $now ? Carbon::instance($now)->setTimezone($timezone) : now($timezone);
         $cutoff = $now->copy()->startOfDay()->subDays(self::REFORMATION_AUTO_ARCHIVE_DAYS - 1)->format('Y-m-d H:i:s');
         $remarks = 'Archived automatically ' . self::REFORMATION_AUTO_ARCHIVE_DAYS . ' days after the SDRU Head approved the reformation.';
 

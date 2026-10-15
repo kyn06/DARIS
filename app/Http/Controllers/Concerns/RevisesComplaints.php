@@ -137,7 +137,7 @@ trait RevisesComplaints
 
         $savedFiles = [];
         try {
-            if (in_array('evidence', $allowed, true) && $newFiles) $savedFiles = ComplaintIntake::saveEvidenceFiles($newFiles);
+            if (in_array('evidence', $allowed, true) && $newFiles) $savedFiles = ComplaintIntake::saveEvidenceFiles($newFiles, null, (int) $user['account_id'], $complaintId);
             // Only the complaint's own evidence can be removed here (never a counter-statement's files).
             $removeIds = in_array('evidence', $allowed, true)
                 ? array_values(array_intersect(array_map('intval', array_column($this->studentVisibleEvidence($complaintId), 'evidence_id')), array_map('intval', (array) ($post['remove_evidence'] ?? []))))

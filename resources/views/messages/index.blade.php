@@ -127,7 +127,7 @@
         html[data-theme="dark"] .archived-chat-notice { background: rgba(255, 180, 40, 0.12); border-color: rgba(255, 194, 77, 0.35); color: #ffd98a; }
         /* Responsive layout (split pane, tablet, single-view mobile) lives in css/messages.css. */
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
     <link rel="stylesheet" href="{{ asset('css/messages.css') }}?v=20261007b">
 </head>
 
@@ -508,7 +508,7 @@ $person = conversation_person($conversation);
                 }
 
                 if (caseNumbers.length > 0) {
-                    roleText = `${relation} · Case: ${caseNumbers.join(', ')}`;
+                    roleText = `${relation} Â· Case: ${caseNumbers.join(', ')}`;
                 } else {
                     roleText = relation;
                 }
@@ -560,11 +560,11 @@ $person = conversation_person($conversation);
             setAvatar(infoAvatar, selectedRecipient?.avatar_url || conversation?.counterpart_avatar_url, person.name);
             infoName.textContent = person.name;
             infoRole.textContent = selectedRecipient
-                ? `${normalizeRole(selectedRecipient.role)}${selectedRecipient.email ? ' · ' + selectedRecipient.email : ''}`
+                ? `${normalizeRole(selectedRecipient.role)}${selectedRecipient.email ? ' Â· ' + selectedRecipient.email : ''}`
                 : person.role;
 
             if (selectedIsStaff) {
-                infoBody.innerHTML = '<div class="info-note"><i class="bi bi-person-badge"></i>Staff conversation — not linked to any case.</div>';
+                infoBody.innerHTML = '<div class="info-note"><i class="bi bi-person-badge"></i>Staff conversation â€” not linked to any case.</div>';
                 return;
             }
 
@@ -692,7 +692,7 @@ $person = conversation_person($conversation);
             });
         }
 
-        // ---- Mobile: one view at a time (Messages list ⇄ full-width chat). Desktop/tablet keep the split pane.
+        // ---- Mobile: one view at a time (Messages list â‡„ full-width chat). Desktop/tablet keep the split pane.
         const messengerShell = document.getElementById('messengerShell');
         const messagesContent = document.querySelector('.messages-content');
         const chatBackBtn = document.getElementById('chatBackBtn');

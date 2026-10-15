@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\QueriesRows;
+use App\Services\FileUploadService;
 use Exception;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -33,17 +34,18 @@ class Complaint extends Model
         return $this->hasMany(ComplaintRespondent::class, 'complaint_id', 'complaint_id');
     }
 
-    private static function nextDailyCaseNumber(string $dateKey): string
+    private static function nextCaseNumber(string $dateKey): string
     {
         $prefix = 'SDRU-' . $dateKey . '-';
+        $yearPrefix = 'SDRU-' . substr($dateKey, 0, 4) . '%';
         $lastSequence = (int) static::selectValue(
             "SELECT COALESCE(MAX(CAST(RIGHT(case_number, 4) AS UNSIGNED)), 0) AS last_sequence
              FROM complaints
              WHERE case_number LIKE ? AND case_number REGEXP '^SDRU-[0-9]{8}-[0-9]{4}$'",
-            [$prefix . '%'], 0);
+            [$yearPrefix], 0);
 
         if ($lastSequence >= 9999) {
-            throw new RuntimeException('The daily case number limit has been reached.');
+            throw new RuntimeException('The yearly case number limit has been reached.');
         }
 
         return $prefix . str_pad((string) ($lastSequence + 1), 4, '0', STR_PAD_LEFT);
@@ -166,7 +168,7 @@ class Complaint extends Model
     public static function createComplaint(array $complaint, array $respondents, array $witnesses, array $evidenceFiles, ?array $historyEntry = null, array $evidenceLinks = [], $linksAddedBy = null): ?array
     {
         $dateKey = now()->format('Ymd');
-        $lockName = 'sicms_case_number_' . $dateKey;
+        $lockName = 'sicms_case_number_' . substr($dateKey, 0, 4);
         $lockAcquired = (int) static::selectValue('SELECT GET_LOCK(?, 10) AS acquired', [$lockName], 0) === 1;
 
         if (!$lockAcquired) {
@@ -176,7 +178,7 @@ class Complaint extends Model
         try {
             return DB::transaction(function () use ($complaint, $respondents, $witnesses, $evidenceFiles, $dateKey, $historyEntry, $evidenceLinks, $linksAddedBy) {
                 $now = now()->format('Y-m-d H:i:s');
-                $complaint['case_number'] = self::nextDailyCaseNumber($dateKey);
+                $complaint['case_number'] = self::nextCaseNumber($dateKey);
                 $createdComplaint = static::createRow($complaint);
                 $complaintId = $createdComplaint['complaint_id'];
 
@@ -197,7 +199,7 @@ class Complaint extends Model
                         'mime_type' => $file['mime_type'],
                         'file_size' => $file['file_size'],
                         'uploaded_at' => $now,
-                    ] + (isset($file['doc_type']) ? ['doc_type' => $file['doc_type']] : []));
+                    ] + (isset($file['doc_type']) ? ['doc_type' => $file['doc_type']] : []) + FileUploadService::trackingColumns($file));
                 }
                 EvidenceLink::addMany($complaintId, $evidenceLinks, $linksAddedBy);
                 SubmissionVersion::record(SubmissionVersion::COMPLAINT, (int) $complaintId, (int) $complaintId,
@@ -326,7 +328,7 @@ class Complaint extends Model
                     'mime_type' => $file['mime_type'],
                     'file_size' => $file['file_size'],
                     'uploaded_at' => $now,
-                ]);
+                ] + FileUploadService::trackingColumns($file));
             }
             EvidenceLink::removeMany($complaintId, $removeLinkIds);
             EvidenceLink::addMany($complaintId, $newLinks, $accountId);

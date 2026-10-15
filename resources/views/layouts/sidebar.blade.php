@@ -1,10 +1,6 @@
 @include('layouts.theme-init')
-<link rel="stylesheet" href="{{ asset('vendor/tempus-dominus/css/tempus-dominus.min.css') }}">
 <script src="{{ asset('js/theme.js') }}?v=20260926a" defer></script>
-<script src="{{ asset('vendor/popper/popper.min.js') }}" defer></script>
-<script src="{{ asset('vendor/tempus-dominus/js/tempus-dominus.min.js') }}" defer></script>
-<script src="{{ asset('js/date-time-picker.js') }}?v=20261005b" defer></script>
-<link rel="stylesheet" href="{{ asset('css/responsive.css') }}?v=20261006a">
+<link rel="stylesheet" href="{{ asset('css/responsive.css') }}?v=20261013a">
 <script src="{{ asset('js/responsive.js') }}?v=20260928a" defer></script>
 <script src="{{ asset('js/action-menu.js') }}?v=1" defer></script>
 <aside class="sidebar" id="app-sidebar">

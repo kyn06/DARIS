@@ -7,6 +7,20 @@
     min-height: 100svh;
 }
 
+.body {
+    background-image:
+        linear-gradient(
+            rgba(11, 47, 22, 0.58),
+            rgba(11, 47, 22, 0.66)
+        ),
+        url("../assets/bg_login1.jpg");
+
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+}
+
 body.auth-page {
     background-color: #e9eee8 !important;
     background-image:

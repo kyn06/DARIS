@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\QueriesRows;
+use App\Support\FieldEncryption;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\QueryException;
@@ -54,7 +55,7 @@ class ComplaintDraft extends Model
             }
         } else {
             $affected = DB::update('UPDATE complaint_drafts SET submission_token = ?, payload = ?, version = version + 1, updated_at = NOW() WHERE account_id = ? AND version = ?',
-                [$submissionToken, $json, (int) $accountId, (int) $expectedVersion]);
+                [$submissionToken, FieldEncryption::protect($json), (int) $accountId, (int) $expectedVersion]);
             if ($affected !== 1) return ['status' => 'conflict', 'draft' => self::forAccount($accountId)];
         }
 

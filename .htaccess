@@ -8,7 +8,7 @@ Options -Indexes
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^$ %{REQUEST_URI}public/ [R=302,L]
+    RewriteRule ^$ public/ [R=302,L]
     RewriteRule ^public(/|$) - [L]
     RewriteRule ^ - [F,L]
 </IfModule>

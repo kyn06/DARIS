@@ -167,16 +167,30 @@ class ComplaintAccountLink extends Model
 
     /**
      * Claim by case number + code. Returns ['status' => ...] where status is
-     * 'linked' (with 'complaint'), 'invalid' (deliberately generic, so case
-     * numbers cannot be probed), 'locked' (with 'complaint', code just revoked
-     * after too many attempts), or 'identity_mismatch' (with 'complaint').
+     * 'linked' (with 'complaint'), 'already_linked' (with 'complaint', the case
+     * was already linked to this same account), 'invalid' (deliberately generic,
+     * so case numbers cannot be probed), 'locked' (with 'complaint', code just
+     * revoked after too many attempts), or 'identity_mismatch' (with
+     * 'complaint').
      */
     public static function claimWithCode(string $caseNumber, string $code, array $account): array
     {
         $complaint = static::selectRow('SELECT * FROM complaints WHERE case_number = ? AND case_source = ? LIMIT 1',
             [trim($caseNumber), CaseRecord::SOURCE_STAFF_ASSISTED]);
-        if (!$complaint || !empty($complaint['submitted_by_account_id'])) {
+        if (!$complaint) {
             return ['status' => 'invalid'];
+        }
+
+        // Landing on a case this same account already linked is a success, not
+        // an error: a double-submitted or replayed claim must not show a false
+        // "expired/invalid" message after the first request linked the case.
+        // A case linked to a different account stays generic so case numbers
+        // cannot be probed.
+        $accountId = (int) $account['account_id'];
+        if (!empty($complaint['submitted_by_account_id'])) {
+            return (int) $complaint['submitted_by_account_id'] === $accountId
+                ? ['status' => 'already_linked', 'complaint' => $complaint]
+                : ['status' => 'invalid'];
         }
 
         $link = static::selectRow("SELECT * FROM complaint_account_links
@@ -205,6 +219,16 @@ class ComplaintAccountLink extends Model
 
         return self::link($complaint, (int) $link['link_id'], $account, 'claim code')
             ? ['status' => 'linked', 'complaint' => $complaint]
+            : self::linkedToSameAccount((int) $complaint['complaint_id'], $accountId);
+    }
+
+    /** After a link() race, treat a case already linked to this account as success. */
+    private static function linkedToSameAccount(int $complaintId, int $accountId): array
+    {
+        $fresh = static::selectRow('SELECT * FROM complaints WHERE complaint_id = ? LIMIT 1', [$complaintId]);
+
+        return $fresh && !empty($fresh['submitted_by_account_id']) && (int) $fresh['submitted_by_account_id'] === $accountId
+            ? ['status' => 'already_linked', 'complaint' => $fresh]
             : ['status' => 'invalid'];
     }
 

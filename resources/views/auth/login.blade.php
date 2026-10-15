@@ -29,7 +29,7 @@
     </script>
     @endif
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261013a">
     <style>
 :root {
     --sicms-green-950: #0b2f16;
@@ -723,7 +723,7 @@ html[data-theme="dark"] .sdruchat-avatar {
             <strong>Need help?</strong>
             <small>Ask the DARIS Assistant</small>
         </span>
-        <span class="sdruchat-launcher-arrow">†</span>
+        <span class="sdruchat-launcher-arrow">↗</span>
     </button>
 
     <section id="sdruchatPanel" class="sdruchat-panel" aria-label="SDRU Assistant chatbot">
@@ -757,10 +757,6 @@ html[data-theme="dark"] .sdruchat-avatar {
             <button type="button" id="sdruchatSend" class="sdruchat-send" aria-label="Send question">&#10148;</button>
         </div>
     </section>
-
-    <div class="auth-footer">
-        <a href="{{ route('auth.privacy') }}?from=login">Privacy Policy</a>
-    </div>
 
     <script>
         window.SDRU_CHAT_API = {!! json_encode(route('auth.login')) !!};

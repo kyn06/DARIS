@@ -38,7 +38,8 @@ use RuntimeException;
  */
 class UatDatasetSeeder extends Seeder
 {
-    private const DATABASE = 'daris_dev';
+    // daris_dev_enc_test: the throwaway copy used to test field encryption.
+    private const DATABASES = ['daris_dev', 'daris_dev_enc_test'];
     private const EMAIL_PATTERN = 'test.%@clsu.edu.ph';
     private const WORDS = ['Mango', 'Narra', 'Sampaguita', 'Carabao', 'Bamboo', 'Anahaw', 'Molave', 'Kalamansi', 'Tamaraw', 'Banaba', 'Pandan', 'Ilang'];
 
@@ -48,8 +49,8 @@ class UatDatasetSeeder extends Seeder
 
     public function run(): void
     {
-        if (!app()->environment('local') || DB::connection()->getDatabaseName() !== self::DATABASE) {
-            throw new RuntimeException('UatDatasetSeeder runs only with APP_ENV=local on the ' . self::DATABASE . ' database.');
+        if (!app()->environment('local') || !in_array(DB::connection()->getDatabaseName(), self::DATABASES, true)) {
+            throw new RuntimeException('UatDatasetSeeder runs only with APP_ENV=local on the ' . implode(' or ', self::DATABASES) . ' database.');
         }
 
         $this->removePreviousRun();

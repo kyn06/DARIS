@@ -107,7 +107,7 @@ class Security
         if (!preg_match('/[A-Z]/', $password)) $errors[] = 'Password must include an uppercase letter.';
         if (!preg_match('/[a-z]/', $password)) $errors[] = 'Password must include a lowercase letter.';
         if (!preg_match('/\d/', $password)) $errors[] = 'Password must include a number.';
-        if (!preg_match('/[^A-Za-z0-9]/', $password)) $errors[] = 'Password must include a symbol.';
+        if (!preg_match('/[^A-Za-z0-9]/', $password)) $errors[] = 'Password must include a special character.';
         return $errors;
     }
 }

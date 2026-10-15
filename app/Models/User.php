@@ -643,10 +643,14 @@ class User extends Authenticatable
     {
         $group = ($filters['group'] ?? '') === 'complainants' ? 'complainants' : 'staff';
         $roleKey = "LOWER(REPLACE(REPLACE(role, '_', '-'), ' ', '-'))";
+        // Students plus the self-registered portal roles created from the login
+        // "Create Account" page (employee / private individual) are complainants.
+        $complainantRoles = ['student', 'employee', 'private-individual'];
+        $placeholders = implode(', ', array_fill(0, count($complainantRoles), '?'));
         $sql = 'SELECT account_id, first_name, last_name, email, role, status, phone_number, address, created_at, updated_at
                 FROM accounts
-                WHERE ' . ($group === 'complainants' ? "$roleKey = 'student'" : "$roleKey <> 'student'");
-        $params = [];
+                WHERE ' . ($group === 'complainants' ? "$roleKey IN ($placeholders)" : "$roleKey NOT IN ($placeholders)");
+        $params = $complainantRoles;
 
         if (!empty($filters['search'])) {
             $sql .= ' AND (first_name LIKE ? OR last_name LIKE ? OR email LIKE ?)';

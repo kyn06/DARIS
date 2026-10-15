@@ -11,6 +11,11 @@ use App\Models\Hearing;
 use App\Models\ReformationRecord;
 use App\Models\ReformationReport;
 use App\Models\User;
+use App\Helpers\Courses;
+use App\Helpers\OtherOption;
+use App\Helpers\Sex;
+use App\Models\ReformationParticipant;
+use Illuminate\Support\Facades\DB;
 
 class CaseApprovalValidator {
     public static $classifications = [
@@ -129,11 +134,11 @@ class CaseApprovalValidator {
             }
         }
         if ($action === 'reformation_report_submit'
-            && \App\Models\ReformationParticipant::isMultiParticipant(\App\Models\ReformationParticipant::forCase((int) $complaintId))
+            && ReformationParticipant::isMultiParticipant(ReformationParticipant::forCase((int) $complaintId))
             && !self::isLegacyCaseLevelReview($pendingApproval, (int) $complaintId)) {
             return 'With two or more participants in reformation, each participant\'s final report is forwarded to the SDRU Head separately.';
         }
-        if ($action === \App\Models\ReformationParticipant::REPORT_REVIEW_ACTION) {
+        if ($action === ReformationParticipant::REPORT_REVIEW_ACTION) {
             return self::participantReportError($case, $input, (int) $complaintId);
         }
         if (in_array($action, ['reformation_report_submit', 'reformation_completed'], true)) {
@@ -149,11 +154,11 @@ class CaseApprovalValidator {
             if (empty(ReformationRecord::forCase($complaintId))) {
                 return 'At least one reformation activity must be recorded before completion.';
             }
-            if ($error = \App\Models\ReformationParticipant::incompleteError((int) $complaintId)) return $error;
+            if ($error = ReformationParticipant::incompleteError((int) $complaintId)) return $error;
         }
         if ($action === 'reformation_closure') {
             if ($status !== 'Reformation in Progress') return 'Only an active reformation case can be submitted for closure.';
-            if ($error = \App\Models\ReformationParticipant::incompleteError((int) $complaintId)) return $error;
+            if ($error = ReformationParticipant::incompleteError((int) $complaintId)) return $error;
             $reportReview = CaseApproval::findLatestForCaseAction($complaintId, 'reformation_report_submit');
             if (!$reportReview || ($reportReview['status'] ?? '') !== 'Approved') {
                 return 'Case closure is available only after the SDRU Head has reviewed the submitted Reformation Report.';
@@ -188,8 +193,8 @@ class CaseApprovalValidator {
         if (($case['status'] ?? '') !== 'Reformation in Progress') {
             return 'Only an active reformation case can have a participant\'s final report reviewed.';
         }
-        $participants = \App\Models\ReformationParticipant::forCase($complaintId);
-        if (!\App\Models\ReformationParticipant::isMultiParticipant($participants)) {
+        $participants = ReformationParticipant::forCase($complaintId);
+        if (!ReformationParticipant::isMultiParticipant($participants)) {
             return 'Participant-level forwarding applies only when two or more participants are in reformation.';
         }
         $participantId = (int) ($input['participant_id'] ?? 0);
@@ -202,13 +207,13 @@ class CaseApprovalValidator {
         if (($participant['status'] ?? '') !== 'Completed') {
             return $name . ' must complete their reformation before their final report is forwarded.';
         }
-        if (!\Illuminate\Support\Facades\DB::table('reformation_records')->where('complaint_id', $complaintId)->where('participant_id', $participantId)->exists()) {
+        if (!DB::table('reformation_records')->where('complaint_id', $complaintId)->where('participant_id', $participantId)->exists()) {
             return 'At least one reformation activity must be recorded for ' . $name . ' before completion.';
         }
-        if (!\Illuminate\Support\Facades\DB::table('reformation_reports')->where('complaint_id', $complaintId)->where('participant_id', $participantId)->exists()) {
+        if (!DB::table('reformation_reports')->where('complaint_id', $complaintId)->where('participant_id', $participantId)->exists()) {
             return 'A final reformation report must be uploaded for ' . $name . ' before it is forwarded.';
         }
-        if ((\App\Models\ReformationParticipant::reviewStates($complaintId)[$participantId]['state'] ?? '') === 'Approved') {
+        if ((ReformationParticipant::reviewStates($complaintId)[$participantId]['state'] ?? '') === 'Approved') {
             return 'The final report of ' . $name . ' has already been approved by the SDRU Head.';
         }
 
@@ -256,17 +261,17 @@ class CaseApprovalValidator {
         if (!empty($input['respondent_contact']) && !PhoneNumber::isValid($input['respondent_contact'])) {
             return PhoneNumber::ERROR_MESSAGE;
         }
-        $typeOtherError = \App\Helpers\OtherOption::error($respType, $input['respondent_type_other'] ?? '', 'Respondent Type',
+        $typeOtherError = OtherOption::error($respType, $input['respondent_type_other'] ?? '', 'Respondent Type',
             $existing ? [$existing['respondent_type'] ?? '', $existing['respondent_type_other'] ?? ''] : null);
         if ($typeOtherError) {
             return $typeOtherError;
         }
-        if (!\App\Helpers\Sex::isAcceptable($input['respondent_gender'] ?? '')) {
+        if (!Sex::isAcceptable($input['respondent_gender'] ?? '')) {
             return 'Please select Male or Female as the respondent\'s sex.';
         }
         $sectionInput = trim((string) ($input['respondent_section'] ?? ''));
-        if ($sectionInput !== '' && !\App\Helpers\Courses::isValidSection($sectionInput)) {
-            return 'Respondent Year & Section: ' . \App\Helpers\Courses::SECTION_ERROR;
+        if ($sectionInput !== '' && !Courses::isValidSection($sectionInput)) {
+            return 'Respondent Year & Section: ' . Courses::SECTION_ERROR;
         }
         if (!empty($respondents) && !$existing) {
             return 'Please select a valid respondent.';
@@ -310,7 +315,7 @@ class CaseApprovalValidator {
         }
 
         $isReformationAction = in_array($action, ['reformation_activity', 'reformation_report_submit', 'reformation_closure', 'reformation_completed',
-            \App\Models\ReformationParticipant::REPORT_REVIEW_ACTION], true);
+            ReformationParticipant::REPORT_REVIEW_ACTION], true);
         $expectedRole = $isReformationAction ? 'reformation-coordinator' : 'coordinator';
         if (Security::normalizeRole($requester['role'] ?? '') !== $expectedRole) {
             return 'The requesting account no longer has the required coordinator role.';

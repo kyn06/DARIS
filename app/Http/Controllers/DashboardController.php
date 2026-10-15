@@ -13,6 +13,7 @@ use App\Models\Report;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use App\Models\ReformationParticipant;
 
 /**
  * Role-specific dashboard: student (complainant + forwarded respondent cases),
@@ -48,13 +49,13 @@ class DashboardController extends Controller
         $canViewAnalytics = in_array($roleKey, self::ANALYTICS_ROLES, true);
         $canViewHearings = in_array($roleKey, self::HEARING_ROLES, true);
         // During reformation, a participant whose own final report was approved sees their case as Reformation Completed.
-        $studentCases = $isStudent ? \App\Models\ReformationParticipant::withViewerStatus(Complaint::forStudent($accountId, 3), $accountId) : [];
+        $studentCases = $isStudent ? ReformationParticipant::withViewerStatus(Complaint::forStudent($accountId, 3), $accountId) : [];
         $studentForwardedCases = $isStudent
-            ? \App\Models\ReformationParticipant::withViewerStatus(CaseRecord::casesForRespondent($accountId), $accountId)
+            ? ReformationParticipant::withViewerStatus(CaseRecord::casesForRespondent($accountId), $accountId)
             : [];
 
         // Respondent summary.
-        $respondentCases = $isRespondent ? \App\Models\ReformationParticipant::withViewerStatus(CaseRecord::casesForRespondent($accountId), $accountId) : [];
+        $respondentCases = $isRespondent ? ReformationParticipant::withViewerStatus(CaseRecord::casesForRespondent($accountId), $accountId) : [];
         $respondentRequiredAction = [];
         $pending = $active = $resolved = 0;
         foreach ($respondentCases as $respondentCase) {
@@ -199,7 +200,7 @@ class DashboardController extends Controller
                 ['key' => 'total_cases', 'label' => 'Assigned Reformation Cases', 'value' => $coordinatorAssignedCount, 'icon' => 'bi-folder-check', 'accent' => 'green', 'trend' => 'Forwarded to you for reformation'],
                 ['key' => 'for_reformation_cases', 'label' => 'For Reformation', 'value' => count(array_filter($coordinatorAssignedCases, fn ($case) => ($case['status'] ?? '') === 'For Reformation')), 'icon' => 'bi-hourglass-split', 'accent' => 'amber', 'trend' => 'Assigned, waiting for you to start'],
                 ['key' => 'reformation_in_progress_cases', 'label' => 'Reformation in Progress', 'value' => $inProgressCount, 'icon' => 'bi-arrow-repeat', 'accent' => 'blue', 'trend' => 'Active reformation work'],
-                ['key' => 'awaiting_reformation_approval_cases', 'label' => 'Awaiting Approval', 'value' => count(array_filter($coordinatorAssignedCases, fn ($case) => ($case['status'] ?? '') === \App\Models\CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL)), 'icon' => 'bi-hourglass-split', 'accent' => 'amber', 'trend' => 'Report forwarded to the SDRU Head'],
+                ['key' => 'awaiting_reformation_approval_cases', 'label' => 'Awaiting Approval', 'value' => count(array_filter($coordinatorAssignedCases, fn ($case) => ($case['status'] ?? '') === CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL)), 'icon' => 'bi-hourglass-split', 'accent' => 'amber', 'trend' => 'Report forwarded to the SDRU Head'],
                 ['key' => 'reformation_completed_cases', 'label' => 'Reformation Completed', 'value' => $completedCount, 'icon' => 'bi-patch-check', 'accent' => 'teal', 'trend' => 'Completed reformation cases'],
             ];
         }

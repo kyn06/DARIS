@@ -18,7 +18,7 @@ use Illuminate\Http\Response;
 class GoogleCalendarConnectController extends Controller
 {
     private const STAFF_ROLES = ['admin', 'sdr-staff', 'sdru-staff', 'coordinator', 'reformation-coordinator', 'head-of-sdru', 'sdru-head'];
-    private const PER_USER_ROLES = ['head-of-sdru', 'sdru-head', 'coordinator', 'reformation-coordinator'];
+    private const PER_USER_ROLES = GoogleCalendarService::PERSONAL_CONNECTION_ROLES;
 
     public function __invoke(Request $request): RedirectResponse|Response
     {
@@ -65,6 +65,10 @@ class GoogleCalendarConnectController extends Controller
 
         if (empty($result['success'])) {
             return $this->toSettings('cal_error', $result['message'] ?? 'Could not connect Google. Please try again.');
+        }
+        // The staff member who connects the shared office account becomes the Drive owner of the evidence it stores.
+        if (!$usedPerUserConnection) {
+            $service->recordOfficeConnector($accountId);
         }
 
         $message = 'Google Calendar, Gmail, and Drive connected'

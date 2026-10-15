@@ -27,7 +27,7 @@ class EncodeDraftReceiptTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        if (!getenv('DARIS_MYSQL_TESTS') || DB::connection()->getDriverName() !== 'mysql' || DB::connection()->getDatabaseName() !== 'daris_dev') {
+        if (!getenv('DARIS_MYSQL_TESTS') || DB::connection()->getDriverName() !== 'mysql' || !in_array(DB::connection()->getDatabaseName(), ['daris_dev', 'daris_dev_enc_test'], true)) {
             $this->markTestSkipped('Set DARIS_MYSQL_TESTS=1 with DB_CONNECTION=mysql DB_DATABASE=daris_dev to run.');
         }
         config(['mail.default' => 'array']);
@@ -95,7 +95,8 @@ class EncodeDraftReceiptTest extends TestCase
 
         // Submitting the same form again (double click / resend) shows the same receipt, no second complaint.
         $this->post(route('cases.encode'), $payload)->assertRedirect(route('cases.encode_receipt') . '?id=' . $receipt['complaint_id']);
-        $this->assertSame(1, DB::table('complaints')->where('complainant_name', 'Delia Draft')->where('encoded_by_account_id', $this->staff->account_id)->count());
+        $this->assertSame(1, DB::table('complaints')->where('encoded_by_account_id', $this->staff->account_id)->get()
+            ->filter(fn ($row) => $row->complainant_name === 'Delia Draft')->count());
     }
 
     public function test_receipt_and_pdf_show_the_same_acknowledgment_without_confidential_details(): void

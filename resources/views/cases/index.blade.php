@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
     <link rel="stylesheet" href="{{ asset('css/cases.css') }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
     <style>
     .case-section-nav { align-items: center; background: var(--bg-page, #f5f7f4); display: flex; gap: 8px; overflow-x: auto; padding: 0 0 16px; position: sticky; top: 0; z-index: 5; margin-top: 10px; }
     .case-section-nav a,
@@ -469,7 +469,7 @@
                                 <td>{{ $case['case_classification'] }}</td>
                                 <td>{{ date('M d, Y', strtotime($case['original_case_date'] ?: $case['submitted_at'])) }}</td>
                                 <td><button class="status status-filter" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ case_status_label($case['status']) }}</button></td>
-                                <td>@if (!empty($case['migration_review_status']))<span class="status">{{ $case['migration_review_status'] }}</span>@else—@endif</td>
+                                <td>@if (!empty($case['migration_review_status']))<span class="status">{{ $case['migration_review_status'] }}</span>@elseâ€”@endif</td>
                                 <td>
                                     <div class="row-actions">
                                         <a class="btn btn-primary" href="{{ route('legacy_cases.show') }}?id={!! (int) $case['complaint_id'] !!}"><i class="bi bi-eye"></i> View Details</a>
@@ -587,7 +587,7 @@
              * best available date is rendered instead of an empty value. */
             const caseDate = (item) => {
                 const value = String(item.effective_date || item.original_case_date || item.submitted_at || '').trim();
-                if (!value) return '—';
+                if (!value) return 'â€”';
                 return value.includes(':') ? formatDate(value) : formatDateShort(value);
             };
 
@@ -703,7 +703,7 @@
                 } else if (source === 'Staff-Assisted') {
                     let channel = String(item.intake_channel || '').trim();
                     if (channel === 'Other' && String(item.intake_channel_other || '').trim()) channel = String(item.intake_channel_other).trim();
-                    label = channel ? `Staff-Assisted · ${channel}` : 'Staff-Assisted';
+                    label = channel ? `Staff-Assisted Â· ${channel}` : 'Staff-Assisted';
                     slug = 'staff-assisted';
                 }
                 const cell = document.createElement('td');
@@ -723,7 +723,7 @@
                     appendHighlightedText(badge, value);
                     cell.appendChild(badge);
                 } else {
-                    cell.textContent = '—';
+                    cell.textContent = 'â€”';
                 }
                 row.appendChild(cell);
             };

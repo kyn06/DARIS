@@ -142,6 +142,23 @@ class Mailer
             . '<p style="color:#71806e;font-size:13px">Please log in to DARIS to view the update. Do not reply to this email.</p>';
     }
 
+    /** Sent to the assigned coordinator once a respondent verifies their case invitation. No respondent or complaint details. */
+    public static function respondentLinkedEmailBody(string $caseNumber, string $caseUrl): string
+    {
+        return '<p>Good day,</p>'
+            . '<p>The Respondent for Case #' . e($caseNumber) . ' has successfully accepted the invitation and linked their account to the Discipline and Reformation Information System (DARIS).</p>'
+            . '<p>You may now proceed with the appropriate action:</p>'
+            . '<ul style="padding-left:20px">'
+            . '<li><strong>Continue Investigation</strong> &ndash; Continue handling the complaint case.</li>'
+            . '<li><strong>Forward Case</strong> &ndash; Forward the case through the existing authorized workflow, if applicable.</li>'
+            . '</ul>'
+            . '<p><a href="' . e($caseUrl) . '" style="background:#1a9d00;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;display:inline-block">View Case Details</a></p>'
+            . '<p>Thank you.</p>'
+            . '<p>Student Discipline and Reformation Unit (SDRU)<br>Discipline and Reformation Information System (DARIS)</p>'
+            . '<p style="color:#71806e;font-size:13px">If the button does not work, copy this link into your browser:<br>'
+            . e($caseUrl) . '</p>';
+    }
+
     public static function respondentNoticeEmailBody($fullName, $caseNumber): string
     {
         return '<p>Dear ' . e($fullName) . ',</p>'

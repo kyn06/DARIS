@@ -124,7 +124,7 @@ class StaffComplaintController extends Controller
         $evidenceLinks = $hasEvidence ? EvidenceLinks::fromInput($post['evidence_links'] ?? [])['urls'] : [];
         try {
             if ($hasEvidence) {
-                $savedFiles = ComplaintIntake::saveEvidenceFiles($evidence);
+                $savedFiles = ComplaintIntake::saveEvidenceFiles($evidence, null, (int) $user['account_id']);
             }
             $now = now()->format('Y-m-d H:i:s');
 
@@ -481,19 +481,25 @@ class StaffComplaintController extends Controller
         $name = strtolower(trim((string) $complainant['complainant_name']));
         $studentNo = strtolower(trim((string) $complainant['complainant_student_no']));
 
-        return array_map(fn ($row) => (array) $row, DB::select("SELECT complaint_id, case_number, status, case_source, submitted_at
+        // The window and incident date narrow the candidates in SQL; the identity
+        // comparison runs in PHP because these fields are encrypted at rest.
+        $candidates = DB::select("SELECT complaint_id, case_number, status, case_source, submitted_at,
+                       complainant_email, complainant_student_no, complainant_name
                 FROM complaints
                 WHERE COALESCE(case_source, 'Online Submission') <> 'Legacy'
                   AND status NOT IN ('Rejected', 'Archived')
                   AND submitted_at >= ?
                   AND DATE(incident_datetime) = DATE(?)
-                  AND ((? <> '' AND LOWER(TRIM(complainant_email)) = ?)
-                       OR (? <> '' AND LOWER(TRIM(complainant_student_no)) = ?)
-                       OR LOWER(TRIM(complainant_name)) = ?)
-                ORDER BY submitted_at DESC LIMIT 5", [
+                ORDER BY submitted_at DESC", [
             now()->subDays(self::DUPLICATE_WINDOW_DAYS)->format('Y-m-d H:i:s'), $incidentAt,
-            $email, $email, $studentNo, $studentNo, $name,
-        ]));
+        ]);
+        $same = static fn ($value, string $expected) => $expected !== '' && strtolower(trim((string) $value)) === $expected;
+        $matches = array_filter($candidates, fn ($row) => $same($row->complainant_email, $email)
+            || $same($row->complainant_student_no, $studentNo)
+            || strtolower(trim((string) $row->complainant_name)) === $name);
+
+        return array_map(fn ($row) => ['complaint_id' => $row->complaint_id, 'case_number' => $row->case_number, 'status' => $row->status,
+            'case_source' => $row->case_source, 'submitted_at' => $row->submitted_at], array_slice(array_values($matches), 0, 5));
     }
 
     /** An active student account that matches the recorded email or student number. */

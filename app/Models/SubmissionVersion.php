@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\QueriesRows;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use App\Helpers\Security;
 
 /**
  * Read-only snapshots (V1, V2, ...) of each formally submitted complaint and
@@ -46,7 +47,7 @@ class SubmissionVersion extends Model
      */
     public static function canView(array $user, array $case): bool
     {
-        $role = \App\Helpers\Security::normalizeRole($user['role'] ?? '');
+        $role = Security::normalizeRole($user['role'] ?? '');
         if (in_array($role, ['admin', 'head-of-sdru', 'sdru-head', 'sdru-staff', 'sdr-staff'], true)) return true;
 
         return $role === 'coordinator' && (int) ($case['assigned_coordinator_account_id'] ?? 0) === (int) ($user['account_id'] ?? -1);

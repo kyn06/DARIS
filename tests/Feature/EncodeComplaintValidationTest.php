@@ -28,7 +28,7 @@ class EncodeComplaintValidationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        if (!getenv('DARIS_MYSQL_TESTS') || DB::connection()->getDriverName() !== 'mysql' || DB::connection()->getDatabaseName() !== 'daris_dev') {
+        if (!getenv('DARIS_MYSQL_TESTS') || DB::connection()->getDriverName() !== 'mysql' || !in_array(DB::connection()->getDatabaseName(), ['daris_dev', 'daris_dev_enc_test'], true)) {
             $this->markTestSkipped('Set DARIS_MYSQL_TESTS=1 with DB_CONNECTION=mysql DB_DATABASE=daris_dev to run.');
         }
         config(['mail.default' => 'array']);
@@ -57,7 +57,9 @@ class EncodeComplaintValidationTest extends TestCase
 
     private function created(): ?object
     {
-        return DB::table('complaints')->where('complainant_name', 'Valerie Validation')->where('encoded_by_account_id', $this->staff->account_id)->first();
+        // complainant_name is encrypted at rest, so it is compared after decryption.
+        return DB::table('complaints')->where('encoded_by_account_id', $this->staff->account_id)->get()
+            ->first(fn ($row) => $row->complainant_name === 'Valerie Validation');
     }
 
     public function test_incident_timestamp_reads_both_the_picker_time_and_24_hour_time(): void
@@ -156,5 +158,32 @@ class EncodeComplaintValidationTest extends TestCase
         $this->post(route('cases.encode'), $this->payload(['incident_datetime' => $day . 'T02:30 PM']))->assertRedirect();
         $this->assertSame($day . ' 14:30:00', $this->created()->incident_datetime, json_encode(session('staff_complaint_field_errors')));
         $this->assertSame(0, DB::table('complaint_drafts')->where('account_id', $this->staff->account_id)->count(), 'Submitting removes the draft.');
+    }
+
+    private function latestCaseNumber(): ?string
+    {
+        return DB::table('complaints')->where('encoded_by_account_id', $this->staff->account_id)
+            ->orderByDesc('complaint_id')->value('case_number');
+    }
+
+    public function test_case_numbers_continue_across_days_and_reset_only_for_a_new_year(): void
+    {
+        DB::table('complaints')->where('case_number', 'like', 'SDRU-2001%')->delete();
+        DB::table('complaints')->where('case_number', 'like', 'SDRU-2002%')->delete();
+
+        $this->travelTo(now()->setDate(2001, 6, 1)->setTime(9, 0));
+        $this->submit(['received_date' => '2001-06-01', 'incident_datetime' => '2001-05-25T14:00', 'confirm_not_duplicate' => '1'])->assertRedirect();
+        $this->assertSame('SDRU-20010601-0001', $this->latestCaseNumber());
+
+        $this->submit(['received_date' => '2001-06-01', 'incident_datetime' => '2001-05-25T14:00', 'confirm_not_duplicate' => '1'])->assertRedirect();
+        $this->assertSame('SDRU-20010601-0002', $this->latestCaseNumber(), 'The sequence increments within the same day.');
+
+        $this->travelTo(now()->setDate(2001, 6, 2)->setTime(9, 0));
+        $this->submit(['received_date' => '2001-06-02', 'incident_datetime' => '2001-05-25T14:00', 'confirm_not_duplicate' => '1'])->assertRedirect();
+        $this->assertSame('SDRU-20010602-0003', $this->latestCaseNumber(), 'The next day keeps counting instead of resetting to 0001.');
+
+        $this->travelTo(now()->setDate(2002, 1, 1)->setTime(9, 0));
+        $this->submit(['received_date' => '2002-01-01', 'incident_datetime' => '2001-12-25T14:00', 'confirm_not_duplicate' => '1'])->assertRedirect();
+        $this->assertSame('SDRU-20020101-0001', $this->latestCaseNumber(), 'A new year resets the sequence.');
     }
 }

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Link a Complaint | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -67,7 +67,7 @@
             <section class="link-card">
                 <h2><i class="bi bi-key"></i> Use Your Claim Code</h2>
                 <p>Enter the case number and claim code printed on the acknowledgment slip SDRU gave you. Your account's email or student number must match the details you gave the SDRU office.</p>
-                <form method="POST" action="{{ route('complaints.link') }}" data-no-ajax="true" autocomplete="off">
+                <form method="POST" action="{{ route('complaints.link') }}" data-no-ajax="true" data-sicms-once="true" autocomplete="off">
                     @darisCsrf
                     <div class="link-grid">
                         <div class="field">

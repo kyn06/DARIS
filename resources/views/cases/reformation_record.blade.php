@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
     <style>
         body { align-items: stretch; background: var(--bg-page, #f5f7f4); color: var(--text-primary, #172017); justify-content: flex-start; padding: 0; }
         .record-page { min-height: 100vh; width: 100%; }
@@ -44,7 +44,7 @@
                 <div class="record-hero">
                     <div>
                         <a class="record-back" href="{{ route('cases.show') }}?id={!! (int) $complaintId !!}"><i class="bi bi-arrow-left"></i> Back to View Case</a>
-                        <h1><i class="bi bi-journal-text"></i> Complete Session History — {{ $case['case_number'] }}</h1>
+                        <h1><i class="bi bi-journal-text"></i> Complete Session History â€” {{ $case['case_number'] }}</h1>
                         <p>Complete chronological timeline and attendance log of all reformation sessions.</p>
                     </div>
                     <div>
@@ -92,7 +92,7 @@ $att = $record['attendance'] ?? 'Attended';
                                     <td style="white-space:nowrap;">{{ date('M d, Y', strtotime($record['progress_date'] ?: $record['created_at'])) }}</td>
                                     <td><span class="status-pill" style="background:{!! $attBg !!}; font-size:11px;">{{ $att }}</span></td>
                                     <td><span class="status-pill" style="font-size:11px;">{{ $record['progress_status'] ?? 'Ongoing' }}</span></td>
-                                    <td style="white-space:nowrap;">{!! !empty($record['next_session_date']) ? h(date('M d, Y', strtotime($record['next_session_date']))) : '—' !!}</td>
+                                    <td style="white-space:nowrap;">{!! !empty($record['next_session_date']) ? h(date('M d, Y', strtotime($record['next_session_date']))) : 'â€”' !!}</td>
                                     <td class="session-notes-cell">
                                         @if (!empty($record['remarks']))
                                             <div>{{ $record['remarks'] }}</div>
@@ -105,7 +105,7 @@ $att = $record['attendance'] ?? 'Attended';
                                             </div>
                                         @endif
                                         @if (empty($record['remarks']) && empty($attachments))
-                                            <span class="muted">—</span>
+                                            <span class="muted">â€”</span>
                                         @endif
                                     </td>
                                     <td style="white-space:nowrap; font-size:12px;">{{ person_name($record['coordinator_first_name'] ?? '', $record['coordinator_last_name'] ?? '') }}</td>

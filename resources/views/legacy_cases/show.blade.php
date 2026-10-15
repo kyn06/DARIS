@@ -192,7 +192,7 @@
             }
         }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
 </head>
 
 <body>
@@ -223,7 +223,7 @@
 
                 @if ($canApprove && $creationApproval && ($creationApproval['status'] ?? '') === 'Pending')
                     <section class="panel" id="legacy-approval">
-                        <h2>Head Review — Migrated Case</h2>
+                        <h2>Head Review â€” Migrated Case</h2>
                         <div class="case-summary-item"><div class="label">Requested by</div><div class="value">{{ person_name($case['submitted_by_first_name'] ?? '', $case['submitted_by_last_name'] ?? '') }}</div></div>
                         <form id="legacyApprovalForm" class="action-form" method="POST" action="{{ route('legacy_cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-sicms-validate>
                             @darisCsrf

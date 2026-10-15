@@ -9,7 +9,6 @@ use App\Helpers\OtherOption;
 use App\Helpers\PersonName;
 use App\Helpers\PhoneNumber;
 use App\Helpers\Sex;
-use Exception;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -608,13 +607,19 @@ class ComplaintIntake
     }
 
     /**
-     * Complaint evidence is always kept in local storage, under random file
-     * names (FileUploadService::storeLocally). $docType tags the rows.
+     * Complaint evidence, under random file names. With an uploader it is
+     * stored through FileUploadService::saveToEvidence() (the Drive owner for
+     * that uploader and case, or the server); without one it stays on the
+     * server. $docType tags the rows.
      *
      * @param UploadedFile[] $files
      */
-    public static function saveEvidenceFiles(array $files, ?string $docType = null): array
+    public static function saveEvidenceFiles(array $files, ?string $docType = null, int $uploaderAccountId = 0, ?int $complaintId = null): array
     {
+        if ($uploaderAccountId > 0) {
+            return FileUploadService::saveToEvidence($files, $uploaderAccountId, $complaintId, $docType);
+        }
+
         return array_map(function (array $saved) {
             if ($saved['doc_type'] === null) unset($saved['doc_type']);
             return $saved;

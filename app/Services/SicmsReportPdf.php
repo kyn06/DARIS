@@ -157,9 +157,10 @@ class SicmsReportPdf extends FPDF {
     }
 
     public function caseRow(array $values) {
+        $this->SetFont('Helvetica', '', 7.5);
         $lineCounts = [];
         foreach ($values as $index => $value) $lineCounts[] = $this->lineCount($this->widths[$index], $this->clean($value));
-        $height = max(1, max($lineCounts)) * 5;
+        $height = max(1, max($lineCounts)) * 4 + 2;
         if ($this->GetY() + $height > 190) {
             $this->AddPage();
             $this->sectionTitle('Case Report (continued)');
@@ -230,95 +231,257 @@ class SicmsReportPdf extends FPDF {
         }
     }
 
+    /**
+     * Table with a dark header row, zebra rows and an optional dark total row.
+     * The first column is left-aligned; columns whose values are all numbers
+     * are centred. Row heights follow the wrapped text (see lineCount()).
+     */
     public function renderStatsTable(array $columns, array $widths, array $rows, $totalRow = null) {
-        $pageBreakY = 195;
-        $pageBreakMargin = 3;
-
-        $drawHeader = function () use ($columns, $widths, $pageBreakY, $pageBreakMargin) {
-            $texts = array_map([$this, 'clean'], $columns);
-            $lineCounts = [];
-            foreach ($texts as $index => $text) $lineCounts[] = $this->lineCount($widths[$index], $text);
-            $height = max(1, max($lineCounts)) * 6;
-
-            if ($this->GetY() + $height > $pageBreakY - $pageBreakMargin) {
-                $this->AddPage();
+        $pageBreakY = $this->PageBreakTrigger;
+        $lineHeight = 4;
+        $align = [];
+        foreach (array_keys($columns) as $index) {
+            $numeric = $index > 0 && $rows !== [];
+            foreach ($rows as $row) {
+                if (!preg_match('/^[\d.,%+\- ]+$/', trim((string) ($row[$index] ?? '')))) { $numeric = false; break; }
             }
+            $align[$index] = $index === 0 ? 'L' : ($numeric ? 'C' : 'L');
+        }
 
-            $x = $this->GetX();
+        $drawRow = function (array $texts, string $style) use ($widths, $lineHeight, $align): void {
+            $this->SetFont('Helvetica', in_array($style, ['head', 'total'], true) ? 'B' : '', $style === 'head' ? 7.5 : 8);
+            $lines = 1;
+            foreach ($texts as $index => $text) $lines = max($lines, $this->lineCount($widths[$index], $text));
+            $height = $lines * $lineHeight + 2;
+            $x = $this->lMargin;
             $y = $this->GetY();
-            $this->SetFillColor(18, 60, 27);
-            $this->SetTextColor(255, 255, 255);
-            $this->SetFont('Helvetica', 'B', 8);
             foreach ($texts as $index => $text) {
                 $width = $widths[$index];
-                $this->Rect($x, $y, $width, $height, 'DF');
+                $this->Rect($x, $y, $width, $height, $style === 'zebra' ? 'DF' : ($style === 'body' ? 'D' : 'DF'));
                 $this->SetXY($x + 1, $y + 1);
-                $this->MultiCell($width - 2, 4, $text, 0, 'C');
+                $this->MultiCell($width - 2, $lineHeight, $text, 0, $style === 'head' ? 'C' : $align[$index]);
                 $x += $width;
             }
             $this->SetXY($this->lMargin, $y + $height);
+        };
+        $rowHeight = function (array $texts) use ($widths, $lineHeight): float {
+            $lines = 1;
+            foreach ($texts as $index => $text) $lines = max($lines, $this->lineCount($widths[$index], $text));
+            return $lines * $lineHeight + 2;
+        };
+        $drawHeader = function () use ($columns, $drawRow): void {
+            $this->SetDrawColor(18, 60, 27);
+            $this->SetFillColor(18, 60, 27);
+            $this->SetTextColor(255, 255, 255);
+            $drawRow(array_map([$this, 'clean'], $columns), 'head');
             $this->SetTextColor(23, 32, 23);
+            $this->SetDrawColor(205, 219, 202);
         };
 
+        $this->SetFont('Helvetica', 'B', 7.5);
+        $headerHeight = $rowHeight(array_map([$this, 'clean'], $columns));
+        $this->SetFont('Helvetica', '', 8);
+        $firstRowHeight = $rows ? $rowHeight(array_map([$this, 'clean'], $rows[0])) : 0;
+        $tableHeight = $headerHeight;
+        foreach ($rows as $row) $tableHeight += $rowHeight(array_map([$this, 'clean'], $row));
+        if ($totalRow !== null) $tableHeight += $rowHeight(array_map([$this, 'clean'], $totalRow));
+        $pageRoom = $pageBreakY - $this->tMargin - 22;
+        if ($this->GetY() + $headerHeight + $firstRowHeight > $pageBreakY
+            || ($tableHeight <= $pageRoom && $this->GetY() + $tableHeight > $pageBreakY)) {
+            $this->AddPage();
+        }
         $drawHeader();
 
         $rowIndex = 0;
         foreach ($rows as $values) {
             $cleanValues = array_map([$this, 'clean'], $values);
-            $lineCounts = [];
-            foreach ($cleanValues as $index => $text) $lineCounts[] = $this->lineCount($widths[$index], $text);
-            $height = max(1, max($lineCounts)) * 6;
-
-            if ($this->GetY() + $height > $pageBreakY - $pageBreakMargin) {
+            $this->SetFont('Helvetica', '', 8);
+            if ($this->GetY() + $rowHeight($cleanValues) > $pageBreakY) {
                 $this->AddPage();
                 $drawHeader();
             }
-
-            $fill = $rowIndex++ % 2 === 1;
-            $x = $this->GetX();
-            $y = $this->GetY();
-            $this->SetFillColor(247, 250, 246);
-            $this->SetFont('Helvetica', '', 8);
-            foreach ($cleanValues as $index => $text) {
-                $width = $widths[$index];
-                $this->Rect($x, $y, $width, $height, $fill ? 'DF' : 'D');
-                $this->SetXY($x + 1, $y + 1);
-                $this->MultiCell($width - 2, 4, $text, 0, 'L');
-                $x += $width;
-            }
-            $this->SetXY($this->lMargin, $y + $height);
+            $zebra = $rowIndex++ % 2 === 1;
+            $this->SetFillColor(246, 250, 245);
+            $drawRow($cleanValues, $zebra ? 'zebra' : 'body');
         }
 
         if ($totalRow !== null) {
             $cleanTotal = array_map([$this, 'clean'], $totalRow);
-            $lineCounts = [];
-            foreach ($cleanTotal as $index => $text) $lineCounts[] = $this->lineCount($widths[$index], $text);
-            $height = max(1, max($lineCounts)) * 6;
-
-            if ($this->GetY() + $height > $pageBreakY - $pageBreakMargin) {
+            $this->SetFont('Helvetica', 'B', 8);
+            if ($this->GetY() + $rowHeight($cleanTotal) > $pageBreakY) {
                 $this->AddPage();
                 $drawHeader();
             }
-
-            $x = $this->GetX();
-            $y = $this->GetY();
-            $this->SetFillColor(18, 60, 27);
-            $this->SetTextColor(255, 255, 255);
-            $this->SetFont('Helvetica', 'B', 8);
-            foreach ($cleanTotal as $index => $text) {
-                $width = $widths[$index];
-                $this->Rect($x, $y, $width, $height, 'DF');
-                $this->SetXY($x + 1, $y + 1);
-                $this->MultiCell($width - 2, 4, $text, 0, 'C');
-                $x += $width;
-            }
-            $this->SetXY($this->lMargin, $y + $height);
-            $this->SetTextColor(23, 32, 23);
+            $this->SetFillColor(226, 240, 223);
+            $drawRow($cleanTotal, 'total');
         }
 
+        $this->SetDrawColor(0, 0, 0);
         $this->Ln(5);
     }
 
+    /**
+     * Column widths that fill the usable width: each column gets at least room
+     * for its longest word (header in bold 7.5 pt, values in 8 pt), so headings
+     * such as "Verification" never break inside the word; the rest of the width
+     * is shared out in proportion.
+     */
+    public function fitWidths(array $columns, array $rows, float $usable = 273): array
+    {
+        $needs = [];
+        foreach (array_values($columns) as $index => $heading) {
+            $this->SetFont('Helvetica', 'B', 7.5);
+            $need = 0;
+            foreach (preg_split('/\s+/', $this->clean($heading)) as $word) $need = max($need, $this->GetStringWidth($word));
+            $this->SetFont('Helvetica', '', 8);
+            foreach ($rows as $row) {
+                $value = $this->clean($row[$index] ?? '');
+                $need = max($need, $index === 0 ? $this->GetStringWidth($value) : $this->GetStringWidth($value));
+            }
+            $needs[] = $need + 2 + 2 * $this->cMargin + 1;
+        }
+        $total = array_sum($needs);
+        if ($total >= $usable) {
+            return array_map(fn ($need) => $usable * $need / $total, $needs);
+        }
+        $extra = ($usable - $total) / count($needs);
+
+        return array_map(fn ($need) => $need + $extra, $needs);
+    }
+
+    /** Vertical bar chart (years, months, ...): bars with value labels on a light grid. */
+    public function barChart(string $title, array $labels, array $values, float $chartHeight = 46): void
+    {
+        $values = array_map('intval', $values);
+        if (!$labels || max($values ?: [0]) <= 0) return;
+        $blockHeight = $chartHeight + 22;
+        if ($this->GetY() + $blockHeight > $this->PageBreakTrigger) $this->AddPage();
+
+        $this->chartTitle($title);
+        $left = $this->lMargin + 10;
+        $width = 273 - 12;
+        $top = $this->GetY() + 3;
+        $bottom = $top + $chartHeight;
+        $max = $this->niceMax(max($values));
+
+        $this->SetFont('Helvetica', '', 6.5);
+        $this->SetTextColor(107, 122, 103);
+        $this->SetDrawColor(226, 234, 224);
+        $this->SetLineWidth(0.2);
+        foreach ([0, 0.25, 0.5, 0.75, 1] as $step) {
+            $y = $bottom - $chartHeight * $step;
+            $this->Line($left, $y, $left + $width, $y);
+            $this->SetXY($this->lMargin, $y - 2);
+            $this->Cell(9, 4, (string) round($max * $step), 0, 0, 'R');
+        }
+
+        $count = count($labels);
+        $slot = $width / $count;
+        $barWidth = min(18, $slot * 0.6);
+        foreach (array_values($labels) as $index => $label) {
+            $value = $values[$index] ?? 0;
+            $x = $left + $slot * $index + ($slot - $barWidth) / 2;
+            $barHeight = $max > 0 ? $chartHeight * $value / $max : 0;
+            [$r, $g, $b] = $this->paletteColor($index);
+            $this->SetFillColor($r, $g, $b);
+            if ($barHeight > 0) $this->Rect($x, $bottom - $barHeight, $barWidth, $barHeight, 'F');
+            if ($value > 0) {
+                $this->SetFont('Helvetica', 'B', 7);
+                $this->SetTextColor(18, 60, 27);
+                $this->SetXY($x - 4, $bottom - $barHeight - 4.5);
+                $this->Cell($barWidth + 8, 4, (string) $value, 0, 0, 'C');
+            }
+            $this->SetFont('Helvetica', '', 6.5);
+            $this->SetTextColor(83, 96, 82);
+            $this->SetXY($left + $slot * $index, $bottom + 1);
+            $this->MultiCell($slot, 3, $this->fitText($this->clean($label), $slot * 2 - 2), 0, 'C');
+        }
+
+        $this->SetTextColor(23, 32, 23);
+        $this->SetXY($this->lMargin, $bottom + 9);
+        $this->Ln(4);
+    }
+
+    /** Horizontal bar chart for long labels (statuses, classifications, colleges): one row per item. */
+    public function horizontalBarChart(string $title, array $labels, array $values, bool $skipZero = true): void
+    {
+        $items = [];
+        foreach (array_values($labels) as $index => $label) {
+            $value = (int) ($values[$index] ?? 0);
+            if ($skipZero && $value <= 0) continue;
+            $items[] = [$this->clean($label), $value, $index];
+        }
+        if (!$items || max(array_column($items, 1)) <= 0) return;
+
+        $rowHeight = 6.5;
+        if ($this->GetY() + 12 + $rowHeight * min(3, count($items)) > $this->PageBreakTrigger) $this->AddPage();
+        $this->chartTitle($title);
+        $labelWidth = 70;
+        $barArea = 273 - $labelWidth - 22;
+        $max = max(array_column($items, 1));
+        foreach ($items as [$label, $value, $colorIndex]) {
+            if ($this->GetY() + $rowHeight > $this->PageBreakTrigger) {
+                $this->AddPage();
+                $this->chartTitle($title . ' (continued)');
+            }
+            $y = $this->GetY();
+            $this->SetFont('Helvetica', '', 7.5);
+            $this->SetTextColor(23, 32, 23);
+            $this->SetXY($this->lMargin, $y);
+            $this->Cell($labelWidth - 2, $rowHeight, $this->fitText($label, $labelWidth - 4), 0, 0, 'R');
+            $x = $this->lMargin + $labelWidth;
+            $this->SetFillColor(239, 245, 238);
+            $this->Rect($x, $y + 1.2, $barArea, $rowHeight - 2.4, 'F');
+            [$r, $g, $b] = $this->paletteColor($colorIndex);
+            $this->SetFillColor($r, $g, $b);
+            $this->Rect($x, $y + 1.2, max(0.8, $barArea * $value / $max), $rowHeight - 2.4, 'F');
+            $this->SetFont('Helvetica', 'B', 7.5);
+            $this->SetTextColor(18, 60, 27);
+            $this->SetXY($x + $barArea + 2, $y);
+            $this->Cell(18, $rowHeight, (string) $value, 0, 0, 'L');
+            $this->SetXY($this->lMargin, $y + $rowHeight);
+        }
+        $this->SetTextColor(23, 32, 23);
+        $this->Ln(5);
+    }
+
+    private function chartTitle(string $title): void
+    {
+        $this->SetFont('Helvetica', 'B', 8.5);
+        $this->SetTextColor(18, 60, 27);
+        $this->Cell(0, 6, $this->clean($title), 0, 1, 'L');
+        $this->SetTextColor(23, 32, 23);
+    }
+
+    /** Same order as the on-screen report charts. */
+    private function paletteColor(int $index): array
+    {
+        $palette = [[26, 157, 0], [13, 123, 102], [67, 56, 202], [224, 168, 0], [190, 18, 60], [85, 122, 149], [126, 34, 206]];
+
+        return $palette[$index % count($palette)];
+    }
+
+    /** Axis maximum made of four equal whole-number steps of 1, 2, 5, 10, 20, 25, 50 ... */
+    private function niceMax(int $value): int
+    {
+        $step = max(1, (int) ceil($value / 4));
+        $magnitude = 10 ** (int) floor(log10($step));
+        foreach ([1, 2, 2.5, 5, 10] as $factor) {
+            $candidate = $factor * $magnitude;
+            if ($candidate >= $step && floor($candidate) == $candidate) return (int) ($candidate * 4);
+        }
+
+        return 40 * $magnitude;
+    }
+
+    /** Shortens text with "..." until it fits $width in the current font. */
+    private function fitText(string $text, float $width): string
+    {
+        if ($this->GetStringWidth($text) <= $width) return $text;
+        while (mb_strlen($text) > 1 && $this->GetStringWidth($text . '...') > $width) $text = mb_substr($text, 0, -1);
+
+        return rtrim($text) . '...';
+    }
     public function columnWidths($totalColumns, $first = 22, $last = 22) {
         $usable = 273;
         $middleCount = max(0, (int) $totalColumns - 2);
@@ -343,19 +506,34 @@ class SicmsReportPdf extends FPDF {
         return iconv('UTF-8', 'windows-1252//TRANSLIT//IGNORE', (string) $value);
     }
 
+    /**
+     * Lines MultiCell($width - 2, ...) will use for $text in the current font.
+     * MultiCell also keeps cMargin on both sides and splits words that are wider
+     * than the cell, so both are counted (otherwise rows overlap the next one).
+     */
     private function lineCount($width, $text) {
-        $words = preg_split('/\s+/', trim($text));
-        $lines = 1;
-        $current = '';
-        foreach ($words as $word) {
-            $candidate = $current === '' ? $word : $current . ' ' . $word;
-            if ($this->GetStringWidth($candidate) > $width - 2) {
-                $lines++;
-                $current = $word;
-            } else {
-                $current = $candidate;
+        $available = max(1, $width - 2 - 2 * $this->cMargin);
+        $lines = 0;
+        foreach (preg_split('/\R/', (string) $text) as $paragraph) {
+            $lines++;
+            $current = '';
+            foreach (preg_split('/\s+/', trim($paragraph)) as $word) {
+                if ($word === '') continue;
+                $wordWidth = $this->GetStringWidth($word);
+                if ($wordWidth > $available) {
+                    $lines += (int) ceil($wordWidth / $available) - ($current === '' ? 1 : 0);
+                    $current = '';
+                    continue;
+                }
+                $candidate = $current === '' ? $word : $current . ' ' . $word;
+                if ($this->GetStringWidth($candidate) > $available) {
+                    $lines++;
+                    $current = $word;
+                } else {
+                    $current = $candidate;
+                }
             }
         }
-        return $lines;
+        return max(1, $lines);
     }
 }

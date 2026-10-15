@@ -84,3 +84,66 @@ Artisan::command('daris:archive-completed-reformations', function () {
 })->purpose('Archive reformation cases seven days after the SDRU Head approved them');
 
 Schedule::command('daris:archive-completed-reformations')->hourly()->timezone(config('app.timezone'));
+
+/*
+ * Encrypts the existing personal information and confidential case text that
+ * App\Support\FieldEncryption lists (run "php artisan migrate" first so the
+ * columns are wide enough). Resumable and idempotent: already-encrypted values
+ * are skipped, so an interrupted run can simply be started again.
+ *
+ *   php artisan daris:encrypt-fields --status      counts only, changes nothing
+ *   php artisan daris:encrypt-fields               backup first, then encrypt
+ *   php artisan daris:encrypt-fields --decrypt     restore plaintext (rollback)
+ *
+ * A password-protected backup is created first (BackupService) unless
+ * --backup-taken confirms one was made another way. The backup password is
+ * prompted for, or read from DARIS_BACKUP_PASSWORD for unattended runs.
+ */
+Artisan::command('daris:encrypt-fields {--status : Show plaintext/encrypted counts and exit} {--decrypt : Decrypt instead of encrypt}
+        {--batch=200 : Rows per transaction} {--backup-taken : A verified database backup already exists} {--force : Do not ask for confirmation}', function () {
+    $migrator = new App\Services\FieldEncryptionMigrator((int) $this->option('batch'));
+    $report = function () use ($migrator) {
+        $rows = [];
+        foreach ($migrator->status() as $field => $counts) $rows[] = [$field, $counts['plaintext'], $counts['encrypted']];
+        $this->table(['Field', 'Plaintext values', 'Encrypted values'], $rows);
+
+        return array_sum(array_column($rows, 1));
+    };
+
+    $this->line('Database: ' . DB::connection()->getDatabaseName());
+    if ($this->option('status')) {
+        $report();
+        return 0;
+    }
+
+    if ($narrow = $migrator->narrowColumns()) {
+        $this->error('Run "php artisan migrate" first. These columns are too narrow for ciphertext: ' . implode(', ', $narrow));
+        return 1;
+    }
+
+    $decrypt = (bool) $this->option('decrypt');
+    if (!$this->option('backup-taken')) {
+        // From the environment for unattended runs, otherwise asked for (never a command-line option).
+        $password = (string) (getenv('DARIS_BACKUP_PASSWORD') ?: $this->secret('Password for the backup taken before this change (12+ characters)'));
+        try {
+            $backup = App\Services\BackupService::createEncryptedBackup($password, App\Services\BackupService::databaseConfig());
+        } catch (Throwable $exception) {
+            $this->error('Backup failed, nothing was changed: ' . $exception->getMessage());
+            return 1;
+        }
+        $this->info('Backup saved: ' . $backup['filename'] . ' (' . $backup['local_size_label'] . ')');
+    }
+    if (!$this->option('force') && !$this->confirm(($decrypt ? 'Decrypt' : 'Encrypt') . ' the registered fields in ' . DB::connection()->getDatabaseName() . '?')) {
+        return 1;
+    }
+
+    $migrator->run($decrypt, fn (string $table, int $changed) => $this->line(str_pad($table, 28) . $changed . ' row(s) ' . ($decrypt ? 'decrypted' : 'encrypted')));
+    $remaining = $report();
+    if (!$decrypt && $remaining > 0) {
+        $this->error($remaining . ' plaintext value(s) remain. Re-run the command to finish.');
+        return 1;
+    }
+    $this->info($decrypt ? 'Decryption complete.' : 'All registered fields are encrypted.');
+
+    return 0;
+})->purpose('Encrypt personal information and confidential case text at rest');

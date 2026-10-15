@@ -4,7 +4,9 @@ namespace App\Services;
 
 use Exception;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Throwable;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Validation and storage of evidence/attachment uploads: the one set of
@@ -16,8 +18,9 @@ use Throwable;
  * name (random_bytes) with the extension of their actual content; the name
  * the user chose is kept only as original_filename (display metadata).
  *
- * Files go to the uploader's Google Drive when it is connected, otherwise to
- * the private evidence folder. Paths are recorded in the database in their
+ * saveToEvidence() keeps files in the Google Drive that
+ * GoogleDriveService::forEvidenceUpload() picks for the uploader and case,
+ * otherwise in the private evidence folder. Paths are recorded in the database in their
  * original relative form ("storage/evidence/<file>") and resolved with
  * storagePath(), which maps them under storage/app/.
  */
@@ -276,13 +279,27 @@ class FileUploadService
         return self::filesErrors($files);
     }
 
-    /** Stores evidence uploads and returns the metadata rows to record. */
-    public static function saveToEvidence($files, $accountId = 0): array
+    /**
+     * Stores evidence uploads and returns the metadata rows to record. Files go
+     * to the Drive owner GoogleDriveService::forEvidenceUpload() picks for this
+     * uploader and case, and to the server's evidence folder when there is none
+     * or the upload fails. $docType, when given, is kept on each row.
+     * $allowDrive = false keeps the files on the server (uploads that are
+     * re-validated from disk later, e.g. files held for Head approval).
+     */
+    public static function saveToEvidence($files, $accountId = 0, ?int $complaintId = null, ?string $docType = null, bool $allowDrive = true): array
     {
         $savedFiles = [];
         $uploadDir = self::storagePath('storage/evidence');
-        $drive = new GoogleDriveService(null, (int) $accountId);
-        $driveEnabled = $drive->isAvailable();
+        $drive = $allowDrive ? GoogleDriveService::forEvidenceUpload((int) $accountId, $complaintId) : null;
+        if ($allowDrive && $drive === null && GoogleDriveService::$lastSkipReason !== '' && self::normalizeUploadedFiles($files)) {
+            Log::info('DARIS Drive: evidence kept on the server because ' . GoogleDriveService::$lastSkipReason);
+        }
+        $driveEnabled = $drive !== null && $drive->isAvailable();
+        if ($drive !== null && !$driveEnabled) {
+            Log::warning('DARIS Drive: evidence owner #' . (int) ($drive->owner()['account_id'] ?? 0) . ' (' . $drive->owner()['connection'] . ') is not reachable; files are kept on the server. ' . $drive->lastError());
+        }
+        $uploader = (int) $accountId > 0 ? (int) $accountId : null;
 
         if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true) && !is_dir($uploadDir)) {
             throw new Exception('Unable to create the evidence directory.');
@@ -312,17 +329,24 @@ class FileUploadService
                             'storage_provider' => 'google_drive',
                             'drive_file_id' => $driveFile['drive_file_id'],
                             'drive_web_view_link' => $driveFile['drive_web_view_link'],
-                        ];
+                            'drive_owner_account_id' => $drive->owner()['account_id'],
+                            'drive_owner_connection' => $drive->owner()['connection'],
+                            'uploaded_by_account_id' => $uploader,
+                        ] + ($docType !== null ? ['doc_type' => $docType] : []);
                         continue;
                     }
+                    Log::warning('DARIS Drive: upload failed, file kept on the server. ' . $drive->lastError());
                 }
 
-                $saved = self::storeLocally($file);
-                unset($saved['doc_type']);
+                $saved = self::storeLocally($file, $docType);
+                if ($docType === null) unset($saved['doc_type']);
                 $savedFiles[] = $saved + [
                     'storage_provider' => 'local',
                     'drive_file_id' => null,
                     'drive_web_view_link' => null,
+                    'drive_owner_account_id' => null,
+                    'drive_owner_connection' => null,
+                    'uploaded_by_account_id' => $uploader,
                 ];
             }
         } catch (Throwable $exception) {
@@ -396,7 +420,7 @@ class FileUploadService
                 'file_path' => $expectedRelativePath,
                 'mime_type' => $mimeType,
                 'file_size' => $actualSize,
-            ];
+            ] + (isset($file['uploaded_by_account_id']) ? ['uploaded_by_account_id' => (int) $file['uploaded_by_account_id']] : []);
         }
 
         return $validated;
@@ -408,9 +432,85 @@ class FileUploadService
             if (is_array($file) && array_key_exists('file_path', $file)) {
                 $path = self::evidenceFilePath($file['file_path']);
                 if ($path !== null && is_file($path)) @unlink($path);
+                // A Drive copy whose record was never saved is removed from the owner's Drive too.
+                if (($file['storage_provider'] ?? '') === 'google_drive' && !empty($file['drive_file_id']) && !empty($file['drive_owner_connection'])) {
+                    GoogleDriveService::forOwner($file['drive_owner_account_id'] ?? null, (string) $file['drive_owner_connection'])->delete($file['drive_file_id']);
+                }
                 continue;
             }
             if (is_array($file)) self::removeSavedFiles($file);
         }
+    }
+
+    /**
+     * Files held on the server for Head approval (already re-validated by
+     * validateStoredFiles) are moved to the Drive owner of the account that
+     * requested the action, once it is approved. Each file that uploads is
+     * removed from the server; any that fail stay on the server unchanged.
+     */
+    public static function moveApprovedFilesToDrive(array $files, int $requesterAccountId, ?int $complaintId = null): array
+    {
+        $drive = GoogleDriveService::forEvidenceUpload($requesterAccountId, $complaintId);
+        if ($drive === null || !$files) return $files;
+        if (!$drive->isAvailable()) {
+            Log::warning('DARIS Drive: approved files kept on the server; evidence owner #' . (int) ($drive->owner()['account_id'] ?? 0) . ' is not reachable. ' . $drive->lastError());
+            return $files;
+        }
+
+        foreach ($files as $index => $file) {
+            $path = self::evidenceFilePath($file['file_path'] ?? '');
+            if ($path === null || !is_file($path)) continue;
+            $driveFile = $drive->upload($path, basename($path), (string) ($file['mime_type'] ?? mime_content_type($path)));
+            if (!$driveFile) {
+                Log::warning('DARIS Drive: an approved file stayed on the server (upload failed). ' . $drive->lastError());
+                continue;
+            }
+            @unlink($path);
+            $files[$index] = [
+                'original_filename' => $file['original_filename'],
+                'stored_filename' => '',
+                'file_path' => '',
+                'mime_type' => $file['mime_type'],
+                'file_size' => (int) $file['file_size'],
+                'storage_provider' => 'google_drive',
+                'drive_file_id' => $driveFile['drive_file_id'],
+                'drive_web_view_link' => $driveFile['drive_web_view_link'],
+                'drive_owner_account_id' => $drive->owner()['account_id'],
+                'drive_owner_connection' => $drive->owner()['connection'],
+                'uploaded_by_account_id' => $file['uploaded_by_account_id'] ?? ($requesterAccountId ?: null),
+            ];
+        }
+
+        return $files;
+    }
+
+    private static ?bool $hasOwnerColumns = null;
+
+    /**
+     * Storage columns for one saved upload, for the complaint_evidence insert:
+     * provider, Drive file id, Drive owner and uploader. The owner/uploader
+     * columns are included only once their migration has run.
+     */
+    public static function trackingColumns(array $file): array
+    {
+        $columns = [
+            'storage_provider' => (string) ($file['storage_provider'] ?? 'local'),
+            'drive_file_id' => $file['drive_file_id'] ?? null,
+            'drive_web_view_link' => $file['drive_web_view_link'] ?? null,
+        ];
+        try {
+            self::$hasOwnerColumns ??= Schema::hasColumn('complaint_evidence', 'drive_owner_account_id');
+        } catch (Throwable) {
+            self::$hasOwnerColumns = false;
+        }
+        if (self::$hasOwnerColumns) {
+            $columns += [
+                'drive_owner_account_id' => $file['drive_owner_account_id'] ?? null,
+                'drive_owner_connection' => $file['drive_owner_connection'] ?? null,
+                'uploaded_by_account_id' => $file['uploaded_by_account_id'] ?? null,
+            ];
+        }
+
+        return $columns;
     }
 }

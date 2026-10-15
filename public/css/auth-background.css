@@ -1,0 +1,62 @@
+/* ==========================================================
+   Photo background for the public sign-up pages (Create Account,
+   respondent invitation). Add class "auth-photo-bg" to <body> and set
+   --auth-bg to the login photo with asset() in the view, so the path
+   works locally and on the live host:
+     style="--auth-bg: url('{{ asset('assets/bg_login1.jpg') }}?v=20260930a')"
+   The photo sits on a fixed layer behind the page (iOS ignores
+   background-attachment:fixed) under a green-to-white wash whose top
+   stays light enough for the dark-green DARIS heading.
+   ========================================================== */
+body.auth-photo-bg { background: #eef4ec; }
+body.auth-photo-bg::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, .55), transparent 60%),
+        linear-gradient(180deg, rgba(247, 250, 246, .86) 0%, rgba(240, 248, 238, .72) 34%, rgba(214, 236, 210, .62) 68%, rgba(26, 122, 34, .42) 100%),
+        var(--auth-bg, none) center 40% / cover no-repeat;
+    filter: saturate(1.05);
+}
+
+html[data-theme="dark"] body.auth-photo-bg { background: #0d1411; }
+html[data-theme="dark"] body.auth-photo-bg::before {
+    background:
+        linear-gradient(180deg, rgba(10, 18, 14, .9) 0%, rgba(12, 24, 17, .82) 45%, rgba(18, 60, 27, .72) 100%),
+        var(--auth-bg, none) center 40% / cover no-repeat;
+}
+
+@media screen and (max-width: 575.98px) {
+    body.auth-photo-bg::before { background-position: center, center, center 30%; }
+    html[data-theme="dark"] body.auth-photo-bg::before { background-position: center, center 30%; }
+}
+
+/* "Deep" variant (add class "auth-photo-bg--deep"): the same deep-green,
+   softly blurred photo as the login page, with the white DARIS heading. The
+   layer extends past the viewport so the blur has no light edges. */
+body.auth-photo-bg.auth-photo-bg--deep { background: #0b2f16; }
+body.auth-photo-bg.auth-photo-bg--deep::before {
+    inset: -24px;
+    background:
+        linear-gradient(rgba(11, 47, 22, .58), rgba(11, 47, 22, .66)),
+        var(--auth-bg, none) center 40% / cover no-repeat;
+    filter: blur(6px) saturate(1.05);
+}
+html[data-theme="dark"] body.auth-photo-bg.auth-photo-bg--deep { background: #050b08; }
+html[data-theme="dark"] body.auth-photo-bg.auth-photo-bg--deep::before {
+    background:
+        linear-gradient(rgba(6, 14, 9, .82), rgba(4, 10, 7, .9)),
+        var(--auth-bg, none) center 40% / cover no-repeat;
+}
+.auth-photo-bg--deep .auth-brand,
+.auth-photo-bg--deep .org-name { color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+.auth-photo-bg--deep .auth-system-name { text-shadow: 0 2px 10px rgba(0, 0, 0, .35); }
+.auth-photo-bg--deep .seal { filter: drop-shadow(0 4px 12px rgba(0, 0, 0, .25)); }
+html[data-theme="dark"] .auth-photo-bg--deep .auth-brand { color: #eaf7ee; }
+@media screen and (max-width: 575.98px) {
+    body.auth-photo-bg.auth-photo-bg--deep::before,
+    html[data-theme="dark"] body.auth-photo-bg.auth-photo-bg--deep::before { background-position: center, center 30%; }
+}

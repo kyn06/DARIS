@@ -149,7 +149,8 @@ class GoogleSignInController extends Controller
             return redirect()->to(route('respondent.activate') . '?token=' . urlencode($invitationToken));
         }
 
-        return redirect()->route('dashboard');
+        // Back to the page that sent a signed-out user here (e.g. a case link in an email).
+        return redirect()->intended(route('dashboard'));
     }
 
     private function redirectUri(array $config): string

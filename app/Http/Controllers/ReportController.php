@@ -32,24 +32,24 @@ class ReportController extends Controller
     /** Reports & analytics (analytics/yearly modes, ?ajax=1 JSON, ?export=excel|pdf|print). */
     public function index(Request $request)
     {
-        return $this->render($request, 'reports.index');
+        return $this->render($request);
     }
 
-    /** The discipline coordinator's own-case report (legacy reports/coordinator.php). */
+    /** The discipline coordinator's own-case report (legacy reports/coordinator.php); same page, own-case data. */
     public function coordinator(Request $request)
     {
         $request->query->set('coordinator_report', '1');
-        return $this->render($request, 'reports.coordinator');
+        return $this->render($request);
     }
 
-    private function render(Request $request, string $view)
+    private function render(Request $request)
     {
         $this->bootLegacyRequest($request);
         $this->authenticate();
         $viewData = $this->reportData();
 
         // As in the legacy view, print mode comes from the query string (the data array always carries isPrint = false).
-        return view($view, ['isPrint' => ($this->get['export'] ?? '') === 'print'] + $viewData + [
+        return view('reports.index', ['isPrint' => ($this->get['export'] ?? '') === 'print'] + $viewData + [
             'summary' => [],
             'charts' => [],
             'rows' => [],
@@ -293,6 +293,20 @@ class ReportController extends Controller
         $pdf->AddPage();
         $pdf->reportHeading($this->allFilterValues($filters, $data['options'] ?? []));
         $pdf->executiveSummary($data['summary']);
+
+        $chart = fn(string $key) => chart_payload($data[$key] ?? []);
+        $hasCharts = array_filter(['casesByStatus', 'casesByClassification', 'casesByCollege', 'casesByMonth'],
+            fn($key) => array_sum($chart($key)['values']) > 0);
+        if ($hasCharts) {
+            $pdf->sectionTitle('Charts');
+            foreach (['casesByStatus' => 'Cases by Status', 'casesByClassification' => 'Cases by Classification', 'casesByCollege' => 'Cases by College'] as $key => $title) {
+                $payload = $chart($key);
+                $pdf->horizontalBarChart($title, $payload['labels'], $payload['values']);
+            }
+            $monthly = $chart('casesByMonth');
+            $pdf->barChart('Cases by Month', $monthly['labels'], $monthly['values']);
+        }
+
         $pdf->sectionTitle('Case Report');
 
         if (empty($data['rows'])) {
@@ -443,30 +457,37 @@ class ReportController extends Controller
         $pdf->yearlyHeading(!empty($filters['year']) ? (string) $filters['year'] : 'All Years');
         $pdf->yearlySummaryBlock($yearly['summary']);
 
-        $pdf->sectionTitle('2. Yearly Case Trend');
+        $section = 2;
+        $pdf->sectionTitle(($section++) . '. Yearly Case Trend');
+        $trendLabels = array_map('strval', $yearly['trend']['labels']);
+        $trendValues = array_map('intval', $yearly['trend']['values']);
         $trendRows = [];
-        foreach ($yearly['trend']['labels'] as $index => $label) {
-            $trendRows[] = [(string) $label, (string) $yearly['trend']['values'][$index]];
+        foreach ($trendLabels as $index => $label) {
+            $trendRows[] = [$label, (string) ($trendValues[$index] ?? 0)];
         }
         if (empty($trendRows)) {
             $trendRows[] = ['No data', '0'];
         }
-        $pdf->renderStatsTable(['Year', 'Total Cases'], $pdf->columnWidths(2), $trendRows, ['Total', (string) array_sum($yearly['trend']['values'])]);
+        $pdf->barChart('Cases by Year', $trendLabels, $trendValues);
+        $pdf->renderStatsTable(['Year', 'Total Cases'], $pdf->fitWidths(['Year', 'Total Cases'], $trendRows), $trendRows, ['Total', (string) array_sum($trendValues)]);
 
-        $pdf->sectionTitle('3. Case Status Breakdown');
+        $pdf->sectionTitle(($section++) . '. Case Status Breakdown');
+        $this->pdfPivotChart($pdf, 'Cases by Status', $yearly['statusByYear']);
         $this->pdfPivotTable($pdf, $yearly['statusByYear']);
 
-        $pdf->sectionTitle('4. Case Classification Breakdown');
+        $pdf->sectionTitle(($section++) . '. Case Classification Breakdown');
+        $this->pdfPivotChart($pdf, 'Cases by Classification', $yearly['classificationByYear']);
         $this->pdfPivotTable($pdf, $yearly['classificationByYear']);
 
         if (!empty($yearly['monthly'])) {
-            $pdf->sectionTitle('5. Monthly Case Breakdown (' . (int) $filters['year'] . ')');
+            $pdf->sectionTitle(($section++) . '. Monthly Case Breakdown (' . (int) $filters['year'] . ')');
             $monthlyRows = array_map(fn($month) => [$month['month'], (string) $month['total']], $yearly['monthly']);
             $monthlyTotal = array_sum(array_column($yearly['monthly'], 'total'));
-            $pdf->renderStatsTable(['Month', 'Cases'], $pdf->columnWidths(2), $monthlyRows, ['Total', (string) $monthlyTotal]);
+            $pdf->barChart('Cases by Month', array_column($yearly['monthly'], 'month'), array_column($yearly['monthly'], 'total'));
+            $pdf->renderStatsTable(['Month', 'Cases'], $pdf->fitWidths(['Month', 'Cases'], $monthlyRows), $monthlyRows, ['Total', (string) $monthlyTotal]);
         }
 
-        $pdf->sectionTitle('6. Year-over-Year Comparison');
+        $pdf->sectionTitle(($section++) . '. Year-over-Year Comparison');
         $comparison = $yearly['comparison'] ?? [];
         if (empty($comparison['has_previous'])) {
             $pdf->SetFont('Helvetica', '', 9);
@@ -478,16 +499,21 @@ class ReportController extends Controller
                 [ucfirst($comparison['direction']), (($comparison['difference'] > 0 ? '+' : '') . $comparison['difference']) . ' cases'],
                 ['Percentage Change', number_format($comparison['percent'], 2) . '%'],
             ];
-            $pdf->renderStatsTable(['Metric', 'Value'], $pdf->columnWidths(2), $comparisonRows);
+            $pdf->renderStatsTable(['Metric', 'Value'], [90, 183], $comparisonRows);
         }
-
         $pdf->finalSignature();
         $this->pdfExit($pdf, 'daris-yearly-report-' . date('Y-m-d') . '.pdf');
     }
 
+    /** Totals of a year pivot (all selected years) as a horizontal bar chart; zero rows are left out. */
+    private function pdfPivotChart(SicmsReportPdf $pdf, string $title, array $pivot) {
+        $labels = $pivot['columns'] ?? [];
+        $values = array_map(fn($column) => (int) ($pivot['grand'][$column] ?? 0), $labels);
+        $pdf->horizontalBarChart($title, $labels, $values);
+    }
+
     private function pdfPivotTable(SicmsReportPdf $pdf, array $pivot) {
         $columns = array_merge(['Year'], $pivot['columns'] ?? [], ['Total']);
-        $widths = $pdf->columnWidths(count($columns));
         $rows = [];
 
         foreach (($pivot['rows'] ?? []) as $row) {
@@ -510,7 +536,7 @@ class ReportController extends Controller
         }
         $grand[] = (string) $pivot['grand_total'];
 
-        $pdf->renderStatsTable($columns, $widths, $rows, $grand);
+        $pdf->renderStatsTable($columns, $pdf->fitWidths($columns, array_merge($rows, [$grand])), $rows, $grand);
     }
 
     private function filterSummary(array $filters, array $options) {

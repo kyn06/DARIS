@@ -78,7 +78,8 @@ class LoginController extends Controller
                 return redirect()->to(route('respondent.activate') . '?token=' . urlencode($invitationToken));
             }
 
-            return redirect()->route('dashboard');
+            // Back to the page that sent a signed-out user here (e.g. a case link in an email).
+            return redirect()->intended(route('dashboard'));
         }
 
         Security::recordFailedLogin($email);
@@ -145,8 +146,8 @@ class LoginController extends Controller
         if ($lastName === '' || strlen($lastName) > 100) $errors[] = 'Enter a valid last name (up to 100 characters).';
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 255) {
             $errors[] = 'Enter a valid email address.';
-        } elseif (!in_array(substr(strrchr($email, '@') ?: '', 1), ['gmail.com', 'clsu.edu.ph'], true)) {
-            $errors[] = 'Use a @gmail.com or @clsu.edu.ph email address.';
+        } elseif (!in_array(substr(strrchr($email, '@') ?: '', 1), ['clsu.edu.ph', 'clsu2.edu.ph'], true)) {
+            $errors[] = 'Use a @clsu.edu.ph or @clsu2.edu.ph email address.';
         } elseif (User::findByEmailInexact($email)) {
             $errors[] = 'That email address already has a DARIS account. Sign in instead.';
         }

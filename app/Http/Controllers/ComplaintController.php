@@ -24,6 +24,8 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 use Throwable;
+use App\Helpers\Security;
+use App\Models\ReformationParticipant;
 
 /**
  * Complainant portal (student accounts): submit a complaint (with autosaved
@@ -108,7 +110,7 @@ class ComplaintController extends Controller
             'submissionToken' => (string) $session->get('complaint_submission_token'),
             'complaintDraft' => $draft,
             'restoringDraft' => $restoringDraft,
-            'oldIncident' => \App\Services\ComplaintIntake::incidentTimestamp($old['incident_datetime'] ?? '') ?? false,
+            'oldIncident' => ComplaintIntake::incidentTimestamp($old['incident_datetime'] ?? '') ?? false,
             'successCaseNumber' => $success && preg_match('/Case Number:\s*([^\s]+)/', $success, $caseMatch) ? $caseMatch[1] : '',
             'complainantProgram' => $complainantProgram,
             'complainantCourseSource' => $courseSource,
@@ -172,7 +174,7 @@ class ComplaintController extends Controller
         $evidenceLinks = $hasEvidence ? EvidenceLinks::fromInput($post['evidence_links'] ?? [])['urls'] : [];
         try {
             if ($hasEvidence) {
-                $savedFiles = ComplaintIntake::saveEvidenceFiles($evidence);
+                $savedFiles = ComplaintIntake::saveEvidenceFiles($evidence, null, (int) $user['account_id']);
             }
             $now = now()->format('Y-m-d H:i:s');
 
@@ -181,7 +183,7 @@ class ComplaintController extends Controller
                 'submitted_by_account_id' => (int) $user['account_id'],
             ] + ComplaintIntake::complainantRecord($post, $user) + [
                 'case_classification' => 'Unclassified',
-                'incident_datetime' => date('Y-m-d H:i:s', (int) \App\Services\ComplaintIntake::incidentTimestamp($post['incident_datetime'])),
+                'incident_datetime' => date('Y-m-d H:i:s', (int) ComplaintIntake::incidentTimestamp($post['incident_datetime'])),
                 'incident_location' => trim((string) $post['incident_location']),
                 'complaint_details' => trim((string) $post['complaint_details']),
                 // Stays Submitted until SDRU verifies it (assigns a discipline coordinator).
@@ -193,13 +195,26 @@ class ComplaintController extends Controller
 
             $createdComplaint = Complaint::createComplaint($complaint, ComplaintIntake::normalizeRespondents($post), ComplaintIntake::normalizeWitnesses($post), $savedFiles,
                 null, $evidenceLinks, (int) $user['account_id']);
+        } catch (Throwable $exception) {
+            FileUploadService::removeSavedFiles($savedFiles);
+            Log::error('[SICMS Complaint Submission] Complaint could not be stored.', [
+                'account_id' => (int) $user['account_id'],
+                'exception' => $exception,
+            ]);
 
-            $success = 'Complaint submitted successfully. Case Number: ' . $createdComplaint['case_number'];
-            $processedTokens[$submissionToken] = $success;
+            return $back->with('complaint_errors', ['Unable to submit complaint. Please try again.'])->with('complaint_old', $post);
+        }
+
+        // The complaint transaction has committed. Notification, audit, draft, or
+        // session cleanup failures must never report the submission as failed (or
+        // remove evidence that the committed complaint now references).
+        $success = 'Complaint submitted successfully. Case Number: ' . $createdComplaint['case_number'];
+        $processedTokens[$submissionToken] = $success;
+
+        try {
             $session->put('processed_complaint_tokens', array_slice($processedTokens, -5, null, true));
-            ComplaintDraft::deleteForAccount((int) $user['account_id']);
             $session->forget('complaint_submission_token');
-
+            ComplaintDraft::deleteForAccount((int) $user['account_id']);
             Notification::createForUser((int) $user['account_id'], 'complaint_submitted', 'Complaint Submitted',
                 'Your complaint was submitted successfully. Case Number: ' . $createdComplaint['case_number'],
                 'complaints/case_details.php?id=' . (int) $createdComplaint['complaint_id']);
@@ -207,14 +222,16 @@ class ComplaintController extends Controller
                 $createdComplaint['case_number'] . ' was submitted by ' . $complaint['complainant_name'] . '.',
                 'cases/show.php?id=' . $createdComplaint['complaint_id']);
             AuditLog::record($user, 'Complaint Submission', 'Submitted complaint ' . $createdComplaint['case_number'] . '.');
-
-            return $back->with('complaint_success', $success);
         } catch (Throwable $exception) {
-            FileUploadService::removeSavedFiles($savedFiles);
-            Log::error('[SICMS Complaint Submission] ' . get_class($exception) . ': ' . $exception->getMessage());
-
-            return $back->with('complaint_errors', ['Unable to submit complaint. Please try again.'])->with('complaint_old', $post);
+            Log::error('[SICMS Complaint Submission] Complaint stored but post-submission tasks failed.', [
+                'account_id' => (int) $user['account_id'],
+                'complaint_id' => (int) $createdComplaint['complaint_id'],
+                'case_number' => $createdComplaint['case_number'],
+                'exception' => $exception,
+            ]);
         }
+
+        return $back->with('complaint_success', $success);
     }
 
     /** Autosave / discard of the in-progress complaint form (JSON). */
@@ -260,7 +277,7 @@ class ComplaintController extends Controller
         $user = $request->user()->getAttributes();
         $accountId = (int) $user['account_id'];
         // During reformation, a participant whose own final report was approved sees their case as Reformation Completed.
-        $allCases = \App\Models\ReformationParticipant::withViewerStatus(Complaint::forStudent($accountId, 10000, ['sort' => 'newest'], 0), $accountId);
+        $allCases = ReformationParticipant::withViewerStatus(Complaint::forStudent($accountId, 10000, ['sort' => 'newest'], 0), $accountId);
         $filteredCases = $this->filteredStudentCases($allCases, $request->query());
 
         if ($request->query('ajax') === '1') {
@@ -281,7 +298,7 @@ class ComplaintController extends Controller
         return view('complaints.my_cases', [
             'user' => $user,
             'filters' => $filters,
-            'cases' => \App\Models\ReformationParticipant::withViewerStatus(Complaint::forStudent($accountId, $perPage, $filters, ($page - 1) * $perPage), $accountId),
+            'cases' => ReformationParticipant::withViewerStatus(Complaint::forStudent($accountId, $perPage, $filters, ($page - 1) * $perPage), $accountId),
             'total' => $total,
             'page' => $page,
             'perPage' => $perPage,
@@ -291,7 +308,7 @@ class ComplaintController extends Controller
             'profileMissingFields' => ProfileCompletion::isPortalAccount($user) ? ProfileCompletion::missingFields($user) : [],
             'statuses' => self::STATUSES,
             'allCases' => $allCases,
-            'forwardedCases' => \App\Models\ReformationParticipant::withViewerStatus(CaseRecord::casesForRespondent($accountId), $accountId),
+            'forwardedCases' => ReformationParticipant::withViewerStatus(CaseRecord::casesForRespondent($accountId), $accountId),
             'filteredCases' => $filteredCases,
             'summary' => summary_payload($filteredCases),
             'successMessage' => session('complaint_success', ''),
@@ -309,7 +326,7 @@ class ComplaintController extends Controller
         if (!$case) {
             return response('Access denied.', 403);
         }
-        $case = \App\Models\ReformationParticipant::withViewerStatusOne($case, (int) $user['account_id']);
+        $case = ReformationParticipant::withViewerStatusOne($case, (int) $user['account_id']);
 
         Message::markAllRead((int) $user['account_id']);
         $messagePeer = Message::defaultCounterpartForCase($case, $user);
@@ -325,7 +342,7 @@ class ComplaintController extends Controller
             // Internal SDRU notes never reach the complainant's page; only official remarks (decision) do.
             'history' => array_map(fn (array $entry) => array_diff_key($entry, ['remarks' => true, 'official_remarks' => true]), CaseRecord::getHistory($complaintId)),
             'decision' => CaseRecord::latestDecision($case),
-            'myReformation' => \App\Models\ReformationParticipant::ownSummary($complaintId, (int) $user['account_id']),
+            'myReformation' => ReformationParticipant::ownSummary($complaintId, (int) $user['account_id']),
             'hearings' => Complaint::hearingsForStudentCase($complaintId, (int) $user['account_id']),
             'messages' => $messagePeer ? Message::forPair((int) $user['account_id'], (int) $messagePeer['account_id']) : [],
             'messageReceiver' => $messagePeer,
@@ -463,7 +480,7 @@ class ComplaintController extends Controller
 
     private function accountComplainantType(array $user): string
     {
-        return match (\App\Helpers\Security::normalizeRole($user['role'] ?? '')) {
+        return match (Security::normalizeRole($user['role'] ?? '')) {
             'employee' => 'Employee',
             'private-individual' => 'Private Individual',
             default => 'Student',

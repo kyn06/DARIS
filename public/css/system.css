@@ -373,6 +373,12 @@ select {
     gap: var(--sicms-space-1) !important;
 }
 
+/* The hidden attribute must win over component display rules (.field is flex),
+   which otherwise override the browser's default [hidden] { display: none }. */
+[hidden] {
+    display: none !important;
+}
+
 input:focus,
 select:focus,
 textarea:focus {
@@ -697,14 +703,12 @@ tbody tr:hover {
    (class, not data-status). Page stylesheets load before this file and the base
    .status-pill rule above is !important, so each slug needs its own rule here or
    every status collapses to the same green. */
-.status-pill.status-under-investigation,
-.status-pill.status-verified {
+.status-pill.status-under-investigation {
     background: #e8f1fb !important;
     color: #1d5fa8 !important;
 }
 
 .status-pill.status-returned-for-revision,
-.status-pill.status-pending-verification,
 .status-pill.status-pending {
     background: #fff4d6 !important;
     color: #8a5a00 !important;
@@ -729,9 +733,7 @@ tbody tr:hover {
     color: #7a3ec8 !important;
 }
 
-.status-pill.status-for-reformation,
 .status-pill.status-reformation-in-progress,
-.status-pill.status-awaiting-reformation-approval,
 .status-pill.status-reformation-completed {
     background: #e0f2f0 !important;
     color: #0f6d63 !important;
@@ -1589,14 +1591,12 @@ html[data-theme="dark"] .status-pill[data-status="rejected"] {
 }
 
 /* Dark counterparts for the class-based `status-<slug>` pills. */
-html[data-theme="dark"] .status-pill.status-under-investigation,
-html[data-theme="dark"] .status-pill.status-verified {
+html[data-theme="dark"] .status-pill.status-under-investigation {
     background: rgba(88, 163, 255, 0.16) !important;
     color: #d7ebff !important;
 }
 
 html[data-theme="dark"] .status-pill.status-returned-for-revision,
-html[data-theme="dark"] .status-pill.status-pending-verification,
 html[data-theme="dark"] .status-pill.status-pending {
     background: rgba(242, 190, 90, 0.16) !important;
     color: #ffe2b0 !important;
@@ -1614,9 +1614,7 @@ html[data-theme="dark"] .status-pill.status-escalated {
     color: #e6d2ff !important;
 }
 
-html[data-theme="dark"] .status-pill.status-for-reformation,
 html[data-theme="dark"] .status-pill.status-reformation-in-progress,
-html[data-theme="dark"] .status-pill.status-awaiting-reformation-approval,
 html[data-theme="dark"] .status-pill.status-reformation-completed {
     background: rgba(23, 122, 122, 0.2) !important;
     color: #b6f0ea !important;
@@ -2138,98 +2136,6 @@ html[data-theme="dark"] .main-panel textarea {
     color: var(--sicms-text) !important;
 }
 
-.sicms-date-picker-input {
-    background: var(--input-bg, #fff) !important;
-    border: 1px solid var(--input-border, #b9c7b7) !important;
-    border-radius: 8px !important;
-    color: var(--text-primary, #172017) !important;
-    min-height: 42px;
-    width: 100%;
-}
-
-.sicms-date-picker-group {
-    align-items: stretch;
-    display: flex;
-    position: relative;
-    width: 100%;
-}
-
-.sicms-date-picker-group .sicms-date-picker-input {
-    border-radius: 8px 0 0 8px !important;
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-.sicms-date-picker-toggle {
-    align-items: center;
-    background: var(--surface-secondary, #f3f6f3);
-    border: 1px solid var(--input-border, #b9c7b7);
-    border-left: 0;
-    border-radius: 0 8px 8px 0;
-    color: var(--accent, #1a8c2b);
-    cursor: pointer;
-    display: inline-flex;
-    flex: 0 0 44px;
-    justify-content: center;
-}
-
-.sicms-date-picker-toggle:hover,
-.sicms-date-picker-toggle:focus-visible {
-    background: var(--surface-accent, #eaf5e8);
-    outline: 2px solid var(--accent, #1a8c2b);
-    outline-offset: -2px;
-}
-
-/* Locked (disabled/read-only) date and time fields: the picker does not open. */
-.sicms-date-picker-group:has(.sicms-date-picker-input:disabled) .sicms-date-picker-toggle,
-.sicms-date-picker-group:has(.sicms-date-picker-input[readonly]) .sicms-date-picker-toggle {
-    color: var(--text-muted, #5f6f5c);
-    cursor: not-allowed;
-    opacity: 0.6;
-    outline: none;
-}
-
-.tempus-dominus-widget {
-    border: 1px solid var(--border-primary, #dce5da) !important;
-    border-radius: 10px !important;
-    box-shadow: var(--sicms-shadow, 0 12px 32px rgba(18, 60, 27, .16));
-    font-family: inherit;
-    min-width: 320px;
-    overflow: hidden;
-}
-
-.tempus-dominus-widget .toolbar,
-.tempus-dominus-widget .date-container-days .calendar-header {
-    min-height: 48px;
-}
-
-html[data-theme="dark"] .tempus-dominus-widget {
-    background: #18231d;
-    border-color: #31463a !important;
-    color: #f2f7f3;
-}
-
-html[data-theme="dark"] .tempus-dominus-widget .calendar-header,
-html[data-theme="dark"] .tempus-dominus-widget .toolbar,
-html[data-theme="dark"] .tempus-dominus-widget .date-container-days,
-html[data-theme="dark"] .tempus-dominus-widget .time-container {
-    background: #18231d;
-    color: #f2f7f3;
-}
-
-html[data-theme="dark"] .tempus-dominus-widget .day,
-html[data-theme="dark"] .tempus-dominus-widget .dow,
-html[data-theme="dark"] .tempus-dominus-widget .calendar-header button,
-html[data-theme="dark"] .tempus-dominus-widget .toolbar button {
-    color: #f2f7f3;
-}
-
-html[data-theme="dark"] .tempus-dominus-widget .day:hover,
-html[data-theme="dark"] .tempus-dominus-widget .active {
-    background: #1a8c2b;
-    color: #fff;
-}
-
 html[data-theme="dark"] .flatpickr-calendar {
     background: #18231d;
     border-color: #31463a;
@@ -2282,14 +2188,12 @@ html[data-theme="dark"] .status-banner .status-pill {
     color: var(--status-color) !important;
 }
 
-html[data-theme="dark"] .status-banner[data-status="under-investigation"],
-html[data-theme="dark"] .status-banner[data-status="verified"] {
+html[data-theme="dark"] .status-banner[data-status="under-investigation"] {
     --status-color: #7db4ff;
     --status-bg: rgba(70, 130, 255, 0.16);
 }
 
-html[data-theme="dark"] .status-banner[data-status="returned"],
-html[data-theme="dark"] .status-banner[data-status="pending-verification"] {
+html[data-theme="dark"] .status-banner[data-status="returned"] {
     --status-color: #ffce5c;
     --status-bg: rgba(255, 190, 60, 0.15);
 }
@@ -2304,9 +2208,7 @@ html[data-theme="dark"] .status-banner[data-status="resolved"] {
     --status-bg: rgba(70, 190, 90, 0.16);
 }
 
-html[data-theme="dark"] .status-banner[data-status="for-reformation"],
-html[data-theme="dark"] .status-banner[data-status="reformation-in-progress"],
-html[data-theme="dark"] .status-banner[data-status="awaiting-reformation-approval"] {
+html[data-theme="dark"] .status-banner[data-status="reformation-in-progress"] {
     --status-color: #ffc24d;
     --status-bg: rgba(255, 180, 40, 0.15);
 }
@@ -2717,9 +2619,4 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
     .status-banner {
         break-inside: avoid;
     }
-}
-/* "Specify …" fields for Other/Others choices (components/forms/other-specify.blade.php).
-   Form layouts give .field display:flex/grid, which would override the hidden attribute. */
-[data-other-specify-field][hidden] {
-    display: none !important;
 }

@@ -692,7 +692,7 @@
         const submitter = event.submitter;
         const confirmation = submitter?.dataset.confirm || form.dataset.confirm;
         const bypassAjax = form.dataset.noAjax === 'true';
-        if (!confirmation && bypassAjax) return;
+        if (!confirmation && bypassAjax && form.dataset.sicmsOnce !== 'true') return;
 
         event.preventDefault();
         if (confirmation) {

@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Encode Complaint | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="{{ asset('css/complaint-form.css') }}?v=4">
@@ -128,7 +128,7 @@
                             <strong><i class="bi bi-exclamation-triangle"></i> Possible duplicate</strong>
                             <ul class="duplicate-list">
                                 @foreach ($possibleDuplicates as $duplicate)
-                                    <li><a href="{{ case_show_url($duplicate) }}" target="_blank" rel="noopener">{{ $duplicate['case_number'] }}</a> · {{ case_status_label($duplicate['status']) }} · {{ $duplicate['case_source'] ?: 'Online Submission' }} · {{ date('M d, Y', strtotime($duplicate['submitted_at'])) }}</li>
+                                    <li><a href="{{ case_show_url($duplicate) }}" target="_blank" rel="noopener">{{ $duplicate['case_number'] }}</a> Â· {{ case_status_label($duplicate['status']) }} Â· {{ $duplicate['case_source'] ?: 'Online Submission' }} Â· {{ date('M d, Y', strtotime($duplicate['submitted_at'])) }}</li>
                                 @endforeach
                             </ul>
                             <label class="check-row"><input type="checkbox" name="confirm_not_duplicate" value="1"> <span>I reviewed the case(s) above and this is a separate complaint.</span></label>
@@ -246,13 +246,13 @@
                                 {!! field_error_html($fieldErrors, 'complainant_student_no') !!}
                             </div>
                             <div class="field">
-                                <label for="complainant_email">Email <span class="optional">email or contact number required</span></label>
+                                <label for="complainant_email">Email <span class="optional">(required)</span></label>
                                 <input id="complainant_email" type="email" name="complainant_email" value="{!! old_value($old, 'complainant_email') !!}">
                                 <span class="hint">Used to verify the complainant if they later link a DARIS account.</span>
                                 {!! field_error_html($fieldErrors, 'complainant_email') !!}
                             </div>
                             <div class="field">
-                                <label for="complainant_contact">Contact Number <span class="optional">email or contact number required</span></label>
+                                <label for="complainant_contact">Contact Number <span class="optional">(required)</span></label>
                                 <input id="complainant_contact" name="complainant_contact" value="{!! old_value($old, 'complainant_contact') !!}" data-sicms-phone>
                                 {!! field_error_html($fieldErrors, 'complainant_contact') !!}
                             </div>
@@ -570,7 +570,7 @@
             if (draftSaving) { draftPending = true; return; }
             draftSaving = true;
             saveDraftButton.disabled = true;
-            setDraftStatus('Saving draft…');
+            setDraftStatus('Saving draftâ€¦');
             const body = new FormData();
             body.set('csrf_token', form.querySelector('[name=csrf_token], [name=_token]')?.value || '');
             body.set('_token', form.querySelector('[name=_token], [name=csrf_token]')?.value || '');

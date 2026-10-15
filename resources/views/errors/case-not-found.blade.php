@@ -9,7 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Case Not Found | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
-    <link rel="stylesheet" href="{{ asset('css/system.css') . '?v=7' }}">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
         body { align-items: center; background: #f4f7f2; color: #172017; display: flex; justify-content: center; min-height: 100vh; padding: 24px; }

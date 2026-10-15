@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\QueriesRows;
+use App\Services\FileUploadService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
@@ -100,7 +101,7 @@ class CaseUpdate extends Model
                     'file_size' => (int) $file['file_size'],
                     'uploaded_at' => $createdAt,
                     'doc_type' => strtolower(pathinfo((string) $file['original_filename'], PATHINFO_EXTENSION)),
-                ]);
+                ] + FileUploadService::trackingColumns($file));
             }
 
             return $updateId;

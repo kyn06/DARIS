@@ -6,7 +6,7 @@
     <title>Notifications | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
         body { align-items: stretch; background: var(--bg-page, #f4f7f2); color: var(--text-primary, #172017); display: block; justify-content: flex-start; padding: 0; }
@@ -141,7 +141,7 @@ $isUnread = (int) $notification['is_read'] === 0;
         event.preventDefault();
         button.disabled = true;
         const original = button.innerHTML;
-        button.innerHTML = '<span class="sicms-processing-spinner" aria-hidden="true"></span> Marking…';
+        button.innerHTML = '<span class="sicms-processing-spinner" aria-hidden="true"></span> Markingâ€¦';
         try {
             const data = new FormData(form);
             data.set('notification_action', 'mark_one');

@@ -9,7 +9,6 @@ use App\Helpers\OtherOption;
 use App\Helpers\Sex;
 use App\Helpers\PersonName;
 use App\Helpers\PhoneNumber;
-use App\Helpers\Security;
 use App\Http\Controllers\Concerns\HandlesLegacyRequest;
 use App\Models\AuditLog;
 use App\Models\CaseApproval;
@@ -19,14 +18,11 @@ use App\Models\Hearing;
 use App\Models\LegacyCase;
 use App\Models\LegacyCaseDraft;
 use App\Models\Notification;
-use App\Models\User;
-use Exception;
 use App\Services\FileUploadService;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 use Throwable;
 
@@ -909,10 +905,10 @@ class LegacyCaseController extends Controller
         // Historical rows saved as "Other" without a specification (matched by name) may stay that way.
         $legacyOther = ['respondent' => [], 'witness' => []];
         if ($storedComplaintId > 0) {
-            foreach (\Illuminate\Support\Facades\DB::table('complaint_respondents')->where('complaint_id', $storedComplaintId)->where('respondent_type', 'Other')->get() as $row) {
+            foreach (DB::table('complaint_respondents')->where('complaint_id', $storedComplaintId)->where('respondent_type', 'Other')->get() as $row) {
                 if (trim((string) $row->respondent_type_other) === '') $legacyOther['respondent'][strtolower(trim($row->full_name))] = true;
             }
-            foreach (\Illuminate\Support\Facades\DB::table('complaint_witnesses')->where('complaint_id', $storedComplaintId)->where('person_type', 'Other')->get() as $row) {
+            foreach (DB::table('complaint_witnesses')->where('complaint_id', $storedComplaintId)->where('person_type', 'Other')->get() as $row) {
                 if (trim((string) $row->person_type_other) === '') $legacyOther['witness'][strtolower(trim($row->full_name))] = true;
             }
         }

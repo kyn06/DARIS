@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\QueriesRows;
+use App\Support\FieldEncryption;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -37,7 +38,7 @@ class LegacyCaseDraft extends Model
             }
         } else {
             $affected = DB::update('UPDATE legacy_case_drafts SET payload = ?, version = version + 1, updated_at = NOW() WHERE account_id = ? AND version = ?',
-                [$json, $accountId, $expectedVersion]);
+                [FieldEncryption::protect($json), $accountId, $expectedVersion]);
             if ($affected !== 1) return ['status' => 'conflict', 'draft' => self::forAccount($accountId)];
         }
 

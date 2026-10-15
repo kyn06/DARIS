@@ -8,6 +8,7 @@ use App\Helpers\PhoneNumber;
 use App\Helpers\Security;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Support\FieldEncryption;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -140,7 +141,8 @@ class AccountController extends Controller
 
         try {
             DB::transaction(function () use ($email, $contact, $respondentId, $respondent) {
-                DB::update('UPDATE complaint_respondents SET email = ?, contact_info = ? WHERE respondent_id = ?', [$email, $contact, $respondentId]);
+                DB::update('UPDATE complaint_respondents SET email = ?, contact_info = ? WHERE respondent_id = ?',
+                    [FieldEncryption::protect($email), FieldEncryption::protect($contact), $respondentId]);
                 if (!empty($respondent['account_id'])) {
                     DB::update('UPDATE accounts SET email = ?, phone_number = ?, updated_at = ? WHERE account_id = ?',
                         [$email, $contact, now()->format('Y-m-d H:i:s'), (int) $respondent['account_id']]);
@@ -186,7 +188,7 @@ class AccountController extends Controller
                 DB::update('UPDATE accounts SET first_name = ?, last_name = ?, email = ?, phone_number = ?, updated_at = ? WHERE account_id = ?',
                     [$firstName, $lastName, $email, $contact, now()->format('Y-m-d H:i:s'), (int) $account['account_id']]);
                 DB::update('UPDATE complaint_respondents SET full_name = ?, email = ?, contact_info = ? WHERE respondent_id = ? AND account_id = ?',
-                    [$firstName . ' ' . $lastName, $email, $contact, $respondentId, (int) $account['account_id']]);
+                    [FieldEncryption::protect($firstName . ' ' . $lastName), FieldEncryption::protect($email), FieldEncryption::protect($contact), $respondentId, (int) $account['account_id']]);
             });
         } catch (Throwable $exception) {
             Log::error('SICMS respondent profile update failed: ' . $exception->getMessage());

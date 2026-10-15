@@ -59,7 +59,8 @@
             body { background: #fff; }
             .wrap { max-width: none; padding: 0; }
             .print-report-header { display: block !important; margin-bottom: 18px; }
-            .charts, .panel { break-inside: avoid; }
+            article.panel, .card { break-inside: avoid; }
+            .wrap .panel:hover, .wrap .card:hover { box-shadow: none !important; transform: none !important; }
             .sex-disaggregated { break-inside: avoid; }
             .table-wrap { overflow: visible; }
         }
@@ -468,11 +469,40 @@
             font-size: 16px;
             margin-bottom: 16px;
         }
+
+        /* ===== Print layout =====
+           Applied by the print view (?export=print) on screen as well, and added to any
+           report page while it prints, so the charts are drawn at their printed size
+           (A4 landscape) before the print dialog opens. */
+        @page { size: A4 landscape; margin: 10mm; }
+        body.report-print-view { background: #fff; }
+        body.report-print-view .sidebar, body.report-print-view .app-topbar, body.report-print-view .filters,
+        body.report-print-view .actions, body.report-print-view .reports-toolbar, body.report-print-view .report-tabs,
+        body.report-print-view .sicms-pagination, body.report-print-view .cookie-banner { display: none !important; }
+        body.report-print-view .dashboard-shell { display: block !important; }
+        body.report-print-view .app-content { margin: 0 !important; padding: 0 !important; width: auto !important; }
+        body.report-print-view .wrap { margin: 0 auto; max-width: none; padding: 0 !important; width: 277mm; }
+        body.report-print-view .print-report-header { display: block !important; margin-bottom: 14px; }
+        body.report-print-view .charts { gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 14px; }
+        body.report-print-view .charts > .panel:only-child { grid-column: 1 / -1; }
+        body.report-print-view .chart-box { height: 230px; }
+        body.report-print-view .wrap .panel, body.report-print-view .wrap .card { box-shadow: none !important; transform: none !important; }
+        body.report-print-view .panel { padding: 12px 14px; }
+        body.report-print-view .table-wrap { overflow: visible !important; }
+        body.report-print-view table,
+        body.report-print-view #yearlyView .table-wrap table,
+        body.report-print-view #yearlyStatusTable, body.report-print-view #yearlyClassificationTable,
+        body.report-print-view #yearlyTransitionTable, body.report-print-view #yearlyMonthlyTable { min-width: 0 !important; width: 100% !important; }
+        body.report-print-view th, body.report-print-view td { font-size: 9.5px !important; line-height: 1.3; padding: 5px 6px !important; }
+        body.report-print-view th { hyphens: manual; overflow-wrap: normal; word-break: normal; }
+        body.report-print-view thead { display: table-header-group; }
+        body.report-print-view tr { break-inside: avoid; }
+        body.report-print-view .section-heading, body.report-print-view .panel h2, body.report-print-view .section-heading h2 { break-after: avoid; page-break-after: avoid; }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
 </head>
 
-<body>
+<body class="{{ $isPrint ? 'report-print-view' : '' }}">
     <div class="dashboard-shell {!! $isPrint ? 'sicms-print-allowed' : '' !!}">
         @include('layouts.sidebar')
         <div class="app-content">
@@ -961,6 +991,11 @@
             Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
             Chart.defaults.font.size = 12;
             Chart.defaults.color = '#6b7a67';
+            @if ($isPrint)
+            // Drawn complete and at print resolution before the print dialog opens.
+            Chart.defaults.animation = false;
+            Chart.defaults.devicePixelRatio = 2;
+            @endif
         }
 
         const reportTooltipStyle = {
@@ -1060,7 +1095,7 @@
                             legend: { display: false },
                             tooltip: reportTooltipStyle
                         },
-                        layout: isSexChart ? { padding: { top: 10 } } : undefined,
+                        layout: isSexChart ? { padding: { top: 24 } } : undefined,
                         scales: {
                             x: { grid: { display: false }, border: { display: false } },
                             y: {
@@ -1211,7 +1246,7 @@
                 const selectedYear = yearSelect ? yearSelect.value : '';
                 if (selectedYear) rangeEl.textContent = 'Year ' + selectedYear;
                 else if (yearly.trend.labels && yearly.trend.labels.length) {
-                    rangeEl.textContent = 'All Years · ' + yearly.trend.labels[0] + ' – ' + yearly.trend.labels[yearly.trend.labels.length - 1];
+                    rangeEl.textContent = 'All Years Â· ' + yearly.trend.labels[0] + ' â€“ ' + yearly.trend.labels[yearly.trend.labels.length - 1];
                 } else {
                     rangeEl.textContent = 'No case records';
                 }
@@ -1494,8 +1529,32 @@
             window.DARISAlert?.toast('info', 'Generating Report...', 'DARIS is preparing your Excel report.', { timer: 3000 });
         });
 
+        // Printing: lay the report out at its printed width (A4 landscape) and redraw every
+        // chart at that size and resolution; restore the screen layout afterwards.
+        const reportCharts = () => [...Object.values(chartInstances), ...Object.values(yearlyChartInstances)].filter(Boolean);
+        const redrawReportCharts = (pixelRatio) => reportCharts().forEach((chart) => {
+            chart.options.animation = false;
+            chart.options.devicePixelRatio = pixelRatio;
+            chart.resize();
+        });
+        let addedPrintLayout = false;
+        window.addEventListener('beforeprint', () => {
+            if (!document.body.classList.contains('report-print-view')) {
+                document.body.classList.add('report-print-view');
+                addedPrintLayout = true;
+            }
+            redrawReportCharts(2);
+        });
+        window.addEventListener('afterprint', () => {
+            if (addedPrintLayout) {
+                document.body.classList.remove('report-print-view');
+                addedPrintLayout = false;
+                redrawReportCharts(window.devicePixelRatio || 1);
+            }
+        });
+
         @if ($isPrint)
-            window.addEventListener('load', () => setTimeout(() => window.print(), 500));
+            window.addEventListener('load', () => setTimeout(() => window.print(), 800));
         @endif
     </script>
 </body>

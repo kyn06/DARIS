@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
     <link rel="stylesheet" href="{{ asset('css/accounts.css') }}?v=2">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
     #dashboardFilters {
@@ -678,6 +678,11 @@
                 </div>
             </header>
 
+            {{-- One-time confirmation from the previous page, e.g. a verified case invitation. --}}
+            @if (session('success'))
+            <div class="alert alert-success" role="status" style="margin:16px 0 0"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> {{ session('success') }}</div>
+            @endif
+
             @if ($isRespondent)
             @php
 $respondentStatCards = [
@@ -741,7 +746,7 @@ $respondentStatCards = [
                     @foreach ($respondentRequiredAction as $respondentCase)
                     <article class="student-case-card">
                         <div>
-                            <div class="student-case-meta" style="margin-top:0">{{ $respondentCase['case_number'] }} · Filed {{ date('M d, Y', strtotime($respondentCase['submitted_at'])) }}</div>
+                            <div class="student-case-meta" style="margin-top:0">{{ $respondentCase['case_number'] }} Ã‚Â· Filed {{ date('M d, Y', strtotime($respondentCase['submitted_at'])) }}</div>
                             <div style="margin-top:3px"><strong>Counter-Statement Required</strong></div>
                         </div>
                         <span class="status-pill status-{{ strtolower(str_replace(' ', '-', $respondentCase['status'])) }}">{{ $respondentCase['status'] }}</span>
@@ -861,7 +866,7 @@ $gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', '
                         Go to Account Settings</a>
                 </div>
                 <div class="student-profile-reminder-missing"><strong>Still missing:</strong>
-                    {{ implode(', ', array_slice($profileMissingFields, 0, 5)) . (count($profileMissingFields) > 5 ? ', …' : '') }}
+                    {{ implode(', ', array_slice($profileMissingFields, 0, 5)) . (count($profileMissingFields) > 5 ? ', Ã¢â‚¬Â¦' : '') }}
                 </div>
             </section>
             @endif
@@ -880,7 +885,7 @@ $gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', '
                             <div>
                                 <a class="student-case-number"
                                     href="{{ route('complaints.case_details') }}?id={{ (int) $studentCase['complaint_id'] }}">{{ $studentCase['case_classification'] }}</a>
-                                <div class="student-case-meta">{{ $studentCase['case_number'] }} · Submitted
+                                <div class="student-case-meta">{{ $studentCase['case_number'] }} Ã‚Â· Submitted
                                     {{ date('M d, Y', strtotime($studentCase['submitted_at'])) }}</div>
                             </div>
                             <span class="status-pill status-{{ status_class($studentCase['status']) }}">{{ case_status_label($studentCase['status'], true) }}</span>
@@ -1803,7 +1808,7 @@ $profileGateMode = 'popup';
 
     </script>
     <script>window.SICMS_NOTIFY = { csrf: @json(csrf_token()), api: @json(route('api.notifications')) };</script>
-    <script src="{{ asset('js/system.js') }}?v=20261006c" defer></script>
+    <script src="{{ asset('js/system.js') }}?v=20261013a" defer></script>
 </body>
 
 </html>

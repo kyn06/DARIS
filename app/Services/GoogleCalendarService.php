@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Helpers\GoogleAuth;
+use App\Support\FieldEncryption;
 use DateTime;
 use DateTimeZone;
 use Illuminate\Support\Facades\DB;
@@ -19,11 +20,17 @@ use Throwable;
  *    link their own Google account so hearing events and correspondence come
  *    from their own Calendar/Gmail.
  *
+ * Both refresh tokens are encrypted at rest (App\Support\FieldEncryption) and
+ * read back decrypted by the database connection.
+ *
  * `sub` is Google's immutable subject id for the linked account; the email
  * alone is not a safe identity because Workspace addresses can be reissued.
  */
 class GoogleCalendarService
 {
+    /** Roles that link their own Google account; other SDRU staff use the shared office connection. */
+    public const PERSONAL_CONNECTION_ROLES = ['head-of-sdru', 'sdru-head', 'coordinator', 'reformation-coordinator'];
+
     private array $config;
     private int $defaultAccountId = 0;
     private ?string $accessTokenCache = null;
@@ -88,7 +95,8 @@ class GoogleCalendarService
             DB::insert('INSERT INTO user_google_connections (account_id, refresh_token, email, `sub`, created_at, updated_at)
                 VALUES (?, ?, ?, ?, NOW(), NOW())
                 ON DUPLICATE KEY UPDATE refresh_token = VALUES(refresh_token), email = VALUES(email), `sub` = VALUES(`sub`), updated_at = NOW()',
-                [$accountId, $refreshToken, (string) $email, (string) $sub]);
+                // The refresh token is encrypted at rest (FieldEncryption); readers get it decrypted.
+                [$accountId, FieldEncryption::protect($refreshToken), (string) $email, (string) $sub]);
             return true;
         } catch (Throwable) {
             return false;
@@ -185,7 +193,7 @@ class GoogleCalendarService
     {
         DB::insert('INSERT INTO system_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?)
                 ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = VALUES(updated_at)',
-            [$key, (string) $value, now()->format('Y-m-d H:i:s')]);
+            [$key, FieldEncryption::isKeyedSecret('system_settings', $key) ? FieldEncryption::protect((string) $value) : (string) $value, now()->format('Y-m-d H:i:s')]);
         return true;
     }
 
@@ -228,6 +236,22 @@ class GoogleCalendarService
     {
         $this->settingDelete('google_calendar_refresh_token');
         $this->settingDelete('google_calendar_email');
+        $this->settingDelete('google_calendar_connected_by_account_id');
+    }
+
+    /** Records which DARIS account connected the shared office account (its Drive owner for evidence). */
+    public function recordOfficeConnector($accountId): void
+    {
+        $this->settingSet('google_calendar_connected_by_account_id', (string) (int) $accountId);
+    }
+
+    /** The DARIS account that connected the shared office account, or null if unknown / not connected. */
+    public function officeConnectorAccountId(): ?int
+    {
+        if (!$this->settingGet('google_calendar_refresh_token')) return null;
+        $id = (int) $this->settingGet('google_calendar_connected_by_account_id');
+
+        return $id > 0 ? $id : null;
     }
 
     // ---- OAuth flow -----------------------------------------------------------

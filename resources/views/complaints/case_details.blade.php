@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Case Details | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -138,7 +138,7 @@
                                 var submitting = false;
                                 document.querySelector('[data-complaint-response-guide]').addEventListener('click', function () {
                                     if (!window.Swal) { form.querySelector('textarea[name="complaint_response"]').focus(); return; }
-                                    window.DARISAlert?.toast('info', 'Respond to Statement', 'Write a focused response to the respondent’s counter-statement below.');
+                                    window.DARISAlert?.toast('info', 'Respond to Statement', 'Write a focused response to the respondentâ€™s counter-statement below.');
                                     form.querySelector('textarea[name="complaint_response"]').focus();
                                 });
                                 submitBtn.addEventListener('click', function (e) {
@@ -187,7 +187,7 @@ $scheduledHearings = array_values(array_filter($hearings, fn($hearing) => ($hear
                                 @foreach ($pastHearings as $hearing)
                                     <div class="mini-item">
                                         <strong>{{ date('M d, Y - h:i A', strtotime($hearing['hearing_datetime'])) }}</strong>
-                                        <div class="timeline-note">{{ $hearing['status'] }} · {{ $hearing['venue'] }}</div>
+                                        <div class="timeline-note">{{ $hearing['status'] }} Â· {{ $hearing['venue'] }}</div>
                                     </div>
                                 @endforeach
                             @endif
@@ -210,8 +210,8 @@ $scheduledHearings = array_values(array_filter($hearings, fn($hearing) => ($hear
                         <h2>Uploaded Evidence</h2>
                         <div class="mini-list">
                             @if (empty($evidence) && empty($evidenceLinks))<div class="empty-state">No evidence recorded.</div>@endif
-                            @foreach ($evidenceLinks as $link)<div class="mini-item"><x-evidence-links :links="[$link]" /><div class="timeline-note">Evidence link · added {{ date('M d, Y', strtotime($link['added_at'])) }}</div></div>@endforeach
-                            @foreach ($evidence as $file)<div class="mini-item"><strong><i class="bi bi-paperclip"></i> {{ $file['original_filename'] }}</strong><div class="timeline-note">{{ $file['mime_type'] }} · {{ number_format((int) $file['file_size'] / 1024, 1) }} KB · {{ date('M d, Y', strtotime($file['uploaded_at'])) }}</div><div style="display:flex;gap:7px;margin-top:9px"><a class="btn btn-secondary" target="_blank" href="{{ route('complaints.attachment') }}?id={{ (int) $file['evidence_id'] }}&amp;mode=view">View</a><a class="btn btn-secondary" href="{{ route('complaints.attachment') }}?id={{ (int) $file['evidence_id'] }}&amp;mode=download">Download</a></div></div>@endforeach
+                            @foreach ($evidenceLinks as $link)<div class="mini-item"><x-evidence-links :links="[$link]" /><div class="timeline-note">Evidence link Â· added {{ date('M d, Y', strtotime($link['added_at'])) }}</div></div>@endforeach
+                            @foreach ($evidence as $file)<div class="mini-item"><strong><i class="bi bi-paperclip"></i> {{ $file['original_filename'] }}</strong><div class="timeline-note">{{ $file['mime_type'] }} Â· {{ number_format((int) $file['file_size'] / 1024, 1) }} KB Â· {{ date('M d, Y', strtotime($file['uploaded_at'])) }}</div><div style="display:flex;gap:7px;margin-top:9px"><a class="btn btn-secondary" target="_blank" href="{{ route('complaints.attachment') }}?id={{ (int) $file['evidence_id'] }}&amp;mode=view">View</a><a class="btn btn-secondary" href="{{ route('complaints.attachment') }}?id={{ (int) $file['evidence_id'] }}&amp;mode=download">Download</a></div></div>@endforeach
                         </div>
                     </section>
                 </aside>

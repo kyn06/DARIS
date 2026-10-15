@@ -37,7 +37,11 @@ use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RespondentController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StaffComplaintController;
+use App\Http\Controllers\SubmissionVersionController;
 use Illuminate\Support\Facades\Route;
+
+// Permanent redirect of an old page address to its new path, keeping the query string.
+$redirectKeepingQuery = fn (string $path) => fn () => redirect()->to(url($path) . (request()->getQueryString() ? '?' . request()->getQueryString() : ''), 301);
 
 // ---- Public: sign-in, password reset, activation, legal pages -----------------
 
@@ -62,8 +66,8 @@ Route::post('/web/views/auth/activate.php', [ActivationController::class, 'activ
 Route::get('/web/views/auth/create_acc.php', [LoginController::class, 'createAccount'])->name('auth.create_acc');
 Route::view('/terms', 'auth.terms')->name('auth.terms');
 Route::view('/privacy', 'auth.privacy')->name('auth.privacy');
-Route::get('/web/views/auth/terms.php', fn () => redirect()->to(url('/terms') . (request()->getQueryString() ? '?' . request()->getQueryString() : ''), 301));
-Route::get('/web/views/auth/privacy.php', fn () => redirect()->to(url('/privacy') . (request()->getQueryString() ? '?' . request()->getQueryString() : ''), 301));
+Route::get('/web/views/auth/terms.php', $redirectKeepingQuery('/terms'));
+Route::get('/web/views/auth/privacy.php', $redirectKeepingQuery('/privacy'));
 Route::match(['get', 'post'], '/logout.php', [LoginController::class, 'logout'])->name('auth.logout');
 
 // Public help chatbot (also answered on POST /login.php with a JSON body).
@@ -79,7 +83,7 @@ Route::get('/web/api/session_status.php', [ApiController::class, 'sessionStatus'
 Route::post('/terms/acknowledge', [TermsAcknowledgmentController::class, 'accept'])
     ->middleware(['auth', 'active'])->name('terms.acknowledge');
 
-Route::middleware(['auth', 'active', 'terms'])->group(function () {
+Route::middleware(['auth', 'active', 'terms'])->group(function () use ($redirectKeepingQuery) {
     Route::get('/', [DashboardController::class, 'index']);
     Route::get('/index.php', [DashboardController::class, 'index']);
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -114,10 +118,10 @@ Route::middleware(['auth', 'active', 'terms'])->group(function () {
     Route::get('/complaints/attachment.php', [AttachmentController::class, 'show'])->name('complaints.attachment');
 
     // Complainant portal.
-    Route::middleware('role:student')->group(function () {
+    Route::middleware('role:student')->group(function () use ($redirectKeepingQuery) {
         Route::get('/complaints/create', [ComplaintController::class, 'create'])->name('complaints.create');
         Route::post('/complaints/create', [ComplaintController::class, 'store']);
-        Route::get('/complaints/create.php', fn () => redirect()->to(url('/complaints/create') . (request()->getQueryString() ? '?' . request()->getQueryString() : ''), 301));
+        Route::get('/complaints/create.php', $redirectKeepingQuery('/complaints/create'));
         Route::post('/complaints/create.php', [ComplaintController::class, 'store']);
         Route::match(['get', 'post'], '/complaints/draft.php', [ComplaintController::class, 'draft'])->name('complaints.draft');
         Route::get('/complaints/mine', [ComplaintController::class, 'myCases'])->name('complaints.my_cases');
@@ -155,7 +159,7 @@ Route::middleware(['auth', 'active', 'terms'])->group(function () {
         Route::get('/cases/show.php', [CaseController::class, 'show']);
         Route::post('/cases/show.php', [CaseController::class, 'action']);
         Route::get('/cases/reformation_record.php', [CaseController::class, 'reformationRecord'])->name('cases.reformation_record');
-        Route::get('/cases/versions.php', [\App\Http\Controllers\SubmissionVersionController::class, 'index'])->name('cases.versions');
+        Route::get('/cases/versions.php', [SubmissionVersionController::class, 'index'])->name('cases.versions');
         Route::get('/cases/reformation_report.php', [AttachmentController::class, 'reformationReport'])->name('cases.reformation_report');
         Route::match(['get', 'post'], '/cases/reformation_pdf.php', [ReformationController::class, 'pdf'])->name('cases.reformation_pdf');
         Route::get('/archived-cases', [CaseController::class, 'archivedIndex'])->name('archived_cases.index');
@@ -191,16 +195,14 @@ Route::middleware(['auth', 'active', 'terms'])->group(function () {
 
     // Hearings (not the reformation coordinator). HearingController enforces the staff roles itself so denied
     // requests get the legacy responses (plain text, or JSON for create_meet).
-    Route::group([], function () {
-        // Each page posts to itself, as in legacy (index: cancel/complete; create: store; edit: update).
-        Route::match(['get', 'post'], '/hearings', [HearingController::class, 'index'])->name('hearings.index');
-        Route::match(['get', 'post'], '/hearings/index.php', [HearingController::class, 'index']);
-        Route::match(['get', 'post'], '/hearings/create', [HearingController::class, 'create'])->name('hearings.create');
-        Route::get('/hearings/create.php', fn () => redirect()->to(url('/hearings/create') . (request()->getQueryString() ? '?' . request()->getQueryString() : ''), 301));
-        Route::post('/hearings/create.php', [HearingController::class, 'create']);
-        Route::match(['get', 'post'], '/hearings/create_meet.php', [HearingController::class, 'createMeet'])->name('hearings.create_meet');
-        Route::match(['get', 'post'], '/hearings/edit.php', [HearingController::class, 'edit'])->name('hearings.edit');
-    });
+    // Each page posts to itself, as in legacy (index: cancel/complete; create: store; edit: update).
+    Route::match(['get', 'post'], '/hearings', [HearingController::class, 'index'])->name('hearings.index');
+    Route::match(['get', 'post'], '/hearings/index.php', [HearingController::class, 'index']);
+    Route::match(['get', 'post'], '/hearings/create', [HearingController::class, 'create'])->name('hearings.create');
+    Route::get('/hearings/create.php', $redirectKeepingQuery('/hearings/create'));
+    Route::post('/hearings/create.php', [HearingController::class, 'create']);
+    Route::match(['get', 'post'], '/hearings/create_meet.php', [HearingController::class, 'createMeet'])->name('hearings.create_meet');
+    Route::match(['get', 'post'], '/hearings/edit.php', [HearingController::class, 'edit'])->name('hearings.edit');
 
     // Head of SDRU administration.
     Route::middleware('role:head')->group(function () {

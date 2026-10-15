@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Models\Concerns\QueriesRows;
+use App\Services\FileUploadService;
+use App\Support\FieldEncryption;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
@@ -96,10 +98,7 @@ class CounterStatement extends Model
                 'file_size' => (int) $file['file_size'],
                 'uploaded_at' => now()->format('Y-m-d H:i:s'),
                 'doc_type' => strtolower(pathinfo((string) $file['original_filename'], PATHINFO_EXTENSION)),
-                'storage_provider' => (string) ($file['storage_provider'] ?? 'local'),
-                'drive_file_id' => $file['drive_file_id'] ?? null,
-                'drive_web_view_link' => $file['drive_web_view_link'] ?? null,
-            ]);
+            ] + FileUploadService::trackingColumns($file));
         } catch (Throwable $exception) {
             throw new RuntimeException('Unable to save the evidence attachment record.', 0, $exception);
         }
@@ -126,7 +125,7 @@ class CounterStatement extends Model
             ->where('counter_statement_id', (int) $counterStatementId)->delete();
         if ($deleted <= 0) return false;
 
-        \App\Services\FileUploadService::deleteStoredFile((string) $row['file_path']);
+        FileUploadService::deleteStoredFile((string) $row['file_path']);
 
         return true;
     }
@@ -174,7 +173,7 @@ class CounterStatement extends Model
             $affected = DB::update("UPDATE counter_statements
                  SET content = ?, draft_version = draft_version + 1, updated_at = NOW()
                  WHERE counter_statement_id = ? AND respondent_account_id = ? AND status = 'Draft' AND draft_version = ?",
-                [$content, (int) $counterStatementId, (int) $respondentAccountId, (int) $expectedVersion]);
+                [FieldEncryption::protect($content), (int) $counterStatementId, (int) $respondentAccountId, (int) $expectedVersion]);
         } catch (Throwable) {
             return ['status' => 'error'];
         }

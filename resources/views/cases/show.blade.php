@@ -755,6 +755,7 @@
         border: 1px solid #cfe6ca;
         border-left: 4px solid #1a9d00;
         border-radius: 8px;
+        min-width: 0;
         padding: 16px 18px;
         margin-top: 8px;
     }
@@ -778,7 +779,10 @@
         color: #172017;
         font-size: 14px;
         line-height: 1.6;
+        min-width: 0;
+        overflow-wrap: anywhere;
         white-space: pre-wrap;
+        word-break: break-word;
     }
 
     .outcome-field {
@@ -1397,8 +1401,10 @@
         opacity: .45;
     }
 
-    .update-list { display: flex; flex-direction: column; gap: 12px; }
-    .update-item { border: 1px solid #e8efe6; border-left-width: 4px; border-radius: 10px; padding: 12px 14px; }
+    .update-list { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .update-item { border: 1px solid #e8efe6; border-left-width: 4px; border-radius: 10px; min-width: 0; overflow-wrap: anywhere; padding: 12px 14px; }
+    .update-body { min-width: 0; }
+    .update-body .value { overflow-wrap: anywhere; word-break: break-word; }
     .update-item.original { border-left-color: #1A9D00; }
     .update-item.closed-stage { border-left-color: #cfd8cc; }
     .update-item.case-stage { border-left-color: #2f6dbc; }
@@ -1701,7 +1707,7 @@
         .party-chat-actions { grid-template-columns: 1fr; }
     }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
 </head>
 
 <body>
@@ -1771,7 +1777,7 @@
                     </div>
                     <div class="status-banner-side">
                         <span class="status-banner-updated" id="caseStatusUpdated">Updated
-                            {!! $caseUpdatedAt ? h(date('M d, Y h:i A', strtotime($caseUpdatedAt))) : '—' !!}</span>
+                            {!! $caseUpdatedAt ? h(date('M d, Y h:i A', strtotime($caseUpdatedAt))) : '' !!}</span>
                     </div>
                 </div>
 
@@ -1905,13 +1911,13 @@
                                 <div class="detail"><div class="label">Referred By</div><div class="value">{{ $case['referring_office'] }}</div></div>
                                 @endif
                                 @if (!empty($case['reported_on_behalf']))
-                                <div class="detail"><div class="label">Reported On Behalf By</div><div class="value">{{ $case['reporter_name'] }} ({{ other_label($case['reporter_relationship'] ?? '', $case['reporter_relationship_other'] ?? null) }}){{ !empty($case['reporter_contact']) ? ' · ' . $case['reporter_contact'] : '' }}</div></div>
+                                <div class="detail"><div class="label">Reported On Behalf By</div><div class="value">{{ $case['reporter_name'] }} ({{ other_label($case['reporter_relationship'] ?? '', $case['reporter_relationship_other'] ?? null) }}){{ !empty($case['reporter_contact']) ? ' Â· ' . $case['reporter_contact'] : '' }}</div></div>
                                 @endif
                                 <div class="detail"><div class="label">Complainant DARIS Account</div><div class="value">
                                     @if ($complainantAccount)
-                                        <span class="badge-status active">Linked</span> {{ trim(($complainantAccount['first_name'] ?? '') . ' ' . ($complainantAccount['last_name'] ?? '')) }} · {{ $complainantAccount['email'] ?? '' }}{{ !empty($case['complainant_linked_at']) ? ' · since ' . date('M d, Y', strtotime($case['complainant_linked_at'])) : '' }}
+                                        <span class="badge-status active">Linked</span> {{ trim(($complainantAccount['first_name'] ?? '') . ' ' . ($complainantAccount['last_name'] ?? '')) }} Â· {{ $complainantAccount['email'] ?? '' }}{{ !empty($case['complainant_linked_at']) ? ' Â· since ' . date('M d, Y', strtotime($case['complainant_linked_at'])) : '' }}
                                     @else
-                                        Not linked — the complainant does not track this case in DARIS yet. Link their account before the complaint can be returned for revision.
+                                        Not linked to the complainant does not track this case in DARIS yet. Link their account before the complaint can be returned for revision.
                                     @endif
                                 </div></div>
                             </div>
@@ -1921,7 +1927,7 @@
                                 <h3>Complainant Account Linking</h3>
                                 @if ($newClaimCode !== '')
                                     <div class="intake-new-code" role="status">
-                                        <div>New claim code — give it to the complainant now. It will not be shown again.</div>
+                                        <div>New claim code â€” give it to the complainant now. It will not be shown again.</div>
                                         <strong>{{ $newClaimCode }}</strong>
                                     </div>
                                 @endif
@@ -1931,7 +1937,7 @@
                                     @else
                                         No active claim code. Issue one if the complainant wants to track this case online.
                                     @endif
-                                    The complainant enters it under <em>My Cases → Link a Complaint</em>; their account must also match the recorded email or student number.
+                                    The complainant enters it under <em>My Cases â†’ Link a Complaint</em>; their account must also match the recorded email or student number.
                                 </p>
                                 <div class="intake-actions">
                                     <form method="POST" action="{{ route('cases.intake') }}?id={!! (int) $case['complaint_id'] !!}" data-no-ajax="true"
@@ -2066,7 +2072,7 @@
                                     $respondentUnknown = ($respondent['identity_status'] ?? 'known') === 'unknown';
                                 @endphp
                                 <details class="respondent-record">
-                                    <summary>{{ person_display_name($respondent) }} · {{ $respondentUnknown ? 'Identity not known' : other_label($rtype, $respondent['respondent_type_other'] ?? null) }}</summary>
+                                    <summary>{{ person_display_name($respondent) }} Â· {{ $respondentUnknown ? 'Identity not known' : other_label($rtype, $respondent['respondent_type_other'] ?? null) }}</summary>
                                     <div class="respondent-record-body">
                                     @include('cases.partials.person-identity', ['person' => $respondent, 'kind' => 'respondent'])
                                     <div class="details-grid">
@@ -2141,7 +2147,7 @@
                                         <div class="respondent-account-copy">
                                             <span class="respondent-account-badge is-none"><i class="bi bi-person-dash"></i> No linked DARIS account</span>
                                             @if ($accountMatch)
-                                                <span>An existing account uses this respondent's email: <strong>{{ $accountMatch['name'] }}</strong> ({{ $accountMatch['email'] }} · {{ $accountMatch['role'] }}{{ $accountMatch['active'] ? '' : ' · inactive' }}).
+                                                <span>An existing account uses this respondent's email: <strong>{{ $accountMatch['name'] }}</strong> ({{ $accountMatch['email'] }} Â· {{ $accountMatch['role'] }}{{ $accountMatch['active'] ? '' : ' Â· inactive' }}).
                                                     {{ !$accountMatch['eligible'] ? 'Only Student accounts can receive invitations.'
                                                         : (!$accountMatch['active'] ? 'This account is inactive and cannot verify an invitation.' : 'Send an invitation; the student must sign in through it before this case is linked.') }}</span>
                                             @else
@@ -2474,7 +2480,7 @@ $scheduledHearings = array_values(array_filter($caseHearings, fn($h) => ($h['sta
                                     @foreach ($pastHearings as $hearing)
                                         <div class="list-item">
                                             <strong>{{ date('M d, Y - h:i A', strtotime($hearing['hearing_datetime'])) }}</strong>
-                                            <div class="muted">{{ $hearing['status'] }} · {{ $hearing['venue'] }}</div>
+                                            <div class="muted">{{ $hearing['status'] }} Â· {{ $hearing['venue'] }}</div>
                                         </div>
                                     @endforeach
                                 @endif
@@ -2601,9 +2607,9 @@ $totalSessions = count($reformationRecords);
                                 <div class="list">
                                     @foreach ($reformationParticipants as $participant)
                                     <div class="list-item">
-                                        <strong>{{ $participant['full_name'] }}</strong> <span class="muted">· {{ ucfirst($participant['participant_role']) }}</span>
+                                        <strong>{{ $participant['full_name'] }}</strong> <span class="muted">Â· {{ ucfirst($participant['participant_role']) }}</span>
                                         <span class="badge-status {{ $participant['status'] === \App\Models\ReformationParticipant::STATUS_COMPLETED ? 'active' : 'inactive' }}" style="margin-left:6px">{{ \App\Models\ReformationParticipant::statusLabel($participant['status']) }}</span>
-                                        <div class="muted">Assigned by {{ person_name($participant['assigned_by_first_name'] ?? '', $participant['assigned_by_last_name'] ?? '') ?: 'SDRU Head' }} on {{ date('M d, Y', strtotime($participant['assigned_at'])) }}@if (!empty($participant['completed_at'])) · completed {{ date('M d, Y', strtotime($participant['completed_at'])) }}@endif</div>
+                                        <div class="muted">Assigned by {{ person_name($participant['assigned_by_first_name'] ?? '', $participant['assigned_by_last_name'] ?? '') ?: 'SDRU Head' }} on {{ date('M d, Y', strtotime($participant['assigned_at'])) }}@if (!empty($participant['completed_at'])) Â· completed {{ date('M d, Y', strtotime($participant['completed_at'])) }}@endif</div>
                                         @if (!empty($participant['outcome']))<div class="muted">Outcome: {{ $participant['outcome'] }}</div>@endif
                                     </div>
                                     @endforeach
@@ -2910,7 +2916,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             @endphp
                             <div class="participant-forward" data-participant-forward="{{ $fpId }}">
                                 <div class="participant-forward-head">
-                                    <span><strong>{{ $fp['full_name'] }}</strong> <span class="muted">· {{ ucfirst($fp['participant_role']) }}</span></span>
+                                    <span><strong>{{ $fp['full_name'] }}</strong> <span class="muted">Â· {{ ucfirst($fp['participant_role']) }}</span></span>
                                     <span class="participant-status is-{{ strtolower($fpStatus) }}">{{ $fpStatus }}</span>
                                 </div>
                                 <div class="muted participant-forward-meta">{{ $fpSessions }} session{{ $fpSessions === 1 ? '' : 's' }} &middot; Final report: {{ $fpReports ? count($fpReports) . ' uploaded' : 'not uploaded' }}</div>
@@ -2995,7 +3001,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                         $reportGroups = [];
                                         foreach ($reformationParticipants as $groupParticipant) {
                                             $groupStatus = \App\Models\ReformationParticipant::statusLabel($groupParticipant['status'] ?? '');
-                                            $reportGroups[] = ['title' => ucfirst($groupParticipant['participant_role']) . ' – ' . $groupParticipant['full_name'], 'status' => $groupStatus,
+                                            $reportGroups[] = ['title' => ucfirst($groupParticipant['participant_role']) . ' â€“ ' . $groupParticipant['full_name'], 'status' => $groupStatus,
                                                 'reports' => array_values(array_filter($reformationReports, fn ($r) => (int) ($r['participant_id'] ?? 0) === (int) $groupParticipant['participant_id']))];
                                         }
                                         $caseLevelReports = array_values(array_filter($reformationReports, fn ($r) => empty($r['participant_id'])));
@@ -3176,13 +3182,13 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 <strong>{{ timeline_title($item['action'] ?? '') }}</strong>
                                 <div class="muted">{{ timeline_date_range($item['created_at'], $item['oldest_at'] ?? null) }}</div>
                                 @if (($item['action'] ?? '') === 'Counter-Statement Submitted')
-                                    <div class="value">{!! (int) $item['count'] !!} submission{!! (int) $item['count'] === 1 ? '' : 's' !!}@if (!empty($item['actors'])) · {{ implode(' · ', $item['actors']) }}@endif</div>
+                                    <div class="value">{!! (int) $item['count'] !!} submission{!! (int) $item['count'] === 1 ? '' : 's' !!}@if (!empty($item['actors'])) Â· {{ implode(' Â· ', $item['actors']) }}@endif</div>
                                 @elseif (($item['action'] ?? '') === 'Assigned Reformation Coordinator')
                                     <div class="value">{{ person_name($item['reformation_coordinator_first_name'] ?? '', $item['reformation_coordinator_last_name'] ?? '') }}</div>
                                 @elseif (in_array(($item['action'] ?? ''), ['Assigned Coordinator', 'Forwarded to Respondent'], true))
-                                    <div class="value">Coordinator: {{ person_name($item['coordinator_first_name'] ?? '', $item['coordinator_last_name'] ?? '') }} · {{ timeline_person($item) }}</div>
+                                    <div class="value">Coordinator: {{ person_name($item['coordinator_first_name'] ?? '', $item['coordinator_last_name'] ?? '') }} Â· {{ timeline_person($item) }}</div>
                                 @elseif (($item['action'] ?? '') === 'Resolved Case')
-                                    <div class="value">Outcome: {{ trim((string) ($case['outcome'] ?? '')) ?: 'Done' }} · {{ timeline_person($item) }}</div>
+                                    <div class="value">Outcome: {{ trim((string) ($case['outcome'] ?? '')) ?: 'Done' }} Â· {{ timeline_person($item) }}</div>
                                 @else
                                     <div class="value">{{ timeline_person($item) }}</div>
                                 @endif
@@ -3382,7 +3388,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                      <select id="reformationParticipant" name="participant_id" required style="margin-bottom:8px;" @disabled($noSessionParticipant)>
                          <option value="">Select the participant this session is for</option>
                          @foreach ($sessionChoices as $participant)
-                         <option value="{{ (int) $participant['participant_id'] }}" @disabled(!$participant['accepts_sessions'])>{{ $participant['full_name'] }} ({{ ucfirst($participant['participant_role']) }}) — {{ \App\Models\ReformationParticipant::statusLabel($participant['status']) }}{{ $participant['accepts_sessions'] ? '' : ' (no new sessions)' }}</option>
+                         <option value="{{ (int) $participant['participant_id'] }}" @disabled(!$participant['accepts_sessions'])>{{ $participant['full_name'] }} ({{ ucfirst($participant['participant_role']) }}) â€” {{ \App\Models\ReformationParticipant::statusLabel($participant['status']) }}{{ $participant['accepts_sessions'] ? '' : ' (no new sessions)' }}</option>
                          @endforeach
                      </select>
                      @if ($noSessionParticipant)
@@ -3536,7 +3542,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         @php $reportStatus = \App\Models\ReformationParticipant::statusLabel($reportParticipant['status'] ?? ''); $reportCount = $reportsByParticipant[(int) $reportParticipant['participant_id']] ?? 0; @endphp
                         <label class="pdf-participant-choice">
                             <input type="radio" name="participant_id" value="{{ (int) $reportParticipant['participant_id'] }}" required{!! count($reformationParticipants) === 1 ? ' checked' : '' !!}>
-                            <span class="pdf-participant-name"><strong>{{ $reportParticipant['full_name'] }}</strong><small>{{ ucfirst($reportParticipant['participant_role']) }}{{ $reportCount ? ' · ' . $reportCount . ' report' . ($reportCount === 1 ? '' : 's') . ' uploaded' : '' }}</small></span>
+                            <span class="pdf-participant-name"><strong>{{ $reportParticipant['full_name'] }}</strong><small>{{ ucfirst($reportParticipant['participant_role']) }}{{ $reportCount ? ' Â· ' . $reportCount . ' report' . ($reportCount === 1 ? '' : 's') . ' uploaded' : '' }}</small></span>
                             <span class="participant-status is-{{ strtolower($reportStatus) }}">{{ $reportStatus }}</span>
                         </label>
                         @endforeach
@@ -4010,7 +4016,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 const name = document.createElement('strong');
                 name.textContent = account.full_name || 'Unnamed Student';
                 const sub = document.createElement('span');
-                sub.textContent = [account.student_number, account.college, account.course].filter(Boolean).join(' · ');
+                sub.textContent = [account.student_number, account.college, account.course].filter(Boolean).join(' Â· ');
                 meta.appendChild(name);
                 meta.appendChild(sub);
 
@@ -4068,7 +4074,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             if (linkedAccountField) linkedAccountField.value = '';
             const hint = document.createElement('div');
             hint.className = 'find-hint';
-            hint.textContent = 'Searching…';
+            hint.textContent = 'Searchingâ€¦';
             studentResultsBox.appendChild(hint);
             try {
                 const response = await fetch(studentLookupUrl + '?student_number=' + encodeURIComponent(query), {
@@ -4135,7 +4141,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 if (linkedAccountField) linkedAccountField.value = '';
                 const hint = document.createElement('div');
                 hint.className = 'find-hint';
-                hint.textContent = 'Searching…';
+                hint.textContent = 'Searchingâ€¦';
                 studentResultsBox.appendChild(hint);
                 try {
                     const response = await fetch(studentLookupUrl + '?student_number=' + encodeURIComponent(query), {
@@ -4566,7 +4572,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 : messageKey.includes('report') ? 'Report Saved'
                 : 'Case Updated';
             const detail = messageKey.includes('classification')
-                ? {!! json_encode('Classification has been set to “' . (string) ($case['case_classification'] ?? '') . '”.', $jsonEncodeFlags) !!}                : messageKey.includes('rejected') ? 'The complaint has been rejected successfully.'
+                ? {!! json_encode('Classification has been set to â€œ' . (string) ($case['case_classification'] ?? '') . 'â€.', $jsonEncodeFlags) !!}                : messageKey.includes('rejected') ? 'The complaint has been rejected successfully.'
                 : messageKey.includes('revision') ? 'The complaint has been returned with the revision instructions.'
                 : message;
             (window.DARISAlert?.toast('success', title, detail) || Swal.fire({ toast: true, position: 'top', icon: 'success', title, text: detail, timer: 4800, showConfirmButton: false, showCloseButton: true, backdrop: false }));

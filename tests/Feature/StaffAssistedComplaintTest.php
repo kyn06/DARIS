@@ -27,7 +27,7 @@ class StaffAssistedComplaintTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        if (!getenv('DARIS_MYSQL_TESTS') || DB::connection()->getDriverName() !== 'mysql' || DB::connection()->getDatabaseName() !== 'daris_dev') {
+        if (!getenv('DARIS_MYSQL_TESTS') || DB::connection()->getDriverName() !== 'mysql' || !in_array(DB::connection()->getDatabaseName(), ['daris_dev', 'daris_dev_enc_test'], true)) {
             $this->markTestSkipped('Set DARIS_MYSQL_TESTS=1 with DB_CONNECTION=mysql DB_DATABASE=daris_dev to run.');
         }
         config(['mail.default' => 'array']);
@@ -316,6 +316,25 @@ class StaffAssistedComplaintTest extends TestCase
 
         // A used code cannot be replayed by anyone.
         $this->actingAs($this->accounts['other_student'])->post($link, ['link_action' => 'claim', 'case_number' => $case['case_number'], 'claim_code' => $code]);
+        $this->assertSame((int) $student->account_id, (int) CaseRecord::findCase($case['complaint_id'])['submitted_by_account_id']);
+    }
+
+    public function test_replaying_a_claim_for_a_case_already_linked_to_the_same_account_confirms_instead_of_expiring(): void
+    {
+        $student = $this->accounts['student'];
+        [$case, $code] = $this->encode(['complainant_email' => $student->email]);
+        $link = route('complaints.link');
+
+        $this->actingAs($student)->post($link, ['link_action' => 'claim', 'case_number' => $case['case_number'], 'claim_code' => $code])
+            ->assertRedirect(route('complaints.my_cases'));
+        $this->assertSame((int) $student->account_id, (int) CaseRecord::findCase($case['complaint_id'])['submitted_by_account_id']);
+
+        // A double submit / replay of the same claim (the code is now used) must
+        // confirm the link, not report the code as expired before it did link.
+        $this->actingAs($student)->post($link, ['link_action' => 'claim', 'case_number' => $case['case_number'], 'claim_code' => $code])
+            ->assertRedirect(route('complaints.my_cases'))
+            ->assertSessionHas('complaint_success', fn ($message) => str_contains($message, 'already linked'));
+
         $this->assertSame((int) $student->account_id, (int) CaseRecord::findCase($case['complaint_id'])['submitted_by_account_id']);
     }
 

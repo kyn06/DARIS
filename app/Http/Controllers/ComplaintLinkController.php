@@ -64,8 +64,11 @@ class ComplaintLinkController extends Controller
         $result = ComplaintAccountLink::claimWithCode($caseNumber, $code, $user);
         $complaint = $result['complaint'] ?? null;
 
-        if ($result['status'] === 'linked') {
+        if ($result['status'] === 'linked' || $result['status'] === 'already_linked') {
             RateLimiter::clear($limiterKey);
+            if ($result['status'] === 'already_linked') {
+                return $this->alreadyLinkedRedirect($complaint);
+            }
             $this->notifyLinked($complaint, $user, 'claim code');
 
             return $this->linkedRedirect($complaint);
@@ -103,6 +106,12 @@ class ComplaintLinkController extends Controller
     {
         return redirect()->route('complaints.my_cases')
             ->with('complaint_success', 'Complaint ' . $complaint['case_number'] . ' is now linked to your account. You can track it below.');
+    }
+
+    private function alreadyLinkedRedirect(array $complaint): RedirectResponse
+    {
+        return redirect()->route('complaints.my_cases')
+            ->with('complaint_success', 'Complaint ' . $complaint['case_number'] . ' is already linked to your account. You can track it below.');
     }
 
     private function declineInvite(Request $request, array $user, RedirectResponse $back): RedirectResponse

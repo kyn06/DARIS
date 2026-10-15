@@ -30,7 +30,7 @@ class StudentProfileComplaintTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        if (!getenv('DARIS_MYSQL_TESTS') || DB::connection()->getDriverName() !== 'mysql' || DB::connection()->getDatabaseName() !== 'daris_dev') {
+        if (!getenv('DARIS_MYSQL_TESTS') || DB::connection()->getDriverName() !== 'mysql' || !in_array(DB::connection()->getDatabaseName(), ['daris_dev', 'daris_dev_enc_test'], true)) {
             $this->markTestSkipped('Set DARIS_MYSQL_TESTS=1 with DB_CONNECTION=mysql DB_DATABASE=daris_dev to run.');
         }
         config(['mail.default' => 'array']);
@@ -145,7 +145,8 @@ class StudentProfileComplaintTest extends TestCase
         $this->post(route('complaints.create'), $this->complaintPayload(['complainant_contact' => '09171234567', 'complaint_details' => 'Second attempt']));
         $this->assertStringContainsString('Your Phone number is missing in Settings', implode(' ', (array) session('complaint_errors')));
         $this->assertStringContainsString('Update it in Settings.', implode(' ', (array) session('complaint_field_errors')));
-        $this->assertSame(0, DB::table('complaints')->where('complaint_details', 'Second attempt')->count());
+        // complaint_details is encrypted at rest, so it is compared after decryption.
+        $this->assertSame(0, DB::table('complaints')->get()->filter(fn ($row) => $row->complaint_details === 'Second attempt')->count());
     }
 
     public function test_the_complainant_role_follows_the_account_not_the_request(): void
