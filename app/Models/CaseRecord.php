@@ -782,6 +782,27 @@ class CaseRecord extends Model
                 ORDER BY r.respondent_id ASC', [(int) $complaintId]);
     }
 
+    public static function respondentsWithAccountsForCases(array $complaintIds): array
+    {
+        $complaintIds = array_values(array_unique(array_filter(array_map('intval', $complaintIds), static fn (int $id): bool => $id > 0)));
+        if (!$complaintIds) return [];
+
+        $placeholders = implode(', ', array_fill(0, count($complaintIds), '?'));
+        $rows = static::selectRows('SELECT r.*, a.account_id AS linked_account_id, a.email AS account_email,
+                       a.status AS account_status, a.role AS account_role,
+                       a.first_name AS account_first_name, a.last_name AS account_last_name,
+                       (a.account_id IS NOT NULL AND a.password_hash IS NULL) AS account_pending_activation
+                FROM complaint_respondents r
+                LEFT JOIN accounts a ON a.account_id = r.account_id
+                WHERE r.complaint_id IN (' . $placeholders . ')
+                ORDER BY r.complaint_id ASC, r.respondent_id ASC', $complaintIds);
+        $grouped = [];
+        foreach ($rows as $row) {
+            $grouped[(int) $row['complaint_id']][] = $row;
+        }
+        return $grouped;
+    }
+
     /* All non-legacy cases an account is explicitly named as a respondent on.
      * Unreleased cases are returned so the respondent can see their assignment
      * state, but case contents remain protected by respondentReleased(). */

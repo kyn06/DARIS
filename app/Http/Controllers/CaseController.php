@@ -130,7 +130,13 @@ class CaseController extends Controller
         $viewData = $this->showData($complaintId);
         $this->clearFlash();
 
-        return view('cases.show', $this->presentShow($viewData, $complaintId));
+        return view('cases.show', $this->presentShow($viewData, $complaintId) + [
+            'readOnlyDetails' => $request->boolean('readonly'),
+            'embeddedReformation' => $request->boolean('embed_reformation')
+                && role_key($this->user['role'] ?? '') === 'reformation-coordinator',
+            'embeddedCaseActions' => $request->boolean('embed_case_actions')
+                && in_array(role_key($this->user['role'] ?? ''), ['sdr-staff', 'sdru-staff'], true),
+        ]);
     }
 
     /** Complete reformation session history for the assigned Reformation Coordinator. */
@@ -385,6 +391,8 @@ class CaseController extends Controller
 
     private $staffRoles = ['admin', 'sdr staff', 'sdr-staff', 'sdru-staff', 'coordinator', 'reformation-coordinator', 'head-of-sdru', 'sdru-head', 'head of sdru'];
     private $activeApprovalId = 0;
+    private ?array $listPendingApprovalCaseActions = null;
+    private ?array $listPendingParticipantReportCaseIds = null;
 
 
     private function indexData(): array {
@@ -420,10 +428,10 @@ class CaseController extends Controller
 
         return [
             'user' => $this->user,
-            'cases' => $cases,
-            'assignedCases' => $assignedCases,
-            'migratedCases' => ($showMigrated && !$archivedFilter) ? CaseRecord::listLegacyCases($this->legacyFilters($filters)) : [],
-            'archivedCases' => ($archivedFilter || $migratedView) ? [] : $archivedCases,
+            'cases' => $this->withListActions($cases),
+            'assignedCases' => $this->withListActions($assignedCases),
+            'migratedCases' => $this->withLegacyListActions(($showMigrated && !$archivedFilter) ? CaseRecord::listLegacyCases($this->legacyFilters($filters)) : []),
+            'archivedCases' => ($archivedFilter || $migratedView) ? [] : $this->withListActions($archivedCases),
             'migratedDraft' => $showMigrated && !$archivedFilter && in_array($this->roleKey(), ['sdr-staff', 'sdru-staff'], true)
                 ? LegacyCaseDraft::forAccount((int) $this->user['account_id']) : null,
             'canEditMigrated' => in_array($this->roleKey(), ['sdr-staff', 'sdru-staff'], true),
@@ -431,8 +439,277 @@ class CaseController extends Controller
             'statuses' => $this->activeStatuses(),
             'classifications' => CaseRecord::getClassifications(),
             'coordinators' => CaseRecord::getCoordinators(),
+            'reformationCoordinators' => CaseRecord::getCoordinators('reformation-coordinator'),
+            'revisionFieldLabels' => [
+                'complaint_details' => 'Complaint Description',
+                'incident_date' => 'Incident Date',
+                'incident_time' => 'Incident Time',
+                'incident_location' => 'Incident Location',
+                'respondents' => 'Respondent Information',
+                'witnesses' => 'Witness Information',
+                'evidence' => 'Supporting Evidence',
+            ],
             'filterError' => $filterError,
         ];
+    }
+
+    /** Action-menu entries are presentation hints only; action() rechecks every permission and transition. */
+    private function withListActions(array $rows): array
+    {
+        return array_map(function (array $case): array {
+            $complaintId = (int) ($case['complaint_id'] ?? 0);
+            $pendingHeadApproval = $complaintId > 0
+                && in_array($complaintId, $this->pendingApprovalCaseIds(), true);
+            $case['pending_head_approval'] = $pendingHeadApproval;
+            $case['pending_approval_notice'] = $pendingHeadApproval
+                && in_array($this->roleKey(), ['coordinator', 'reformation-coordinator'], true);
+            $case['coordinator_action_menu'] = $this->roleKey() === 'coordinator'
+                && (int) ($case['assigned_coordinator_account_id'] ?? 0) === (int) ($this->user['account_id'] ?? 0)
+                && !$pendingHeadApproval
+                && in_array((string) ($case['status'] ?? ''), [
+                    CaseRecord::STATUS_VERIFIED,
+                    'Under Investigation',
+                    'Returned for Revision',
+                    'Resolved',
+                    'Rejected',
+                    'Escalated',
+                ], true);
+            $case['coordinator_allowed_actions'] = $case['coordinator_action_menu']
+                ? $this->coordinatorTableActionsForStatus((string) ($case['status'] ?? ''))
+                : [];
+            $case['list_actions'] = $this->listActionsForCase($case);
+            $assignedReformation = (int) ($case['assigned_reformation_coordinator_account_id'] ?? 0)
+                === (int) ($this->user['account_id'] ?? 0);
+            $case['reformation_action_menu'] = $this->roleKey() === 'reformation-coordinator'
+                && $assignedReformation
+                && !$pendingHeadApproval
+                && in_array((string) ($case['status'] ?? ''), [
+                    'For Reformation',
+                    'Reformation in Progress',
+                ], true);
+            if ($case['reformation_action_menu']) {
+                $case['list_actions'] = array_values(array_filter(
+                    $case['list_actions'],
+                    static fn (array $listAction): bool => ($listAction['label'] ?? '') !== 'Start Reformation'
+                ));
+            }
+            $isStaff = in_array($this->roleKey(), ['sdr-staff', 'sdru-staff'], true);
+            $case['staff_action_menu'] = $isStaff && in_array((string) ($case['status'] ?? ''), [
+                CaseRecord::STATUS_SUBMITTED,
+                CaseRecord::STATUS_VERIFIED,
+                'Under Investigation',
+                'Rejected',
+                'Escalated',
+            ], true);
+            if ($isStaff) {
+                $case['list_actions'] = [];
+            }
+            if (in_array($this->roleKey(), ['head-of-sdru', 'sdru-head'], true)
+                && ($case['status'] ?? '') === 'Resolved') {
+                $candidates = ReformationParticipant::candidates($case);
+                foreach ($case['list_actions'] as &$listAction) {
+                    if (($listAction['case_action'] ?? '') === 'assign_reformation') {
+                        $listAction['reformation_candidates'] = $candidates;
+                    }
+                }
+                unset($listAction);
+            }
+            return $case;
+        }, $rows);
+    }
+
+    private function listActionsForCase(array $case): array
+    {
+        $id = (int) ($case['complaint_id'] ?? 0);
+        $status = (string) ($case['status'] ?? '');
+        $role = $this->roleKey();
+        $accountId = (int) ($this->user['account_id'] ?? 0);
+        $assignedReformation = (int) ($case['assigned_reformation_coordinator_account_id'] ?? 0) === $accountId;
+        $isHead = in_array($role, ['admin', 'head-of-sdru', 'sdru-head'], true);
+        $isSdruHead = in_array($role, ['head-of-sdru', 'sdru-head'], true);
+        $base = route('cases.show') . '?id=' . $id;
+        $action = static function (
+            string $label,
+            string $icon,
+            string $focus,
+            string $group = 'Case Processing',
+            string $description = '',
+            bool $recommended = false,
+            bool $reformationWorkspace = false,
+            ?string $caseAction = null,
+            ?string $modal = null,
+            bool $tableAction = false
+        ) use ($base): array {
+            return [
+                'label' => $label,
+                'icon' => $icon,
+                'url' => $base . '&focus=' . $focus . '#case-actions',
+                'group' => $group,
+                'description' => $description,
+                'recommended' => $recommended,
+                'reformation_workspace' => $reformationWorkspace,
+                'case_action' => $caseAction,
+                'modal' => $modal,
+                'table_action' => $tableAction,
+            ];
+        };
+
+        if ($isSdruHead) {
+            return match ($status) {
+                CaseRecord::STATUS_SUBMITTED => [
+                    $action('Reject Complaint', 'bi-x-circle', '', 'Verification', '', false, false, 'reject', 'reject'),
+                    $action('Return for Revision', 'bi-arrow-return-left', '', 'Verification', '', false, false, 'return', 'return'),
+                    $action('Update Classification', 'bi-tags', '', 'Verification', '', false, false, 'classify', 'classification'),
+                    $action('Verify & Assign Coordinator', 'bi-person-check', '', 'Verification', '', false, false, 'assign', 'assignment'),
+                ],
+                'Resolved' => [
+                    $action('Archive Case', 'bi-archive', '', 'Case Processing', '', false, false, 'archive'),
+                    $action('Unresolve Case', 'bi-arrow-counterclockwise', '', 'Case Processing', '', false, false, 'reopen'),
+                    $action('Assign Reformation Coordinator', 'bi-arrow-repeat', '', 'Reformation', '', false, false, 'assign_reformation', 'reformation'),
+                ],
+                'Rejected', 'Escalated' => [
+                    $action('Archive Case', 'bi-archive', '', 'Case Processing', '', false, false, 'archive'),
+                ],
+                default => [],
+            };
+        }
+
+        if ($id > 0 && in_array($id, $this->pendingApprovalCaseIds(), true)) {
+            if (!$isHead) return [];
+
+            $pendingActions = $this->listPendingApprovalCaseActions[$id] ?? [];
+            $pendingAction = $pendingActions[0] ?? '';
+            $reviewLabel = $isSdruHead
+                ? match ($pendingAction) {
+                    'resolve' => 'Review Resolution',
+                    'escalate' => 'Review Escalation',
+                    'reformation_report_submit', ReformationParticipant::REPORT_REVIEW_ACTION => 'Review Reformation Report',
+                    default => 'Review Pending Approval',
+                }
+                : 'Review Pending Approval';
+            $reviewActions = [$action($reviewLabel, 'bi-clipboard-check', 'approval', 'Approval Review', 'Review the pending request and approve or return it.')];
+            if ($isSdruHead && in_array($id, $this->pendingParticipantReportCaseIds(), true)) {
+                $reviewActions[] = $action('Review Participant Report', 'bi-person-check', 'approval', 'Approval Review', 'Review a participant report without locking other reformation work.');
+            }
+            return $reviewActions;
+        }
+        if ($status === 'Archived') {
+            return $isHead ? [$action('Return to Active Cases', 'bi-arrow-counterclockwise', 'unarchive')] : [];
+        }
+
+        $actions = [];
+        $closed = in_array($status, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Escalated', 'Rejected'], true);
+        if ($isHead) {
+            if ($status === CaseRecord::STATUS_SUBMITTED && empty($case['assigned_coordinator_account_id'])) {
+                $actions[] = $action('Verify & Assign Coordinator', 'bi-person-check', 'assign');
+            } elseif (empty($case['assigned_coordinator_account_id']) && !$closed) {
+                $actions[] = $action('Assign Discipline Coordinator', 'bi-person-plus', 'assign');
+            }
+            if (!$closed) $actions[] = $action('Save Classification', 'bi-tags', 'classification');
+            if ($status === 'Under Investigation') $actions[] = $action('Mark as Resolved', 'bi-check2-circle', 'resolve');
+            if ($status === 'Resolved') $actions[] = $action('Assign Reformation Coordinator', 'bi-arrow-repeat', 'reformation');
+            if (in_array($status, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true)) {
+                $actions[] = $action('Archive Case', 'bi-archive', 'archive');
+            }
+        } elseif ($role === 'reformation-coordinator' && $assignedReformation) {
+            if ($status === 'For Reformation') {
+                $actions[] = $action(
+                    'Start Reformation',
+                    'bi-play-circle',
+                    'reformation',
+                    'Reformation Management',
+                    'Begin the approved reformation plan.',
+                    true,
+                    true
+                );
+            }
+            if ($status === 'Reformation in Progress') {
+                $actions[] = $action(
+                    'Manage Reformation',
+                    'bi-journal-plus',
+                    'reformation',
+                    'Reformation Management',
+                    'Open the assigned reformation workspace.',
+                    true,
+                    true
+                );
+            }
+        } elseif (in_array($role, ['sdr-staff', 'sdru-staff'], true) && !$closed) {
+            $actions[] = $action('Save Classification', 'bi-tags', 'classification');
+            $actions[] = $action('Add Case Update', 'bi-plus-circle', 'update');
+        }
+
+        return $actions;
+    }
+
+    private function coordinatorTableActionsForStatus(string $status): array
+    {
+        return match ($status) {
+            CaseRecord::STATUS_VERIFIED => ['start_investigation', 'classify'],
+            'Under Investigation' => [
+                'case_update', 'classify', 'create_respondent_account', 'link_respondent_account', 'resend_respondent_invite',
+                'forward_to_respondents', 'forward_case_to_respondent', 'confirm_forward_case_to_respondent',
+                'cancel_forward_case_to_respondent', 'request_counter_revision', 'proceed_counter_statement',
+                'forward_counter_statement', 'resolve', 'reopen', 'escalate', 'withdraw_escalation', 'archive',
+            ],
+            'Returned for Revision' => ['case_update', 'classify'],
+            'Resolved' => ['reopen', 'archive'],
+            'Escalated' => ['withdraw_escalation', 'archive'],
+            'Rejected' => ['archive'],
+            default => [],
+        };
+    }
+
+    private function pendingApprovalCaseIds(): array
+    {
+        return array_keys($this->pendingApprovalActions());
+    }
+
+    private function pendingApprovalActions(): array
+    {
+        if ($this->listPendingApprovalCaseActions === null) {
+            $this->listPendingApprovalCaseActions = DB::table('case_approvals')
+                ->where('status', CaseApproval::STATUS_PENDING)
+                ->whereNull('participant_id')
+                ->orderByDesc('approval_id')
+                ->get(['complaint_id', 'action_type'])
+                ->groupBy('complaint_id')
+                ->map(static fn ($approvals) => $approvals->pluck('action_type')->all())
+                ->mapWithKeys(static fn ($actions, $id) => [(int) $id => $actions])
+                ->all();
+        }
+        return $this->listPendingApprovalCaseActions;
+    }
+
+    private function pendingParticipantReportCaseIds(): array
+    {
+        if ($this->listPendingParticipantReportCaseIds === null) {
+            $this->listPendingParticipantReportCaseIds = DB::table('case_approvals')
+                ->where('status', CaseApproval::STATUS_PENDING)
+                ->where('action_type', ReformationParticipant::REPORT_REVIEW_ACTION)
+                ->whereNotNull('participant_id')
+                ->distinct()
+                ->pluck('complaint_id')
+                ->map(static fn ($id) => (int) $id)
+                ->all();
+        }
+
+        return $this->listPendingParticipantReportCaseIds;
+    }
+
+    private function withLegacyListActions(array $rows): array
+    {
+        $canEdit = in_array($this->roleKey(), ['sdr-staff', 'sdru-staff'], true);
+        return array_map(static function (array $case) use ($canEdit): array {
+            $case['list_actions'] = [];
+            if ($canEdit && ($case['migration_review_status'] ?? '') !== 'Pending') {
+                $case['list_actions'][] = [
+                    'label' => 'Edit Migrated Case', 'icon' => 'bi-pencil-square',
+                    'url' => route('legacy_cases.edit') . '?id=' . (int) $case['complaint_id'],
+                ];
+            }
+            return $case;
+        }, $rows);
     }
 
     private function isArchivedFilter(array $filters) {
@@ -513,7 +790,7 @@ class CaseController extends Controller
                     : [])
                 : ($isReformationCoordinator
                     ? ($showOnline
-                        ? CaseRecord::listCases(array_merge($filters, ['assigned_coordinator_account_id' => (int) $this->user['account_id']]))
+                        ? CaseRecord::listCases(array_merge($filters, ['assigned_reformation_coordinator_account_id' => (int) $this->user['account_id']]))
                         : [])
                     : []));
 
@@ -522,12 +799,26 @@ class CaseController extends Controller
             $filterError = session('case_filter_error') ?? '';
             session()->forget(['case_filter_error']);
 
-            $withStatusLabel = fn (array $list) => array_map(fn ($row) => $row + ['status_label' => case_status_label($row['status'] ?? '')], $list);
+            $withStatusLabel = function (array $list, bool $legacy = false): array {
+                $rows = $legacy ? $this->withLegacyListActions($list) : $this->withListActions($list);
+
+                return array_map(function (array $row) use ($legacy): array {
+                    $detailsUrl = case_show_url($row, true);
+
+                    $row['status_label'] = case_status_label($row['status'] ?? '');
+                    $row['actions_html'] = view('cases.partials.table-actions', [
+                        'case' => $row,
+                        'detailsUrl' => $detailsUrl,
+                    ])->render();
+
+                    return $row;
+                }, $rows);
+            };
             return response()->json([
                 'success' => true,
                 'cases' => $withStatusLabel($cases),
                 'assignedCases' => $withStatusLabel($assignedCases),
-                'migratedCases' => $withStatusLabel($migratedCases),
+                'migratedCases' => $withStatusLabel($migratedCases, true),
                 'archivedCases' => $withStatusLabel($archivedCases),
                 'total' => count($cases),
                 'filterError' => $filterError,
@@ -909,10 +1200,45 @@ class CaseController extends Controller
 
     private function caseRedirect($complaintId) {
         $redirect = route('cases.show') . '?id=' . (int) $complaintId;
+        if (!empty($this->get['embed_reformation'])) {
+            $redirect .= '&embed_reformation=1';
+        }
+        if (!empty($this->get['embed_case_actions'])) {
+            $redirect .= '&embed_case_actions=1';
+        }
         if ($this->activeApprovalId > 0) {
             $redirect .= '&approval_id=' . (int) $this->activeApprovalId;
         }
         return $redirect;
+    }
+
+    private function headCaseActionError(string $status, string $action): ?string
+    {
+        $allowedActions = match ($status) {
+            CaseRecord::STATUS_SUBMITTED => ['reject', 'return', 'classify', 'assign'],
+            'Resolved' => ['archive', 'reopen', 'assign_reformation'],
+            'Rejected', 'Escalated' => ['archive'],
+            default => [],
+        };
+
+        return in_array($action, $allowedActions, true)
+            ? null
+            : 'This action is not available to the SDRU Head for a case in its current status.';
+    }
+
+    private function caseTableActionResponse(int $complaintId, string $message, bool $success = true, int $status = 200): never
+    {
+        $case = CaseRecord::findCase($complaintId);
+        if (!$case) {
+            $this->jsonExit(['success' => false, 'message' => 'The case could not be refreshed.'], 404);
+        }
+        $this->jsonExit([
+            'success' => $success,
+            'message' => $message,
+            'complaint_id' => $complaintId,
+            'status' => (string) ($case['status'] ?? ''),
+            'status_label' => case_status_label($case['status'] ?? ''),
+        ], $status);
     }
 
 
@@ -923,6 +1249,12 @@ class CaseController extends Controller
         $approvalExecution = false;
         $approvalFiles = [];
         $approvalId = (int) ($this->post['approval_id'] ?? 0);
+        $headTableAction = ($this->post['_head_table_action'] ?? '') === '1'
+            && in_array($this->roleKey(), ['head-of-sdru', 'sdru-head'], true);
+        $coordinatorTableAction = ($this->post['_case_table_action'] ?? '') === '1'
+            && $this->roleKey() === 'coordinator';
+        $tableAction = $headTableAction || $coordinatorTableAction;
+        $tableActionError = null;
         $this->activeApprovalId = $action === 'approval_decision' ? $approvalId : 0;
 
         try {
@@ -982,6 +1314,11 @@ class CaseController extends Controller
             $caseLabel = $case['case_number'] ?? ('Case #' . $complaintId);
             $caseStatus = $case['status'] ?? '';
             $isClosed = in_array($caseStatus, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Escalated', 'Archived'], true);
+            $headRoles = ['head-of-sdru', 'sdru-head'];
+            if (in_array($this->roleKey(), $headRoles, true) && !$approvalExecution && $action !== 'approval_decision') {
+                $headActionError = $this->headCaseActionError((string) $caseStatus, (string) $action);
+                if ($headActionError !== null) throw new UserFacingError($headActionError);
+            }
 
             if ($lockError = CaseRecord::reformationCompletedLockError((string) $caseStatus, (string) $action)) {
                 session()->put('case_errors', [$lockError]);
@@ -1022,8 +1359,47 @@ class CaseController extends Controller
                 session()->put('case_errors', ['You can only manage cases assigned to you.']);
                 $this->redirectTo($this->caseRedirect($complaintId));
             }
+            if ($coordinatorTableAction) {
+                $allowedTableActions = $this->coordinatorTableActionsForStatus($caseStatus);
+                if (!in_array($action, $allowedTableActions, true)) {
+                    throw new UserFacingError('This action is not available for the case in its current status.');
+                }
+                if (in_array($action, ['create_respondent_account', 'forward_to_respondents'], true)
+                    && CaseRecord::investigationNotStarted($caseStatus)) {
+                    throw new UserFacingError('Start the investigation before managing respondent access.');
+                }
+                if ($action === 'create_respondent_account') {
+                    $respondent = $this->respondentRowForAction($complaintId, (int) ($this->post['respondent_id'] ?? 0));
+                    if (!$respondent) {
+                        throw new UserFacingError('Select a valid respondent on this case.');
+                    }
+                    if (!empty($respondent['linked_account_id']) && !empty($respondent['invitation_verified_at'])) {
+                        throw new UserFacingError('This respondent already has a linked account.');
+                    }
+                    if (!empty($respondent['invitation_token'])
+                        && !CaseRecord::invitationIsExpired($respondent['invited_at'] ?? '')) {
+                        throw new UserFacingError('A valid invitation is already pending for this respondent.');
+                    }
+                }
+            }
 
             $headRoles = ['head-of-sdru', 'sdru-head'];
+            if (in_array($this->roleKey(), $headRoles, true) && !$approvalExecution) {
+                $verificationActions = ['assign', 'return', 'reject'];
+                if ($caseStatus === CaseRecord::STATUS_SUBMITTED && !in_array($action, $verificationActions, true)) {
+                    session()->put('case_errors', ['This complaint is awaiting SDRU Head verification. Only verification decisions are available.']);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+                if (in_array($action, ['return', 'reject'], true) && $caseStatus !== CaseRecord::STATUS_SUBMITTED) {
+                    session()->put('case_errors', ['Complaints can only be returned or rejected while pending verification.']);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+                if ($action === 'assign' && !in_array($caseStatus, [CaseRecord::STATUS_SUBMITTED, CaseRecord::STATUS_VERIFIED], true)) {
+                    session()->put('case_errors', ['A discipline coordinator can only be assigned while a case is pending verification or verified.']);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+            }
+
             $respondentManagerRoles = ['coordinator', 'reformation-coordinator', 'head-of-sdru', 'sdru-head'];
             $respondentInviteStaffRoles = ['sdr-staff', 'sdru-staff'];
             $respondentInvitationOnlyActions = ['create_respondent_account', 'link_respondent_account', 'resend_respondent_invite'];
@@ -1055,6 +1431,17 @@ class CaseController extends Controller
                     session()->put('case_errors', ['You can only manage cases assigned to you for reformation.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
+            }
+
+            $pendingCaseApprovals = array_filter(
+                CaseApproval::findPendingForCase($complaintId),
+                static fn (array $approval): bool => empty($approval['participant_id'])
+            );
+            $independentParticipantReport = $action === ReformationParticipant::REPORT_REVIEW_ACTION
+                && !$approvalExecution;
+            if ($pendingCaseApprovals && !$approvalExecution && !$independentParticipantReport) {
+                session()->put('case_errors', ['Pending Head Approval — editing is temporarily disabled.']);
+                $this->redirectTo($this->caseRedirect($complaintId));
             }
 
             // Reformation is completed only by the Head approving the forwarded report; there is no
@@ -1202,7 +1589,8 @@ class CaseController extends Controller
                 }
 
                 $payload = $this->post;
-                unset($payload['csrf_token'], $payload['approval_id'], $payload['approval_execution'], $payload['_approval_files']);
+                unset($payload['csrf_token'], $payload['approval_id'], $payload['approval_execution'], $payload['_approval_files'],
+                    $payload['_case_table_action'], $payload['_head_table_action']);
                 try {
                     $stagedFiles = $this->stageApprovalFiles($action, (int) $complaintId);
                 } catch (Throwable $exception) {
@@ -1229,6 +1617,34 @@ class CaseController extends Controller
                     'A coordinator submitted "' . ($approval['action_label'] ?? ucwords(str_replace('_', ' ', $action))) . '" for case ' . $caseLabel . ' and is waiting for your review.',
                     'cases/show.php?id=' . $complaintId . '&approval_id=' . (int) ($approval['approval_id'] ?? 0)
                 );
+                if ($this->roleKey() === 'coordinator' && $action === 'resolve') {
+                    $recommendation = trim((string) ($payload['outcome'] ?? ''));
+                    $remarksForHead = trim((string) ($payload['remarks'] ?? ''));
+                    CaseRecord::createHistory([
+                        'complaint_id' => (int) $complaintId,
+                        'action' => 'Resolution Submitted for Head Approval',
+                        'previous_status' => (string) $caseStatus,
+                        'new_status' => (string) $caseStatus,
+                        'remarks' => trim($recommendation . ($remarksForHead !== '' ? "\n\nRemarks: " . $remarksForHead : '')),
+                        'assigned_coordinator_account_id' => (int) $actorAccountId,
+                        'created_by_account_id' => (int) $actorAccountId,
+                        'created_at' => now()->format('Y-m-d H:i:s'),
+                    ]);
+                    AuditLog::record($this->user, 'Resolution Submitted', 'Submitted a resolution recommendation for ' . $caseLabel . ' to the SDRU Head.');
+                }
+                if ($this->roleKey() === 'coordinator' && $action === 'case_update') {
+                    CaseRecord::createHistory([
+                        'complaint_id' => (int) $complaintId,
+                        'action' => 'Investigation Update Submitted for Head Approval',
+                        'previous_status' => (string) $caseStatus,
+                        'new_status' => (string) $caseStatus,
+                        'remarks' => trim((string) ($payload['details'] ?? '')),
+                        'assigned_coordinator_account_id' => (int) $actorAccountId,
+                        'created_by_account_id' => (int) $actorAccountId,
+                        'created_at' => now()->format('Y-m-d H:i:s'),
+                    ]);
+                    AuditLog::record($this->user, 'Investigation Update Submitted', 'Submitted an investigation update for ' . $caseLabel . ' to the SDRU Head.');
+                }
                 $forwardedReport = $action === 'reformation_report_submit' && $caseStatus === 'Reformation in Progress'
                     && CaseRecord::setReformationReviewStatus($complaintId, $caseStatus, CaseRecord::STATUS_AWAITING_REFORMATION_APPROVAL,
                         'Reformation Report Submitted', trim((string) ($payload['remarks'] ?? '')) ?: null, $actorAccountId);
@@ -1410,6 +1826,25 @@ class CaseController extends Controller
             }
         } catch (HttpResponseException $earlyExit) {
             // redirectTo()/jsonExit() stand in for legacy header()+exit and must not be treated as failures.
+            if ($tableAction) {
+                $response = $earlyExit->getResponse();
+                if ($response->isRedirection()) {
+                    $errors = array_values(array_filter((array) session('case_errors', []), 'is_string'));
+                    if ($errors) {
+                        session()->forget('case_errors');
+                        $this->caseTableActionResponse((int) $complaintId, $errors[0], false, 422);
+                    }
+                    $this->caseTableActionResponse((int) $complaintId, (string) session('case_message', 'Case action completed.'));
+                }
+                if ($response instanceof JsonResponse) {
+                    $payload = $response->getData(true);
+                    if (!empty($payload['success'])) {
+                        $this->caseTableActionResponse((int) $complaintId, (string) ($payload['message'] ?? 'Case action completed.'));
+                    }
+                    $messages = $payload['errors'] ?? [$payload['message'] ?? 'The case action could not be completed.'];
+                    $this->caseTableActionResponse((int) $complaintId, (string) reset($messages), false, $response->getStatusCode() >= 400 ? $response->getStatusCode() : 422);
+                }
+            }
             throw $earlyExit;
         } catch (UserFacingError $userFacing) {
             Log::error('SICMS case action "' . $action . '" rejected for complaint #' . (int) $complaintId . ': ' . $userFacing->getMessage());
@@ -1426,6 +1861,7 @@ class CaseController extends Controller
                 }
             }
             session()->put('case_errors', [$userFacing->getMessage()]);
+            $tableActionError = $userFacing->getMessage();
         } catch (Throwable $exception) {
             Log::error('SICMS case action "' . $action . '" failed for complaint #' . (int) $complaintId . ': ' . $exception->getMessage());
             if ($approvalExecution) {
@@ -1452,8 +1888,15 @@ class CaseController extends Controller
                 }
             }
             session()->put('case_errors', ['Unable to complete this case action. No approval was granted; please submit a new request if the issue remains.']);
+            $tableActionError = 'Unable to complete this case action. Please try again.';
         }
 
+        if ($tableAction) {
+            if ($tableActionError !== null) {
+                $this->caseTableActionResponse((int) $complaintId, $tableActionError, false, 422);
+            }
+            $this->caseTableActionResponse((int) $complaintId, (string) session('case_message', 'Case action completed.'));
+        }
         $this->redirectTo($this->caseRedirect($complaintId));
     }
 
@@ -1769,6 +2212,17 @@ private function respondentRowForAction($complaintId, $respondentId) {
         $sent = Mailer::send($email, 'DARIS Case Invitation', Mailer::invitationEmailBody(
             (string) ($respondent['full_name'] ?? 'Student'), $activationUrl, $caseLabel, $isResend
         ));
+        $case = CaseRecord::findCase($complaintId);
+        CaseRecord::createHistory([
+            'complaint_id' => $complaintId,
+            'action' => $isResend ? 'Respondent Invitation Resent' : 'Respondent Invitation Sent',
+            'previous_status' => (string) ($case['status'] ?? ''),
+            'new_status' => (string) ($case['status'] ?? ''),
+            'remarks' => ($isResend ? 'Resent' : 'Sent') . ' an invitation to ' . ($respondent['full_name'] ?? 'respondent') . ' (' . $email . ').',
+            'assigned_coordinator_account_id' => !empty($case['assigned_coordinator_account_id']) ? (int) $case['assigned_coordinator_account_id'] : null,
+            'created_by_account_id' => (int) ($this->user['account_id'] ?? 0),
+            'created_at' => now()->format('Y-m-d H:i:s'),
+        ]);
         AuditLog::record($this->user, $isResend ? 'Respondent Invitation Resent' : 'Respondent Invitation Sent',
             'Issued a case-specific invitation to ' . $email . ' for respondent ' . ($respondent['full_name'] ?? '') . ' on ' . $caseLabel . '.');
         session()->put('case_message', $sent

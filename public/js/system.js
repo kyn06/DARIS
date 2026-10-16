@@ -748,6 +748,15 @@
             if (contentType.includes('application/json')) {
                 const payload = await response.json();
                 if (!response.ok || payload.success === false) throw new Error(payload.message || 'The request could not be completed.');
+                if (document.body.classList.contains('reformation-workspace-embed') && window.parent !== window) {
+                    window.parent.postMessage({
+                        type: 'daris:reformation-action-success',
+                        caseId: document.querySelector('#caseStatusBanner')?.dataset.caseId || '',
+                        title: payload.title || 'Reformation Update Saved',
+                        message: payload.message || 'The case has been updated.'
+                    }, window.location.origin);
+                    return;
+                }
                 window.DARISAlert?.toast('success', payload.title || 'Changes Saved', payload.message || 'Your changes were saved successfully.');
                 if (payload.redirect) await refreshAjaxPage(payload.redirect);
                 else await refreshAjaxPage();
@@ -813,8 +822,25 @@
                     if (overlay) overlay.hidden = true;
                 }
                 window.DARISAlert?.closeProcessing?.();
-                window.DARISAlert?.toast('success', successTitle || (submitter?.value === 'case_update' ? 'Case Update Added' : 'Changes Saved'), successMessage || (submitter?.value === 'case_update' ? 'The new update is now shown in Case Updates.' : 'The affected section has been updated.'));
-                document.dispatchEvent(new CustomEvent('daris:ajax-success', { detail: { action: submitter?.value || '', form } }));
+                const notificationTitle = successTitle || (submitter?.value === 'case_update' ? 'Case Update Added' : 'Changes Saved');
+                const notificationMessage = successMessage || (submitter?.value === 'case_update' ? 'The new update is now shown in Case Updates.' : 'The affected section has been updated.');
+                const embeddedReformation = document.body.classList.contains('reformation-workspace-embed')
+                    && window.parent !== window;
+                const embeddedStaff = document.body.classList.contains('case-actions-workspace-embed')
+                    && window.parent !== window;
+                if (embeddedReformation) {
+                    window.parent.postMessage({
+                        type: 'daris:reformation-action-success',
+                        caseId: document.querySelector('#caseStatusBanner')?.dataset.caseId || '',
+                        title: notificationTitle,
+                        message: notificationMessage
+                    }, window.location.origin);
+                } else if (!embeddedStaff) {
+                    window.DARISAlert?.toast('success', notificationTitle, notificationMessage);
+                }
+                document.dispatchEvent(new CustomEvent('daris:ajax-success', {
+                    detail: { action: submitter?.value || '', form, title: notificationTitle, message: notificationMessage }
+                }));
                 return;
             }
             renderAjaxDocument(html, response.url);

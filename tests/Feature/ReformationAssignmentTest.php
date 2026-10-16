@@ -123,6 +123,52 @@ class ReformationAssignmentTest extends TestCase
         $this->assertSame('Archived', $this->caseStatus(), json_encode(session('case_errors')));
     }
 
+    public function test_pending_case_level_approval_locks_coordinator_case_edits(): void
+    {
+        $this->assign([
+            'reformation_needed' => 'respondent',
+            'reformation_respondents' => [$this->respondentA],
+        ]);
+        DB::table('case_approvals')->insert([
+            'complaint_id' => $this->caseId,
+            'requested_by_account_id' => $this->a['head']->account_id,
+            'action_type' => 'resolve',
+            'action_label' => 'Resolve Case',
+            'status' => 'Pending',
+            'payload' => json_encode(['case_action' => 'resolve']),
+        ]);
+
+        $this->actingAs($this->a['reformer'])->get(route('cases.index'))->assertOk()
+            ->assertSee('Pending Head Approval')->assertSee('Editing is temporarily disabled.');
+        $this->act($this->a['reformer'], ['case_action' => 'reformation_start']);
+
+        $this->assertSame('For Reformation', $this->caseStatus());
+        $this->assertContains('Pending Head Approval — editing is temporarily disabled.', (array) session('case_errors'));
+    }
+
+    public function test_reformation_workspace_can_be_embedded_without_exposing_it_to_other_roles(): void
+    {
+        $this->assign([
+            'reformation_needed' => 'respondent',
+            'reformation_respondents' => [$this->respondentA],
+        ]);
+
+        $caseRow = collect($this->actingAs($this->a['reformer'])->getJson(route('cases.index') . '?ajax=1')->assertOk()->json('cases'))
+            ->firstWhere('complaint_id', $this->caseId);
+        $this->assertTrue($caseRow['reformation_action_menu']);
+        $this->assertStringContainsString('data-reformation-action-menu', $caseRow['actions_html']);
+        $this->assertStringContainsString('data-case-action-source', $caseRow['actions_html']);
+        $this->actingAs($this->a['reformer'])->get(route('cases.show') . '?id=' . $this->caseId . '&embed_reformation=1')->assertOk()
+            ->assertSee('reformation-workspace-embed', false)
+            ->assertSee('Reformation Actions');
+        $this->actingAs($this->a['head'])->get(route('cases.show') . '?id=' . $this->caseId . '&embed_reformation=1')->assertOk()
+            ->assertDontSee('reformation-workspace-embed', false);
+
+        $this->actingAs($this->a['reformer'])
+            ->post(route('cases.show') . '?id=' . $this->caseId . '&embed_reformation=1', ['case_action' => 'reformation_start'])
+            ->assertRedirect(route('cases.show') . '?id=' . $this->caseId . '&embed_reformation=1');
+    }
+
     public function test_choice_is_validated_against_the_people_on_the_case(): void
     {
         $this->assign(['reformation_needed' => 'respondent']);
@@ -143,6 +189,18 @@ class ReformationAssignmentTest extends TestCase
         $this->assign(['reformation_needed' => 'respondent', 'reformation_respondents' => [$this->respondentA]]);
         $this->assertSame('For Reformation', $this->caseStatus(), json_encode(session('case_errors')));
         $this->assertNull(CaseRecord::findCase($this->caseId)['reformation_started_at'], 'Assignment does not start reformation.');
+        $ajaxCases = $this->actingAs($this->a['reformer'])->getJson(route('cases.index') . '?ajax=1')->assertOk()->json();
+        $caseRow = collect($ajaxCases['cases'])->firstWhere('complaint_id', $this->caseId);
+        $this->assertSame([], array_column($caseRow['list_actions'], 'label'));
+        $this->assertTrue($caseRow['reformation_action_menu']);
+        $this->assertStringContainsString('data-reformation-action-menu', $caseRow['actions_html']);
+        $assignedRow = collect($ajaxCases['assignedCases'])->firstWhere('complaint_id', $this->caseId);
+        $this->assertSame([], array_column($assignedRow['list_actions'], 'label'));
+        $this->assertTrue($assignedRow['reformation_action_menu']);
+        $otherReformerCases = $this->actingAs($this->a['other_reformer'])->getJson(route('cases.index') . '?ajax=1')->assertOk()->json('cases');
+        $otherReformerRow = collect($otherReformerCases)->firstWhere('complaint_id', $this->caseId);
+        $this->assertSame([], $otherReformerRow['list_actions']);
+        $this->assertFalse($otherReformerRow['reformation_action_menu']);
         $participants = DB::table('reformation_participants')->where('complaint_id', $this->caseId)->get();
         $this->assertCount(1, $participants, 'Not every respondent is assumed to need reformation.');
         $this->assertSame(['respondent', $this->respondentA, 'Rudy Respondent', (int) $this->a['head']->account_id, 'Assigned'],
@@ -158,6 +216,10 @@ class ReformationAssignmentTest extends TestCase
         $this->actingAs($this->a['reformer'])->get(route('cases.show') . '?id=' . $this->caseId)->assertOk()->assertSee('Start Reformation')->assertSee('Reformation Participants');
         $this->act($this->a['reformer'], ['case_action' => 'reformation_start']);
         $this->assertSame('Reformation in Progress', $this->caseStatus(), json_encode(session('case_errors')));
+        $inProgressCases = $this->actingAs($this->a['reformer'])->getJson(route('cases.index') . '?ajax=1')->assertOk()->json('cases');
+        $inProgressRow = collect($inProgressCases)->firstWhere('complaint_id', $this->caseId);
+        $this->assertSame(['Manage Reformation'], array_column($inProgressRow['list_actions'], 'label'));
+        $this->assertTrue($inProgressRow['reformation_action_menu']);
         // Starting the case does not start anyone's own reformation: the participant stays Pending until their first session.
         $this->assertSame('Assigned', DB::table('reformation_participants')->where('complaint_id', $this->caseId)->value('status'));
 

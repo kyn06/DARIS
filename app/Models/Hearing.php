@@ -113,6 +113,19 @@ class Hearing extends Model
     {
         $hearing = static::createRow($data);
         if ($hearing) {
+            $case = CaseRecord::findCase((int) $hearing['complaint_id']);
+            if ($case) {
+                CaseRecord::createHistory([
+                    'complaint_id' => (int) $hearing['complaint_id'],
+                    'action' => 'Hearing Scheduled',
+                    'previous_status' => (string) ($case['status'] ?? ''),
+                    'new_status' => (string) ($case['status'] ?? ''),
+                    'remarks' => 'Hearing scheduled for ' . date('M d, Y h:i A', strtotime((string) ($hearing['hearing_datetime'] ?? '')))
+                        . (!empty($hearing['venue']) ? ' at ' . trim((string) $hearing['venue']) . '.' : '.'),
+                    'created_by_account_id' => (int) ($hearing['scheduled_by_account_id'] ?? 0),
+                    'created_at' => now()->format('Y-m-d H:i:s'),
+                ]);
+            }
             self::notifyHearingChange((int) $hearing['complaint_id'], 'scheduled', $hearing['hearing_datetime'] ?? '');
         }
         return $hearing;
@@ -123,6 +136,19 @@ class Hearing extends Model
         $hearing = self::findHearing($hearingId);
         $updated = static::updateById($hearingId, $data);
         if ($updated && $hearing) {
+            $case = CaseRecord::findCase((int) $hearing['complaint_id']);
+            if ($case) {
+                CaseRecord::createHistory([
+                    'complaint_id' => (int) $hearing['complaint_id'],
+                    'action' => 'Hearing Updated',
+                    'previous_status' => (string) ($case['status'] ?? ''),
+                    'new_status' => (string) ($case['status'] ?? ''),
+                    'remarks' => 'Hearing updated to ' . date('M d, Y h:i A', strtotime((string) ($data['hearing_datetime'] ?? $hearing['hearing_datetime'] ?? '')))
+                        . (!empty($data['venue']) ? ' at ' . trim((string) $data['venue']) . '.' : '.'),
+                    'created_by_account_id' => (int) ($hearing['scheduled_by_account_id'] ?? 0),
+                    'created_at' => now()->format('Y-m-d H:i:s'),
+                ]);
+            }
             self::notifyHearingChange((int) $hearing['complaint_id'], 'updated', $data['hearing_datetime'] ?? ($hearing['hearing_datetime'] ?? ''));
         }
         return $updated;
@@ -133,6 +159,18 @@ class Hearing extends Model
         $hearing = self::findHearing($hearingId);
         $updated = static::updateById($hearingId, ['status' => $status, 'updated_at' => now()->format('Y-m-d H:i:s')]);
         if ($updated && $hearing && in_array($status, ['Cancelled', 'Completed'], true)) {
+            $case = CaseRecord::findCase((int) $hearing['complaint_id']);
+            if ($case) {
+                CaseRecord::createHistory([
+                    'complaint_id' => (int) $hearing['complaint_id'],
+                    'action' => 'Hearing ' . $status,
+                    'previous_status' => (string) ($case['status'] ?? ''),
+                    'new_status' => (string) ($case['status'] ?? ''),
+                    'remarks' => 'Hearing on ' . date('M d, Y h:i A', strtotime((string) ($hearing['hearing_datetime'] ?? ''))) . ' was marked ' . strtolower($status) . '.',
+                    'created_by_account_id' => (int) ($hearing['scheduled_by_account_id'] ?? 0),
+                    'created_at' => now()->format('Y-m-d H:i:s'),
+                ]);
+            }
             self::notifyHearingChange((int) $hearing['complaint_id'], strtolower($status), $hearing['hearing_datetime'] ?? '');
         }
         return $updated;

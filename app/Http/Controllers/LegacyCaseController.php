@@ -104,6 +104,7 @@ class LegacyCaseController extends Controller
         $this->clearFlash();
 
         return view('legacy_cases.show', $viewData + [
+            'readOnlyDetails' => $request->boolean('readonly'),
             'canApprove' => $viewData['canApprove'] ?? false,
             'creationApproval' => $viewData['creationApproval'] ?? null,
             'approvalNotice' => $viewData['approvalNotice'] ?? null,

@@ -2,7 +2,7 @@
 <script src="{{ asset('js/theme.js') }}?v=20260926a" defer></script>
 <link rel="stylesheet" href="{{ asset('css/responsive.css') }}?v=20261013a">
 <script src="{{ asset('js/responsive.js') }}?v=20260928a" defer></script>
-<script src="{{ asset('js/action-menu.js') }}?v=1" defer></script>
+<script src="{{ asset('js/action-menu.js') }}?v=4" defer></script>
 <aside class="sidebar" id="app-sidebar">
     <div class="brand">
         <img src="{{ asset('assets/clsulogo.png') }}" alt="CLSU logo">

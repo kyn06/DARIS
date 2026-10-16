@@ -219,12 +219,15 @@ if (!function_exists('query_with')) {
 
 if (!function_exists('case_show_url')) {
     /** Staff case page: migrated (Legacy) cases open in the Legacy Cases module. */
-    function case_show_url(array $case): string
+    function case_show_url(array $case, bool $readOnly = false): string
     {
         if (strcasecmp((string) ($case['case_source'] ?? ''), 'Legacy') === 0) {
-            return route('legacy_cases.show') . '?id=' . (int) $case['complaint_id'];
+            $url = route('legacy_cases.show') . '?id=' . (int) $case['complaint_id'];
+        } else {
+            $url = route('cases.thread', ['caseId' => (int) $case['complaint_id']]);
         }
-        return route('cases.thread', ['caseId' => (int) $case['complaint_id']]);
+
+        return $readOnly ? $url . (str_contains($url, '?') ? '&' : '?') . 'readonly=1' : $url;
     }
 }
 

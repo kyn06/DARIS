@@ -84,9 +84,96 @@ class InvestigationWorkflowTest extends TestCase
         return (string) CaseRecord::findCase($caseId)['status'];
     }
 
+    private function headCaseActions(int $caseId): string
+    {
+        $caseNumber = (string) CaseRecord::findCase($caseId)['case_number'];
+        $html = $this->actingAs($this->a['head'])->get(route('cases.index'))->assertOk()->getContent();
+        preg_match_all('/<tr\b[^>]*>.*?<\/tr>/s', $html, $rows);
+        foreach ($rows[0] as $row) {
+            if (str_contains($row, $caseNumber) && str_contains($row, 'case-row-actions')) {
+                return $row;
+            }
+        }
+
+        $this->fail('The case row was not rendered in the Head of SDRU case list.');
+    }
+
+    private function coordinatorCaseActions(int $caseId): string
+    {
+        $caseNumber = (string) CaseRecord::findCase($caseId)['case_number'];
+        $html = $this->actingAs($this->a['coordinator'])->get(route('cases.index'))->assertOk()->getContent();
+        preg_match_all('/<tr\b[^>]*>.*?<\/tr>/s', $html, $rows);
+        foreach ($rows[0] as $row) {
+            if (str_contains($row, $caseNumber) && str_contains($row, 'case-row-actions')) {
+                return $row;
+            }
+        }
+
+        $this->fail('The case row was not rendered in the Discipline Coordinator case list.');
+    }
+
     private function verify(int $caseId): void
     {
         $this->act('head', $caseId, ['case_action' => 'assign', 'coordinator_account_id' => $this->a['coordinator']->account_id, 'remarks' => 'Verified.']);
+    }
+
+    public function test_head_case_actions_match_the_status_permissions_and_block_direct_bypasses(): void
+    {
+        $caseId = $this->submitOnline();
+        $expectedActions = [
+            'Submitted' => ['reject', 'return', 'classify', 'assign'],
+            'Verified' => [],
+            'Under Investigation' => [],
+            'Resolved' => ['archive', 'reopen', 'assign_reformation'],
+            'Rejected' => ['archive'],
+            'Escalated' => ['archive'],
+            'Archived' => [],
+            'Returned for Revision' => [],
+            'For Reformation' => [],
+            'Reformation in Progress' => [],
+            'Awaiting Reformation Approval' => [],
+            'Reformation Completed' => [],
+        ];
+        foreach ($expectedActions as $status => $actions) {
+            DB::table('complaints')->where('complaint_id', $caseId)->update(['status' => $status]);
+            $row = $this->headCaseActions($caseId);
+            preg_match_all('/data-head-case-action="([^"]+)"/', $row, $matches);
+            $this->assertSame($actions, $matches[1], 'Unexpected Head menu actions for ' . $status);
+        }
+
+        DB::table('complaints')->where('complaint_id', $caseId)->update(['status' => 'Under Investigation']);
+        $this->act('head', $caseId, ['case_action' => 'classify', 'classification' => 'Cyberbullying']);
+        $this->assertSame('Under Investigation', $this->caseStatus($caseId));
+        $this->assertContains('This action is not available to the SDRU Head for a case in its current status.', (array) session('case_errors'));
+
+        DB::table('complaints')->where('complaint_id', $caseId)->update(['status' => 'Resolved', 'reformation_decision' => null]);
+        $blockedArchive = $this->actingAs($this->a['head'])->post(route('cases.show') . '?id=' . $caseId, [
+            '_head_table_action' => '1',
+            'case_action' => 'archive',
+        ], ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json']);
+        $blockedArchive->assertUnprocessable()->assertJsonPath('success', false)
+            ->assertJsonPath('message', 'Record the reformation decision before archiving this resolved case.');
+        $this->assertSame('Resolved', $this->caseStatus($caseId));
+
+        DB::table('complaints')->where('complaint_id', $caseId)->update(['reformation_decision' => 'none']);
+        $archive = $this->actingAs($this->a['head'])->post(route('cases.show') . '?id=' . $caseId, [
+            '_head_table_action' => '1',
+            'case_action' => 'archive',
+        ], ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json']);
+        $archive->assertOk()->assertJsonPath('success', true)->assertJsonPath('status', 'Archived');
+        $this->assertSame('Archived', $this->caseStatus($caseId));
+        $this->assertDatabaseHas('case_history', ['complaint_id' => $caseId, 'action' => 'Archived Case']);
+
+        $this->act('head', $caseId, ['case_action' => 'unarchive']);
+        $this->assertSame('Archived', $this->caseStatus($caseId));
+        $this->assertNotEmpty((array) session('case_errors'));
+
+        DB::table('complaints')->where('complaint_id', $caseId)->update(['status' => CaseRecord::STATUS_SUBMITTED, 'reformation_decision' => null]);
+        $this->verify($caseId);
+        $this->act('coordinator', $caseId, ['case_action' => 'start_investigation']);
+        $this->act('head', $caseId, ['case_action' => 'resolve', 'outcome' => 'Direct action must be blocked.']);
+        $this->assertSame('Under Investigation', $this->caseStatus($caseId));
+        $this->assertNotEmpty((array) session('case_errors'));
     }
 
     public function test_new_complaint_stays_submitted_with_role_specific_labels(): void
@@ -203,6 +290,83 @@ class InvestigationWorkflowTest extends TestCase
         // Case updates are now accepted (through the coordinator's usual Head-approval request).
         $this->act('coordinator', $caseId, ['case_action' => 'case_update', 'update_type' => 'other', 'update_type_other' => 'Note', 'details' => 'Interviewed the complainant.']);
         $this->assertSame(1, DB::table('case_approvals')->where('complaint_id', $caseId)->where('action_type', 'case_update')->count(), json_encode(session('case_errors')));
+    }
+
+    public function test_coordinator_table_actions_follow_status_and_submit_through_ajax(): void
+    {
+        $caseId = $this->submitOnline();
+        DB::table('complaints')->where('complaint_id', $caseId)->update([
+            'assigned_coordinator_account_id' => $this->a['coordinator']->account_id,
+        ]);
+        $expectedAllowedActions = [
+            CaseRecord::STATUS_VERIFIED => 'start_investigation,classify',
+            'Under Investigation' => 'case_update,classify,create_respondent_account,link_respondent_account,resend_respondent_invite,forward_to_respondents,forward_case_to_respondent,confirm_forward_case_to_respondent,cancel_forward_case_to_respondent,request_counter_revision,proceed_counter_statement,forward_counter_statement,resolve,reopen,escalate,withdraw_escalation,archive',
+            'Returned for Revision' => 'case_update,classify',
+            'Resolved' => 'reopen,archive',
+            'Rejected' => 'archive',
+            'Escalated' => 'withdraw_escalation,archive',
+        ];
+        foreach (['Submitted', CaseRecord::STATUS_VERIFIED, 'Under Investigation', 'Returned for Revision', 'Resolved', 'Rejected', 'Escalated', 'Archived'] as $status) {
+            DB::table('complaints')->where('complaint_id', $caseId)->update(['status' => $status]);
+            $row = $this->coordinatorCaseActions($caseId);
+            $hasActionMenu = array_key_exists($status, $expectedAllowedActions);
+            $this->assertSame($hasActionMenu, str_contains($row, 'data-case-action-source='), 'Unexpected coordinator action menu for ' . $status);
+            if ($hasActionMenu) {
+                $this->assertStringContainsString(
+                    'data-coordinator-allowed-actions="' . $expectedAllowedActions[$status] . '"',
+                    $row,
+                    'Unexpected coordinator action allowlist for ' . $status
+                );
+            }
+            $this->assertStringNotContainsString('Record Investigation Findings', $row);
+        }
+        DB::table('complaints')->where('complaint_id', $caseId)->update([
+            'status' => CaseRecord::STATUS_SUBMITTED,
+            'assigned_coordinator_account_id' => null,
+        ]);
+        $this->verify($caseId);
+
+        $row = $this->coordinatorCaseActions($caseId);
+        $this->assertStringContainsString('data-case-action-source=', $row);
+        $this->assertStringNotContainsString('data-coordinator-case-action=', $row);
+        $this->assertStringNotContainsString('Record Investigation Findings', $row);
+        $this->assertStringContainsString('Open Actions to load available case actions.', $row);
+
+        $start = $this->actingAs($this->a['coordinator'])->post(route('cases.show') . '?id=' . $caseId, [
+            '_case_table_action' => '1',
+            'case_action' => 'start_investigation',
+        ], ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json']);
+        $start->assertOk()->assertJsonPath('success', true)->assertJsonPath('status', 'Under Investigation');
+
+        $row = $this->coordinatorCaseActions($caseId);
+        $this->assertStringContainsString('data-case-action-source=', $row);
+        $this->assertStringNotContainsString('data-coordinator-case-action=', $row);
+        $this->assertStringNotContainsString('Record Investigation Findings', $row);
+
+        $update = $this->actingAs($this->a['coordinator'])->post(route('cases.show') . '?id=' . $caseId, [
+            '_case_table_action' => '1',
+            'case_action' => 'case_update',
+            'update_type' => 'other',
+            'update_type_other' => 'Investigation note',
+            'details' => 'Interviewed the complainant and documented progress.',
+        ], ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json']);
+        $update->assertOk()->assertJsonPath('success', true)->assertJsonPath('status', 'Under Investigation');
+        $this->assertSame(1, DB::table('case_approvals')->where('complaint_id', $caseId)->where('action_type', 'case_update')->count());
+        $this->assertDatabaseHas('case_history', [
+            'complaint_id' => $caseId,
+            'action' => 'Investigation Update Submitted for Head Approval',
+            'new_status' => 'Under Investigation',
+        ]);
+        $pendingRow = $this->coordinatorCaseActions($caseId);
+        $this->assertStringContainsString('Pending Head Approval', $pendingRow);
+        $this->assertStringNotContainsString('data-case-action-source=', $pendingRow);
+
+        $blocked = $this->actingAs($this->a['coordinator'])->post(route('cases.show') . '?id=' . $caseId, [
+            '_case_table_action' => '1',
+            'case_action' => 'start_investigation',
+        ], ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json']);
+        $blocked->assertUnprocessable()->assertJsonPath('success', false);
+        $this->assertSame('Under Investigation', $this->caseStatus($caseId));
     }
 
     public function test_existing_processed_cases_are_unaffected(): void

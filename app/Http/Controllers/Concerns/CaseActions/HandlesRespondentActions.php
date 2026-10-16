@@ -283,6 +283,12 @@ trait HandlesRespondentActions
             session()->put('case_errors', ['Only students who have verified their case invitation can receive case information. Send the invitation and wait for verification first.']);
             $this->redirectTo($this->caseRedirect($complaintId));
         }
+        if ($this->roleKey() === 'coordinator'
+            && ($this->post['_case_table_action'] ?? '') === '1'
+            && array_filter($recipients, static fn (array $account): bool => !empty($account['released_at']))) {
+            session()->put('case_errors', ['The selected respondent has already received the complaint information.']);
+            $this->redirectTo($this->caseRedirect($complaintId));
+        }
 
         $visibleKeys = (array) ($this->post['respondent_visibility'] ?? []);
         $visibility = [];

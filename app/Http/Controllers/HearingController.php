@@ -64,9 +64,12 @@ class HearingController extends Controller
         ]);
     }
 
-    public function create(Request $request): View
+    public function create(Request $request): View|JsonResponse
     {
         $this->boot($request);
+        if ($request->isMethod('POST') && $request->expectsJson()) {
+            return $this->store(true);
+        }
         return view('hearings.create', $this->createData());
     }
 
@@ -99,14 +102,23 @@ class HearingController extends Controller
         $venue = trim((string) ($this->post['venue'] ?? ''));
         $existingLink = trim((string) ($this->post['google_meet_link'] ?? ''));
         $existingEventId = trim((string) ($this->post['google_event_id'] ?? ''));
+        $timestamp = strtotime($datetime);
 
-        if ($complaintId <= 0 || $datetime === '') {
-            return response()->json(['success' => false, 'message' => 'Select a case and hearing date/time first.'], 422);
+        if ($complaintId <= 0) return response()->json(['success' => false, 'message' => 'Select a case first.'], 422);
+        if ($datetime === '' || $timestamp === false || $timestamp < time()) {
+            return response()->json(['success' => false, 'message' => 'Choose a valid future hearing date and time.'], 422);
+        }
+        if ($venue === '') return response()->json(['success' => false, 'message' => 'Enter the hearing location or venue.'], 422);
+        if ($existingLink !== '' && !filter_var($existingLink, FILTER_VALIDATE_URL)) {
+            return response()->json(['success' => false, 'message' => 'Enter a valid Google Meet link.'], 422);
         }
 
         $case = CaseRecord::findCase($complaintId);
         if (!$case) {
             return response()->json(['success' => false, 'message' => 'Case not found.'], 404);
+        }
+        if (!Hearing::isSchedulableCase($complaintId, $this->user)) {
+            return response()->json(['success' => false, 'message' => 'The case must be under investigation and, for a coordinator, assigned to your account.'], 403);
         }
 
         $service = $this->googleCalendar();
@@ -119,7 +131,7 @@ class HearingController extends Controller
             'complaint_id' => $complaintId,
             'case_number' => $case['case_number'],
             'complainant_name' => $case['complainant_name'],
-            'hearing_datetime' => date('Y-m-d H:i:s', strtotime($datetime)),
+            'hearing_datetime' => date('Y-m-d H:i:s', $timestamp),
             'venue' => $venue,
             'google_meet_link' => $existingLink,
             'remarks' => '',
@@ -260,11 +272,16 @@ class HearingController extends Controller
         }
     }
 
-    private function store() {
+    private function store(bool $asJson = false): ?JsonResponse
+    {
         $validation = $this->validate($this->post);
         $errors = $validation['errors'];
 
         if (!empty($errors) || !empty($validation['fields'])) {
+            if ($asJson) {
+                $messages = array_merge($errors, array_values($validation['fields']));
+                return response()->json(['success' => false, 'message' => implode(' ', $messages)], 422);
+            }
             session()->put('hearing_errors', $errors);
             session()->put('hearing_field_errors', $validation['fields']);
             session()->put('hearing_old', $this->post);
@@ -278,7 +295,20 @@ class HearingController extends Controller
             unset($payload['csrf_token']);
             $approval = CaseApproval::createForCase($complaintId, $this->user['account_id'], 'hearing_schedule', 'Hearing Record', $payload);
             Notification::createForHeads('case_action_approval_needed', 'Hearing Approval Needed', 'A coordinator submitted a hearing record for case ' . ($case['case_number'] ?? $complaintId) . ' and is waiting for your review.', 'cases/show.php?id=' . $complaintId . '&approval_id=' . (int) ($approval['approval_id'] ?? 0));
+            CaseRecord::createHistory([
+                'complaint_id' => $complaintId,
+                'action' => 'Hearing Schedule Submitted for Head Approval',
+                'previous_status' => $case['status'] ?? '',
+                'new_status' => $case['status'] ?? '',
+                'remarks' => trim((string) ($payload['remarks'] ?? '')) ?: 'Hearing request submitted for Head approval.',
+                'created_by_account_id' => (int) $this->user['account_id'],
+                'created_at' => now()->format('Y-m-d H:i:s'),
+            ]);
+            AuditLog::record($this->user, 'Hearing Schedule Submitted', 'Submitted a hearing schedule for Head approval for ' . ($case['case_number'] ?? $complaintId) . '.');
             session()->put('hearing_message', 'Hearing request submitted for head approval. The schedule was not changed.');
+            if ($asJson) {
+                return response()->json(['success' => true, 'message' => (string) session('hearing_message')]);
+            }
             $this->redirectTo(route('hearings.index'));
         }
 
@@ -295,6 +325,13 @@ class HearingController extends Controller
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+        if (!$hearing) {
+            if ($asJson) {
+                return response()->json(['success' => false, 'message' => 'The hearing could not be scheduled. Please try again.'], 500);
+            }
+            session()->put('hearing_errors', ['The hearing could not be scheduled. Please try again.']);
+            $this->redirectTo(route('hearings.create'));
+        }
 
         $case = CaseRecord::findCase((int) $this->post['complaint_id']);
 
@@ -335,6 +372,9 @@ class HearingController extends Controller
         }
 
         session()->put('hearing_message', 'Hearing scheduled successfully.' . $calNote);
+        if ($asJson) {
+            return response()->json(['success' => true, 'message' => (string) session('hearing_message')]);
+        }
         $this->redirectTo(route('hearings.index'));
     }
 

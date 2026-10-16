@@ -7,9 +7,9 @@
     <title>Case Management | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
-    <link rel="stylesheet" href="{{ asset('css/cases.css') }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/cases.css') }}?v=20261016j">
     <style>
     .case-section-nav { align-items: center; background: var(--bg-page, #f5f7f4); display: flex; gap: 8px; overflow-x: auto; padding: 0 0 16px; position: sticky; top: 0; z-index: 5; margin-top: 10px; }
     .case-section-nav a,
@@ -23,11 +23,33 @@
     .case-list-section { min-width: 0; scroll-margin-top: 58px; }
     .case-list-section > table { max-width: 100%; }
     .case-list-section td { overflow-wrap: anywhere; }
+    .head-table-action-overlay { align-items: center; background: rgba(15, 30, 18, .52); display: flex; inset: 0; justify-content: center; padding: 16px; position: fixed; z-index: 2100; }
+    .head-table-action-overlay[hidden] { display: none; }
+    .head-table-action-dialog { background: var(--surface-primary, #fff); border: 1px solid var(--border-primary, #dce5da); border-radius: 12px; box-shadow: 0 20px 55px rgba(12, 40, 18, .24); max-height: min(90vh, 680px); max-width: 520px; overflow-y: auto; padding: 20px; width: 100%; }
+    .head-table-action-header { align-items: flex-start; display: flex; gap: 12px; justify-content: space-between; margin-bottom: 14px; }
+    .head-table-action-header h2 { color: var(--text-primary, #172017); font-size: 18px; margin: 0; }
+    .head-table-action-header p { color: var(--text-muted, #667264); font-size: 13px; margin: 5px 0 0; }
+    .head-table-action-close { background: transparent; border: 0; color: var(--text-muted, #667264); cursor: pointer; font-size: 24px; line-height: 1; padding: 0 2px; }
+    .head-table-action-fields { display: grid; gap: 12px; }
+    .head-table-action-fields label,
+    .head-table-action-fields legend { color: var(--text-primary, #172017); font-size: 13px; font-weight: 700; }
+    .head-table-action-fields input:not([type="checkbox"]):not([type="radio"]),
+    .head-table-action-fields select,
+    .head-table-action-fields textarea { background: var(--surface-primary, #fff); border: 1px solid var(--border-primary, #cbd7c9); border-radius: 7px; box-sizing: border-box; color: var(--text-primary, #172017); display: block; font: inherit; margin-top: 5px; padding: 9px 10px; width: 100%; }
+    .head-table-action-fields textarea { min-height: 86px; resize: vertical; }
+    .head-table-action-fields input:focus-visible,
+    .head-table-action-fields select:focus-visible,
+    .head-table-action-fields textarea:focus-visible,
+    .head-table-action-fields button:focus-visible { outline: 3px solid rgba(26, 157, 0, .28); outline-offset: 2px; }
+    .head-table-action-fields .revision-field { align-items: center; display: flex; gap: 8px; margin: 7px 0; }
+    .head-table-action-fields .muted { color: var(--text-muted, #667264); font-size: 12px; line-height: 1.45; margin: 0; }
+    .head-table-action-fields .revision-field span { font-size: 13px; font-weight: 500; }
+    .head-table-action-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+    .head-table-action-actions .btn { min-height: 36px; }
+    @media (max-width: 520px) { .head-table-action-dialog { padding: 16px; } .head-table-action-actions { flex-direction: column-reverse; } .head-table-action-actions .btn { width: 100%; } }
     .source-badge { background: var(--surface-secondary, #f2f6f1); border: 1px solid var(--border-primary, #dce5da); border-radius: 999px; color: var(--text-secondary, #123c1b); display: inline-block; font-size: 11.5px; padding: 3px 9px; white-space: nowrap; }
     .source-badge[data-source="staff-assisted"] { background: #fff4d6; border-color: #f1d9a0; color: #7a5200; }
     html[data-theme="dark"] .source-badge[data-source="staff-assisted"] { background: rgba(255, 196, 64, .14); border-color: rgba(255, 196, 64, .35); color: #ffd47a; }
-    .case-list-section .row-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 6px; }
-    .case-list-section .row-actions .btn { align-items: center; display: inline-flex; font-size: 12px; justify-content: center; min-height: 34px; padding: 7px 10px; white-space: nowrap; }
     #caseFilters {
         align-items: center;
         background: none;
@@ -217,7 +239,7 @@
     </style>
 </head>
 
-<body>
+<body data-student-lookup-url="{{ route('api.student_lookup') }}">
     <div class="dashboard-shell">
         @include('layouts.sidebar')
         <div class="case-shell app-content">
@@ -361,10 +383,8 @@
                                     <td><span class="source-badge" data-source="{{ source_slug($case) }}">{{ case_source_label($case) }}</span></td>
                                     <td><button class="status status-filter" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ case_status_label($case['status']) }}</button></td>
                                     <td>{{ case_display_date($case) }}</td>
-                                    <td>
-                                        <div class="row-actions">
-                                            <a class="btn btn-primary" href="{{ case_show_url($case) }}"><i class="bi bi-eye"></i> {{ $caseActionLabel }}</a>
-                                        </div>
+                                    <td class="case-actions-cell">
+                                        @include('cases.partials.table-actions', ['case' => $case, 'detailsUrl' => case_show_url($case, true)])
                                     </td>
                                 </tr>
                             @endforeach
@@ -408,10 +428,8 @@
                                     <td><span class="source-badge" data-source="{{ source_slug($case) }}">{{ case_source_label($case) }}</span></td>
                                     <td><button class="status status-filter" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ case_status_label($case['status']) }}</button></td>
                                     <td>{{ case_display_date($case) }}</td>
-                                    <td>
-                                        <div class="row-actions">
-                                            <a class="btn btn-primary" href="{{ case_show_url($case) }}"><i class="bi bi-eye"></i> {{ $caseActionLabel }}</a>
-                                        </div>
+                                    <td class="case-actions-cell">
+                                        @include('cases.partials.table-actions', ['case' => $case, 'detailsUrl' => case_show_url($case, true)])
                                     </td>
                                 </tr>
                             @endforeach
@@ -469,10 +487,8 @@
                                 <td>{{ date('M d, Y', strtotime($case['original_case_date'] ?: $case['submitted_at'])) }}</td>
                                 <td><button class="status status-filter" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ case_status_label($case['status']) }}</button></td>
                                 <td>@if (!empty($case['migration_review_status']))<span class="status">{{ $case['migration_review_status'] }}</span>@elseâ€”@endif</td>
-                                <td>
-                                    <div class="row-actions">
-                                        <a class="btn btn-primary" href="{{ route('legacy_cases.show') }}?id={!! (int) $case['complaint_id'] !!}"><i class="bi bi-eye"></i> View Details</a>
-                                    </div>
+                                <td class="case-actions-cell">
+                                    @include('cases.partials.table-actions', ['case' => $case, 'detailsUrl' => case_show_url($case, true)])
                                 </td>
                             </tr>
                         @endforeach
@@ -512,10 +528,8 @@
                                 <td><span class="source-badge" data-source="{{ source_slug($case) }}">{{ case_source_label($case) }}</span></td>
                                 <td><span class="status">{{ case_status_label($case['status']) }}</span></td>
                                 <td>{{ case_display_date($case) }}</td>
-                                <td>
-                                    <div class="row-actions">
-                                        <a class="btn btn-primary" href="{{ case_show_url($case) }}"><i class="bi bi-eye"></i> {{ $caseActionLabel }}</a>
-                                    </div>
+                                <td class="case-actions-cell">
+                                    @include('cases.partials.table-actions', ['case' => $case, 'detailsUrl' => case_show_url($case, true)])
                                 </td>
                             </tr>
                         @endforeach
@@ -526,7 +540,317 @@
         </main>
         </div>
     </div>
+    @if (in_array($viewerRoleKey, ['head-of-sdru', 'sdru-head'], true))
+    <div class="head-table-action-overlay" id="headTableActionOverlay" hidden>
+        <section class="head-table-action-dialog" role="dialog" aria-modal="true" aria-labelledby="headTableActionTitle">
+            <div class="head-table-action-header">
+                <div>
+                    <h2 id="headTableActionTitle">Case Action</h2>
+                    <p id="headTableActionDescription"></p>
+                </div>
+                <button class="head-table-action-close" type="button" aria-label="Close dialog" data-close-head-action>&times;</button>
+            </div>
+            <form id="headTableActionForm" method="POST" action="{{ route('cases.show') }}">
+                @darisCsrf
+                <input type="hidden" name="_case_table_action" value="1" {{ $viewerRoleKey === 'coordinator' ? '' : 'disabled' }}>
+                <input type="hidden" name="_head_table_action" value="1" {{ in_array($viewerRoleKey, ['head-of-sdru', 'sdru-head'], true) ? '' : 'disabled' }}>
+                <input type="hidden" name="case_action" value="">
+                <div class="head-table-action-fields" id="headTableActionFields"></div>
+                <div class="head-table-action-actions">
+                    <button class="btn btn-secondary" type="button" data-close-head-action>Cancel</button>
+                    <button class="btn btn-primary" type="submit" id="headTableActionSubmit">Confirm</button>
+                </div>
+            </form>
+        </section>
+    </div>
+    @endif
+    @if (in_array($viewerRoleKey, ['head-of-sdru', 'sdru-head'], true))
+    <template id="headActionClassificationFields">
+        <label>Case classification
+            <select name="classification" required>
+                <option value="">Select classification</option>
+                @foreach ($classifications as $classification)
+                    <option value="{{ $classification }}">{{ $classification }}</option>
+                @endforeach
+                <option value="Others">Others (specify)</option>
+            </select>
+        </label>
+        <label data-classification-other hidden>Specify classification
+            <input type="text" name="classification_other" maxlength="100" placeholder="Enter the classification">
+        </label>
+    </template>
+    <template id="headActionAssignmentFields">
+        <label>Discipline Coordinator
+            <select name="coordinator_account_id" required>
+                <option value="">Select discipline coordinator</option>
+                @foreach ($coordinators as $coordinator)
+                    <option value="{{ (int) $coordinator['account_id'] }}">{{ trim($coordinator['first_name'] . ' ' . $coordinator['last_name']) }}</option>
+                @endforeach
+            </select>
+        </label>
+        <label>Assignment remarks <span class="muted">(optional)</span><textarea name="remarks" placeholder="Optional assignment remarks"></textarea></label>
+    </template>
+    <template id="headActionRejectFields">
+        <label>Reason for rejection<textarea name="remarks" required placeholder="Explain why this complaint is being rejected"></textarea></label>
+    </template>
+    <template id="headActionReturnFields">
+        <label>Revision instructions<textarea name="remarks" required placeholder="Explain what the complainant needs to revise"></textarea></label>
+        <fieldset style="border:0;margin:0;padding:0">
+            <legend>Information to revise <span class="muted">(select at least one)</span></legend>
+            @foreach ($revisionFieldLabels as $field => $label)
+                <label class="revision-field"><input type="checkbox" name="revision_fields[]" value="{{ $field }}"> <span>{{ $label }}</span></label>
+            @endforeach
+        </fieldset>
+    </template>
+    <template id="headActionReformationFields">
+        <fieldset data-reformation-choice style="border:0;margin:0;padding:0">
+            <legend>Who needs reformation? <span class="required">*</span></legend>
+            <div data-reformation-options></div>
+        </fieldset>
+        <div data-reformation-respondents hidden></div>
+        <label>Reformation Coordinator
+            <select name="reformation_coordinator_account_id" required>
+                <option value="">Select reformation coordinator</option>
+                @foreach ($reformationCoordinators as $coordinator)
+                    <option value="{{ (int) $coordinator['account_id'] }}">{{ trim($coordinator['first_name'] . ' ' . $coordinator['last_name']) }}</option>
+                @endforeach
+            </select>
+        </label>
+        <label>Assignment remarks <span class="muted">(optional)</span><textarea name="remarks" placeholder="Optional assignment remarks"></textarea></label>
+    </template>
+    @endif
+    <dialog class="reformation-workspace-dialog" id="reformationWorkspaceDialog" aria-labelledby="reformationWorkspaceTitle">
+        <div class="reformation-workspace-dialog-header">
+            <h2 id="reformationWorkspaceTitle">Reformation Actions</h2>
+            <button type="button" class="reformation-workspace-dialog-close" data-close-reformation-workspace aria-label="Close Reformation Actions">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+        </div>
+        <iframe title="Reformation Actions workspace" loading="eager"></iframe>
+    </dialog>
     <script>
+    (() => {
+        const dialog = document.getElementById('reformationWorkspaceDialog');
+        const frame = dialog?.querySelector('iframe');
+        if (!dialog || !frame) return;
+
+        document.addEventListener('click', (event) => {
+            if (!(event.target instanceof Element)) return;
+            const action = event.target.closest('[data-reformation-workspace]');
+            if (action) {
+                event.preventDefault();
+                window.location.assign(action.href);
+                return;
+            }
+
+            if (event.target.closest('[data-close-reformation-workspace]')) {
+                dialog.close();
+            }
+        });
+
+        dialog.addEventListener('click', (event) => {
+            if (event.target === dialog) dialog.close();
+        });
+        dialog.addEventListener('cancel', (event) => {
+            event.preventDefault();
+            dialog.close();
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && dialog.open) {
+                event.preventDefault();
+                dialog.close();
+            }
+        }, true);
+        dialog.addEventListener('close', () => {
+            frame.src = 'about:blank';
+            dialog.classList.remove('reformation-action-host');
+        });
+    })();
+
+    @if (in_array($viewerRoleKey, ['head-of-sdru', 'sdru-head'], true))
+    (() => {
+        const overlay = document.getElementById('headTableActionOverlay');
+        const form = document.getElementById('headTableActionForm');
+        const fields = document.getElementById('headTableActionFields');
+        const title = document.getElementById('headTableActionTitle');
+        const description = document.getElementById('headTableActionDescription');
+        const submit = document.getElementById('headTableActionSubmit');
+        if (!overlay || !form || !fields || !title || !description || !submit) return;
+
+        const actionCopy = {
+            reject: ['Reject Complaint', 'Reject this complaint? The complainant will be notified.'],
+            return: ['Return for Revision', 'Return this complaint for the selected revisions?'],
+            classify: ['Update Classification', 'Save the updated case classification?'],
+            assign: ['Verify & Assign Coordinator', 'Verify this complaint and assign the selected Discipline Coordinator?'],
+            archive: ['Archive Case', 'Archive this case?'],
+            reopen: ['Unresolve Case', 'Return this case to Under Investigation?'],
+            assign_reformation: ['Assign Reformation Coordinator', 'Assign this resolved case to the selected Reformation Coordinator?']
+        };
+        const modalTemplates = {
+            reject: 'headActionRejectFields',
+            return: 'headActionReturnFields',
+            classify: 'headActionClassificationFields',
+            assign: 'headActionAssignmentFields',
+            assign_reformation: 'headActionReformationFields'
+        };
+        const close = () => {
+            overlay.hidden = true;
+            fields.replaceChildren();
+            form.reset();
+        };
+        const field = (tag, text) => {
+            const element = document.createElement(tag);
+            element.textContent = text;
+            return element;
+        };
+
+        document.addEventListener('click', (event) => {
+            if (!(event.target instanceof Element)) return;
+            const actionButton = event.target.closest('[data-head-case-action]');
+            if (actionButton) {
+                const action = actionButton.dataset.headCaseAction;
+                const copy = actionCopy[action];
+                if (!copy) return;
+
+                submit.disabled = false;
+                form.action = `{{ route('cases.show') }}?id=${encodeURIComponent(actionButton.dataset.caseId || '')}`;
+                form.elements.namedItem('case_action').value = action;
+                fields.replaceChildren();
+                title.textContent = copy[0];
+                description.textContent = `Case ${actionButton.dataset.caseNumber || ''}`;
+                submit.textContent = copy[0];
+
+                const templateId = modalTemplates[action];
+                if (templateId) {
+                    const template = document.getElementById(templateId);
+                    if (!template) throw new Error(`Missing case action form: ${templateId}`);
+                    fields.append(template.content.cloneNode(true));
+                    if (action === 'assign_reformation') {
+                        let candidates;
+                        try {
+                            candidates = JSON.parse(actionButton.dataset.reformationCandidates || '{}');
+                        } catch {
+                            throw new Error('Unable to load reformation participants for this case.');
+                        }
+                        const options = fields.querySelector('[data-reformation-options]');
+                        const complainant = candidates.complainant || {};
+                        const respondents = Array.isArray(candidates.respondents) ? candidates.respondents : [];
+                        const choices = [];
+                        if (complainant.name) choices.push(['complainant', 'Complainant']);
+                        if (respondents.length) choices.push(['respondent', 'Respondent(s)']);
+                        if (complainant.name && respondents.length) choices.push(['both', 'Both']);
+                        choices.forEach(([value, label], index) => {
+                            const choice = document.createElement('label');
+                            choice.className = 'revision-field';
+                            const radio = document.createElement('input');
+                            radio.type = 'radio';
+                            radio.name = 'reformation_needed';
+                            radio.value = value;
+                            radio.required = index === 0;
+                            choice.append(radio, field('span', label));
+                            options.append(choice);
+                        });
+                        if (!choices.length) {
+                            options.append(field('p', 'No eligible reformation participants are available for this case.'));
+                            submit.disabled = true;
+                        }
+                        const respondentChoices = fields.querySelector('[data-reformation-respondents]');
+                        respondentChoices.append(field('div', 'Respondents who need reformation (select one or more)'));
+                        respondents.forEach((person) => {
+                            const choice = document.createElement('label');
+                            choice.className = 'revision-field';
+                            const checkbox = document.createElement('input');
+                            checkbox.type = 'checkbox';
+                            checkbox.name = 'reformation_respondents[]';
+                            checkbox.value = String(person.respondent_id);
+                            choice.append(checkbox, field('span', person.full_name || 'Respondent'));
+                            respondentChoices.append(choice);
+                        });
+                    }
+                    if (action === 'classify') {
+                        const classification = fields.querySelector('[name="classification"]');
+                        const other = fields.querySelector('[data-classification-other]');
+                        const otherInput = fields.querySelector('[name="classification_other"]');
+                        classification.addEventListener('change', () => {
+                            const isOther = classification.value === 'Others';
+                            other.hidden = !isOther;
+                            otherInput.required = isOther;
+                            if (!isOther) otherInput.value = '';
+                        });
+                    }
+                }
+
+                if (templateId) {
+                    overlay.hidden = false;
+                    fields.querySelector('textarea, select, input')?.focus();
+                } else {
+                    form.requestSubmit();
+                }
+                return;
+            }
+
+            if (event.target.closest('[data-close-head-action]')) close();
+            if (event.target === overlay) close();
+        });
+
+        document.addEventListener('change', (event) => {
+            if (!(event.target instanceof HTMLInputElement) || event.target.name !== 'reformation_needed') return;
+            const respondentFields = fields.querySelector('[data-reformation-respondents]');
+            if (!respondentFields) return;
+            const needsRespondents = ['respondent', 'both'].includes(event.target.value);
+            respondentFields.hidden = !needsRespondents;
+            respondentFields.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => {
+                checkbox.required = needsRespondents && checkbox === respondentFields.querySelector('input[type="checkbox"]');
+            });
+        });
+
+        overlay.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                close();
+            }
+        });
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const action = form.elements.namedItem('case_action').value;
+            if (!form.reportValidity()) return;
+            if (action === 'return' && !form.querySelector('[name="revision_fields[]"]:checked')) {
+                window.DARISAlert?.toast('warning', 'Select Revision Areas', 'Choose at least one part of the complaint to return.');
+                return;
+            }
+            const reformationChoice = form.querySelector('[name="reformation_needed"]:checked')?.value || '';
+            if (['respondent', 'both'].includes(reformationChoice) && !form.querySelector('[name="reformation_respondents[]"]:checked')) {
+                window.DARISAlert?.toast('warning', 'Select Respondents', 'Select at least one respondent who needs reformation.');
+                return;
+            }
+            const copy = actionCopy[action];
+            if (!copy || !await window.DARISAlert?.confirm({ title: copy[0], text: copy[1], confirmText: copy[0], icon: 'warning' })) return;
+
+            submit.disabled = true;
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const result = await response.json().catch(() => null);
+                if (!response.ok || !result?.success) {
+                    throw new Error(result?.message || 'The case action could not be completed.');
+                }
+                close();
+                await window.DARISCaseTableRefresh?.();
+                window.DARISAlert?.toast('success', copy[0], result.message || 'The case was updated.');
+            } catch (error) {
+                window.DARISAlert?.toast('error', 'Unable to Complete Action', error.message || 'Please try again.');
+            } finally {
+                submit.disabled = false;
+            }
+        });
+    })();
+    @endif
+
     (() => {
         const caseActionLabel = {!! json_encode($caseActionLabel, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};
             const form = document.getElementById('caseFilters');
@@ -595,6 +919,23 @@
             const caseUrl = (item) => isMigratedCase(item)
                 ? `${legacyCaseUrl}?id=${encodeURIComponent(item.complaint_id)}`
                 : `{{ route('cases.show') }}?id=${encodeURIComponent(item.complaint_id)}`;
+
+            const buildRowActions = (item) => {
+                if (typeof item.actions_html !== 'string') {
+                    throw new Error('The server did not provide rendered case actions.');
+                }
+
+                const template = document.createElement('template');
+                template.innerHTML = item.actions_html.trim();
+                const wrapper = template.content.firstElementChild;
+                if (template.content.childElementCount !== 1
+                    || !(wrapper instanceof HTMLElement)
+                    || !wrapper.matches('.case-row-actions')) {
+                    throw new Error('The server returned invalid case action markup.');
+                }
+
+                return wrapper;
+            };
 
             const archivedFilterActive = () => String(form.elements.status?.value || '') === 'Archived';
 
@@ -747,14 +1088,8 @@
                     appendStatusCell(row, item.status, item.status_label);
                     appendCell(row, caseDate(item));
                     const actionsCell = document.createElement('td');
-                    const actionsDiv = document.createElement('div');
-                    actionsDiv.className = 'row-actions';
-                    const viewLink = document.createElement('a');
-                    viewLink.className = 'btn btn-primary';
-                    viewLink.href = caseUrl(item);
-                    viewLink.innerHTML = '<i class="bi bi-eye"></i> ' + caseActionLabel;
-                    actionsDiv.appendChild(viewLink);
-                    actionsCell.appendChild(actionsDiv);
+                    actionsCell.className = 'case-actions-cell';
+                    actionsCell.appendChild(buildRowActions(item));
                     row.appendChild(actionsCell);
                     tableBody.appendChild(row);
                 });
@@ -787,14 +1122,8 @@
                     appendStatusCell(row, item.status, item.status_label);
                     appendCell(row, caseDate(item));
                     const actionsCell = document.createElement('td');
-                    const actionsDiv = document.createElement('div');
-                    actionsDiv.className = 'row-actions';
-                    const viewLink = document.createElement('a');
-                    viewLink.className = 'btn btn-primary';
-                    viewLink.href = caseUrl(item);
-                    viewLink.innerHTML = '<i class="bi bi-eye"></i> ' + caseActionLabel;
-                    actionsDiv.appendChild(viewLink);
-                    actionsCell.appendChild(actionsDiv);
+                    actionsCell.className = 'case-actions-cell';
+                    actionsCell.appendChild(buildRowActions(item));
                     row.appendChild(actionsCell);
                     assignedBody.appendChild(row);
                 });
@@ -835,14 +1164,8 @@
                     appendStatusCell(row, item.status, item.status_label);
                     appendBadgeCell(row, item.migration_review_status);
                     const actionsCell = document.createElement('td');
-                    const actionsDiv = document.createElement('div');
-                    actionsDiv.className = 'row-actions';
-                    const viewLink = document.createElement('a');
-                    viewLink.className = 'btn btn-primary';
-                    viewLink.href = `${legacyShowUrl}?id=${encodeURIComponent(item.complaint_id)}`;
-                    viewLink.innerHTML = '<i class="bi bi-eye"></i> View';
-                    actionsDiv.appendChild(viewLink);
-                    actionsCell.appendChild(actionsDiv);
+                    actionsCell.className = 'case-actions-cell';
+                    actionsCell.appendChild(buildRowActions(item));
                     row.appendChild(actionsCell);
                     migratedBody.appendChild(row);
                 });
@@ -873,14 +1196,7 @@
                     appendStatusCell(row, item.status, item.status_label);
                     appendCell(row, caseDate(item));
                     const actionsCell = document.createElement('td');
-                    const actionsDiv = document.createElement('div');
-                    actionsDiv.className = 'row-actions';
-                    const viewLink = document.createElement('a');
-                    viewLink.className = 'btn btn-primary';
-                    viewLink.href = caseUrl(item);
-                    viewLink.innerHTML = '<i class="bi bi-eye"></i> ' + caseActionLabel;
-                    actionsDiv.appendChild(viewLink);
-                    actionsCell.appendChild(actionsDiv);
+                    actionsCell.appendChild(buildRowActions(item));
                     row.appendChild(actionsCell);
                     archivedBody.appendChild(row);
                 });
@@ -915,6 +1231,7 @@
                     renderMigrated(data.migratedCases || []);
                     renderArchived(data.archivedCases || []);
                     renderAssigned(data.assignedCases || []);
+                    document.dispatchEvent(new CustomEvent('daris:ajax-success'));
                     updateTableHeadings();
                     updateSectionVisibility();
                     params.delete('ajax');
@@ -950,6 +1267,7 @@
                     updateCaseFilterButton();
                 }
             };
+            window.DARISCaseTableRefresh = updateCases;
 
             const debounceSearch = () => {
                 clearTimeout(debounceTimer);
@@ -1006,7 +1324,7 @@
             updateSectionVisibility();
 
             document.querySelectorAll('#caseTableBody td, #assignedCaseTableBody td, #migratedCaseTableBody td, #archivedCaseTableBody td').forEach((cell) => {
-                if (cell.querySelector('.row-actions')) return;
+                if (cell.querySelector('.case-row-actions')) return;
                 const target = cell.querySelector('.case-link, .status-filter, .source-badge') || cell;
                 const value = target.textContent;
                 target.replaceChildren();
@@ -1046,6 +1364,15 @@
             });
         })();
     </script>
+    @if ($viewerRoleKey === 'coordinator')
+    <script src="{{ asset('js/coordinator-case-actions.js') }}?v=20261016a"></script>
+    @endif
+    @if ($viewerRoleKey === 'reformation-coordinator')
+    <script src="{{ asset('js/reformation-case-actions.js') }}?v=20261016b"></script>
+    @endif
+    @if (in_array($viewerRoleKey, ['sdr-staff', 'sdru-staff'], true))
+    <script src="{{ asset('js/staff-case-actions.js') }}?v=20261016b"></script>
+    @endif
 </body>
 
 </html>

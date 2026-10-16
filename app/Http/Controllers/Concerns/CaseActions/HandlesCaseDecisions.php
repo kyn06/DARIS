@@ -210,6 +210,18 @@ trait HandlesCaseDecisions
             $this->redirectTo($this->caseRedirect($complaintId));
         }
 
+        if (($case['status'] ?? '') === 'Resolved'
+            && empty($case['reformation_decision'])
+            && !$approvalExecution
+            && in_array($this->roleKey(), ['head-of-sdru', 'sdru-head'], true)) {
+            $message = 'Record the reformation decision before archiving this resolved case.';
+            if ($isAjax && !$approvalExecution) {
+                $this->jsonExit(['success' => false, 'errors' => [$message]], 422);
+            }
+            session()->put('case_errors', [$message]);
+            $this->redirectTo($this->caseRedirect($complaintId));
+        }
+
         CaseRecord::updateStatus($complaintId, 'Archived', $remarks, $caseActorAccountId);
         AuditLog::record($this->user, 'Case Archival', 'Archived case ' . $caseLabel . '.');
 
@@ -425,6 +437,18 @@ trait HandlesCaseDecisions
 
         $stageLabel = CaseUpdate::stageLabel($caseStatus);
         $typeLabel = CaseUpdate::updateTypes()[$updateType] ?? $updateType;
+        if ($this->roleKey() === 'coordinator' && $updateType !== 'additional_details') {
+            CaseRecord::createHistory([
+                'complaint_id' => (int) $complaintId,
+                'action' => $approvalExecution ? 'Investigation Update Approved' : 'Investigation Update Recorded',
+                'previous_status' => (string) $caseStatus,
+                'new_status' => (string) $caseStatus,
+                'remarks' => $details,
+                'assigned_coordinator_account_id' => (int) $caseActorAccountId,
+                'created_by_account_id' => (int) $caseActorAccountId,
+                'created_at' => now()->format('Y-m-d H:i:s'),
+            ]);
+        }
         AuditLog::record($this->user, 'Case Update', 'Added ' . $stageLabel . ' (' . $typeLabel . ') to ' . $caseLabel . '.');
         session()->put('case_message', 'Case update added. The case status was not changed.');
     }

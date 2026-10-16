@@ -138,6 +138,60 @@ class StaffAssistedComplaintTest extends TestCase
         $this->get(route('cases.show') . '?id=' . $case['complaint_id'])->assertOk()->assertSee('Staff-Assisted Intake')->assertSee('awaiting SDRU Head verification', false);
     }
 
+    public function test_staff_case_actions_are_available_from_the_case_table_and_embedded_details(): void
+    {
+        [$case] = $this->encode();
+        $rows = $this->actingAs($this->accounts['staff'])
+            ->getJson(route('cases.index') . '?ajax=1')
+            ->assertOk()
+            ->json('cases');
+        $row = collect($rows)->firstWhere('complaint_id', (int) $case['complaint_id']);
+
+        $this->assertTrue($row['staff_action_menu']);
+        $this->assertStringContainsString('data-staff-action-menu', $row['actions_html']);
+        $this->assertStringContainsString('data-case-action-source', $row['actions_html']);
+
+        $this->actingAs($this->accounts['staff'])
+            ->get(route('cases.show') . '?id=' . $case['complaint_id'] . '&embed_case_actions=1')
+            ->assertOk()
+            ->assertSee('case-actions-workspace-embed', false)
+            ->assertSee('Save Classification')
+            ->assertSee('Add Case Update');
+
+        $this->actingAs($this->accounts['head'])
+            ->get(route('cases.show') . '?id=' . $case['complaint_id'] . '&embed_case_actions=1')
+            ->assertOk()
+            ->assertDontSee('case-actions-workspace-embed', false);
+
+        foreach ([
+            'Verified' => true,
+            'Under Investigation' => true,
+            'Rejected' => true,
+            'Escalated' => true,
+            'Resolved' => false,
+            'For Reformation' => false,
+            'Reformation in Progress' => false,
+            'Awaiting Reformation Approval' => false,
+            'Reformation Completed' => false,
+            'Returned for Revision' => false,
+            'Archived' => false,
+        ] as $status => $hasStaffActions) {
+            DB::table('complaints')->where('complaint_id', $case['complaint_id'])->update(['status' => $status]);
+            $updatedRows = $this->actingAs($this->accounts['staff'])
+                ->getJson(route('cases.index') . '?ajax=1')
+                ->assertOk()
+                ->json('cases');
+            $updatedRow = collect($updatedRows)->firstWhere('complaint_id', (int) $case['complaint_id']);
+
+            $this->assertSame($hasStaffActions, $updatedRow['staff_action_menu'], 'Unexpected Staff action menu for status ' . $status);
+            $this->assertSame(
+                $hasStaffActions,
+                str_contains($updatedRow['actions_html'], 'data-case-action-source'),
+                'Unexpected Staff action trigger for status ' . $status
+            );
+        }
+    }
+
     public function test_pending_case_cannot_be_resolved_or_forwarded_before_verification(): void
     {
         [$case] = $this->encode();

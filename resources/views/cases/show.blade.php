@@ -1706,11 +1706,55 @@
         .recent-sessions-head .btn { justify-content: center; }
         .party-chat-actions { grid-template-columns: 1fr; }
     }
+
+    .case-readonly-mode .case-detail-view form,
+    .case-readonly-mode .case-detail-view #case-actions,
+    .case-readonly-mode .case-detail-view .case-modal-overlay,
+    .case-readonly-mode .case-detail-view button,
+    .case-readonly-mode .case-detail-view [id^="open"] {
+        display: none !important;
+    }
+    .case-readonly-notice { align-items:center; background:var(--surface-accent, #eef8ec); border:1px solid var(--border-primary, #dce5da); border-radius:8px; color:var(--text-secondary, #123c1b); display:flex; font-size:12.5px; gap:8px; margin-bottom:14px; padding:9px 12px; }
+    .reformation-workspace-embed {
+        background: transparent !important;
+        min-height: 0;
+        overflow: hidden;
+        padding: 0;
+    }
+    html:has(body.reformation-workspace-embed) { background: transparent !important; }
+    .reformation-workspace-embed .dashboard-shell {
+        display: none !important;
+    }
+    .case-actions-workspace-embed {
+        overflow: auto;
+        padding: 0;
+    }
+    .case-actions-workspace-embed .dashboard-shell { display: block; min-height: 0; }
+    .case-actions-workspace-embed #app-sidebar,
+    .case-actions-workspace-embed .case-page > .app-topbar-container,
+    .case-actions-workspace-embed .case-section-nav,
+    .case-actions-workspace-embed .case-detail-view > :not(#case-actions):not(#respondents):not(#witnesses):not(#case-intake) {
+        display: none !important;
+    }
+    .case-actions-workspace-embed .case-page { min-height: 0; width: 100%; }
+    .case-actions-workspace-embed .case-wrap { max-width: none; padding: 0; }
+    .case-actions-workspace-embed .case-detail-view { margin: 0; max-width: none; padding: 0; width: 100%; }
+    .case-actions-workspace-embed #case-actions,
+    .case-actions-workspace-embed #respondents,
+    .case-actions-workspace-embed #witnesses,
+    .case-actions-workspace-embed #case-intake {
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        margin: 0;
+        max-width: none;
+        width: 100%;
+    }
     </style>
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
 </head>
 
-<body>
+<body class="{{ $readOnlyDetails ? 'case-readonly-mode' : '' }} {{ $embeddedReformation ? 'reformation-workspace-embed' : '' }} {{ $embeddedCaseActions ? 'case-actions-workspace-embed' : '' }}">
     <div class="dashboard-shell">
         @include('layouts.sidebar')
         <div class="case-page app-content">
@@ -1763,6 +1807,9 @@
                 <div style="margin-bottom:14px"><a class="btn btn-secondary"
                         href="{{ route('cases.index') }}"><i class="bi bi-arrow-left"></i> Back to Case
                         Management</a></div>
+                @if ($readOnlyDetails)
+                    <div class="case-readonly-notice" role="status"><i class="bi bi-eye"></i> Read-only case details. Workflow controls and editable forms are hidden.</div>
+                @endif
 
                 <div class="status-banner" id="caseStatusBanner" data-status="{{ $caseStatusSlug }}"
                     data-status-endpoint="{{ route('api.case_status') }}"
@@ -2456,13 +2503,16 @@ $statementAttachments = \App\Models\CounterStatement::attachments((int) $stateme
                         @endif
 
                         @if (!$isReformationCoordinator)
-                        <section class="panel case-content-section" id="hearings" {!! $hasHearings ? '' : 'hidden' !!}>
+                        <section class="panel case-content-section" id="hearings" {!! ($hasHearings || (in_array($viewerRoleKey, ['sdr-staff', 'sdru-staff'], true) && $caseStatus === 'Under Investigation')) ? '' : 'hidden' !!}>
                             <h2>Hearing Schedule</h2>
                             @php
 $scheduledHearings = array_values(array_filter($caseHearings, fn($h) => ($h['status'] ?? '') === 'Scheduled'));
                             $pastHearings = array_values(array_filter($caseHearings, fn($h) => in_array(($h['status'] ?? ''), ['Completed', 'Cancelled'], true)));
 @endphp
                             <div class="list">
+                                @if (!$hasHearings)
+                                    <p class="muted">No hearings are currently scheduled.</p>
+                                @endif
                                 @foreach ($scheduledHearings as $hearing)
                                     <div class="list-item" style="border-left: 4px solid #1A9D00">
                                         <strong><i class="bi bi-calendar-event"></i> {{ date('M d, Y - h:i A', strtotime($hearing['hearing_datetime'])) }}</strong>
@@ -3055,6 +3105,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                     class="bi bi-lock-fill"></i> This case is closed. Only archiving remains available.
                             </p>@endif
 
+                            @if (!$isHeadViewer || $caseStatus === \App\Models\CaseRecord::STATUS_SUBMITTED)
                             <div class="case-action-group">
                                 <h3 class="case-action-label">{!! $viewerRoleKey === 'coordinator' ? 'Review' : 'Staff Review' !!}</h3>
                                 <form class="action-form" method="POST"
@@ -3067,7 +3118,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 <button type="button" class="btn btn-return" id="openReturnModal"
                                     {!! $caseLocked ? 'disabled title="This case is closed."' : ($isStaffAssisted && !$complainantAccount ? 'disabled title="Link the complainant\'s DARIS account first (Staff-Assisted Intake). The complainant makes the revisions."' : '') !!}><i class="bi bi-arrow-return-left"></i> Return for Revision</button>
                             </div>
+                            @endif
 
+                            @if (!$isHeadViewer || $caseStatus !== \App\Models\CaseRecord::STATUS_SUBMITTED)
                             <div class="case-action-group">
                                 <h3 class="case-action-label">{!! $viewerRoleKey === 'coordinator' ? 'Classification' : 'Case Classification' !!}</h3>
                                 <form class="action-form" method="POST"
@@ -3086,6 +3139,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                         {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}                                        data-swal-action="classify" data-sicms-processing-label="Saving Classification...">Save Classification</button>
                                 </form>
                             </div>
+                            @endif
 
                             <div class="case-action-group">
                                 <h3 class="case-action-label">{!! $viewerRoleKey === 'coordinator' ? 'Investigation' : 'Case Workflow' !!}</h3>
@@ -3096,8 +3150,10 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                     <strong>{{ person_name($case['coordinator_first_name'] ?? '', $case['coordinator_last_name'] ?? '') ?: 'Assigned' }}</strong>
                                 </div>
                                 @else
+                                @if (!$isHeadViewer || in_array($caseStatus, [\App\Models\CaseRecord::STATUS_SUBMITTED, \App\Models\CaseRecord::STATUS_VERIFIED], true))
                                 <button type="button" class="btn btn-primary" id="openAssignModal"
                                     {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}><i class="bi bi-person-plus"></i> Assign to Discipline Coordinator</button>
+                                @endif
                                 @endif
                                 @if ($isHeadViewer)
                                 @if ((int) ($case['assigned_reformation_coordinator_account_id'] ?? 0) > 0)
@@ -3169,7 +3225,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         </section>
                         @endif
 
-                        <section class="panel case-content-section" id="case-timeline" {!! $hasTimeline ? '' : 'hidden' !!}>
+                        <section class="panel case-content-section" id="case-timeline" {!! ($hasTimeline || (in_array($viewerRoleKey, ['sdr-staff', 'sdru-staff'], true) && in_array($caseStatus, ['Rejected', 'Escalated'], true))) ? '' : 'hidden' !!}>
                             <details class="timeline-disclosure" open>
                                 <summary><span>Timeline</span><span class="timeline-toggle-label hide-timeline">Hide timeline</span><span class="timeline-toggle-label show-timeline">Show timeline</span></summary>
                                 <div class="timeline-content">
@@ -3177,6 +3233,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 <a class="btn btn-secondary" style="margin:-4px 0 10px" href="{{ route('cases.versions') }}?id={!! (int) $case['complaint_id'] !!}"><i class="bi bi-clock-history"></i> View Previous Versions ({{ $versionCount }})</a>
                             @endif
                             <div class="timeline-scroll">
+                            @if (!$hasTimeline)
+                                <p class="muted">No additional status history is available.</p>
+                            @endif
                             @foreach ($timelineItems as $item)
                             <div class="timeline-item">
                                 <strong>{{ timeline_title($item['action'] ?? '') }}</strong>
@@ -3820,6 +3879,41 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
     </div>
     @endif
 
+    @if ($embeddedReformation || $embeddedCaseActions)
+    <script>
+        document.querySelectorAll('form[action*="cases/show"]').forEach(form => {
+            const action = new URL(form.action, window.location.href);
+            action.searchParams.set('{!! $embeddedReformation ? 'embed_reformation' : 'embed_case_actions' !!}', '1');
+            form.action = action.toString();
+        });
+        @if ($embeddedCaseActions)
+        document.querySelectorAll('#case-intake form[action]').forEach(form => {
+            const action = new URL(form.action, window.location.href);
+            action.searchParams.set('embed_case_actions', '1');
+            form.action = action.toString();
+        });
+        @endif
+        @if ($embeddedCaseActions)
+        document.addEventListener('daris:ajax-success', event => {
+            const detail = event.detail || {};
+            window.parent.postMessage({
+                type: 'daris:staff-case-action-success',
+                caseId: {!! (int) ($case['complaint_id'] ?? 0) !!},
+                title: detail.title || 'Changes Saved',
+                message: detail.message || 'The case has been updated.'
+            }, window.location.origin);
+        });
+        @endif
+    </script>
+    @endif
+    @if ($embeddedCaseActions && ($intakeMessage || $intakeError || $newClaimCode !== ''))
+    <script>
+        window.addEventListener('load', () => window.parent.postMessage({
+            type: 'daris:staff-case-action-success',
+            caseId: {!! (int) ($case['complaint_id'] ?? 0) !!}
+        }, window.location.origin));
+    </script>
+    @endif
     <script>
     const disciplineSectionNav = document.querySelector('.discipline-workspace .case-section-nav');
     if (disciplineSectionNav) {
@@ -4473,8 +4567,15 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             const overlay = document.getElementById(overlayId);
             if (!overlay) return;
             if (open && overlayId === 'reformationActivityModalOverlay') syncNextSessionFields();
+            const wasOpen = overlay.classList.contains('open');
             overlay.classList.toggle('open', open);
             overlay.hidden = !open;
+            if (wasOpen && !open && document.body.classList.contains('case-actions-workspace-embed')) {
+                window.parent.postMessage({ type: 'daris:staff-case-action-dismiss' }, window.location.origin);
+            }
+            if (wasOpen && !open && document.body.classList.contains('reformation-workspace-embed')) {
+                window.parent.postMessage({ type: 'daris:reformation-action-dismiss' }, window.location.origin);
+            }
         };
 
         document.addEventListener('click', event => {
@@ -4734,6 +4835,39 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
     sync();
 })();
 </script>
+@unless ($readOnlyDetails)
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const focus = new URLSearchParams(window.location.search).get('focus');
+    if (!focus) return;
+    const modalTriggers = { assign: 'openAssignModal', update: 'openUpdateModal', return: 'openReturnModal' };
+    const trigger = modalTriggers[focus] ? document.getElementById(modalTriggers[focus]) : null;
+    if (trigger && !trigger.disabled) {
+        trigger.click();
+        return;
+    }
+    const targets = {
+        approval: '#case-approval-slot',
+        classification: '#caseClassification',
+        investigation: '[name="case_action"][value="start_investigation"]',
+        investigation_progress: '#case-updates',
+        overview: '#case-overview',
+        resolution: '#case-outcome-slot',
+        history: '#case-timeline',
+        resolve: '[name="case_action"][value="resolve"]',
+        escalate: '[name="case_action"][value="escalate"]',
+        reject: '[name="case_action"][value="reject"]',
+        archive: '[name="case_action"][value="archive"]',
+        unarchive: '[name="case_action"][value="unarchive"]',
+        reformation: '#openAssignReformationModal',
+        reformation_progress: '#reformation-records-slot'
+    };
+    const target = document.querySelector(targets[focus] || '#case-actions');
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target?.focus?.({ preventScroll: true });
+});
+</script>
+@endunless
 </body>
 
 </html>

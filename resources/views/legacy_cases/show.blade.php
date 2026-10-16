@@ -191,11 +191,16 @@
                 grid-template-columns: 1fr;
             }
         }
+        .legacy-readonly-mode .case-detail-view form,
+        .legacy-readonly-mode .case-detail-view button,
+        .legacy-readonly-mode .case-detail-view .legacy-review,
+        .legacy-readonly-mode .case-detail-view a[href*="legacy-cases/edit"] { display:none !important; }
+        .readonly-notice { background:var(--surface-accent, #eef8ec); border:1px solid var(--border-primary, #dce5da); border-radius:8px; color:var(--text-secondary, #123c1b); font-size:12.5px; margin-bottom:14px; padding:9px 12px; }
     </style>
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
 </head>
 
-<body>
+<body class="{{ $readOnlyDetails ? 'legacy-readonly-mode' : '' }}">
     <div class="dashboard-shell">
         @include('layouts.sidebar')
         <div class="legacy-show-page app-content">
@@ -208,6 +213,9 @@
                         <a class="btn btn-primary" href="{{ route('legacy_cases.edit') }}?id={!! (int) $case['complaint_id'] !!}"><i class="bi bi-pencil"></i> Edit Migrated Case</a>
                     @endif
                 </div>
+                @if ($readOnlyDetails)
+                    <div class="readonly-notice" role="status"><i class="bi bi-eye"></i> Read-only migrated case details. Workflow controls and editable forms are hidden.</div>
+                @endif
 
                 @if ($awaitingApproval)
                     <div class="alert alert-warning">

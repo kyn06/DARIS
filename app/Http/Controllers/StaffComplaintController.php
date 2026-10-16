@@ -358,7 +358,8 @@ class StaffComplaintController extends Controller
             return response('You can only link the complainant on cases assigned to you.', 403);
         }
         $complaintId = (int) $case['complaint_id'];
-        $back = redirect()->to(route('cases.show') . '?id=' . $complaintId . '#case-intake');
+        $embedCaseActions = $request->boolean('embed_case_actions') ? '&embed_case_actions=1' : '';
+        $back = redirect()->to(route('cases.show') . '?id=' . $complaintId . $embedCaseActions . '#case-intake');
         if (!empty($case['submitted_by_account_id'])) {
             return $back->with('staff_intake_error', 'The complainant has already linked their DARIS account to this case.');
         }
