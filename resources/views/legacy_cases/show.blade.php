@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="{{ asset('css/cases.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/legacy_cases.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/legacy_cases.css') }}?v=20261016e">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
         .legacy-show-page {

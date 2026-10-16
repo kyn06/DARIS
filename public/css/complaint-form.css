@@ -7,7 +7,7 @@
 }
 
 .complaint-form {
-    gap: 22px !important;
+    gap: 16px !important;
     max-width: 100% !important;
 }
 
@@ -16,13 +16,24 @@
     padding: 22px !important;
 }
 
+/* Compact intake grids: short identity/contact values no longer consume a half-page row. */
+.complaint-form .form-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 14px;
+}
+
+.complaint-form .field.full,
+.complaint-form .form-grid > .full {
+    grid-column: 1 / -1;
+}
+
 .complaint-section-heading {
     align-items: center;
     border-bottom: 1px solid var(--sicms-line);
     display: flex;
     gap: 12px;
-    margin-bottom: 20px;
-    padding-bottom: 16px;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
 }
 
 .complaint-section-heading>span {
@@ -288,6 +299,24 @@
     .review-dialog {
         left: 50%;
         transform: translate(-50%, -50%);
+    }
+}
+
+@media (max-width: 1100px) and (min-width: 761px) {
+    .complaint-form .form-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 760px) {
+    .complaint-form .form-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .complaint-form .field.full,
+    .complaint-form .form-grid > .full {
+        grid-column: auto;
     }
 }
 

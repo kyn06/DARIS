@@ -1,5 +1,5 @@
 /* Respondent / witness editors (complaints/partials/person-item.blade.php). */
-.people-editor .form-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.people-editor .form-grid { display: grid; gap: 12px 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .people-editor .field { display: flex; flex-direction: column; gap: 6px; }
 .people-editor .field.full { grid-column: 1 / -1; }
 .people-editor .dynamic-list { display: flex; flex-direction: column; gap: 12px; }
@@ -8,6 +8,7 @@
 .people-editor .btn-add, .people-editor .btn-remove { border: 0; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 14px; }
 .people-editor .btn-add { background: rgba(26, 157, 0, 0.08); color: var(--text-secondary, #123c1b); padding: 10px 14px; }
 .people-editor .btn-remove { background: var(--status-danger-bg, #fff5f5); color: var(--status-danger-text, #b42318); padding: 9px 12px; }
+@media (max-width: 1100px) and (min-width: 761px) { .people-editor .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .people-editor .form-grid { grid-template-columns: 1fr; } }
 .people-help { color: var(--text-muted, #536052); font-size: 12.5px; line-height: 1.55; margin: 4px 0 12px; }
 .person-item { display: flex; flex-direction: column; gap: 12px; }

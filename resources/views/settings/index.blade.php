@@ -10,7 +10,7 @@
         <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
         <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
         <link rel="stylesheet" href="{{ asset('css/accounts.css') }}?v=restore-20260930f">
-        <link rel="stylesheet" href="{{ asset('css/settings.css') }}?v=20261016d">
+        <link rel="stylesheet" href="{{ asset('css/settings.css') }}?v=20261016g">
         <link rel="stylesheet" href="{{ asset('css/searchable-select.css') }}?v=20261016a">
         <script src="{{ asset('js/searchable-select.js') }}?v=20261016a" defer></script>
     </head>
@@ -110,8 +110,8 @@
                             <form method="POST" action="{{ route('settings.index') }}" class="settings-form settings-profile-form" data-sicms-validate>
                                 {!! \App\Helpers\Security::csrfField() !!}
 
-                                <div class="settings-fields">
-                                    <div class="settings-field-row">
+                                <div class="settings-fields settings-personal-fields">
+                                    <div class="settings-field-row settings-name-row">
                                         <div class="settings-field">
                                             <label for="first_name">First Name <span class="required">*</span></label>
                                             <input type="text" id="first_name" name="first_name" value="{{ $old['first_name'] ?? '' }}" required maxlength="100">
@@ -124,23 +124,22 @@
                                         </div>
                                     </div>
 
-                                    <div class="settings-field">
-                                        <label for="{{ $isStaffView ? 'email' : 'email_readonly' }}">Email{!! $isStaffView ? ' <span class="required">*</span>' : '' !!}</label>
-                                        @if ($isStaffView)
-                                            <input type="email" id="email" name="email" value="{{ $old['email'] ?? $user['email'] ?? '' }}" required maxlength="255">
-                                            <span class="settings-field-note">This updates only your own sign-in email.</span>
-                                            {!! field_error_html($fieldErrors, 'email') !!}
-                                        @else
-                                            <input type="email" id="email_readonly" value="{{ $user['email'] ?? '' }}" disabled>
-                                            <span class="settings-field-note">Email cannot be changed.</span>
-                                        @endif
-                                    </div>
-
-                                    <div class="settings-field-row">
+                                    <div class="settings-field-row settings-contact-row">
                                         <div class="settings-field">
                                             <label for="phone_number">Phone Number</label>
                                             <input type="text" id="phone_number" name="phone_number" value="{{ $old['phone_number'] ?? '' }}" maxlength="20" placeholder="e.g. 09XXXXXXXXX" data-sicms-phone>
                                             {!! field_error_html($fieldErrors, 'phone_number') !!}
+                                        </div>
+                                        <div class="settings-field">
+                                            <label for="{{ $isStaffView ? 'email' : 'email_readonly' }}">Email{!! $isStaffView ? ' <span class="required">*</span>' : '' !!}</label>
+                                            @if ($isStaffView)
+                                                <input type="email" id="email" name="email" value="{{ $old['email'] ?? $user['email'] ?? '' }}" required maxlength="255">
+                                                <span class="settings-field-note">This updates only your own sign-in email.</span>
+                                                {!! field_error_html($fieldErrors, 'email') !!}
+                                            @else
+                                                <input type="email" id="email_readonly" value="{{ $user['email'] ?? '' }}" disabled>
+                                                <span class="settings-field-note">Email cannot be changed.</span>
+                                            @endif
                                         </div>
                                         <div class="settings-field">
                                             <label for="gender">Sex <span class="required">*</span></label>
@@ -149,19 +148,20 @@
                                         </div>
                                     </div>
 
-                                    <div class="settings-field">
-                                        <label for="address">Address</label>
-                                        <textarea id="address" name="address" rows="3" placeholder="Enter your address">{{ $old['address'] ?? '' }}</textarea>
-                                    </div>
-
-                                    @if ($isPortalAccount)
-                                        <div class="settings-field">
-                                            <label for="birthday">Birthday / Date of Birth <span class="required">*</span></label>
-                                            <input type="date" id="birthday" name="birthday" value="{{ $old['birthday'] ?? '' }}" max="{{ date('Y-m-d') }}" required>
-                                            <span class="settings-field-note">Cannot be a future date. Your age on complaints is calculated from it.</span>
-                                            {!! field_error_html($fieldErrors, 'birthday') !!}
+                                    <div class="settings-field-row settings-address-row">
+                                        <div class="settings-field settings-address-field">
+                                            <label for="address">Address</label>
+                                            <textarea id="address" name="address" rows="2" placeholder="Enter your address">{{ $old['address'] ?? '' }}</textarea>
                                         </div>
-                                    @endif
+                                        @if ($isPortalAccount)
+                                            <div class="settings-field">
+                                                <label for="birthday">Birthday / Date of Birth <span class="required">*</span></label>
+                                                <input type="date" id="birthday" name="birthday" value="{{ $old['birthday'] ?? '' }}" max="{{ date('Y-m-d') }}" required>
+                                                <span class="settings-field-note">Cannot be a future date. Your age on complaints is calculated from it.</span>
+                                                {!! field_error_html($fieldErrors, 'birthday') !!}
+                                            </div>
+                                        @endif
+                                    </div>
                                 </div>
 
                                 @if ($isStudent)
@@ -172,14 +172,14 @@
                                         </p>
                                     </div>
 
-                                    <div class="settings-fields">
-                                        <div class="settings-field">
-                                            <label for="student_number">Student Number <span class="required">*</span></label>
-                                            <input type="text" id="student_number" name="student_number" value="{{ $old['student_number'] ?? '' }}" maxlength="50" placeholder="e.g. 12-3456" required>
-                                            {!! field_error_html($fieldErrors, 'student_number') !!}
-                                        </div>
+                                    <div class="settings-fields settings-student-fields">
+                                        <div class="settings-field-row settings-student-row">
+                                            <div class="settings-field settings-field-short">
+                                                <label for="student_number">Student Number <span class="required">*</span></label>
+                                                <input type="text" id="student_number" name="student_number" value="{{ $old['student_number'] ?? '' }}" maxlength="50" placeholder="e.g. 12-3456" required>
+                                                {!! field_error_html($fieldErrors, 'student_number') !!}
+                                            </div>
 
-                                        <div class="settings-field-row">
                                             <div class="settings-field">
                                                 <label for="college">College <span class="required">*</span></label>
                                                 <select id="college" name="college" required>
@@ -205,13 +205,12 @@
                                                 </select>
                                                 {!! field_error_html($fieldErrors, 'course') !!}
                                             </div>
-                                        </div>
-
-                                        <div class="settings-field">
-                                            <label for="section">Year &amp; Section <span class="required">*</span></label>
-                                            <x-forms.year-section-input id="section" name="section" :value="$old['section'] ?? ''" :required="true" placeholder="e.g., 4-2" aria-describedby="sectionHint" />
-                                            <small id="sectionHint" class="settings-field-note settings-hint">Enter your year and section (e.g., 4-2).</small>
-                                            {!! field_error_html($fieldErrors, 'section') !!}
+                                            <div class="settings-field settings-field-short">
+                                                <label for="section">Year &amp; Section <span class="required">*</span></label>
+                                                <x-forms.year-section-input id="section" name="section" :value="$old['section'] ?? ''" :required="true" placeholder="e.g., 4-2" aria-describedby="sectionHint" />
+                                                <small id="sectionHint" class="settings-field-note settings-hint">Enter your year and section (e.g., 4-2).</small>
+                                                {!! field_error_html($fieldErrors, 'section') !!}
+                                            </div>
                                         </div>
                                     </div>
                                 @endif

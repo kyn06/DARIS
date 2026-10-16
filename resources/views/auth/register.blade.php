@@ -21,8 +21,11 @@
         .register-wrap h1{margin:0 0 6px;color:#123c1b;font-size:1.6rem;line-height:1.25;text-align:center}
         .register-wrap .lead{margin:0 auto 18px;max-width:520px;color:#5f6f5c;font-size:14px;line-height:1.5;text-align:center}
         .register-wrap .alert-success{margin:0 0 16px}
-        .register-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px}
+        .register-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 14px}
+        .register-field{grid-column:span 3}
         .register-grid .full{grid-column:1/-1}
+        .register-grid .name-field{grid-column:span 3}
+        .register-grid .contact-field{grid-column:span 2}
         .register-section{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:6px 0 -4px;color:#167a22;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
         .register-section::after{content:"";flex:1;height:1px;background:rgba(23,32,23,.12)}
         .register-actions{display:flex;gap:16px;align-items:center;margin-top:24px}
@@ -59,8 +62,9 @@
             .register-page .auth-system-full-name{font-size:12px}
             .register-wrap{width:100%;margin:0 0 8px;padding:20px 16px}
             .register-wrap h1{font-size:1.3rem}
-            .register-grid{grid-template-columns:1fr;gap:14px}
+            .register-grid{grid-template-columns:1fr;gap:12px}
             .register-grid .full{grid-column:auto}
+            .register-field,.register-grid .name-field,.register-grid .contact-field{grid-column:auto}
             .register-actions{align-items:stretch;flex-direction:column;gap:12px}
             .register-actions .btn-login{width:100%}
             .register-back{text-align:center}
@@ -101,17 +105,17 @@
                 </div>
 
                 <div class="register-section">Personal information</div>
-                <div class="auth-field register-field" data-field>
+                <div class="auth-field register-field name-field" data-field>
                     <label class="auth-label" for="first_name">First name <span class="req" aria-hidden="true">*</span></label>
                     <input class="auth-input" id="first_name" name="first_name" value="{{ $old['first_name'] ?? '' }}" maxlength="100" autocomplete="given-name" placeholder="e.g. Juan" required data-error-required="Enter your first name." {{ $invalid('first_name') }}>
                     @include('auth.partials.field-error', ['field' => 'first_name'])
                 </div>
-                <div class="auth-field register-field" data-field>
+                <div class="auth-field register-field name-field" data-field>
                     <label class="auth-label" for="last_name">Last name <span class="req" aria-hidden="true">*</span></label>
                     <input class="auth-input" id="last_name" name="last_name" value="{{ $old['last_name'] ?? '' }}" maxlength="100" autocomplete="family-name" placeholder="e.g. Dela Cruz" required data-error-required="Enter your last name." {{ $invalid('last_name') }}>
                     @include('auth.partials.field-error', ['field' => 'last_name'])
                 </div>
-                <div class="auth-field register-field full" data-field>
+                <div class="auth-field register-field contact-field" data-field>
                     <label class="auth-label" for="email">CLSU email address <span class="req" aria-hidden="true">*</span></label>
                     <div class="auth-control">
                         <i class="bi bi-envelope auth-icon" aria-hidden="true"></i>
@@ -122,7 +126,7 @@
                     <small class="auth-hint" id="emailHint">Use your @clsu.edu.ph or @clsu2.edu.ph address.</small>
                     @include('auth.partials.field-error', ['field' => 'email'])
                 </div>
-                <div class="auth-field register-field" data-field>
+                <div class="auth-field register-field contact-field" data-field>
                     <label class="auth-label" for="phone_number">Mobile number <span class="req" aria-hidden="true">*</span></label>
                     <div class="auth-control">
                         <i class="bi bi-phone auth-icon" aria-hidden="true"></i>
@@ -131,7 +135,7 @@
                     </div>
                     @include('auth.partials.field-error', ['field' => 'phone_number'])
                 </div>
-                <div class="auth-field register-field" data-field>
+                <div class="auth-field register-field contact-field" data-field>
                     <label class="auth-label" for="gender">Sex <span class="req" aria-hidden="true">*</span></label>
                     <x-forms.sex-select class="auth-input" id="gender" name="gender" :value="$old['gender'] ?? ''" :required="true" data-error-required="Select Male or Female." />
                     @include('auth.partials.field-error', ['field' => 'gender'])

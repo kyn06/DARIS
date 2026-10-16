@@ -84,7 +84,7 @@
 
 .user-form-grid {
     display: grid;
-    gap: 16px;
+    gap: 12px 14px;
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
