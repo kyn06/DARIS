@@ -124,9 +124,10 @@
     border-radius: 8px;
     color: #edf7eb;
     display: flex;
-    gap: 11px;
-    min-height: 42px;
-    padding: 11px 12px;
+    font-size: 14.5px;
+    gap: 10px;
+    min-height: 38px;
+    padding: 7px 12px;
     position: relative;
     text-decoration: none;
     transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
@@ -149,10 +150,10 @@
     background: rgba(255, 255, 255, 0.10);
     border-radius: 8px;
     display: inline-flex;
-    font-size: 16px;
-    height: 28px;
+    font-size: 15px;
+    height: 26px;
     justify-content: center;
-    width: 28px;
+    width: 26px;
 }
 
 .sidebar-spacer {

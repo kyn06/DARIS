@@ -6,12 +6,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Edit Migrated Case | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="{{ asset('css/cases.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/complaint-form.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/complaint-form.css') }}?v=20261016d">
     <link rel="stylesheet" href="{{ asset('css/legacy_cases.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/searchable-select.css') }}?v=20261016a">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
 </head>
 
 <body>
@@ -181,7 +182,7 @@
                             <input type="hidden" name="complainant_course_year" value="{!! val($case, $old, 'complainant_course_year') !!}">
                         </div>
                         <div class="field complainant-employee"><label>Employee Number</label><input name="complainant_employee_no" value="{!! val($case, $old, 'complainant_employee_no') !!}"></div>
-                        <div class="field complainant-employee"><label>Department</label><input name="complainant_department" value="{!! val($case, $old, 'complainant_department') !!}"></div>
+                        <div class="field complainant-employee"><label for="complainant_department">College/Office/Department</label><x-forms.affiliation-select id="complainant_department" name="complainant_department" :value="$old['complainant_department'] ?? ($case['complainant_department'] ?? '')" /></div>
                         <div class="field complainant-employee"><label>Position</label><input name="complainant_position" value="{!! val($case, $old, 'complainant_position') !!}"></div>
                         <div class="field complainant-others"><label>Affiliation</label><input name="complainant_affiliation" value="{!! val($case, $old, 'complainant_affiliation') !!}"></div>
                         <div class="field complainant-others"><label>Purpose</label><input name="complainant_purpose" value="{!! val($case, $old, 'complainant_purpose') !!}"></div>
@@ -304,6 +305,7 @@
 
     <script>window.DARIS_PROGRAMS_BY_COLLEGE = {!! json_encode(\App\Helpers\Courses::byCollege(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};</script>
     <script src="{{ asset('js/legacy-people.js') }}?v=2"></script>
+    <script src="{{ asset('js/searchable-select.js') }}?v=20261016a"></script>
     <script>
         const editCoursesByCollege = {!! json_encode(\App\Helpers\Courses::byCollege(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!};
         const editSectionsByYear = {!! json_encode($migratedSections, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!};

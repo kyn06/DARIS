@@ -100,6 +100,7 @@ class ActivationController extends Controller
                     $profileData[$field] = trim((string) $request->input($field, ''));
                     if ($profileData[$field] === '') return $this->retry($token, 'Enter your employee number, College/Office/Department, and position.');
                 }
+                if (!\App\Helpers\Affiliations::contains($profileData['department'])) return $this->retry($token, \App\Helpers\Affiliations::ERROR);
             } else {
                 $profileData['relationship_to_clsu'] = trim((string) $request->input('relationship_to_clsu', ''));
                 if ($profileData['relationship_to_clsu'] === '') return $this->retry($token, 'Enter your relationship to CLSU.');

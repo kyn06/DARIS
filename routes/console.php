@@ -147,3 +147,37 @@ Artisan::command('daris:encrypt-fields {--status : Show plaintext/encrypted coun
 
     return 0;
 })->purpose('Encrypt personal information and confidential case text at rest');
+
+/*
+ * Read-only review of College/Office/Department values recorded as free text
+ * before the standard list (App\Helpers\Affiliations). Lists each value that is
+ * not on the list with a suggested official name when the match is unambiguous.
+ * Nothing is changed: forms keep such values as "previously recorded" until
+ * someone picks a standard value for that record.
+ */
+Artisan::command('daris:affiliations-report', function () {
+    $sources = [
+        'accounts.department' => ['accounts', 'department', "role = 'employee'"],
+        'complaints.complainant_department' => ['complaints', 'complainant_department', "complainant_type = 'Employee'"],
+        'complaint_respondents.office_department' => ['complaint_respondents', 'office_department', null],
+        'complaint_witnesses.office_department' => ['complaint_witnesses', 'office_department', null],
+    ];
+    $rows = [];
+    foreach ($sources as $label => [$table, $column, $where]) {
+        $query = DB::table($table)->selectRaw("$column AS value, COUNT(*) AS records")
+            ->whereNotNull($column)->whereRaw("TRIM($column) <> ''")->groupBy($column);
+        if ($where) $query->whereRaw($where);
+        foreach ($query->get() as $row) {
+            if (!App\Helpers\Affiliations::isLegacy($row->value)) continue;
+            $rows[] = [$label, $row->value, $row->records, App\Helpers\Affiliations::suggest($row->value) ?? '(review manually)'];
+        }
+    }
+    if (!$rows) {
+        $this->info('Every recorded College/Office/Department value is on the standard list.');
+        return 0;
+    }
+    $this->table(['Column', 'Recorded value', 'Records', 'Suggested standard value'], $rows);
+    $this->line('Nothing was changed. Update a record by choosing the standard value on its form.');
+
+    return 0;
+})->purpose('List College/Office/Department values that are not on the standard list (read-only)');

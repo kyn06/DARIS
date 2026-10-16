@@ -7,10 +7,12 @@
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css">
         <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
-        <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
-        <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
+        <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
+        <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
         <link rel="stylesheet" href="{{ asset('css/accounts.css') }}?v=restore-20260930f">
-        <link rel="stylesheet" href="{{ asset('css/settings.css') }}?v=restore-20261005a">
+        <link rel="stylesheet" href="{{ asset('css/settings.css') }}?v=20261016d">
+        <link rel="stylesheet" href="{{ asset('css/searchable-select.css') }}?v=20261016a">
+        <script src="{{ asset('js/searchable-select.js') }}?v=20261016a" defer></script>
     </head>
 
     <body>
@@ -105,7 +107,7 @@
                                 <p class="settings-group-desc">Update your personal details and contact information.</p>
                             </div>
 
-                            <form method="POST" action="{{ route('settings.index') }}" class="settings-form" data-sicms-validate>
+                            <form method="POST" action="{{ route('settings.index') }}" class="settings-form settings-profile-form" data-sicms-validate>
                                 {!! \App\Helpers\Security::csrfField() !!}
 
                                 <div class="settings-fields">
@@ -228,7 +230,8 @@
                                         </div>
                                         <div class="settings-field">
                                             <label for="department">College/Office/Department <span class="required">*</span></label>
-                                            <input id="department" name="department" value="{{ $old['department'] ?? '' }}" maxlength="255" required>
+                                            <x-forms.affiliation-select id="department" name="department" :value="$old['department'] ?? ''" :required="true" aria-describedby="departmentHint" />
+                                            <small id="departmentHint" class="settings-field-note settings-hint">Type to search. If your unit is not listed, choose the college or office it belongs to.</small>
                                             {!! field_error_html($fieldErrors, 'department') !!}
                                         </div>
                                         <div class="settings-field">

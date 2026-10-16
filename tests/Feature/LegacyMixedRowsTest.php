@@ -50,7 +50,7 @@ class LegacyMixedRowsTest extends TestCase
             'respondent_type' => ['a' => 'Employee', 'b' => 'Student', 'c' => 'Private Individual', 'd' => 'Other'],
             'respondent_name' => ['a' => 'Emma Employee', 'b' => 'Sam Student', 'c' => 'Pia Private', 'd' => 'Otto Other'],
             'respondent_gender' => ['a' => 'Female', 'b' => 'Male', 'c' => 'Female', 'd' => 'Male'],
-            'respondent_employee_no' => ['a' => 'EMP-1'], 'respondent_department' => ['a' => 'Registrar'], 'respondent_position' => ['a' => 'Clerk'],
+            'respondent_employee_no' => ['a' => 'EMP-1'], 'respondent_department' => ['a' => 'Office of Admissions'], 'respondent_position' => ['a' => 'Clerk'],
             'respondent_student_no' => ['b' => 'STU-2'], 'respondent_college' => ['b' => $this->college], 'respondent_course' => ['b' => $this->course],
             'respondent_section' => ['b' => 'bsit 4-2'],
             'respondent_affiliation' => ['c' => 'Parents association', 'd' => 'Public market'],
@@ -90,7 +90,7 @@ class LegacyMixedRowsTest extends TestCase
         $case = $this->createCase($this->mixedPeople());
         $respondents = $this->byName(CaseRecord::getRespondents($case['complaint_id']));
 
-        $this->assertSame(['EMP-1', 'Registrar', 'Clerk'], [$respondents['Emma Employee']['employee_no'], $respondents['Emma Employee']['office_department'], $respondents['Emma Employee']['position']]);
+        $this->assertSame(['EMP-1', 'Office of Admissions', 'Clerk'], [$respondents['Emma Employee']['employee_no'], $respondents['Emma Employee']['office_department'], $respondents['Emma Employee']['position']]);
         $this->assertNull($respondents['Emma Employee']['student_no']);
         $this->assertSame('STU-2', $respondents['Sam Student']['student_no'], 'The student number belongs to the student, not the employee listed before them.');
         $this->assertSame($this->course . ' | BSIT 4-2', $respondents['Sam Student']['course_year']);
@@ -110,9 +110,11 @@ class LegacyMixedRowsTest extends TestCase
         DB::table('complaints')->where('complaint_id', $case['complaint_id'])->update(['migration_review_status' => LegacyCase::REVIEW_RETURNED]);
 
         $edit = $this->get(route('legacy_cases.edit') . '?id=' . $case['complaint_id'])->assertOk();
-        foreach (['EMP-1', 'Registrar', 'STU-2', 'BSIT 4-2', 'Parents association', 'Ambulant vendor', 'EMP-9', 'Guard', 'STU-8', '3-A'] as $value) {
+        foreach (['EMP-1', 'Office of Admissions', 'STU-2', 'BSIT 4-2', 'Parents association', 'Ambulant vendor', 'EMP-9', 'Guard', 'STU-8', '3-A'] as $value) {
             $edit->assertSee($value);
         }
+        // The department is a list choice: the stored one is the selected option.
+        $this->assertMatchesRegularExpression('/<option value="Office of Admissions"[^>]*\bselected\b/', $edit->getContent());
         // Rows are keyed per person on the edit form.
         $edit->assertSee('name="respondent_student_no[s1]"', false);
         $edit->assertSee('name="witness_student_no[s1]"', false);
@@ -123,7 +125,7 @@ class LegacyMixedRowsTest extends TestCase
             'has_respondents' => 'yes',
             'respondent_type' => ['s0' => 'Employee', 's1' => 'Student', 's3' => 'Other', 'n1' => 'Employee'],
             'respondent_name' => ['s0' => 'Emma Employee', 's1' => 'Sam Student', 's3' => 'Otto Other', 'n1' => 'Ned New'],
-            'respondent_employee_no' => ['s0' => 'EMP-1', 'n1' => 'EMP-NEW'], 'respondent_department' => ['s0' => 'Registrar'], 'respondent_position' => ['s0' => 'Clerk'],
+            'respondent_employee_no' => ['s0' => 'EMP-1', 'n1' => 'EMP-NEW'], 'respondent_department' => ['s0' => 'Office of Admissions'], 'respondent_position' => ['s0' => 'Clerk'],
             'respondent_student_no' => ['s1' => 'STU-2'], 'respondent_college' => ['s1' => $this->college], 'respondent_course' => ['s1' => $this->course],
             'respondent_section' => ['s1' => 'BSIT 4-2'], 'respondent_affiliation' => ['s3' => 'Public market'], 'respondent_type_other' => ['s3' => 'Ambulant vendor'],
             'has_witnesses' => 'yes',

@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <title>Messages | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
         * { box-sizing: border-box; }
@@ -127,7 +127,7 @@
         html[data-theme="dark"] .archived-chat-notice { background: rgba(255, 180, 40, 0.12); border-color: rgba(255, 194, 77, 0.35); color: #ffd98a; }
         /* Responsive layout (split pane, tablet, single-view mobile) lives in css/messages.css. */
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
     <link rel="stylesheet" href="{{ asset('css/messages.css') }}?v=20261007b">
 </head>
 

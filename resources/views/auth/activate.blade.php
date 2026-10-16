@@ -6,6 +6,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/password-fields.css') }}?v=20261016a">
+    <link rel="stylesheet" href="{{ asset('css/searchable-select.css') }}?v=20261016a">
     <link rel="stylesheet" href="{{ asset('css/auth-background.css') }}?v=20261016a">
     @include('layouts.theme-init')
     <script src="{{ asset('js/theme.js') }}?v=20260926a" defer></script>
@@ -126,7 +127,7 @@
                     <label for="activation_address">Address</label><textarea id="activation_address" name="address" data-required-for-role>{{ old('address') }}</textarea>
                     <label for="activation_birthday">Birthday / Date of Birth</label><input id="activation_birthday" type="date" name="birthday" max="{{ date('Y-m-d') }}" value="{{ old('birthday') }}" data-required-for-role>
                     <label for="activation_employee_number">Employee Number</label><input id="activation_employee_number" name="employee_number" value="{{ old('employee_number') }}" data-required-for-role>
-                    <label for="activation_department">College/Office/Department</label><input id="activation_department" name="department" value="{{ old('department') }}" data-required-for-role>
+                    <label for="activation_department">College/Office/Department</label><x-forms.affiliation-select id="activation_department" name="department" :value="old('department', '')" :allow-legacy="false" data-required-for-role />
                     <label for="activation_position">Position</label><input id="activation_position" name="position" value="{{ old('position') }}" data-required-for-role>
                 </div>
                 <div class="activation-fields" data-activation-role="private-individual">
@@ -180,6 +181,7 @@
             syncInvitationFields();
         }
     </script>
+    <script src="{{ asset('js/searchable-select.js') }}?v=20261016a"></script>
     <script src="{{ asset('js/password-fields.js') }}?v=20261016a"></script>
 </body>
 </html>

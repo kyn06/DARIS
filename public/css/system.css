@@ -40,12 +40,14 @@
     --danger: var(--sicms-danger);
     --info: #1953a3;
     --sicms-radius: 8px;
-    --sicms-control-height: 42px;
-    --sicms-space-1: 6px;
-    --sicms-space-2: 10px;
-    --sicms-space-3: 14px;
-    --sicms-space-4: 18px;
-    --sicms-space-5: 24px;
+    /* Compact density: 38px controls with 14px text on desktop; touch screens keep 44px / 16px (end of file). */
+    --sicms-control-height: 38px;
+    --sicms-control-font: 14px;
+    --sicms-space-1: 5px;
+    --sicms-space-2: 8px;
+    --sicms-space-3: 12px;
+    --sicms-space-4: 14px;
+    --sicms-space-5: 18px;
     --sicms-shadow: 0 4px 16px rgba(18, 60, 27, 0.07);
     --sicms-shadow-hover: 0 8px 22px rgba(18, 60, 27, 0.11);
 
@@ -141,7 +143,7 @@ body {
 .table-panel,
 .form-section,
 .filters {
-    padding: clamp(16px, 2.5vw, 22px) !important;
+    padding: clamp(14px, 2vw, 18px) !important;
 }
 
 .stat-card,
@@ -351,6 +353,7 @@ textarea {
     border-radius: var(--sicms-radius) !important;
     color: var(--text-primary) !important;
     font: inherit !important;
+    font-size: var(--sicms-control-font) !important;
     outline: none !important;
     transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
 }
@@ -363,7 +366,7 @@ textarea {
 input:where(:not([type="checkbox"]):not([type="radio"]):not([type="file"])),
 select {
     min-height: var(--sicms-control-height) !important;
-    padding: 9px 12px !important;
+    padding: 7px 11px !important;
     width: 100%;
 }
 
@@ -607,12 +610,15 @@ th {
     font-size: 12px !important;
     font-weight: 800 !important;
     text-transform: uppercase;
+    /* Column labels wrap between words, never inside one ("CASE NUM BER"). */
+    overflow-wrap: normal !important;
+    word-break: normal;
 }
 
 th,
 td {
     border-bottom: 1px solid var(--border-primary, #e7efe4) !important;
-    padding: 13px 12px !important;
+    padding: 10px 12px !important;
     text-align: left;
     vertical-align: middle;
 }
@@ -2618,5 +2624,29 @@ html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
     .form-section,
     .status-banner {
         break-inside: avoid;
+    }
+}
+/* ==========================================================
+   Compact density (shared by every signed-in page)
+   Tighter controls and multi-line fields so forms and tables use less
+   space; touch screens keep 44px targets and 16px text (no iOS zoom).
+   ========================================================== */
+textarea {
+    min-height: 76px;
+    padding: 8px 11px !important;
+}
+
+/* Case numbers and short source badges stay on one line in every table
+   (they were split into "SDR U- 2026 1013- 000 6" when a column was squeezed). */
+td .case-link,
+td .source-badge {
+    overflow-wrap: normal;
+    white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+    :root {
+        --sicms-control-height: 44px;
+        --sicms-control-font: 16px;
     }
 }

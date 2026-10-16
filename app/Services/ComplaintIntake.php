@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Helpers\Affiliations;
 use App\Helpers\Colleges;
 use App\Helpers\Courses;
 use App\Helpers\EvidenceLinks;
@@ -107,6 +108,10 @@ class ComplaintIntake
         } elseif ($complainantType === 'Employee') {
             foreach (['complainant_employee_no' => 'Employee number', 'complainant_department' => 'College, office, or department', 'complainant_position' => 'Position'] as $fieldName => $label) {
                 if (trim((string) ($post[$fieldName] ?? '')) === '') $fieldErrors[$fieldName] = $label . ' is required for employee complainants.';
+            }
+            // Staff choose from the standard list; an online complaint copies the account's saved value (checked in Settings).
+            if ($staffAssisted && !isset($fieldErrors['complainant_department']) && !Affiliations::contains($post['complainant_department'] ?? '')) {
+                $fieldErrors['complainant_department'] = Affiliations::ERROR;
             }
         } elseif ($complainantType === 'Private Individual' && strlen(trim((string) ($post['complainant_relationship'] ?? ''))) > 255) {
             $fieldErrors['complainant_relationship'] = 'Relationship to CLSU must be 255 characters or fewer.';
@@ -536,6 +541,14 @@ class ComplaintIntake
             }
         }
 
+        if ($type === 'Employee') {
+            $department = self::postedValue($post, $prefix . '_department', $key);
+            $storedDepartment = self::storedColumn($prefix, (int) ($post[$prefix . '_id'][$key] ?? 0), 'office_department');
+            if ($department !== '' && !Affiliations::isAcceptable($department, $storedDepartment)) {
+                $errors[] = 'Please select a college, office, or department from the list for each ' . $label . '.';
+            }
+        }
+
         $storedSex = self::storedSex($prefix, (int) ($post[$prefix . '_id'][$key] ?? 0));
         if (!Sex::isAcceptable(self::postedValue($post, $prefix . '_gender', $key), $storedSex)) {
             $errors[] = 'Please select Male or Female as the sex of each ' . $label . '.';
@@ -576,9 +589,15 @@ class ComplaintIntake
     /** The stored sex of an existing respondent/witness row (null for a new person). */
     private static function storedSex(string $prefix, int $id): ?string
     {
+        return self::storedColumn($prefix, $id, 'gender');
+    }
+
+    /** One stored column of an existing respondent/witness row (null for a new person). */
+    private static function storedColumn(string $prefix, int $id, string $column): ?string
+    {
         if ($id <= 0) return null;
         $value = DB::table($prefix === 'witness' ? 'complaint_witnesses' : 'complaint_respondents')
-            ->where($prefix . '_id', $id)->value('gender');
+            ->where($prefix . '_id', $id)->value($column);
 
         return $value === null ? null : (string) $value;
     }

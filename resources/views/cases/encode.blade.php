@@ -6,13 +6,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Encode Complaint | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('css/complaint-form.css') }}?v=4">
-    <link rel="stylesheet" href="{{ asset('css/person-fields.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/complaint-form.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/person-fields.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/searchable-select.css') }}?v=20261016a">
     <script>window.DARIS_PROGRAMS_BY_COLLEGE = {!! json_encode(\App\Helpers\Courses::byCollege(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};</script>
     <script src="{{ asset('js/person-fields.js') }}?v=2"></script>
+    <script src="{{ asset('js/searchable-select.js') }}?v=20261016a"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
         body { align-items: stretch; justify-content: flex-start; background: var(--bg-page, #f5f7f4); color: var(--text-primary, #172017); padding: 0; }
@@ -301,7 +303,7 @@
                             </div>
                             <div class="field" data-complainant-types="Employee" {!! type_field_hidden('Employee', $complainantType) !!}>
                                 <label for="complainant_department">College / Office / Department <span class="required">*</span></label>
-                                <input id="complainant_department" name="complainant_department" value="{!! old_value($old, 'complainant_department') !!}" required {!! type_field_disabled('Employee', $complainantType) !!}>
+                                <x-forms.affiliation-select id="complainant_department" name="complainant_department" :value="$old['complainant_department'] ?? ''" :allow-legacy="false" :required="true" :disabled="type_field_disabled('Employee', $complainantType) !== ''" />
                                 {!! field_error_html($fieldErrors, 'complainant_department') !!}
                             </div>
                             <div class="field" data-complainant-types="Employee" {!! type_field_hidden('Employee', $complainantType) !!}>

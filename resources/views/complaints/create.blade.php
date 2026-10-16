@@ -277,14 +277,16 @@
         .profile-locked-note .profile-locked-missing { background: var(--status-warning-bg, #fff4d6); border-color: var(--status-warning-border, #f0d48a); color: var(--status-warning-text, #8a5a00); margin-top: 8px; }
         .field.is-profile-locked input, .field.is-profile-locked select { background: var(--surface-secondary, #f3f6f2) !important; color: var(--text-secondary, #2f4a2c) !important; cursor: not-allowed; }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('css/complaint-form.css') }}?v=4">
-    <link rel="stylesheet" href="{{ asset('css/person-fields.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/complaint-form.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/person-fields.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/searchable-select.css') }}?v=20261016a">
     <script>window.DARIS_PROGRAMS_BY_COLLEGE = {!! json_encode(\App\Helpers\Courses::byCollege(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};</script>
     <script src="{{ asset('js/person-fields.js') }}?v=2"></script>
+    <script src="{{ asset('js/searchable-select.js') }}?v=20261016a"></script>
 
     <style>
         .submission-modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(3,9,5,.72); backdrop-filter: blur(3px); }

@@ -6,10 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Case Management | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="{{ asset('css/cases.css') }}">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
     <style>
     .case-section-nav { align-items: center; background: var(--bg-page, #f5f7f4); display: flex; gap: 8px; overflow-x: auto; padding: 0 0 16px; position: sticky; top: 0; z-index: 5; margin-top: 10px; }
     .case-section-nav a,
@@ -22,7 +22,6 @@
     .case-section-nav .status-filter.is-active { background: var(--accent, #1A9D00); border-color: var(--accent, #1A9D00); color: #fff; font-weight: 700; }
     .case-list-section { min-width: 0; scroll-margin-top: 58px; }
     .case-list-section > table { max-width: 100%; }
-    .case-list-section th,
     .case-list-section td { overflow-wrap: anywhere; }
     .source-badge { background: var(--surface-secondary, #f2f6f1); border: 1px solid var(--border-primary, #dce5da); border-radius: 999px; color: var(--text-secondary, #123c1b); display: inline-block; font-size: 11.5px; padding: 3px 9px; white-space: nowrap; }
     .source-badge[data-source="staff-assisted"] { background: #fff4d6; border-color: #f1d9a0; color: #7a5200; }

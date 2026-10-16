@@ -585,7 +585,30 @@ html[data-theme="dark"] .sdruchat-avatar {
         border-radius: 16px;
     }
 }
+
+/* ===== Sign-in card: labelled fields (public/css/auth-forms.css) and one 46px action size ===== */
+.form-wrap { gap: 0; }
+.login-title { width: 100%; margin: 0 0 16px; color: #123c1b; font-size: 1.25rem; font-weight: 600; line-height: 1.3; text-align: center; }
+.login-alert { display: flex; gap: 8px; align-items: flex-start; width: 100%; margin: 0 0 14px; padding: 10px 12px; border: 1px solid #e8b9b5; border-radius: 8px; background: #fff1f0; color: #8a1c13; font-size: 13.5px; line-height: 1.45; }
+.login-alert .bi { margin-top: 1px; }
+.login-field { width: 100%; margin-bottom: 14px; }
+.form-wrap .btn-login { width: 100%; height: 46px; margin: 4px 0 16px; padding: 0 20px; font-size: 16px; font-weight: 500; }
+.form-wrap .btn-login:focus-visible,
+.form-wrap .btn-google:focus-visible,
+.form-wrap .btn-create-account:focus-visible { outline: 3px solid rgba(26, 157, 0, .35); outline-offset: 2px; }
+.form-wrap .btn-google { height: 46px; font-size: 15px; gap: 10px; }
+.form-wrap .btn-google .google-icon { width: 20px; height: 20px; }
+.login-create { width: 100%; margin: 18px 0 8px; color: #5f6f5c; font-size: 13px; text-align: center; }
+/* Secondary action: outlined so "Log In" stays the primary button. */
+.form-wrap .btn-create-account { height: 44px; min-height: 44px; margin: 0; line-height: 42px; background: transparent; border: 1px solid #1a9d00; color: #167a22; font-size: 15px; font-weight: 500; box-shadow: none; }
+.form-wrap .btn-create-account:hover { opacity: 1; background: rgba(26, 157, 0, .07); }
+html[data-theme="dark"] .login-title { color: #eaf7ee; }
+html[data-theme="dark"] .login-alert { background: #3a1715; border-color: #6b2b26; color: #ffb4ad; }
+html[data-theme="dark"] .login-create { color: #a8b7aa; }
+html[data-theme="dark"] .form-wrap .btn-create-account { border-color: #2fb344; color: #7fd88b; }
+html[data-theme="dark"] .form-wrap .btn-create-account:hover { background: rgba(127, 216, 139, .08); }
     </style>
+    <link rel="stylesheet" href="{{ asset('css/auth-forms.css') }}?v=20261016a">
     @include('layouts.theme-init')
     <script src="{{ asset('js/theme.js') }}?v=20260926a" defer></script>
     <link rel="stylesheet" href="{{ asset('css/responsive.css') }}?v=20261006a">
@@ -619,7 +642,7 @@ html[data-theme="dark"] .sdruchat-avatar {
     @if ($termsRequired)
         @include('auth.partials.terms-modal', ['user' => $termsUser, 'errorMessage' => $termsError])
     @else
-    <form class="form-wrap" action="{{ route('auth.login') }}" method="POST">
+    <form class="form-wrap" action="{{ route('auth.login') }}" method="POST" data-inline-validate data-password-form>
         @darisCsrf
 
         @if ($successMessage)
@@ -632,57 +655,36 @@ html[data-theme="dark"] .sdruchat-avatar {
             <div class="alert-success">You opened a case invitation. Sign in with the invited Student email to verify it and link the case.</div>
         @endif
 
-        <input
-            type="email"
-            class="pill-input {!! $errorMessage ? 'is-invalid' : '' !!}"
-            id="email"
-            name="email"
-            placeholder="Email"
-            value="{{ old('email', '') }}"
-        >
+        <h1 class="login-title">Sign in to DARIS</h1>
 
+        {{-- Sign-in errors (wrong credentials, lockout, deactivated account) concern the pair, so they sit above both fields. --}}
         @if ($errorMessage)
-            <p class="error-msg">{{ $errorMessage }}</p>
+            <div class="login-alert" role="alert" id="loginError"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><span>{{ $errorMessage }}</span></div>
         @endif
 
-        <div class="password-wrapper">
-            <input 
-                type="password" 
-                class="pill-input" 
-                id="password" 
-                name="password" 
-                placeholder="Password"
-            >
-
-            <button 
-                type="button" 
-                class="password-toggle"
-                id="passwordToggle"
-                aria-label="Show password"
-            >
-                <i class="bi bi-eye"></i>
-            </button>
+        <div class="auth-field login-field" data-field>
+            <label class="auth-label" for="email">Email address</label>
+            <div class="auth-control">
+                <i class="bi bi-envelope auth-icon" aria-hidden="true"></i>
+                <input class="auth-input" type="email" id="email" name="email" value="{{ old('email', '') }}" maxlength="255"
+                    autocomplete="username" inputmode="email" placeholder="name@clsu.edu.ph" required
+                    data-error-required="Enter your email address." data-error-invalid="Enter a valid email address, e.g. name@clsu.edu.ph."
+                    @if ($errorMessage) aria-invalid="true" aria-describedby="loginError" @endif>
+            </div>
         </div>
 
-        <script>
-            const password = document.getElementById("password");
-            const passwordToggle = document.getElementById("passwordToggle");
-
-            passwordToggle.addEventListener("click", function () {
-                const isPassword = password.type === "password";
-
-                password.type = isPassword ? "text" : "password";
-
-                this.innerHTML = isPassword
-                    ? '<i class="bi bi-eye-slash"></i>'
-                    : '<i class="bi bi-eye"></i>';
-
-                this.setAttribute(
-                    "aria-label",
-                    isPassword ? "Hide password" : "Show password"
-                );
-            });
-        </script>
+        <div class="auth-field login-field" data-field>
+            <label class="auth-label" for="password">Password</label>
+            <div class="auth-control password-wrapper">
+                <i class="bi bi-lock auth-icon" aria-hidden="true"></i>
+                <input class="auth-input" type="password" id="password" name="password" autocomplete="current-password"
+                    placeholder="Enter your password" required data-error-required="Enter your password."
+                    @if ($errorMessage) aria-invalid="true" aria-describedby="loginError" @endif>
+                <button type="button" class="password-toggle" id="passwordToggle" aria-controls="password" aria-pressed="false" aria-label="Show password">
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
 
         <button type="submit" class="btn-login" id="loginButton">Log In</button>
 
@@ -691,8 +693,6 @@ html[data-theme="dark"] .sdruchat-avatar {
             <span class="divider-text">or continue with</span>
             <span class="divider-line"></span>
         </div>
-
-         <a href="{{ route('auth.create_acc') }}" class="btn-create-account" style="margin-bottom:14px;">Create Account</a>
 
          <a href="{{ route('auth.google_signin') }}" class="btn-google" id="googleSignIn">
             <svg class="google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -704,6 +704,8 @@ html[data-theme="dark"] .sdruchat-avatar {
             Sign in with Google
         </a>
 
+        <p class="login-create">Employee or private individual without an account?</p>
+        <a href="{{ route('auth.create_acc') }}" class="btn-create-account">Create Account</a>
 
 
         {{-- Informational only; the one-time acknowledgment is asked after sign-in (terms-modal). --}}
@@ -994,6 +996,8 @@ document.addEventListener('DOMContentLoaded', function () {
         };
     })();
     </script>
+    <script src="{{ asset('js/inline-validation.js') }}?v=20261016a"></script>
+    <script src="{{ asset('js/password-fields.js') }}?v=20261016a"></script>
 </body>
 
 </html>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\Affiliations;
 use App\Helpers\Colleges;
 use App\Helpers\Courses;
 use App\Helpers\EvidenceLinks;
@@ -892,6 +893,10 @@ class LegacyCaseController extends Controller
             $storedCase ? [$storedCase['complainant_type'] ?? '', $storedCase['complainant_type_other'] ?? ''] : null))) {
             $errors[] = $error;
         }
+        if ($complainantType === 'Employee' && !Affiliations::isAcceptable($post['complainant_department'] ?? '', $storedCase['complainant_department'] ?? null)
+            && trim((string) ($post['complainant_department'] ?? '')) !== '') {
+            $errors[] = 'Please select the complainant\'s college, office, or department from the list.';
+        }
         $errors = array_merge($errors, $this->validatePeople($this->post, $storedCase ? (int) $storedCase['complaint_id'] : 0));
         if ($this->askYesNo('has_evidence', $isEdit)) {
             $errors = array_merge($errors, $this->validateUploads($files['evidence'] ?? []), EvidenceLinks::fromInput($post['evidence_links'] ?? [])['errors']);
@@ -912,6 +917,17 @@ class LegacyCaseController extends Controller
                 if (trim((string) $row->person_type_other) === '') $legacyOther['witness'][strtolower(trim($row->full_name))] = true;
             }
         }
+        // Departments already recorded on this case (free text before the standard list) may be kept unchanged.
+        $storedDepartments = $storedComplaintId > 0 ? array_map('trim', array_merge(
+            DB::table('complaint_respondents')->where('complaint_id', $storedComplaintId)->whereNotNull('office_department')->pluck('office_department')->all(),
+            DB::table('complaint_witnesses')->where('complaint_id', $storedComplaintId)->whereNotNull('office_department')->pluck('office_department')->all()
+        )) : [];
+        $departmentError = function ($department, string $noun) use ($storedDepartments) {
+            $department = trim((string) $department);
+            if ($department === '' || Affiliations::contains($department) || in_array($department, $storedDepartments, true)) return null;
+
+            return 'Please select a college, office, or department from the list for each employee ' . $noun . '.';
+        };
 
         foreach (($post['respondent_name'] ?? []) as $index => $name) {
             if (trim((string) $name) === '') continue;
@@ -922,6 +938,7 @@ class LegacyCaseController extends Controller
             }
             $stored = isset($legacyOther['respondent'][strtolower(PersonName::normalize($name))]) ? ['Other', ''] : null;
             if ($error = OtherOption::error($type, $post['respondent_type_other'][$index] ?? '', 'Respondent Type', $stored)) $errors[] = $error;
+            if ($type === 'Employee' && ($error = $departmentError($post['respondent_department'][$index] ?? '', 'respondent'))) $errors[] = $error;
             if (!PhoneNumber::isValid($post['respondent_contact'][$index] ?? '')) $errors[] = PhoneNumber::ERROR_MESSAGE;
         }
 
@@ -934,6 +951,7 @@ class LegacyCaseController extends Controller
             }
             $stored = isset($legacyOther['witness'][strtolower(PersonName::normalize($name))]) ? ['Other', ''] : null;
             if ($error = OtherOption::error($type, $post['witness_type_other'][$index] ?? '', 'Person Type', $stored)) $errors[] = $error;
+            if ($type === 'Employee' && ($error = $departmentError($post['witness_department'][$index] ?? '', 'witness'))) $errors[] = $error;
             if (!PhoneNumber::isValid($post['witness_contact'][$index] ?? '')) $errors[] = PhoneNumber::ERROR_MESSAGE;
         }
 

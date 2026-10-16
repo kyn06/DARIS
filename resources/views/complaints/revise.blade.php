@@ -6,13 +6,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Revise Complaint | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261006a">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261013b">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     @include('layouts.theme-init')
-    <link rel="stylesheet" href="{{ asset('css/person-fields.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/person-fields.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/searchable-select.css') }}?v=20261016a">
     <script>window.DARIS_PROGRAMS_BY_COLLEGE = {!! json_encode(\App\Helpers\Courses::byCollege(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!};</script>
     <script src="{{ asset('js/person-fields.js') }}?v=2"></script>
+    <script src="{{ asset('js/searchable-select.js') }}?v=20261016a"></script>
     <style>
         body { align-items: stretch; background: var(--bg-page, #f4f7f2); color: var(--text-primary, #172017); justify-content: flex-start; padding: 0; }
         .revision-wrap { margin: 0 auto; max-width: 1080px; padding: clamp(16px, 3vw, 26px); width: 100%; }

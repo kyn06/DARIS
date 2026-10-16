@@ -116,6 +116,7 @@ class LoginController extends Controller
         return view('auth.register', [
             'errorMessage' => session('error'),
             'old' => session()->getOldInput(),
+            'fieldErrors' => (array) session('register_field_errors', []),
             'invitationPending' => trim((string) $request->session()->get('respondent_invitation_token', '')) !== '',
         ]);
     }
@@ -139,32 +140,37 @@ class LoginController extends Controller
         $position = trim((string) $request->input('position', ''));
         $relationship = trim((string) $request->input('relationship_to_clsu', ''));
         $password = (string) $request->input('password', '');
-        $errors = [];
+        // Keyed by field so each message is shown under its own input; the list is also shown as a summary.
+        $fieldErrors = [];
 
-        if (!in_array($role, $allowedRoles, true)) $errors[] = 'Select Employee or Private Individual as your account type.';
-        if ($firstName === '' || strlen($firstName) > 100) $errors[] = 'Enter a valid first name (up to 100 characters).';
-        if ($lastName === '' || strlen($lastName) > 100) $errors[] = 'Enter a valid last name (up to 100 characters).';
+        if (!in_array($role, $allowedRoles, true)) $fieldErrors['role'][] = 'Select Employee or Private Individual as your account type.';
+        if ($firstName === '' || strlen($firstName) > 100) $fieldErrors['first_name'][] = 'Enter a valid first name (up to 100 characters).';
+        if ($lastName === '' || strlen($lastName) > 100) $fieldErrors['last_name'][] = 'Enter a valid last name (up to 100 characters).';
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 255) {
-            $errors[] = 'Enter a valid email address.';
+            $fieldErrors['email'][] = 'Enter a valid email address.';
         } elseif (!in_array(substr(strrchr($email, '@') ?: '', 1), ['clsu.edu.ph', 'clsu2.edu.ph'], true)) {
-            $errors[] = 'Use a @clsu.edu.ph or @clsu2.edu.ph email address.';
+            $fieldErrors['email'][] = 'Use a @clsu.edu.ph or @clsu2.edu.ph email address.';
         } elseif (User::findByEmailInexact($email)) {
-            $errors[] = 'That email address already has a DARIS account. Sign in instead.';
+            $fieldErrors['email'][] = 'That email address already has a DARIS account. Sign in instead.';
         }
-        if ($phone === null) $errors[] = \App\Helpers\PhoneNumber::ERROR_MESSAGE;
-        if (!\App\Helpers\Sex::isOption($gender)) $errors[] = 'Select Male or Female for sex.';
-        if ($address === '' || strlen($address) > 1000) $errors[] = 'Enter your address (up to 1000 characters).';
-        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $birthday) || $birthday > now()->format('Y-m-d')) $errors[] = 'Enter a valid date of birth that is not in the future.';
+        if ($phone === null || $phone === '') $fieldErrors['phone_number'][] = \App\Helpers\PhoneNumber::ERROR_MESSAGE;
+        if (!\App\Helpers\Sex::isOption($gender)) $fieldErrors['gender'][] = 'Select Male or Female for sex.';
+        if ($address === '' || strlen($address) > 1000) $fieldErrors['address'][] = 'Enter your address (up to 1000 characters).';
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $birthday) || $birthday > now()->format('Y-m-d')) $fieldErrors['birthday'][] = 'Enter a valid date of birth that is not in the future.';
         if ($role === 'employee') {
-            if ($employeeNumber === '' || strlen($employeeNumber) > 50) $errors[] = 'Enter your employee number (up to 50 characters).';
-            if ($department === '' || strlen($department) > 255) $errors[] = 'Enter your College, Office, or Department (up to 255 characters).';
-            if ($position === '' || strlen($position) > 255) $errors[] = 'Enter your position (up to 255 characters).';
+            if ($employeeNumber === '' || strlen($employeeNumber) > 50) $fieldErrors['employee_number'][] = 'Enter your employee number (up to 50 characters).';
+            if (!\App\Helpers\Affiliations::contains($department)) $fieldErrors['department'][] = \App\Helpers\Affiliations::ERROR;
+            if ($position === '' || strlen($position) > 255) $fieldErrors['position'][] = 'Enter your position (up to 255 characters).';
         }
-        if ($role === 'private-individual' && ($relationship === '' || strlen($relationship) > 255)) $errors[] = 'Enter your relationship to CLSU (up to 255 characters).';
-        $errors = array_merge($errors, Security::strongPasswordErrors($password));
-        if ($password !== (string) $request->input('confirm_password', '')) $errors[] = 'Passwords do not match.';
+        if ($role === 'private-individual' && ($relationship === '' || strlen($relationship) > 255)) $fieldErrors['relationship_to_clsu'][] = 'Enter your relationship to CLSU (up to 255 characters).';
+        foreach (Security::strongPasswordErrors($password) as $passwordError) $fieldErrors['password'][] = $passwordError;
+        if ($password !== (string) $request->input('confirm_password', '')) $fieldErrors['confirm_password'][] = 'Passwords do not match.';
 
-        if ($errors) return redirect()->route('auth.create_acc')->withInput($request->except(['password', 'confirm_password']))->with('register_errors', array_values(array_unique($errors)));
+        if ($fieldErrors) {
+            return redirect()->route('auth.create_acc')->withInput($request->except(['password', 'confirm_password']))
+                ->with('register_errors', array_values(array_unique(array_merge(...array_values($fieldErrors)))))
+                ->with('register_field_errors', $fieldErrors);
+        }
 
         try {
             $account = User::createAccount([

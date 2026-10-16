@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Helpers\Affiliations;
 use App\Helpers\Colleges;
 use App\Helpers\Courses;
 use App\Helpers\GoogleAuth;
@@ -56,7 +57,7 @@ class PortalRoleAccountsTest extends TestCase
             ];
         }
         if ($role === 'employee') {
-            $fields += ['employee_number' => 'EMP-1234', 'department' => 'Registrar Office', 'position' => 'Registrar'];
+            $fields += ['employee_number' => 'EMP-1234', 'department' => 'Office of Admissions', 'position' => 'Registrar'];
         }
         if ($role === 'private-individual') {
             $fields += ['relationship_to_clsu' => 'Parent of a student'];
@@ -72,7 +73,7 @@ class PortalRoleAccountsTest extends TestCase
             'first_name' => 'Nina', 'last_name' => 'Registrar', 'email' => 'nina.registrar' . bin2hex(random_bytes(3)) . '@clsu.edu.ph',
             'phone_number' => '09171234567', 'gender' => 'Female', 'address' => 'Science City of Munoz',
             'birthday' => '1992-04-01',
-            'employee_number' => 'EMP-7788', 'department' => 'Registrar Office', 'position' => 'Registrar',
+            'employee_number' => 'EMP-7788', 'department' => 'Office of Admissions', 'position' => 'Registrar',
             'relationship_to_clsu' => '',
             'password' => self::PASSWORD, 'confirm_password' => self::PASSWORD,
         ], $overrides);
@@ -114,7 +115,7 @@ class PortalRoleAccountsTest extends TestCase
         $this->assertSame(['College/Office/Department', 'Position'], ProfileCompletion::missingFields($partial->getAttributes()));
         $this->assertFalse(ProfileCompletion::isComplete($partial->getAttributes()));
 
-        DB::table('accounts')->where('account_id', $partial->account_id)->update(['department' => 'Registrar Office', 'position' => 'Registrar']);
+        DB::table('accounts')->where('account_id', $partial->account_id)->update(['department' => 'Office of Admissions', 'position' => 'Registrar']);
         $this->assertTrue(ProfileCompletion::isComplete($partial->fresh()->getAttributes()));
     }
 
@@ -129,7 +130,7 @@ class PortalRoleAccountsTest extends TestCase
         $this->assertNotNull($account);
         $this->assertSame('employee', $account['role']);
         $this->assertSame('EMP-7788', $account['employee_number']);
-        $this->assertSame('Registrar Office', $account['department']);
+        $this->assertSame('Office of Admissions', $account['department']);
         $this->assertSame('Registrar', $account['position']);
         $this->assertNull($account['relationship_to_clsu'], 'Employee details are not mixed in.');
         $this->assertNull($account['student_number']);
@@ -189,7 +190,7 @@ class PortalRoleAccountsTest extends TestCase
         $this->post(route('auth.register'), $this->registerPayload(['employee_number' => '', 'department' => '', 'position' => '']))
             ->assertRedirect(route('auth.create_acc'))
             ->assertSessionHas('register_errors', fn ($errors) => in_array('Enter your employee number (up to 50 characters).', $errors, true)
-                && in_array('Enter your College, Office, or Department (up to 255 characters).', $errors, true)
+                && in_array(Affiliations::ERROR, $errors, true)
                 && in_array('Enter your position (up to 255 characters).', $errors, true));
 
         // A private individual without a relationship to CLSU.
@@ -240,6 +241,50 @@ class PortalRoleAccountsTest extends TestCase
         $this->assertFalse(GoogleAuth::canAutoProvision('coordinator'), 'Staff are provisioned by a Head, never automatically.');
     }
 
+    public function test_registration_accepts_only_a_listed_department(): void
+    {
+        $this->from(route('auth.create_acc'));
+        $payload = $this->registerPayload(['department' => 'Registrar Office']);
+        $this->post(route('auth.register'), $payload)
+            ->assertRedirect(route('auth.create_acc'))
+            ->assertSessionHas('register_field_errors', fn ($errors) => ($errors['department'] ?? []) === [Affiliations::ERROR])
+            ->assertSessionHasInput('department', 'Registrar Office');
+        $this->assertNull(User::findByEmail($payload['email']), 'Nothing is created for an unlisted department.');
+
+        // The form shows the error under the field and keeps the other answers.
+        $this->get(route('auth.create_acc'))->assertOk()
+            ->assertSee('id="department-error"', false)
+            ->assertSee(Affiliations::ERROR)
+            ->assertSee('value="' . $payload['first_name'] . '"', false);
+
+        $this->post(route('auth.register'), $this->registerPayload(['email' => $payload['email'], 'department' => 'College of Engineering']))
+            ->assertRedirect(route('auth.login'));
+        $this->assertSame('College of Engineering', User::findByEmail($payload['email'])['department']);
+    }
+
+    public function test_settings_keep_a_historical_department_until_a_listed_one_is_chosen(): void
+    {
+        $employee = $this->createAccount('employee', ['department' => 'Records Unit']);
+        $this->actingAs($employee)->get(route('settings.index'))->assertOk()
+            ->assertSee('Records Unit (previously recorded)');
+
+        $save = fn (string $department) => $this->actingAs($employee->fresh())->post('/settings', [
+            'first_name' => 'Rita', 'last_name' => 'Portal', 'phone_number' => '09171234567', 'gender' => 'Female',
+            'address' => 'Science City of Munoz', 'birthday' => '1995-06-15',
+            'employee_number' => 'EMP-1234', 'department' => $department, 'position' => 'Clerk',
+        ]);
+
+        $save('Records Unit')->assertOk()->assertDontSee(Affiliations::ERROR);
+        $this->assertSame('Records Unit', $employee->fresh()['department'], 'Saving unchanged keeps the historical value.');
+        $this->assertSame('Clerk', $employee->fresh()['position']);
+
+        $save('Records Section')->assertOk()->assertSee(Affiliations::ERROR);
+        $this->assertSame('Records Unit', $employee->fresh()['department'], 'New free text is refused.');
+
+        $save('Administrative Services Office')->assertOk()->assertSee('Profile updated successfully.');
+        $this->assertSame('Administrative Services Office', $employee->fresh()['department']);
+    }
+
     /* ------------------------------------------------------------------ settings */
 
     public function test_settings_show_and_save_the_role_specific_fields(): void
@@ -254,12 +299,12 @@ class PortalRoleAccountsTest extends TestCase
         $this->actingAs($employee)->post('/settings', [
             'first_name' => 'Rita', 'last_name' => 'Portal', 'phone_number' => '09171234567', 'gender' => 'Female',
             'address' => 'Science City of Munoz', 'birthday' => '1995-06-15',
-            'employee_number' => 'EMP-5150', 'department' => 'Library Services', 'position' => 'Librarian',
+            'employee_number' => 'EMP-5150', 'department' => 'Library and Information Services Office', 'position' => 'Librarian',
         ])->assertOk()->assertSee('Profile updated successfully.');
 
         $updated = $employee->fresh();
         $this->assertSame('EMP-5150', $updated['employee_number']);
-        $this->assertSame('Library Services', $updated['department'], 'Department stays free text.');
+        $this->assertSame('Library and Information Services Office', $updated['department'], 'The selected standard value is saved.');
         $this->assertSame('Librarian', $updated['position']);
         $this->assertTrue(ProfileCompletion::isComplete($updated->getAttributes()));
 
@@ -271,7 +316,7 @@ class PortalRoleAccountsTest extends TestCase
         ])->assertOk()
             ->assertSee('College/Office/Department is required.')
             ->assertSee('Position is required.');
-        $this->assertSame('Library Services', $updated->fresh()['department'], 'The rejected save changed nothing.');
+        $this->assertSame('Library and Information Services Office', $updated->fresh()['department'], 'The rejected save changed nothing.');
 
         $individual = $this->createAccount('private-individual', ['relationship_to_clsu' => '']);
         $this->actingAs($individual)->get(route('settings.index'))->assertOk()
@@ -310,7 +355,7 @@ class PortalRoleAccountsTest extends TestCase
     public function test_the_complaint_category_always_follows_the_account(): void
     {
         $cases = [
-            ['employee', 'Employee', 'Registrar Office'],
+            ['employee', 'Employee', 'Office of Admissions'],
             ['private-individual', 'Private Individual', null],
         ];
 
@@ -326,7 +371,7 @@ class PortalRoleAccountsTest extends TestCase
                 'complainant_gender' => 'Female', 'complainant_email' => $account['email'],
                 'complainant_contact' => '09171234567', 'complainant_address' => 'Science City of Munoz',
                 'complainant_birthday' => '1995-06-15', 'complainant_employee_no' => 'EMP-1234',
-                'complainant_department' => 'Registrar Office', 'complainant_position' => 'Registrar',
+                'complainant_department' => 'Office of Admissions', 'complainant_position' => 'Registrar',
                 'complainant_relationship' => 'Parent of a student',
                 'incident_datetime' => date('Y-m-d', strtotime('-1 day')) . 'T10:00', 'incident_location' => 'Gym',
                 'complaint_details' => 'Portal role complaint.', 'respondent_unknown' => '1', 'witness_none' => '1',
@@ -418,7 +463,7 @@ class PortalRoleAccountsTest extends TestCase
                 'invitation_token' => $token, 'email' => $email, 'role' => $role,
                 'first_name' => 'Invited', 'last_name' => ucfirst($role), 'phone_number' => '09171234567',
                 'gender' => 'Male', 'address' => 'Science City of Munoz', 'birthday' => '1990-02-02',
-                'employee_number' => 'EMP-4242', 'department' => 'Cash Office', 'position' => 'Cashier',
+                'employee_number' => 'EMP-4242', 'department' => 'Financial Management Services Office', 'position' => 'Cashier',
                 'relationship_to_clsu' => 'Sibling of a student',
                 'password' => self::PASSWORD, 'confirm_password' => self::PASSWORD,
             ])->assertRedirect(route('dashboard'));
@@ -428,7 +473,7 @@ class PortalRoleAccountsTest extends TestCase
             $this->assertSame($role, $account['role']);
             if ($role === 'employee') {
                 $this->assertSame('EMP-4242', $account['employee_number']);
-                $this->assertSame('Cash Office', $account['department']);
+                $this->assertSame('Financial Management Services Office', $account['department']);
                 $this->assertSame('Cashier', $account['position']);
                 $this->assertTrue(ProfileCompletion::isComplete($account));
             } else {
@@ -496,7 +541,7 @@ class PortalRoleAccountsTest extends TestCase
             'invitation_token' => $token, 'email' => 'someone.else@gmail.com', 'role' => 'employee',
             'first_name' => 'Invited', 'last_name' => 'Person', 'phone_number' => '09171234567',
             'gender' => 'Male', 'address' => 'Science City of Munoz', 'birthday' => '1990-02-02',
-            'employee_number' => 'EMP-4242', 'department' => 'Cash Office', 'position' => 'Cashier',
+            'employee_number' => 'EMP-4242', 'department' => 'Financial Management Services Office', 'position' => 'Cashier',
             'password' => self::PASSWORD, 'confirm_password' => self::PASSWORD,
         ])->assertRedirect(route('respondent.activate') . '?token=' . $token)
             ->assertSessionHas('activate_error', 'The account email must match the address this invitation was sent to.');
@@ -513,7 +558,7 @@ class PortalRoleAccountsTest extends TestCase
             'invitation_token' => $token, 'email' => $email, 'role' => 'private-individual',
             'first_name' => 'Invited', 'last_name' => 'Person', 'phone_number' => '09171234567',
             'gender' => 'Male', 'address' => 'Science City of Munoz', 'birthday' => '1990-02-02',
-            'employee_number' => 'EMP-4242', 'department' => 'Cash Office', 'position' => 'Cashier',
+            'employee_number' => 'EMP-4242', 'department' => 'Financial Management Services Office', 'position' => 'Cashier',
             'relationship_to_clsu' => 'Sibling of a student',
             'password' => self::PASSWORD, 'confirm_password' => self::PASSWORD,
         ])->assertRedirect(route('dashboard'));
@@ -531,7 +576,7 @@ class PortalRoleAccountsTest extends TestCase
             'invitation_token' => $token, 'email' => $email, 'role' => 'employee',
             'first_name' => 'Invited', 'last_name' => 'Person', 'phone_number' => '09171234567',
             'gender' => 'Male', 'address' => 'Science City of Munoz', 'birthday' => '1990-02-02',
-            'employee_number' => 'EMP-4242', 'department' => 'Cash Office', 'position' => 'Cashier',
+            'employee_number' => 'EMP-4242', 'department' => 'Financial Management Services Office', 'position' => 'Cashier',
             'password' => self::PASSWORD, 'confirm_password' => self::PASSWORD,
         ])->assertRedirect(route('dashboard'));
 

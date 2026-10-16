@@ -89,7 +89,7 @@
         </div>
         <div class="field" {!! $group('Employee') !!}>
             <label>Department</label>
-            <input name="{{ $name('department') }}" value="{{ $v('department') }}" {{ $off('Employee') }}>
+            <x-forms.affiliation-select :name="$name('department')" :value="$v('department')" :disabled="(bool) $off('Employee')" aria-label="College/Office/Department" />
         </div>
         <div class="field" {!! $group('Employee') !!}>
             <label>Position</label>

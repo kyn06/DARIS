@@ -152,7 +152,7 @@
         </div>
         <div class="field" {!! $typeAttrs('Employee') !!}>
                 <label for="{{ $id('department') }}">College/Office/Department <span class="optional">(if applicable)</span></label>
-            <input id="{{ $id('department') }}" name="{{ $name('department') }}" value="{{ $value('department') }}" {{ $off('Employee') }}>
+            <x-forms.affiliation-select :id="$id('department')" :name="$name('department')" :value="$value('department')" :disabled="(bool) $off('Employee')" />
         </div>
         <div class="field" {!! $typeAttrs('Other') !!}>
                 <label for="{{ $id('affiliation') }}">Affiliation/Organization <span class="optional">(if applicable)</span></label>

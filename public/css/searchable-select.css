@@ -1,0 +1,108 @@
+/* ==========================================================
+   Search panel for <select data-searchable> (public/js/searchable-select.js).
+   The select itself keeps each page's own field styling; this styles
+   only the floating panel, in the DARIS green-and-white theme.
+   ========================================================== */
+select[data-searchable] { cursor: pointer; }
+
+.ss-panel {
+    position: fixed;
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid #b8c9b5;
+    border-radius: 10px;
+    box-shadow: 0 14px 34px rgba(11, 47, 22, .18), 0 2px 6px rgba(11, 47, 22, .08);
+    font-family: inherit;
+    font-size: 14px;
+    color: #172017;
+}
+.ss-panel[hidden] { display: none; }
+
+.ss-search-wrap {
+    position: relative;
+    flex: 0 0 auto;
+    padding: 8px;
+    border-bottom: 1px solid #e3ebe1;
+}
+.ss-search-wrap .bi {
+    position: absolute;
+    top: 50%;
+    left: 20px;
+    transform: translateY(-50%);
+    color: #5f6f5c;
+    font-size: 14px;
+    pointer-events: none;
+}
+.ss-search {
+    width: 100%;
+    height: 38px;
+    margin: 0;
+    padding: 0 12px 0 36px;
+    border: 1px solid #b8c9b5;
+    border-radius: 8px;
+    background: #fbfdfb;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+    box-sizing: border-box;
+}
+.ss-search:focus { border-color: #1a9d00; box-shadow: 0 0 0 3px rgba(26, 157, 0, .14); }
+
+.ss-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+    padding: 4px 0 6px;
+    overflow-y: auto;
+    list-style: none;
+    overscroll-behavior: contain;
+}
+.ss-list[hidden] { display: none; }
+.ss-group {
+    padding: 10px 14px 4px;
+    color: #167a22;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+.ss-option {
+    margin: 0 6px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    line-height: 1.35;
+    cursor: pointer;
+}
+.ss-option.is-active { background: #eaf6e7; }
+.ss-option.is-selected { color: #0f5c18; font-weight: 600; }
+.ss-option.is-selected::after { content: "\2713"; float: right; margin-left: 8px; color: #1a9d00; }
+.ss-option-clear { color: #5f6f5c; font-style: italic; }
+.ss-empty { margin: 0; padding: 16px 14px; color: #5f6f5c; text-align: center; }
+.ss-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+html[data-theme="dark"] .ss-panel { background: #16211c; border-color: #33443a; color: #edf6ee; box-shadow: 0 14px 34px rgba(0, 0, 0, .5); }
+html[data-theme="dark"] .ss-search-wrap { border-bottom-color: #2a3830; }
+html[data-theme="dark"] .ss-search-wrap .bi,
+html[data-theme="dark"] .ss-empty,
+html[data-theme="dark"] .ss-option-clear { color: #a8b7aa; }
+html[data-theme="dark"] .ss-search { background: #111b17; border-color: #33443a; }
+html[data-theme="dark"] .ss-search:focus { border-color: #2fb344; box-shadow: 0 0 0 3px rgba(47, 179, 68, .2); }
+html[data-theme="dark"] .ss-group { color: #7fd88b; }
+html[data-theme="dark"] .ss-option.is-active { background: #21342a; }
+html[data-theme="dark"] .ss-option.is-selected { color: #9fe0aa; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .ss-panel { animation: ss-in .12s ease-out; }
+    @keyframes ss-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+}

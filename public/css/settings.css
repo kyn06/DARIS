@@ -786,9 +786,23 @@
 
 
 
-@media (max-width: 1500px) {
+/* Profile form: two columns of fields (a row, an address or a note spans both); one column on phones. */
+.settings-profile-form .settings-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+}
 
-    .settings-field-row {
+.settings-profile-form .settings-fields > .settings-field-row,
+.settings-profile-form .settings-fields > .settings-field:has(textarea),
+.settings-profile-form .settings-fields > :not(.settings-field) {
+    grid-column: 1 / -1;
+}
+
+@media (max-width: 720px) {
+
+    .settings-field-row,
+    .settings-profile-form .settings-fields {
 
         grid-template-columns: 1fr;
 

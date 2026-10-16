@@ -61,7 +61,7 @@
 }
 
 .complaint-form textarea#complaint_details {
-    min-height: 190px;
+    min-height: 132px;
 }
 
 .character-counter {

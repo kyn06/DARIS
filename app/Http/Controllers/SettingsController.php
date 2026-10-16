@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\Affiliations;
 use App\Helpers\Colleges;
 use App\Helpers\Courses;
 use App\Helpers\PersonName;
@@ -470,8 +471,9 @@ class SettingsController extends Controller
         if ($isEmployee) {
             if ($employeeNumber === '') $fieldErrors['employee_number'][] = 'Employee number is required.';
             elseif (strlen($employeeNumber) > 50) $fieldErrors['employee_number'][] = 'Employee number must be 50 characters or fewer.';
+            // A value saved before the standard list existed is accepted only while it is left unchanged.
             if ($department === '') $fieldErrors['department'][] = 'College/Office/Department is required.';
-            elseif (strlen($department) > 255) $fieldErrors['department'][] = 'College/Office/Department must be 255 characters or fewer.';
+            elseif (!Affiliations::isAcceptable($department, $user['department'] ?? null)) $fieldErrors['department'][] = Affiliations::ERROR;
             if ($position === '') $fieldErrors['position'][] = 'Position is required.';
             elseif (strlen($position) > 255) $fieldErrors['position'][] = 'Position must be 255 characters or fewer.';
         }

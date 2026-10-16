@@ -202,11 +202,11 @@
 }
 
 .hearing-form-grid {
-    gap: 16px !important;
+    gap: 12px 16px !important;
 }
 
 .hearing-form-panel textarea {
-    min-height: 120px;
+    min-height: 84px;
     resize: vertical;
 }
 
