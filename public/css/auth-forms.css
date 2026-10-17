@@ -3,7 +3,7 @@
    One look for labels, inputs, selects, textareas, icons, hints and
    inline errors (public/js/inline-validation.js), in the DARIS greens.
    ========================================================== */
-.auth-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.auth-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin-bottom: 5px; }
 .auth-label { color: #123c1b; font-size: 13.5px; font-weight: 600; line-height: 1.3; }
 .auth-label .req { color: #b42318; font-weight: 700; margin-left: 2px; }
 .auth-label .opt { color: #5f6f5c; font-size: 12px; font-weight: 400; margin-left: 4px; }

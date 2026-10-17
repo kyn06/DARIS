@@ -26,6 +26,12 @@ This guide follows a browser request through the Laravel app. It describes the m
 
 Most signed-in routes are inside the shared `auth`, `active`, and `terms` middleware group. Role-specific route groups add checks such as student, staff, intake, or head. Controllers can apply further checks, such as whether a coordinator is assigned to a particular case. Passing a route-level role check does not automatically grant access to every record.
 
+User management and system backup / recovery are restricted to the `sysad` (System Administrator, SysAd) role. SysAd and the Head of SDRU can access audit logs. Backup and recovery live on a dedicated SysAd page; restoring a backup requires SysAd access and explicit confirmation.
+
+### SysAd dashboard overview
+
+The SysAd dashboard shows total and active / inactive account counts, recent administrative activity, the latest local backup, and application / database / storage health. Pending system issues remain planned for a later update.
+
 ## 3. Student submits a complaint
 
 **GET `/complaints/create` → student-role check → `ComplaintController::create()` loads profile values and any saved draft → `resources/views/complaints/create.blade.php` → POST `/complaints/create` with complaint fields and evidence → `ComplaintController::store()` checks form token, validates fields/files, and uses `ComplaintIntake` and `FileUploadService` → complaint and related records saved → notifications and audit entry → redirect back with case number.**

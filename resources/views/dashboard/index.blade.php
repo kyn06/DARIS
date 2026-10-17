@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="{{ asset('css/accounts.css') }}?v=2">
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/sysad-dashboard.css') }}?v=2">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
     #dashboardFilters {
@@ -606,6 +607,10 @@
         font-size: 14px;
         font-weight: 800;
     }
+
+    .sysad-dashboard-panel {
+        min-height: 100vh;
+    }
     </style>
 </head>
 
@@ -615,7 +620,7 @@
     <div class="dashboard-shell">
         @include('layouts.sidebar')
 
-        <main class="main-panel {!! !$canViewAnalytics ? 'student-main-panel' : '' !!}">
+        <main class="main-panel{!! !$canViewAnalytics && $roleKey !== 'sysad' ? ' student-main-panel' : '' !!}{{ $roleKey === 'sysad' ? ' sysad-dashboard-panel' : '' }}">
             <header class="topbar">
                 <button class="sidebar-toggle" type="button" data-responsive-toggle aria-label="Toggle navigation" aria-controls="app-sidebar" aria-expanded="false">
                     <i class="bi bi-list" aria-hidden="true"></i>
@@ -623,7 +628,7 @@
                 <div>
                     <div class="welcome-label">Welcome back, {{ $displayName }}</div>
                     <h1 class="page-title">
-                        {!! $isCoordinator ? ($isReformationCoordinator ? 'Reformation Coordinator Workspace' : 'Discipline Coordinator Workspace') : 'DARIS Dashboard' !!}</h1>
+                        {{ $roleKey === 'sysad' ? 'System Overview' : ($isCoordinator ? ($isReformationCoordinator ? 'Reformation Coordinator Workspace' : 'Discipline Coordinator Workspace') : 'DARIS Dashboard') }}</h1>
                 </div>
 
                 <div class="topbar-actions">
@@ -678,6 +683,64 @@
                 </div>
             </header>
 
+            @if ($roleKey === 'sysad')
+            <div class="sysad-overview">
+                <p class="sysad-overview-intro">Monitor system activity, accounts, and technical status.</p>
+
+                <section class="sysad-overview-grid" aria-label="System overview">
+                    <a class="sysad-overview-card" href="{{ route('accounts.index') }}">
+                        <div class="sysad-overview-card-top"><i class="bi bi-people" aria-hidden="true"></i><i class="bi bi-arrow-up-right" aria-hidden="true"></i></div>
+                        <strong class="sysad-overview-value">{{ $sysadOverview['totalUsers'] ?? '—' }}</strong>
+                        <span class="sysad-overview-label">Total Users</span>
+                        <span class="sysad-overview-detail">All registered accounts</span>
+                    </a>
+
+                    <a class="sysad-overview-card" href="{{ route('accounts.index', ['status' => 'active']) }}">
+                        <div class="sysad-overview-card-top"><i class="bi bi-shield-check" aria-hidden="true"></i><span class="sysad-status-dot is-healthy" aria-hidden="true"></span></div>
+                        <strong class="sysad-overview-value">{{ $sysadOverview['activeUsers'] ?? '—' }}</strong>
+                        <span class="sysad-overview-label">Active Accounts</span>
+                        <span class="sysad-overview-detail">Currently enabled{{ $sysadOverview['inactiveUsers'] !== null ? ' · ' . $sysadOverview['inactiveUsers'] . ' inactive' : '' }}</span>
+                    </a>
+
+                    <a class="sysad-overview-card" href="{{ route('settings.backup_recovery') }}">
+                        <div class="sysad-overview-card-top"><i class="bi bi-database" aria-hidden="true"></i><i class="bi bi-info-circle" aria-hidden="true"></i></div>
+                        <strong class="sysad-overview-value sysad-overview-value-date">{{ $sysadOverview['lastBackupDate'] ?? '—' }}</strong>
+                        <span class="sysad-overview-label">Last Backup</span>
+                        <span class="sysad-overview-detail">{{ $sysadOverview['lastBackup'] ? 'Encrypted backup · ' . $sysadOverview['lastBackupTime'] : 'No successful backup found' }}</span>
+                    </a>
+
+                    <article class="sysad-overview-card">
+                        <div class="sysad-overview-card-top"><i class="bi bi-heart-pulse" aria-hidden="true"></i><span class="sysad-status-dot {{ $sysadOverview['health']['healthy'] ? 'is-healthy' : 'is-warning' }}" aria-hidden="true"></span></div>
+                        <strong class="sysad-overview-value sysad-health-value">{{ $sysadOverview['health']['healthy'] ? 'Operational' : 'Attention Needed' }}</strong>
+                        <span class="sysad-overview-label">System Health</span>
+                        <span class="sysad-overview-detail">App {{ $sysadOverview['health']['application'] ? 'OK' : 'Issue' }} · Database {{ $sysadOverview['health']['database'] ? 'OK' : 'Issue' }} · Storage {{ $sysadOverview['health']['storage'] ? 'OK' : 'Issue' }}</span>
+                    </article>
+                </section>
+
+                <section class="panel sysad-activity-panel" aria-labelledby="sysadActivityHeading">
+                    <div class="sysad-activity-heading">
+                        <h2 id="sysadActivityHeading">Recent Administrative Activities</h2>
+                        <i class="bi bi-clock-history" aria-hidden="true"></i>
+                    </div>
+                    <div class="sysad-activity-list">
+                        @forelse ($sysadOverview['activities'] as $activity)
+                            <article class="sysad-activity-row">
+                                <span class="sysad-activity-icon" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
+                                <div class="sysad-activity-copy">
+                                    <strong>{{ $activity['action'] }}</strong>
+                                    <span>{{ $activity['description'] ?: trim(($activity['user_name'] ?? 'System') . ' · ' . ($activity['user_role'] ?? '')) }}</span>
+                                </div>
+                                <time datetime="{{ date(DATE_ATOM, strtotime($activity['created_at'])) }}">{{ format_time_ago($activity['created_at']) }}</time>
+                            </article>
+                        @empty
+                            <p class="sysad-activity-empty">No administrative activities have been recorded yet.</p>
+                        @endforelse
+                    </div>
+                </section>
+            </div>
+            @endif
+
+            @unless ($roleKey === 'sysad')
             {{-- One-time confirmation from the previous page, e.g. a verified case invitation. --}}
             @if (session('success'))
             <div class="alert alert-success" role="status" style="margin:16px 0 0"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> {{ session('success') }}</div>
@@ -1340,6 +1403,7 @@ $profileGateMode = 'popup';
             $profileGateSettingsUrl = route('settings.index');
 @endphp
 @include('layouts.profile-gate')
+            @endunless
         </main>
     </div>
 

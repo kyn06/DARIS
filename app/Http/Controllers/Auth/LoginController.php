@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\LoginSession;
 use App\Models\User;
 use App\Support\Chatbot;
+use App\Services\SecuritySettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,6 +41,8 @@ class LoginController extends Controller
             'successMessage' => session('success'),
             'errorMessage' => session('error'),
             'invitationPending' => trim((string) $request->session()->get('respondent_invitation_token', '')) !== '',
+            'googleSignInEnabled' => (bool) (SecuritySettings::get()['google_signin_enabled'] ?? false)
+                && \App\Helpers\GoogleAuth::isConfigured(),
         ]);
     }
 

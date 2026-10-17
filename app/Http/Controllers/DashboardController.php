@@ -10,10 +10,14 @@ use App\Models\CounterStatement;
 use App\Models\Hearing;
 use App\Models\Notification;
 use App\Models\Report;
+use App\Models\User;
+use App\Services\BackupService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use App\Models\ReformationParticipant;
+use Throwable;
 
 /**
  * Role-specific dashboard: student (complainant + forwarded respondent cases),
@@ -159,10 +163,47 @@ class DashboardController extends Controller
             ? AuditLog::listLogs(['page' => 1, 'account_id' => $isCoordinator ? $accountId : 0], $isCoordinator ? 8 : 6)
             : [];
 
+        $sysadOverview = null;
+        if ($roleKey === 'sysad') {
+            $databaseHealthy = false;
+            try {
+                DB::connection()->getPdo();
+                $databaseHealthy = true;
+            } catch (Throwable) {
+            }
+
+            $storageHealthy = is_dir(storage_path('app')) && is_writable(storage_path('app'));
+            $applicationHealthy = !app()->isDownForMaintenance();
+            $totalUsers = $activeUsers = $inactiveUsers = null;
+            try {
+                $totalUsers = User::query()->count();
+                $activeUsers = User::query()->where('status', 'active')->count();
+                $inactiveUsers = User::query()->where('status', 'inactive')->count();
+            } catch (Throwable) {
+            }
+
+            $lastBackup = BackupService::listLocalBackups(1)[0] ?? null;
+            $sysadOverview = [
+                'totalUsers' => $totalUsers,
+                'activeUsers' => $activeUsers,
+                'inactiveUsers' => $inactiveUsers,
+                'lastBackup' => $lastBackup,
+                'lastBackupDate' => $lastBackup ? date('M d, Y', strtotime($lastBackup['created_at'])) : null,
+                'lastBackupTime' => $lastBackup ? date('h:i A', strtotime($lastBackup['created_at'])) : null,
+                'health' => [
+                    'application' => $applicationHealthy,
+                    'database' => $databaseHealthy,
+                    'storage' => $storageHealthy,
+                    'healthy' => $applicationHealthy && $databaseHealthy && $storageHealthy,
+                ],
+                'activities' => AuditLog::listLogs(['page' => 1], 5),
+            ];
+        }
+
         $quickActions = [
             ['label' => 'Submit Complaint', 'href' => route('complaints.create'), 'icon' => 'bi-send-plus', 'roles' => ['student', 'employee', 'private-individual']],
             ['label' => 'My Cases', 'href' => route('complaints.my_cases'), 'icon' => 'bi-folder-check', 'roles' => ['student', 'employee', 'private-individual']],
-            ['label' => 'Create User', 'href' => route('accounts.index'), 'icon' => 'bi-person-plus', 'roles' => ['head-of-sdru', 'sdru-head']],
+            ['label' => 'Create User', 'href' => route('accounts.index'), 'icon' => 'bi-person-plus', 'roles' => ['sysad']],
             ['label' => 'Assign to Discipline Coordinator', 'href' => route('cases.index'), 'icon' => 'bi-person-check', 'roles' => ['admin', 'head-of-sdru', 'sdru-head']],
             ['label' => 'View Cases', 'href' => route('cases.index'), 'icon' => 'bi-folder2-open', 'roles' => ['sdr-staff', 'sdru-staff']],
             ['label' => 'Add Migrated Case', 'href' => route('legacy_cases.create'), 'icon' => 'bi-file-earmark-plus', 'roles' => ['sdr-staff', 'sdru-staff']],
@@ -229,7 +270,7 @@ class DashboardController extends Controller
             'respondentSummary', 'respondentUpcomingHearings', 'filters', 'filterErrors', 'filterError',
             'reportData', 'summary', 'chartData', 'rows', 'options', 'today', 'newComplaintsToday',
             'coordinatorAssignedCases', 'coordinatorAssignedCount', 'upcomingHearings', 'todaysHearings',
-            'unreadNotificationCount', 'recentNotifications', 'recentActivities', 'quickActions', 'statCards'
+            'unreadNotificationCount', 'recentNotifications', 'recentActivities', 'quickActions', 'statCards', 'sysadOverview'
         ));
     }
 

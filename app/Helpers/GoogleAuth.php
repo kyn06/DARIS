@@ -53,17 +53,8 @@ class GoogleAuth {
     */
 
     public static function googleDomains() {
-        $config = self::config();
-        $domains = self::normalizeDomains($config['hosted_domains'] ?? []);
-
-        $single = trim((string) ($config['hosted_domain'] ?? ''));
-        if ($single !== '') {
-            $domains[] = strtolower($single);
-        }
-
-        // Optional, ignored local-config override for consumer-account testing.
-        $testingDomains = self::normalizeDomains($config['testing_google_domains'] ?? []);
-        return array_values(array_unique(array_merge($domains, $testingDomains)));
+        return \App\Services\SecuritySettings::googleDomains();
+
     }
 
     public static function testingGoogleDomains() {

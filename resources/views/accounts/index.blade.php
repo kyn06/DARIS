@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
-    <link rel="stylesheet" href="{{ asset('css/users.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('css/users.css') }}?v=6">
 </head>
 
 <body>
@@ -45,7 +45,7 @@
             @endforeach
         </section>
 
-        @if ($isHead)<section class="panel user-directory-panel">
+        @if ($isSysAd)<section class="panel user-directory-panel">
             <div class="panel-heading directory-heading">
                 <div class="panel-heading-icon"><i class="bi bi-people" aria-hidden="true"></i></div>
                 <div><h2>Staff Directory</h2><p><span id="staffCount">{{ (int) count($accounts) }}</span> matching account{{ count($accounts) === 1 ? '' : 's' }}</p></div>
@@ -54,7 +54,7 @@
                         <i class="bi bi-search sicms-search-icon" aria-hidden="true"></i>
                         <input id="accountSearch" name="search" type="search" value="{{ $filters['search'] }}" placeholder="Search name or email">
                     </div>
-                    @if ($isHead)<button class="btn btn-primary" id="openCreateAccount" type="button"><i class="bi bi-person-plus"></i> New Account</button>@endif
+                    @if ($isSysAd)<button class="btn btn-primary" id="openCreateAccount" type="button"><i class="bi bi-person-plus"></i> New Account</button>@endif
                 </div>
             </div>
             <div class="table-wrap">
@@ -67,11 +67,12 @@
                             <th>Status</th>
                             <th>Created</th>
                             <th>Active</th>
+                            <th>Password</th>
                         </tr>
                     </thead>
                     <tbody id="userTableBody">
                         @if (empty($accounts))
-                            <tr><td colspan="6">No accounts found.</td></tr>
+                            <tr><td colspan="7">No accounts found.</td></tr>
                         @endif
                         @foreach ($accounts as $account)
                             @php
@@ -80,8 +81,7 @@ $isOwnAccount = (int) $account['account_id'] === (int) $user['account_id'];
                             <tr>
                                 <td>
                                     <div class="user-identity">
-                                        <span class="user-avatar" aria-hidden="true">{{ strtoupper(substr($account['first_name'], 0, 1) . substr($account['last_name'], 0, 1)) }}</span>
-                                        <strong>{{ trim($account['first_name'] . ' ' . $account['last_name']) }}</strong>
+                                        <strong title="{{ trim($account['first_name'] . ' ' . $account['last_name']) }}">{{ trim($account['first_name'] . ' ' . $account['last_name']) }}</strong>
                                     </div>
                                 </td>
                                 <td>{{ $account['email'] }}</td>
@@ -98,6 +98,7 @@ $isOwnAccount = (int) $account['account_id'] === (int) $user['account_id'];
                                         <span class="slider"></span>
                                     </label>
                                 </td>
+                                <td><button class="btn btn-primary btn-send-reset" type="button" data-account="{{ (int) $account['account_id'] }}" data-name="{{ trim($account['first_name'] . ' ' . $account['last_name']) }}" data-email="{{ $account['email'] }}"><i class="bi bi-envelope-arrow-up" aria-hidden="true"></i> Send reset link</button></td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -105,7 +106,7 @@ $isOwnAccount = (int) $account['account_id'] === (int) $user['account_id'];
             </div>
         </section>@endif
 
-        @if ($isHead)<section class="panel user-directory-panel">
+        @if ($isSysAd)<section class="panel user-directory-panel">
             <div class="panel-heading directory-heading">
                 <div class="panel-heading-icon"><i class="bi bi-mortarboard" aria-hidden="true"></i></div>
                 <div><h2>Complainants</h2><p><span id="complainantCount">{{ (int) count($complainants) }}</span> matching account{{ count($complainants) === 1 ? '' : 's' }}</p></div>
@@ -120,24 +121,37 @@ $isOwnAccount = (int) $account['account_id'] === (int) $user['account_id'];
                             <th>Role</th>
                             <th>Status</th>
                             <th>Created</th>
+                            <th>Active</th>
+                            <th>Password</th>
                         </tr>
                     </thead>
                     <tbody id="complainantTableBody">
                         @if (empty($complainants))
-                            <tr><td colspan="5">No complainants found.</td></tr>
+                            <tr><td colspan="7">No complainants found.</td></tr>
                         @endif
                         @foreach ($complainants as $account)
+                            @php $isOwnAccount = (int) $account['account_id'] === (int) $user['account_id']; @endphp
                             <tr>
                                 <td>
                                     <div class="user-identity">
-                                        <span class="user-avatar" aria-hidden="true">{{ strtoupper(substr($account['first_name'], 0, 1) . substr($account['last_name'], 0, 1)) }}</span>
-                                        <strong>{{ trim($account['first_name'] . ' ' . $account['last_name']) }}</strong>
+                                        <strong title="{{ trim($account['first_name'] . ' ' . $account['last_name']) }}">{{ trim($account['first_name'] . ' ' . $account['last_name']) }}</strong>
                                     </div>
                                 </td>
                                 <td>{{ $account['email'] }}</td>
                                 <td><span class="role-badge">{{ account_role_label($account['role']) }}</span></td>
                                 <td><span class="status">{{ $account['status'] }}</span></td>
                                 <td>{{ date('M d, Y', strtotime($account['created_at'])) }}</td>
+                                <td>
+                                    <label class="account-toggle" title="{!! $isOwnAccount ? 'You cannot change your own account' : '' !!}">
+                                        <input type="checkbox" class="sicms-status-toggle"
+                                            data-account="{{ (int) $account['account_id'] }}"
+                                            data-name="{{ trim($account['first_name'] . ' ' . $account['last_name']) }}"
+                                            {{ strtolower($account['status']) === 'active' ? 'checked' : '' }}
+                                            {!! $isOwnAccount ? 'disabled' : '' !!}>
+                                        <span class="slider"></span>
+                                    </label>
+                                </td>
+                                <td><button class="btn btn-primary btn-send-reset" type="button" data-account="{{ (int) $account['account_id'] }}" data-name="{{ trim($account['first_name'] . ' ' . $account['last_name']) }}" data-email="{{ $account['email'] }}"><i class="bi bi-envelope-arrow-up" aria-hidden="true"></i> Send reset link</button></td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -148,7 +162,7 @@ $isOwnAccount = (int) $account['account_id'] === (int) $user['account_id'];
         </div>
     </div>
 
-    @if ($isHead)<div class="account-modal-overlay" id="createAccountOverlay">
+    @if ($isSysAd)<div class="account-modal-overlay" id="createAccountOverlay">
         <div class="account-modal" role="dialog" aria-modal="true" aria-labelledby="createAccountTitle">
             <div class="account-modal-header">
                 <div>
@@ -344,10 +358,14 @@ $isOwnAccount = (int) $account['account_id'] === (int) $user['account_id'];
         const staffRowHtml = a => {
             const self = Number(a.account_id) === Number(window.SICMS_ACCOUNTS.viewerId);
             const active = String(a.status).toLowerCase() === 'active';
-            return `<tr><td><div class="user-identity"><span class="user-avatar">${esc((a.first_name[0]||'')+(a.last_name[0]||''))}</span><strong>${esc(a.first_name+' '+a.last_name)}</strong></div></td><td>${esc(a.email)}</td><td><span class="role-badge">${esc(a.role.replace(/[-_]/g,' '))}</span></td><td><span class="status">${esc(a.status)}</span></td><td>${esc(new Date(a.created_at.replace(' ','T')).toLocaleDateString('en-US',{month:'short',day:'2-digit',year:'numeric'}))}</td><td><label class="account-toggle" ${self?'title="You cannot change your own account"':''}><input type="checkbox" class="sicms-status-toggle" data-account="${a.account_id}" data-name="${esc(a.first_name+' '+a.last_name)}" ${active?'checked':''} ${self?'disabled':''}><span class="slider"></span></label></td></tr>`;
+            return `<tr><td><div class="user-identity"><strong title="${esc(a.first_name+' '+a.last_name)}">${esc(a.first_name+' '+a.last_name)}</strong></div></td><td>${esc(a.email)}</td><td><span class="role-badge">${esc(a.role.replace(/[-_]/g,' '))}</span></td><td><span class="status">${esc(a.status)}</span></td><td>${esc(new Date(a.created_at.replace(' ','T')).toLocaleDateString('en-US',{month:'short',day:'2-digit',year:'numeric'}))}</td><td><label class="account-toggle" ${self?'title="You cannot change your own account"':''}><input type="checkbox" class="sicms-status-toggle" data-account="${a.account_id}" data-name="${esc(a.first_name+' '+a.last_name)}" ${active?'checked':''} ${self?'disabled':''}><span class="slider"></span></label></td><td><button class="btn btn-secondary btn-send-reset" type="button" data-account="${a.account_id}" data-name="${esc(a.first_name+' '+a.last_name)}" data-email="${esc(a.email)}"><i class="bi bi-envelope-arrow-up" aria-hidden="true"></i> Send reset link</button></td></tr>`;
         };
-        const complainantRowHtml = a => `<tr><td><div class="user-identity"><span class="user-avatar">${esc((a.first_name[0]||'')+(a.last_name[0]||''))}</span><strong>${esc(a.first_name+' '+a.last_name)}</strong></div></td><td>${esc(a.email)}</td><td><span class="role-badge">${esc(a.role.replace(/[-_]/g,' '))}</span></td><td><span class="status">${esc(a.status)}</span></td><td>${esc(new Date(a.created_at.replace(' ','T')).toLocaleDateString('en-US',{month:'short',day:'2-digit',year:'numeric'}))}</td></tr>`;
-        const fillTable = (node, rows, template, emptyText) => { if (node) node.innerHTML = (rows && rows.length) ? rows.map(template).join('') : `<tr><td colspan="${template === staffRowHtml ? 6 : 5}">${emptyText}</td></tr>`; };
+        const complainantRowHtml = a => {
+            const self = Number(a.account_id) === Number(window.SICMS_ACCOUNTS.viewerId);
+            const active = String(a.status).toLowerCase() === 'active';
+            return `<tr><td><div class="user-identity"><strong title="${esc(a.first_name+' '+a.last_name)}">${esc(a.first_name+' '+a.last_name)}</strong></div></td><td>${esc(a.email)}</td><td><span class="role-badge">${esc(a.role.replace(/[-_]/g,' '))}</span></td><td><span class="status">${esc(a.status)}</span></td><td>${esc(new Date(a.created_at.replace(' ','T')).toLocaleDateString('en-US',{month:'short',day:'2-digit',year:'numeric'}))}</td><td><label class="account-toggle" ${self?'title="You cannot change your own account"':''}><input type="checkbox" class="sicms-status-toggle" data-account="${a.account_id}" data-name="${esc(a.first_name+' '+a.last_name)}" ${active?'checked':''} ${self?'disabled':''}><span class="slider"></span></label></td><td><button class="btn btn-secondary btn-send-reset" type="button" data-account="${a.account_id}" data-name="${esc(a.first_name+' '+a.last_name)}" data-email="${esc(a.email)}"><i class="bi bi-envelope-arrow-up" aria-hidden="true"></i> Send reset link</button></td></tr>`;
+        };
+        const fillTable = (node, rows, template, emptyText) => { if (node) node.innerHTML = (rows && rows.length) ? rows.map(template).join('') : `<tr><td colspan="7">${emptyText}</td></tr>`; };
         let timer, request;
         async function load() {
             if (request) request.abort(); request = new AbortController();
@@ -364,6 +382,45 @@ $isOwnAccount = (int) $account['account_id'] === (int) $user['account_id'];
             history.replaceState(null, '', q ? `{{ route('accounts.index') }}?search=${encodeURIComponent(q)}` : '{{ route('accounts.index') }}');
         }
         input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 400); });
+    })();
+    </script>
+    <script>
+    (() => {
+        document.addEventListener('click', async e => {
+            const button = e.target.closest('.btn-send-reset');
+            if (!button || button.disabled) return;
+            const name = button.dataset.name || 'this user';
+            const email = button.dataset.email || 'the account email';
+            const confirmOptions = {
+                icon: 'question',
+                title: 'Send password reset link?',
+                text: `A secure, one-time reset link will be emailed to ${email}.`,
+                showCancelButton: true,
+                confirmButtonText: 'Send link',
+                cancelButtonText: 'Cancel',
+                confirmButtonColor: '#1a8c2b',
+                reverseButtons: true
+            };
+            const ask = await (window.DARISAlert?.fire(confirmOptions) || Swal.fire(confirmOptions));
+            if (!ask.isConfirmed) return;
+            try {
+                button.disabled = true;
+                window.DARISAlert?.processing('Sending Reset Link...');
+                const fd = new FormData();
+                fd.set('action', 'send_password_reset');
+                fd.set('ajax', '1');
+                fd.set('csrf_token', window.SICMS_ACCOUNTS.csrf);
+                fd.set('account_id', button.dataset.account);
+                const res = await fetch('{{ route('accounts.index') }}', { method: 'POST', body: fd });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.message || 'Unable to send reset link.');
+                window.DARISAlert?.toast('success', 'Reset Link Sent', data.message || `A reset link was sent to ${email}.`);
+            } catch (err) {
+                window.DARISAlert?.toast('error', 'Reset Link Not Sent', err.message || `Could not send a reset link to ${email}.`, { timer: 7000 });
+            } finally {
+                button.disabled = false;
+            }
+        });
     })();
     </script>
     <script>

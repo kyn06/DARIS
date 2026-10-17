@@ -156,6 +156,50 @@
     width: 26px;
 }
 
+.nav-link-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.sidebar-sysad .nav-group {
+    margin-bottom: 12px;
+}
+
+.sidebar-sysad .nav-heading {
+    margin-bottom: 7px;
+}
+
+.sidebar-sysad .nav-list {
+    gap: 4px;
+}
+
+.sidebar-sysad .nav-link {
+    align-items: flex-start;
+    min-height: 50px;
+    padding: 8px 10px;
+}
+
+.sidebar-sysad .nav-link i {
+    flex: 0 0 26px;
+    margin-top: 1px;
+}
+
+.sidebar-sysad .nav-link-copy {
+    margin-top: 4px;
+}
+
+.sidebar-sysad .nav-link-disabled {
+    cursor: not-allowed;
+    opacity: 0.62;
+}
+
+.sidebar-sysad .nav-link-disabled:hover {
+    background: transparent;
+    color: #edf7eb;
+    transform: none;
+}
+
 .sidebar-spacer {
     flex: 1;
 }

@@ -205,6 +205,7 @@
         </section>
 
         <!-- 2. Case Activity Approval -->
+        @if (!$isSysAd)
         <section class="panel audit-table-panel audit-approval-panel">
             <div class="audit-table-heading">
                 <div>
@@ -234,6 +235,7 @@ $approvalDetails = \App\Models\CaseApproval::description($approval);
                 </table>
             </div>
         </section>
+        @endif
 
         <!-- 3. Activity History (with Toolbar at the top inside) -->
         <section class="panel audit-table-panel audit-history-panel">
@@ -335,7 +337,7 @@ $approvalDetails = \App\Models\CaseApproval::description($approval);
                         @foreach ($logs as $log)
                             <tr>
                                 <td class="audit-time"><strong>{{ date('M d, Y', strtotime($log['created_at'])) }}</strong><span>{{ date('h:i A', strtotime($log['created_at'])) }}</span></td>
-                                <td><div class="audit-user"><span class="audit-avatar" aria-hidden="true">{{ user_initials($log['user_name']) }}</span><strong>{{ $log['user_name'] }}</strong></div></td>
+                                <td><div class="audit-user"><strong>{{ $log['user_name'] }}</strong></div></td>
                                 <td><span class="audit-role">{{ ucwords(str_replace(['-', '_'], ' ', $log['user_role'])) }}</span></td>
                                 <td><span class="audit-action"><i class="bi bi-activity"></i>{{ $log['action'] }}</span></td>
                                 <td class="audit-description">{{ $log['description'] }}</td>
@@ -504,11 +506,6 @@ $start = max(1, $pagination['currentPage'] - 2);
             ];
         };
 
-        const auditInitials = (name) => {
-            const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
-            return ((parts[0]?.[0] || '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
-        };
-
         const renderAuditLogs = (logs) => {
             auditLogTableBody.replaceChildren();
             if (!logs.length) {
@@ -536,13 +533,9 @@ $start = max(1, $pagination['currentPage'] - 2);
                 const userCell = document.createElement('td');
                 const userWrap = document.createElement('div');
                 userWrap.className = 'audit-user';
-                const avatar = document.createElement('span');
-                avatar.className = 'audit-avatar';
-                avatar.setAttribute('aria-hidden', 'true');
-                avatar.textContent = auditInitials(log.user_name);
                 const userName = document.createElement('strong');
                 appendAuditHighlight(userName, log.user_name);
-                userWrap.append(avatar, userName);
+                userWrap.appendChild(userName);
                 userCell.appendChild(userWrap);
                 row.appendChild(userCell);
 
@@ -730,19 +723,11 @@ $start = max(1, $pagination['currentPage'] - 2);
 
         if (auditFiltersForm.elements.search.value.trim()) {
             auditLogTableBody.querySelectorAll('td').forEach((cell) => {
-                if (cell.querySelector('.audit-avatar')) {
-                    const name = cell.querySelector('strong');
-                    if (!name) return;
-                    const text = name.textContent;
-                    name.replaceChildren();
-                    appendAuditHighlight(name, text);
-                    return;
-                }
                 const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
                 const nodes = [];
                 while (walker.nextNode()) if (walker.currentNode.nodeValue.trim()) nodes.push(walker.currentNode);
                 nodes.forEach((textNode) => {
-                    if (textNode.parentElement.closest('mark, .audit-avatar, i')) return;
+                    if (textNode.parentElement.closest('mark, i')) return;
                     const fragment = document.createDocumentFragment();
                     appendAuditHighlight(fragment, textNode.nodeValue);
                     textNode.replaceWith(fragment);

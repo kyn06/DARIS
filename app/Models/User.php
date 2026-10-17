@@ -17,7 +17,7 @@ use Throwable;
  *
  * Roles: student (complainant; may also be linked to a case as respondent),
  * sdru-staff, coordinator (Discipline Coordinator), reformation-coordinator,
- * head-of-sdru. The legacy "admin"/"sdr-staff"/"sdru-head" spellings are still
+ * head-of-sdru, sysad. The legacy "admin"/"sdr-staff"/"sdru-head" spellings are still
  * honoured wherever roles are checked.
  */
 class User extends Authenticatable

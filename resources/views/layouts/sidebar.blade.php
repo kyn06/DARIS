@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="{{ asset('css/responsive.css') }}?v=20261013a">
 <script src="{{ asset('js/responsive.js') }}?v=20260928a" defer></script>
 <script src="{{ asset('js/action-menu.js') }}?v=4" defer></script>
-<aside class="sidebar" id="app-sidebar">
+<aside class="sidebar{{ $roleKey === 'sysad' ? ' sidebar-sysad' : '' }}" id="app-sidebar">
     <div class="brand">
         <img src="{{ asset('assets/clsulogo.png') }}" alt="CLSU logo">
         <div>
@@ -30,10 +30,21 @@
                 <nav class="nav-list" aria-label="{{ $groupLabel }} navigation">
                     @foreach ($visibleItems as $item)
                         @php $isActive = $item['route'] !== null && $item['route'] === $currentRoute; @endphp
+                        @if ($item['href'])
                         <a class="nav-link {{ $isActive ? 'active' : '' }}" @if ($isActive) aria-current="page" @endif href="{{ $item['href'] }}">
                             <i class="bi {{ $item['icon'] }}" aria-hidden="true"></i>
-                            <span>{{ $item['label'] }}</span>
+                            <span class="nav-link-copy">
+                                <span>{{ $item['label'] }}</span>
+                            </span>
                         </a>
+                        @else
+                        <span class="nav-link nav-link-disabled" aria-disabled="true" title="This section is not available yet">
+                            <i class="bi {{ $item['icon'] }}" aria-hidden="true"></i>
+                            <span class="nav-link-copy">
+                                <span>{{ $item['label'] }}</span>
+                            </span>
+                        </span>
+                        @endif
                     @endforeach
                 </nav>
             </div>

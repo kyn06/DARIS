@@ -8,6 +8,7 @@ use App\Helpers\PhoneNumber;
 use App\Helpers\Security;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Services\Mailer;
 use App\Support\FieldEncryption;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -18,12 +19,13 @@ use Illuminate\View\View;
 use Throwable;
 
 /**
- * User management (Head of SDRU): staff directory with create / enable /
+ * User management (System Administrator): staff directory with create / enable /
  * disable, complainant directory, and respondent contact/profile edits.
  */
 class AccountController extends Controller
 {
     private const CREATABLE_ROLES = [
+        'sysad' => 'System Administrator (SysAd)',
         'coordinator' => 'Discipline Coordinator',
         'reformation-coordinator' => 'Reformation Coordinator',
         'sdru-staff' => 'SDRU Staff',
@@ -32,19 +34,19 @@ class AccountController extends Controller
     public function index(Request $request): View|JsonResponse
     {
         $user = $request->user()->getAttributes();
-        $isHead = $this->isHead($user);
+        $isSysAd = $this->isSysAd($user);
         $filters = $this->filters($request->query());
 
         if ($request->query('ajax') === '1') {
             try {
-                $accounts = $isHead ? User::listAccounts(array_merge($filters, ['group' => 'staff'])) : [];
-                $complainants = $isHead ? User::listAccounts(array_merge($filters, ['group' => 'complainants'])) : [];
+                $accounts = $isSysAd ? User::listAccounts(array_merge($filters, ['group' => 'staff'])) : [];
+                $complainants = $isSysAd ? User::listAccounts(array_merge($filters, ['group' => 'complainants'])) : [];
 
                 return response()->json([
                     'success' => true,
                     'accounts' => $accounts,
                     'complainants' => $complainants,
-                    'respondents' => $isHead ? $this->respondents($filters) : [],
+                    'respondents' => $isSysAd ? $this->respondents($filters) : [],
                     'summary' => $this->summaryFor(array_merge($accounts, $complainants)),
                 ]);
             } catch (Throwable) {
@@ -52,8 +54,8 @@ class AccountController extends Controller
             }
         }
 
-        $accounts = $isHead ? User::listAccounts(array_merge($filters, ['group' => 'staff'])) : [];
-        $complainants = $isHead ? User::listAccounts(array_merge($filters, ['group' => 'complainants'])) : [];
+        $accounts = $isSysAd ? User::listAccounts(array_merge($filters, ['group' => 'staff'])) : [];
+        $complainants = $isSysAd ? User::listAccounts(array_merge($filters, ['group' => 'complainants'])) : [];
         $visibleTotal = count($accounts) + count($complainants);
         $visibleActive = count(array_filter(array_merge($accounts, $complainants),
             fn ($account) => strtolower((string) ($account['status'] ?? $account['account_status'] ?? 'inactive')) === 'active'));
@@ -62,8 +64,8 @@ class AccountController extends Controller
             'user' => $user,
             'accounts' => $accounts,
             'complainants' => $complainants,
-            'respondents' => $isHead ? $this->respondents($filters) : [],
-            'isHead' => $isHead,
+            'respondents' => $isSysAd ? $this->respondents($filters) : [],
+            'isSysAd' => $isSysAd,
             'filters' => $filters,
             'roles' => self::CREATABLE_ROLES,
             'message' => session('account_message'),
@@ -82,11 +84,62 @@ class AccountController extends Controller
 
         return match ((string) $request->input('action', '')) {
             'toggle_status' => $this->toggleStatus($request, $user),
+            'send_password_reset' => $this->sendPasswordReset($request, $user),
             'update_respondent_contact' => $this->updateRespondentContact($request, $user),
             'update_respondent_profile' => $this->updateRespondentProfile($request, $user),
             '' => $this->store($request, $user),
             default => response()->json(['error' => 'Unknown account action.'], 400),
         };
+    }
+
+    private function sendPasswordReset(Request $request, array $user): JsonResponse|RedirectResponse
+    {
+        $isAjax = $request->input('ajax') === '1';
+        $fail = function (string $message, int $status = 422) use ($isAjax) {
+            return $isAjax
+                ? response()->json(['success' => false, 'message' => $message], $status)
+                : $this->flashError($message);
+        };
+
+        if (!$this->isSysAd($user)) {
+            return $fail('Only the System Administrator can send password reset links.', 403);
+        }
+
+        $target = User::findRow((int) $request->input('account_id', 0));
+        if (!$target) {
+            return $fail('Account not found.', 404);
+        }
+
+        $email = trim((string) ($target['email'] ?? ''));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return $fail('This account does not have a valid email address. Update the account email before sending a reset link.');
+        }
+
+        if (in_array((string) config('mail.default'), ['log', 'array'], true)) {
+            return $fail('Email delivery is disabled in this environment. Configure a real mail transport before sending a reset link.', 503);
+        }
+
+        $issued = User::createPasswordResetToken((int) $target['account_id']);
+        if (empty($issued['ok'])) {
+            return $fail((string) ($issued['error'] ?? 'Could not create a password reset link.'), 429);
+        }
+
+        $resetUrl = Mailer::applicationUrl(route('auth.reset_password', ['token' => $issued['token']], false));
+        $name = trim((string) ($target['first_name'] ?? '') . ' ' . (string) ($target['last_name'] ?? ''));
+        $sent = Mailer::send($email, 'Reset your DARIS password',
+            Mailer::passwordResetEmailBody($name, $resetUrl, User::PASSWORD_RESET_TTL_MINUTES));
+
+        if (!$sent) {
+            return $fail('The reset link could not be emailed. Check the mail configuration and try again.');
+        }
+
+        AuditLog::record($user, 'Password Reset Link Sent',
+            'Sent a password reset link to ' . $email . ' for account #' . (int) $target['account_id'] . '.');
+
+        $message = 'Password reset link sent to ' . $email . '.';
+        return $isAjax
+            ? response()->json(['success' => true, 'message' => $message])
+            : redirect()->route('accounts.index')->with('account_message', $message);
     }
 
     private function toggleStatus(Request $request, array $user): JsonResponse|RedirectResponse
@@ -97,9 +150,8 @@ class AccountController extends Controller
             : $this->flashError($message);
 
         $target = User::findRow((int) $request->input('account_id', 0));
-        $targetRole = $target ? Security::normalizeRole($target['role'] ?? '') : '';
-        if (!$target || $targetRole === 'student') {
-            return $fail('Only staff accounts can be enabled or disabled here.');
+        if (!$target) {
+            return $fail('Account not found.');
         }
         if ((int) $target['account_id'] === (int) $user['account_id']) {
             return $fail('You cannot change the status of your own account.');
@@ -163,7 +215,7 @@ class AccountController extends Controller
 
     private function updateRespondentProfile(Request $request, array $user): RedirectResponse
     {
-        if (!$this->isHead($user)) return $this->flashError('Only the Head of SDRU can edit respondent details.');
+        if (!$this->isSysAd($user)) return $this->flashError('Only the System Administrator can edit respondent details.');
 
         $respondentId = (int) $request->input('respondent_id', 0);
         $respondent = $this->respondentById($respondentId);
@@ -202,7 +254,7 @@ class AccountController extends Controller
 
     private function store(Request $request, array $user): RedirectResponse
     {
-        if (!$this->isHead($user)) return $this->flashError('Only the Head SDRU can create staff accounts.');
+        if (!$this->isSysAd($user)) return $this->flashError('Only the System Administrator can create staff accounts.');
 
         $post = $request->except(['csrf_token', '_token']);
         $validation = $this->validateAccount($post);
@@ -299,9 +351,9 @@ class AccountController extends Controller
         return $row ? (array) $row : null;
     }
 
-    private function isHead(array $user): bool
+    private function isSysAd(array $user): bool
     {
-        return in_array(Security::normalizeRole($user['role'] ?? ''), ['head-of-sdru', 'sdru-head'], true);
+        return Security::normalizeRole($user['role'] ?? '') === 'sysad';
     }
 
     private function flashError(string $message): RedirectResponse

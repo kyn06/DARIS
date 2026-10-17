@@ -16,6 +16,7 @@ use ZipArchive;
  */
 class BackupService {
     private const PREFIX = 'daris-backup-';
+    private const ROLLBACK_PREFIX = 'daris-rollback-';
     private const STORAGE_FOLDERS = ['storage/evidence', 'storage/profile_pics', 'storage/outbound_emails'];
 
     /** Live folder for an archive entry such as "storage/evidence". */
@@ -41,7 +42,7 @@ class BackupService {
      * the local backups/ directory first; an optional Google Drive copy is
      * best-effort so a Drive outage can never lose a backup.
      */
-    public static function createEncryptedBackup(string $password, array $databaseConfig, $drive = null): array {
+    public static function createEncryptedBackup(string $password, array $databaseConfig, $drive = null, bool $isRollback = false): array {
         if (strlen($password) < 12) throw new RuntimeException('Backup password must be at least 12 characters.');
         if (!class_exists('ZipArchive')) throw new RuntimeException('PHP ZipArchive is required for backups.');
         if (!function_exists('openssl_encrypt')) throw new RuntimeException('PHP OpenSSL is required for backups.');
@@ -68,7 +69,8 @@ class BackupService {
             $zip->close();
 
             $encryptedBytes = self::encrypt((string) file_get_contents($archive), $password);
-            $filename = self::PREFIX . date('Y-m-d_H-i-s') . '-' . bin2hex(random_bytes(4)) . '.darisbak';
+            $prefix = $isRollback ? self::ROLLBACK_PREFIX : self::PREFIX;
+            $filename = $prefix . date('Y-m-d_H-i-s') . '-' . bin2hex(random_bytes(4)) . '.darisbak';
 
             $stored = self::storeLocalBackup($encryptedBytes, $filename);
 
@@ -113,16 +115,22 @@ class BackupService {
             return [];
         }
 
-        $found = glob($directory . DIRECTORY_SEPARATOR . self::PREFIX . '*.darisbak') ?: [];
+        $found = array_merge(
+            glob($directory . DIRECTORY_SEPARATOR . self::PREFIX . '*.darisbak') ?: [],
+            glob($directory . DIRECTORY_SEPARATOR . self::ROLLBACK_PREFIX . '*.darisbak') ?: []
+        );
         rsort($found);
 
         $backups = [];
-        foreach (array_slice($found, 0, max(1, $limit)) as $path) {
+        $paths = $limit > 0 ? array_slice($found, 0, $limit) : $found;
+        foreach ($paths as $path) {
             $backups[] = [
                 'filename' => basename($path),
                 'size'      => (int) filesize($path),
                 'size_label' => self::humanSize((int) filesize($path)),
                 'created_at' => date('Y-m-d H:i:s', (int) filemtime($path)),
+                'is_rollback' => str_starts_with(basename($path), self::ROLLBACK_PREFIX)
+                    || is_file($path . '.rollback'),
             ];
         }
 
@@ -133,7 +141,7 @@ class BackupService {
     public static function resolveLocalBackup(string $filename) {
         $filename = basename(trim($filename));
 
-        if ($filename === '' || !preg_match('/^' . preg_quote(self::PREFIX, '/') . '[A-Za-z0-9_\-]+\.darisbak$/', $filename)) {
+        if ($filename === '' || !preg_match('/^daris-(?:backup|rollback)-[A-Za-z0-9_\-]+\.darisbak$/', $filename)) {
             return null;
         }
 
@@ -212,7 +220,7 @@ class BackupService {
             }
 
             // Everything below this line modifies the live system.
-            $rollback = self::createEncryptedBackup($password, $databaseConfig);
+            $rollback = self::createEncryptedBackup($password, $databaseConfig, null, true);
             $manifest = self::readManifest($extract);
 
             self::importDatabase($databaseConfig, $sqlFile);

@@ -44,7 +44,7 @@ class AuditLog extends Model
                 $userRole = $user['role'] ?? 'User';
 
                 $roleKey = strtolower(str_replace(['_', ' '], '-', trim((string) $userRole)));
-                $allowedRoles = ['admin', 'sdru-staff', 'coordinator', 'reformation-coordinator', 'head-of-sdru', 'sdru-head'];
+                $allowedRoles = ['admin', 'sysad', 'sdru-staff', 'coordinator', 'reformation-coordinator', 'head-of-sdru', 'sdru-head'];
                 $isStudentScreenshot = $roleKey === 'student' && $action === 'Screenshot Attempt';
 
                 if (!in_array($roleKey, $allowedRoles, true) && !$isStudentScreenshot) {

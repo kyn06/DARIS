@@ -106,6 +106,12 @@
     margin-left: auto;
 }
 
+#openCreateAccount {
+    flex-shrink: 0;
+    min-width: 132px;
+    white-space: nowrap;
+}
+
 .user-filter-form {
     background: var(--surface-soft, #f8fbf7);
     border: 1px solid var(--border-primary, var(--sicms-line));
@@ -121,31 +127,27 @@
 }
 
 .user-directory-panel .table-wrap {
+    border: 0;
+    border-radius: 0;
     margin-top: 0;
 }
 
 .user-identity {
     align-items: center;
     display: flex;
-    gap: 10px;
+    max-width: 220px;
+    min-width: 0;
 }
 
 .user-identity strong {
     color: var(--sicms-text);
+    display: block;
     font-size: 13px;
-}
-
-.user-avatar {
-    align-items: center;
-    background: var(--sicms-green-100);
-    border-radius: 50%;
-    color: var(--sicms-green-900);
-    display: inline-flex;
-    flex: 0 0 34px;
-    font-size: 11px;
-    font-weight: 800;
-    height: 34px;
-    justify-content: center;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    width: 220px;
 }
 
 .role-badge {
@@ -364,4 +366,15 @@
         margin-left: 0;
         width: 100%;
     }
+}
+
+.btn-send-reset {
+    min-height: 36px;
+    padding: 8px 10px;
+    white-space: nowrap;
+}
+
+.btn-send-reset:disabled {
+    cursor: wait;
+    opacity: 0.65;
 }

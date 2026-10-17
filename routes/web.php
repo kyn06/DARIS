@@ -36,6 +36,7 @@ use App\Http\Controllers\ReformationController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RespondentController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\StaffComplaintController;
 use App\Http\Controllers\SubmissionVersionController;
 use Illuminate\Support\Facades\Route;
@@ -204,13 +205,25 @@ Route::middleware(['auth', 'active', 'terms'])->group(function () use ($redirect
     Route::match(['get', 'post'], '/hearings/create_meet.php', [HearingController::class, 'createMeet'])->name('hearings.create_meet');
     Route::match(['get', 'post'], '/hearings/edit.php', [HearingController::class, 'edit'])->name('hearings.edit');
 
-    // Head of SDRU administration.
-    Route::middleware('role:head')->group(function () {
+    // System Administrator user management.
+    Route::middleware('role:sysad')->group(function () {
         Route::get('/accounts', [AccountController::class, 'index'])->name('accounts.index');
         Route::get('/accounts/index.php', [AccountController::class, 'index']);
         Route::post('/accounts', [AccountController::class, 'action']);
+        Route::get('/security', [SecurityController::class, 'index'])->name('security.index');
+        Route::post('/security', [SecurityController::class, 'update'])->name('security.update');
+    });
+
+    // Audit logs are available to the Head of SDRU.
+    Route::middleware('role:head')->group(function () {
         Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit_logs.index');
         Route::get('/audit-logs/index.php', [AuditLogController::class, 'index']);
+    });
+
+    // Backup files and recovery are restricted to the System Administrator.
+    Route::middleware('role:sysad')->group(function () {
+        Route::get('/backup-recovery', [SettingsController::class, 'backupRecovery'])->name('settings.backup_recovery');
+        Route::post('/backup-recovery', [SettingsController::class, 'update'])->name('settings.backup_recovery.submit');
         Route::get('/settings/backup_download.php', [SettingsController::class, 'downloadBackup'])->name('settings.backup_download');
     });
 });

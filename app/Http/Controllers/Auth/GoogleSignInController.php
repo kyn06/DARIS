@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Helpers\GoogleAuth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\SecuritySettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -28,8 +29,10 @@ class GoogleSignInController extends Controller
         $config = GoogleAuth::config();
         $clientId = trim((string) ($config['client_id'] ?? ''));
         $clientSecret = trim((string) ($config['client_secret'] ?? ''));
-        $hostedDomain = trim((string) ($config['hosted_domain'] ?? ''));
         $hostedDomains = GoogleAuth::googleDomains();
+        $hostedDomain = count($hostedDomains) === 1
+            ? $hostedDomains[0]
+            : trim((string) ($config['hosted_domain'] ?? ''));
         $verifySsl = (bool) ($config['verify_ssl'] ?? true);
 
         if ($request->query('diag') === '1') {
@@ -43,6 +46,9 @@ class GoogleSignInController extends Controller
         }
 
         // The Terms of Service / Privacy Notice are acknowledged once after sign-in (EnsureTermsAccepted).
+        if (!SecuritySettings::get()['google_signin_enabled']) {
+            return $this->fail('Google sign-in is currently disabled by the system administrator. Please use your email and password instead.');
+        }
         if (!GoogleAuth::isConfigured()) {
             return $this->fail('Google sign-in is not configured yet. Please set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in the .env file.');
         }

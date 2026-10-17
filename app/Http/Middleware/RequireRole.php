@@ -24,7 +24,7 @@ class RequireRole
         'intake' => ['admin', 'sdr-staff', 'sdru-staff'],
         // Claim codes / link requests on staff-assisted complaints
         'intake-manage' => ['admin', 'sdr-staff', 'sdru-staff', 'head-of-sdru', 'sdru-head'],
-        // Users, Audit Logs, backups
+        // Head-level access
         'head' => ['head-of-sdru', 'sdru-head'],
         // Complainant / respondent portal
         'student' => ['student', 'employee', 'private-individual'],

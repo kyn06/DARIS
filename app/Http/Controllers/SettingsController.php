@@ -16,7 +16,6 @@ use App\Services\BackupService;
 use App\Services\FileUploadService;
 use App\Services\GoogleCalendarService;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Throwable;
@@ -26,19 +25,27 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Account settings (every role): profile, profile picture, password, Google
- * connection & sign-in link, signed-in devices; for the Head of SDRU also
- * encrypted system backups and restore. Each form posts back to this page and
+ * connection & sign-in link, signed-in devices; for the System Administrator
+ * also encrypted system backups and restore. Each form posts back to this page and
  * the result is rendered in the same response, as before.
  */
 class SettingsController extends Controller
 {
     private const STAFF_ROLES = ['admin', 'sdr-staff', 'sdru-staff', 'coordinator', 'reformation-coordinator', 'head-of-sdru', 'sdru-head'];
-    private const HEAD_ROLES = ['head-of-sdru', 'sdru-head'];
+    private const BACKUP_ROLES = ['sysad'];
     private const PERSONAL_GOOGLE_ROLES = GoogleCalendarService::PERSONAL_CONNECTION_ROLES;
 
     public function index(Request $request): View
     {
         return $this->render($request, []);
+    }
+
+    public function backupRecovery(Request $request): View
+    {
+        $roleKey = Security::normalizeRole($this->currentUser($request)['role'] ?? '');
+        abort_unless(in_array($roleKey, self::BACKUP_ROLES, true), 403);
+
+        return $this->renderBackupRecovery($request, []);
     }
 
     public function update(Request $request): View
@@ -51,8 +58,8 @@ class SettingsController extends Controller
 
         switch ((string) $request->input('action', 'profile')) {
             case 'create_backup':
-                if (!in_array($roleKey, self::HEAD_ROLES, true)) {
-                    $state['backupError'] = 'Only the Head of SDRU can create system backups.';
+                if (!in_array($roleKey, self::BACKUP_ROLES, true)) {
+                    $state['backupError'] = 'You do not have permission to create system backups.';
                     break;
                 }
                 try {
@@ -141,6 +148,10 @@ class SettingsController extends Controller
                 $state += $this->updateProfile($request, $user, $isStudent, $isStaffView);
         }
 
+        if (in_array((string) $request->input('action', ''), ['create_backup', 'restore_backup'], true)) {
+            return $this->renderBackupRecovery($request, $state);
+        }
+
         return $this->render($request, $state);
     }
 
@@ -167,9 +178,12 @@ class SettingsController extends Controller
         ]);
     }
 
-    /** Downloads a stored encrypted backup (Head of SDRU only). */
+    /** Downloads a stored encrypted backup (SysAd only). */
     public function downloadBackup(Request $request): BinaryFileResponse
     {
+        $roleKey = Security::normalizeRole($this->currentUser($request)['role'] ?? '');
+        abort_unless(in_array($roleKey, self::BACKUP_ROLES, true), 403);
+
         $path = BackupService::resolveLocalBackup((string) $request->query('file', ''));
         abort_if($path === null, 404, 'Backup not found.');
 
@@ -216,13 +230,7 @@ class SettingsController extends Controller
             'pwFieldErrors' => $state['pwFieldErrors'] ?? [],
             'old' => $old,
             'pwSuccess' => $state['pwSuccess'] ?? null,
-            'backupSuccess' => $state['backupSuccess'] ?? null,
-            'backupError' => $state['backupError'] ?? null,
-            'restoreSuccess' => $state['restoreSuccess'] ?? null,
-            'restoreError' => $state['restoreError'] ?? null,
             'hasPassword' => !empty($user['password_hash']),
-            // Listed after POST handling so a backup created in this request appears.
-            'localBackups' => BackupService::listLocalBackups(5),
             'calSuccess' => $state['calSuccess'] ?? null,
             'calendarService' => $calendarService,
             'isPerUserCalendarRole' => $isPerUserCalendarRole,
@@ -241,6 +249,48 @@ class SettingsController extends Controller
         ]);
     }
 
+    private function renderBackupRecovery(Request $request, array $state): View
+    {
+        $roleKey = Security::normalizeRole($this->currentUser($request)['role'] ?? '');
+        abort_unless(in_array($roleKey, self::BACKUP_ROLES, true), 403);
+
+        $localBackups = BackupService::listLocalBackups(0);
+        $storageUsedBytes = array_sum(array_column($localBackups, 'size'));
+        $backupDirectory = BackupService::backupDirectory();
+        $backupStorageReady = is_dir($backupDirectory)
+            ? is_writable($backupDirectory)
+            : (is_dir(dirname($backupDirectory)) && is_writable(dirname($backupDirectory)));
+        try {
+            DB::connection()->getPdo();
+            $databaseConnected = true;
+        } catch (Throwable) {
+            $databaseConnected = false;
+        }
+
+        return view('settings.backup-recovery', [
+            'backupSuccess' => $state['backupSuccess'] ?? null,
+            'backupError' => $state['backupError'] ?? null,
+            'restoreSuccess' => $state['restoreSuccess'] ?? null,
+            'restoreError' => $state['restoreError'] ?? null,
+            'localBackups' => $localBackups,
+            'latestBackup' => $localBackups[0] ?? null,
+            'totalBackups' => count($localBackups),
+            'storageUsedBytes' => $storageUsedBytes,
+            'storageUsedLabel' => $this->formatBackupSize($storageUsedBytes),
+            'databaseConnected' => $databaseConnected,
+            'backupStorageReady' => $backupStorageReady,
+            'systemHealthy' => $databaseConnected && $backupStorageReady,
+        ]);
+    }
+
+    private function formatBackupSize(int $bytes): string
+    {
+        if ($bytes >= 1024 * 1024 * 1024) return number_format($bytes / (1024 * 1024 * 1024), 1) . ' GB';
+        if ($bytes >= 1024 * 1024) return number_format($bytes / (1024 * 1024), 1) . ' MB';
+        if ($bytes >= 1024) return number_format($bytes / 1024, 1) . ' KB';
+        return $bytes . ' B';
+    }
+
     private function currentUser(Request $request): array
     {
         return User::findRow((int) $request->user()->account_id) ?? $request->user()->getAttributes();
@@ -248,8 +298,8 @@ class SettingsController extends Controller
 
     private function restoreBackup(Request $request, string $roleKey): array
     {
-        if (!in_array($roleKey, self::HEAD_ROLES, true)) {
-            return ['restoreError' => 'Only the Head of SDRU can restore system backups.'];
+        if (!in_array($roleKey, self::BACKUP_ROLES, true)) {
+            return ['restoreError' => 'You do not have permission to restore system backups.'];
         }
         if (trim((string) $request->input('restore_confirm', '')) !== 'RESTORE') {
             return ['restoreError' => 'Type RESTORE in the confirmation box to restore the database.'];
@@ -259,51 +309,23 @@ class SettingsController extends Controller
             return ['restoreError' => 'Enter the password that was used when this backup was created.'];
         }
 
+        if ($request->hasFile('restore_file') || (string) $request->input('restore_source', '') === 'upload') {
+            return ['restoreError' => 'Only backups already stored on this server can be restored.'];
+        }
+
         try {
-            if ((string) $request->input('restore_source', 'stored') === 'upload') {
-                $upload = $request->file('restore_file');
-                $problem = $this->restoreUploadProblem($upload);
-                if ($problem !== null) {
-                    return ['restoreError' => $problem];
-                }
-                $restorePath = $upload->getRealPath();
-                $restoreLabel = $upload->getClientOriginalName();
-            } else {
-                $restorePath = BackupService::resolveLocalBackup((string) $request->input('restore_stored', ''));
-                if ($restorePath === null) {
-                    return ['restoreError' => 'Choose one of the backups stored on this server.'];
-                }
-                $restoreLabel = basename($restorePath);
+            $restorePath = BackupService::resolveLocalBackup((string) $request->input('restore_stored', ''));
+            if ($restorePath === null) {
+                return ['restoreError' => 'Choose one of the backups stored on this server.'];
             }
+            $restoreLabel = basename($restorePath);
 
             $restore = BackupService::restoreEncryptedBackup($restorePath, $restorePassword, BackupService::databaseConfig());
 
-            return ['restoreSuccess' => 'System restored from ' . e($restoreLabel) . '. The database now holds '
-                . (int) $restore['tables'] . ' tables and ' . (int) $restore['restored_files']
-                . ' case files were put back. That backup was taken on ' . e((string) $restore['archive_created'])
-                . '. A rollback snapshot of the previous state was saved as ' . e((string) $restore['rollback_backup']) . '.'];
+            return ['restoreSuccess' => 'System restored successfully from ' . e($restoreLabel) . '. A rollback snapshot was saved.'];
         } catch (Throwable $exception) {
             return ['restoreError' => $exception->getMessage()];
         }
-    }
-
-    /** Returns an error string, or null when the restore upload is acceptable. */
-    private function restoreUploadProblem(?UploadedFile $file): ?string
-    {
-        if (!$file || $file->getError() === UPLOAD_ERR_NO_FILE) {
-            return 'Choose a .darisbak backup file to upload.';
-        }
-        if ($file->getError() !== UPLOAD_ERR_OK) {
-            return 'The backup file could not be uploaded. It may be larger than the server upload limit allows.';
-        }
-        if (!$file->isValid()) {
-            return 'The uploaded backup file could not be verified.';
-        }
-        if (strtolower(pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION)) !== 'darisbak') {
-            return 'The selected file is not a .darisbak backup archive.';
-        }
-
-        return null;
     }
 
     /** Saves the cropped avatar (data URL); returns an error message or null. */

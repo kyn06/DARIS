@@ -130,25 +130,11 @@
 .audit-user {
     align-items: center;
     display: flex;
-    gap: 9px;
     min-width: 160px;
 }
 
 .audit-user strong {
     font-size: 12px;
-}
-
-.audit-avatar {
-    align-items: center;
-    background: var(--sicms-green-100);
-    border-radius: 50%;
-    color: var(--sicms-green-900);
-    display: inline-flex;
-    flex: 0 0 32px;
-    font-size: 10px;
-    font-weight: 800;
-    height: 32px;
-    justify-content: center;
 }
 
 .audit-role,

@@ -2,6 +2,7 @@
 
 namespace App\Helpers;
 
+use App\Services\SecuritySettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -94,9 +95,20 @@ class Security
         return 'login:' . hash('sha256', strtolower(trim((string) $email)) . '|' . ($request->ip() ?? 'unknown'));
     }
 
-    public static function isLoginLocked($email): bool { return RateLimiter::tooManyAttempts(self::loginAttemptKey($email), 5); }
+    public static function isLoginLocked($email): bool
+    {
+        $settings = SecuritySettings::get();
+        return $settings['login_lockout_enabled']
+            && RateLimiter::tooManyAttempts(self::loginAttemptKey($email), (int) $settings['login_max_attempts']);
+    }
     public static function loginLockRemaining($email): int { return RateLimiter::availableIn(self::loginAttemptKey($email)); }
-    public static function recordFailedLogin($email): void { RateLimiter::hit(self::loginAttemptKey($email), 900); }
+    public static function recordFailedLogin($email): void
+    {
+        $settings = SecuritySettings::get();
+        if ($settings['login_lockout_enabled']) {
+            RateLimiter::hit(self::loginAttemptKey($email), (int) $settings['login_lockout_minutes'] * 60);
+        }
+    }
     public static function clearLoginAttempts($email): void { RateLimiter::clear(self::loginAttemptKey($email)); }
 
     public static function strongPasswordErrors($password): array

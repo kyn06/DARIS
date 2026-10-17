@@ -39,6 +39,7 @@ if (!function_exists('layout_role_label')) {
     function layout_role_label($role): string
     {
         $labels = [
+            'sysad' => 'System Administrator (SysAd)',
             'coordinator' => 'Discipline Coordinator',
             'reformation-coordinator' => 'Reformation Coordinator',
         ];

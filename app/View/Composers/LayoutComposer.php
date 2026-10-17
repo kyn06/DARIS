@@ -28,6 +28,7 @@ class LayoutComposer
         'cases.reformation_record' => 'cases.show',
         'cases.reformation_report' => 'cases.show',
         'cases.reformation_pdf' => 'cases.show',
+        'settings.backup_recovery.submit' => 'settings.backup_recovery',
         // Notifications are a global dashboard utility and have no sidebar entry.
         'notifications.index' => 'dashboard',
     ];
@@ -66,7 +67,7 @@ class LayoutComposer
             ],
             'MANAGEMENT' => [
                 ['route' => 'messages.index', 'label' => 'Chat & Messaging', 'icon' => 'bi-chat-dots', 'roles' => array_merge(['student', 'employee', 'private-individual'], $staff)],
-                ['route' => 'accounts.index', 'label' => 'Users', 'icon' => 'bi-people', 'roles' => ['head-of-sdru', 'sdru-head']],
+                ['route' => 'accounts.index', 'label' => 'Users', 'icon' => 'bi-people', 'roles' => ['sysad']],
                 ['route' => 'audit_logs.index', 'label' => 'Audit Logs', 'icon' => 'bi-shield-check', 'roles' => ['head-of-sdru', 'sdru-head']],
                 ['route' => 'hearings.index', 'label' => 'Hearings', 'icon' => 'bi-calendar-event', 'roles' => ['admin', 'sdr-staff', 'sdru-staff', 'coordinator', 'head-of-sdru', 'sdru-head']],
             ],
@@ -74,9 +75,26 @@ class LayoutComposer
                 ['route' => 'settings.index', 'label' => 'Settings', 'icon' => 'bi-gear', 'roles' => ['*']],
             ],
         ];
+
+        if ($roleKey === 'sysad') {
+            $navGroups = [
+                'MAIN' => [
+                    ['route' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'bi-speedometer2', 'roles' => ['sysad']],
+                ],
+                'MANAGEMENT' => [
+                    ['route' => 'accounts.index', 'label' => 'Users', 'icon' => 'bi-people', 'roles' => ['sysad']],
+                ],
+                'SYSTEM' => [
+                    ['route' => 'security.index', 'label' => 'Security', 'icon' => 'bi-shield-lock', 'roles' => ['sysad']],
+                    ['route' => 'settings.backup_recovery', 'label' => 'Backup & Recovery', 'icon' => 'bi-database-lock', 'roles' => ['sysad']],
+                    ['route' => 'settings.index', 'label' => 'Settings', 'icon' => 'bi-gear', 'roles' => ['sysad']],
+                ],
+            ];
+        }
+
         foreach ($navGroups as &$items) {
             foreach ($items as &$item) {
-                $item['href'] = route($item['route']);
+                $item['href'] = $item['href'] ?? ($item['route'] !== null ? route($item['route']) : null);
             }
         }
         unset($items, $item);

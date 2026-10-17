@@ -1,0 +1,231 @@
+/* SysAd system overview: compact, readable and responsive. */
+.sysad-dashboard-panel > .topbar {
+    margin-bottom: 0;
+}
+
+.sysad-overview {
+    display: grid;
+    gap: 14px;
+    padding: 12px 0 30px;
+}
+
+.sysad-overview-intro {
+    color: var(--text-muted, #62705f);
+    font-size: 13px;
+    margin: 0 0 1px;
+}
+
+.sysad-overview-grid {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.sysad-overview-card {
+    background: linear-gradient(180deg, var(--surface-primary, #fff), var(--surface-soft, #f8fbf7));
+    border: 1px solid var(--border-primary, #dce7d9);
+    border-radius: var(--sicms-radius, 10px);
+    box-shadow: var(--sicms-shadow, 0 8px 22px rgba(18, 60, 27, .06));
+    color: var(--text-primary, #162016);
+    display: grid;
+    gap: 5px;
+    min-height: 128px;
+    padding: 14px 16px;
+    text-decoration: none;
+    transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+a.sysad-overview-card:hover {
+    border-color: rgba(26, 157, 0, .35);
+    box-shadow: var(--sicms-shadow-hover, 0 12px 28px rgba(18, 60, 27, .1));
+    color: var(--text-primary, #162016);
+    transform: translateY(-1px);
+}
+
+.sysad-overview-card-top {
+    align-items: center;
+    color: var(--sicms-green-700, #1a7f22);
+    display: flex;
+    font-size: 15px;
+    justify-content: space-between;
+    margin-bottom: 1px;
+    min-height: 20px;
+}
+
+.sysad-overview-card-top > i:last-child:not(:first-child) {
+    color: var(--text-muted, #62705f);
+    font-size: 12px;
+}
+
+.sysad-overview-value {
+    color: var(--text-primary, #162016);
+    font-size: clamp(20px, 2.2vw, 25px);
+    font-weight: 800;
+    line-height: 1.15;
+    margin-top: 2px;
+}
+
+.sysad-overview-value-date {
+    font-size: clamp(16px, 1.8vw, 21px);
+}
+
+.sysad-health-value {
+    font-size: clamp(16px, 1.8vw, 21px);
+}
+
+.sysad-overview-label {
+    color: var(--text-secondary, #435241);
+    font-size: 13px;
+    font-weight: 650;
+    margin-top: 2px;
+}
+
+.sysad-overview-detail {
+    color: var(--text-muted, #62705f);
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.sysad-status-dot {
+    background: var(--text-muted, #748170);
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    height: 12px;
+    width: 12px;
+}
+
+.sysad-status-dot.is-healthy {
+    background: var(--sicms-green-600, #1a9d00);
+    color: var(--sicms-green-700, #1a7f22);
+}
+
+.sysad-status-dot.is-warning {
+    background: #e2a326;
+    color: #9a6808;
+}
+
+.sysad-activity-panel {
+    margin: 0 !important;
+    padding: 14px 16px !important;
+}
+
+.sysad-activity-heading {
+    align-items: center;
+    border-bottom: 1px solid var(--border-primary, #dce7d9);
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+    padding-bottom: 10px;
+}
+
+.sysad-activity-heading h2 {
+    color: var(--text-primary, #162016) !important;
+    font-size: 15px !important;
+    font-weight: 750 !important;
+    margin: 0 !important;
+}
+
+.sysad-activity-heading > i {
+    color: var(--text-muted, #62705f);
+    font-size: 15px;
+}
+
+.sysad-activity-list {
+    display: grid;
+}
+
+.sysad-activity-row {
+    align-items: center;
+    border-bottom: 1px solid var(--border-primary, #dce7d9);
+    display: flex;
+    gap: 10px;
+    min-width: 0;
+    padding: 9px 0;
+}
+
+.sysad-activity-row:last-child {
+    border-bottom: 0;
+}
+
+.sysad-activity-icon {
+    align-items: center;
+    background: var(--surface-soft, #f3f7f1);
+    border: 1px solid var(--border-primary, #dce7d9);
+    border-radius: 8px;
+    color: var(--sicms-green-700, #1a7f22);
+    display: inline-flex;
+    flex: 0 0 34px;
+    height: 34px;
+    justify-content: center;
+}
+
+.sysad-activity-copy {
+    display: grid;
+    flex: 1;
+    gap: 2px;
+    min-width: 0;
+}
+
+.sysad-activity-copy strong {
+    color: var(--text-primary, #162016);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sysad-activity-copy span {
+    color: var(--text-muted, #62705f);
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sysad-activity-row time {
+    color: var(--text-muted, #62705f);
+    flex: 0 0 auto;
+    font-size: 10px;
+}
+
+.sysad-activity-empty {
+    color: var(--text-muted, #62705f);
+    font-size: 12px;
+    margin: 0;
+    padding: 14px 0;
+}
+
+.sysad-activity-link {
+    align-items: center;
+    color: var(--sicms-green-700, #1a7f22);
+    display: inline-flex;
+    font-size: 11px;
+    font-weight: 700;
+    gap: 6px;
+    margin-top: 7px;
+    min-height: 32px;
+    text-decoration: none;
+}
+
+.sysad-activity-link:hover {
+    color: var(--sicms-green-900, #123c1b);
+}
+
+@media (max-width: 680px) {
+    .sysad-overview-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .sysad-overview-card {
+        min-height: 116px;
+    }
+
+    .sysad-activity-row {
+        align-items: flex-start;
+    }
+
+    .sysad-activity-row time {
+        padding-top: 2px;
+    }
+}
+

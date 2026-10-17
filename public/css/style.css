@@ -192,7 +192,8 @@ body {
    credentials block rather than a second action under the Log In button. */
 .forgot-link {
     align-self: flex-end;
-    margin-top: -6px;
+    margin-top: 2px;
+    margin-bottom: 5px;
 }
 
 html[data-theme="dark"] .forgot-link {

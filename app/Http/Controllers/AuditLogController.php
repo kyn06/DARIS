@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\CaseApproval;
+use App\Helpers\Security;
 use App\Services\AuditLogPdf;
 use App\Services\CaseApprovalWorkflow;
 use Illuminate\Http\JsonResponse;
@@ -13,8 +14,8 @@ use Illuminate\View\View;
 use Throwable;
 
 /**
- * Audit logs (Head of SDRU): filterable activity trail, PDF export, and the
- * pending coordinator-approval queue (stale requests are reconciled on load).
+ * Audit logs: filterable activity trail and PDF export. The pending
+ * coordinator-approval queue is only shown to the Head of SDRU.
  */
 class AuditLogController extends Controller
 {
@@ -23,6 +24,7 @@ class AuditLogController extends Controller
     public function index(Request $request): View|JsonResponse|Response
     {
         $user = $request->user()->getAttributes();
+        $isSysAd = Security::normalizeRole($user['role'] ?? '') === 'sysad';
 
         if ($request->query('ajax') === '1') {
             return $this->search($request);
@@ -30,7 +32,9 @@ class AuditLogController extends Controller
 
         [$filters, $filterError, $pagination] = $this->filtered($request);
 
-        CaseApprovalWorkflow::reconcileHeadQueue($user);
+        if (!$isSysAd) {
+            CaseApprovalWorkflow::reconcileHeadQueue($user);
+        }
 
         if ($request->query('export') === 'pdf') {
             return $this->exportPdf($user, AuditLog::exportRows($filters), $filters, (array) $request->query('columns', []));
@@ -38,9 +42,10 @@ class AuditLogController extends Controller
 
         return view('audit_logs.index', [
             'user' => $user,
+            'isSysAd' => $isSysAd,
             'filters' => $filters,
             'logs' => AuditLog::listLogs($filters, self::PER_PAGE),
-            'approvals' => CaseApproval::pendingForHead(),
+            'approvals' => $isSysAd ? [] : CaseApproval::pendingForHead(),
             'options' => AuditLog::filterOptions(),
             'pagination' => $pagination,
             'filterError' => $filterError,

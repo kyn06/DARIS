@@ -2,6 +2,8 @@
 @php
     $pageTitle = $pageTitle ?? 'Dashboard';
     $hidePageTitle = $hidePageTitle ?? false;
+    $pageBreadcrumb = $pageBreadcrumb ?? null;
+    $pageDescription = $pageDescription ?? null;
 @endphp
 @include('layouts.theme-init')
 <div class="app-topbar-container">
@@ -11,8 +13,11 @@
         </button>
         @if (!$hidePageTitle)
             <div class="app-topbar-title">
+                @if ($pageBreadcrumb)
+                    <div class="app-topbar-breadcrumb">{{ $pageBreadcrumb }}</div>
+                @endif
                 <h1>{{ $pageTitle }}</h1>
-                <p>{{ $roleLabel }}</p>
+                <p class="{{ $pageDescription ? 'app-topbar-page-description' : '' }}">{{ $pageDescription ?? $roleLabel }}</p>
             </div>
         @endif
         <div class="app-topbar-actions">
