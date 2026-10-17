@@ -502,6 +502,10 @@
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
 </head>
 
+@php
+    $reportRoleKey = strtolower(str_replace(['_', ' '], '-', (string) ($user['role'] ?? '')));
+    $headAnalyticsOnly = in_array($reportRoleKey, ['head-of-sdru', 'sdru-head'], true);
+@endphp
 <body class="{{ $isPrint ? 'report-print-view' : '' }}">
     <div class="dashboard-shell {!! $isPrint ? 'sicms-print-allowed' : '' !!}">
         @include('layouts.sidebar')
@@ -518,14 +522,16 @@
             <p class="print-filters">Applied filters: {{ implode('; ', applied_filter_labels($filters, $options)) ?: 'All records' }}</p>
         </section>
 
+        @unless ($headAnalyticsOnly)
         <div class="report-tabs" role="tablist" aria-label="Report views">
             <a class="report-tab {!! $mode === 'analytics' ? 'active' : '' !!}" role="tab" aria-selected="{!! $mode === 'analytics' ? 'true' : 'false' !!}" href="{{ query_with(['report' => 'analytics']) }}"><i class="bi bi-pie-chart"></i> Dashboard Analytics</a>
             <a class="report-tab {!! $mode === 'yearly' ? 'active' : '' !!}" role="tab" aria-selected="{!! $mode === 'yearly' ? 'true' : 'false' !!}" href="{{ query_with(['report' => 'yearly']) }}"><i class="bi bi-calendar2-range"></i> Yearly Cases Report</a>
         </div>
+        @endunless
 
         <div class="reports-toolbar">
             <form id="reportFilters" class="filters-host" method="GET" action="{{ route('reports.index') }}" data-sicms-validate data-sicms-datefrom="date_from" data-sicms-dateto="date_to">
-                <input type="hidden" name="report" value="{{ $mode }}">
+                <input type="hidden" name="report" value="{{ $headAnalyticsOnly ? 'analytics' : $mode }}">
                 <button type="button" class="filters-toggle-btn" id="reportFiltersToggle" aria-expanded="false" aria-controls="reportFiltersPanel">
                     <i class="bi bi-funnel"></i> Filters
                     <span class="filters-count" id="reportFiltersCount" hidden></span>
@@ -654,7 +660,7 @@
             </div>
         </div>
 
-        <section id="analyticsView" {!! $mode !== 'analytics' ? 'hidden' : '' !!}>
+        <section id="analyticsView" {!! !$headAnalyticsOnly && $mode !== 'analytics' ? 'hidden' : '' !!}>
         <section class="report-section" aria-labelledby="case-summary-title">
             <div class="section-heading">
                 <h2 id="case-summary-title">Case Summary</h2>
@@ -780,6 +786,7 @@
         </section>
         </section>
 
+        @unless ($headAnalyticsOnly)
         <section id="yearlyView" {!! $mode !== 'yearly' ? 'hidden' : '' !!}>
             <div class="report-section">
                 <div class="section-heading">
@@ -966,6 +973,7 @@
                 </section>
             </div>
         </section>
+        @endunless
     </main>
         </div>
     </div>
@@ -983,7 +991,7 @@
             'sexComplainants' => chart_payload($charts['sexComplainants'] ?? []),
             'sexRespondents' => chart_payload($charts['sexRespondents'] ?? []),
         ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!};
-        let yearlyData = {!! json_encode($yearly, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?: '{}' !!};
+        let yearlyData = {!! $headAnalyticsOnly ? '{}' : (json_encode($yearly, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?: '{}') !!};
         const palette = ['#1A9D00', '#0d7b66', '#4338ca', '#e0a800', '#be123c', '#557a95', '#7e22ce'];
         const chartInstances = {};
 
@@ -1136,6 +1144,7 @@
 
         const yearlyChartInstances = {};
 
+        @unless ($headAnalyticsOnly)
         const escHtml = (value) => {
             const div = document.createElement('div');
             div.textContent = value ?? '';
@@ -1333,6 +1342,9 @@
 
             renderComparison(yearly.comparison, yearly.yearToYear);
         };
+        @else
+        const renderYearly = () => {};
+        @endunless
 
         const reportForm = document.getElementById('reportFilters');
         const resetFilters = document.getElementById('resetFilters');

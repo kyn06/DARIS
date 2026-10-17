@@ -12,16 +12,6 @@
         </div>
     </div>
 
-    <div class="sidebar-profile">
-        @php $avatarUrl = profile_pic_url($authUser); @endphp
-        <div class="avatar" aria-hidden="true">@if ($avatarUrl)<img src="{{ $avatarUrl }}" alt="">@else{{ $initials }}@endif</div>
-        <div>
-            <div class="profile-name">{{ $displayName }}</div>
-            <div class="profile-role">{{ $roleLabel }}</div>
-            <div class="profile-email">{{ $userEmail }}</div>
-        </div>
-    </div>
-
     @foreach ($navGroups as $groupLabel => $items)
         @php $visibleItems = array_filter($items, fn ($item) => allowed_for_role($item, $roleKey)); @endphp
         @if (!empty($visibleItems))
@@ -57,11 +47,6 @@
     @endforeach
 
     <div class="sidebar-spacer"></div>
-
-    <a class="logout-fixed" href="{{ route('auth.logout') }}">
-        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
-        Logout
-    </a>
 
     <div class="sidebar-footer">
         <a href="{{ route('auth.terms') }}">Terms of Service</a> &middot;

@@ -635,8 +635,6 @@
                     <button class="theme-toggle topbar-icon" type="button" aria-label="Enable dark mode" title="Enable dark mode">
                         <i class="bi bi-moon-stars" aria-hidden="true"></i>
                     </button>
-                    <div class="datetime-pill" id="currentDateTime">{{ date('F d, Y h:i A') }}</div>
-
                     <details class="dropdown">
                         <summary class="icon-button" aria-label="Notifications">
                             <i class="bi bi-bell" aria-hidden="true"></i>
@@ -680,6 +678,7 @@
                             </div>
                         </div>
                     </details>
+                    @include('layouts.profile-dropdown')
                 </div>
             </header>
 
@@ -1409,22 +1408,6 @@ $profileGateMode = 'popup';
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
-    const dateTarget = document.getElementById('currentDateTime');
-
-    function updateDateTime() {
-        if (!dateTarget) {
-            return;
-        }
-
-        dateTarget.textContent = new Intl.DateTimeFormat('en-US', {
-            dateStyle: 'medium',
-            timeStyle: 'short'
-        }).format(new Date());
-    }
-
-    updateDateTime();
-    setInterval(updateDateTime, 30000);
-
     const animatedStatTargets = new Set();
 
     function animateStatValue(el) {

@@ -24,8 +24,7 @@
             <button class="theme-toggle topbar-icon" type="button" aria-label="Enable dark mode" title="Enable dark mode">
                 <i class="bi bi-moon-stars" aria-hidden="true"></i>
             </button>
-            <span class="topbar-date" style="font-weight: 200;">{{ now()->format('F d, Y h:i A') }}</span>
-            <details class="profile-dropdown">
+            <details class="profile-dropdown notification-dropdown">
                 <summary class="topbar-icon" title="Notifications" aria-label="Notifications">
                     <i class="bi bi-bell" aria-hidden="true" style="font-size:17px;"></i>
                     @if ($unreadNotificationCount > 0)
@@ -67,6 +66,7 @@
                     </div>
                 </div>
             </details>
+            @include('layouts.profile-dropdown')
         </div>
     </header>
 </div>

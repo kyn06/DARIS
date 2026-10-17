@@ -422,8 +422,8 @@
 }
 
 .profile-dropdown-menu {
-    background: #fff;
-    border: 1px solid #dce7d9;
+    background: var(--surface-primary, #fff);
+    border: 1px solid var(--border-primary, #dce7d9);
     border-radius: 10px;
     box-shadow: 0 16px 40px rgba(18, 60, 27, 0.12);
     display: grid;
@@ -443,11 +443,94 @@
 }
 
 .profile-dropdown-menu a {
-    color: #123c1b;
+    align-items: center;
+    border-radius: 8px;
+    color: var(--text-primary, #123c1b);
+    display: flex;
+    gap: 10px;
     font-size: 13px;
     font-weight: 700;
-    padding-top: 8px;
+    padding: 9px 10px;
     text-decoration: none;
+}
+
+.profile-dropdown-menu a:hover,
+.profile-dropdown-menu a:focus-visible {
+    background: var(--surface-accent, #eaf7e8);
+    outline: none;
+}
+
+.user-profile-trigger {
+    background: var(--surface-soft, #f8fbf7);
+    border: 1px solid var(--border-primary, #dce7d9);
+    border-radius: 10px;
+    min-height: 42px;
+    padding: 3px 9px 3px 3px;
+}
+
+.user-profile-trigger:hover,
+.user-profile-trigger:focus-visible {
+    background: var(--surface-accent, #eaf7e8);
+    outline: none;
+}
+
+.user-profile-avatar {
+    flex: 0 0 36px;
+    font-size: 12px;
+    height: 36px !important;
+    width: 36px !important;
+}
+
+.user-profile-copy {
+    display: grid;
+    line-height: 1.15;
+    max-width: 180px;
+    min-width: 0;
+}
+
+.user-profile-role {
+    color: var(--text-secondary, #62705f);
+    font-size: 11px;
+    margin-top: 3px;
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.user-profile-chevron {
+    color: var(--text-secondary, #62705f);
+    font-size: 11px;
+    transition: transform 0.18s ease;
+}
+
+.user-profile-dropdown[open] .user-profile-chevron {
+    transform: rotate(180deg);
+}
+
+.user-profile-email {
+    align-items: center;
+    color: var(--text-secondary, #62705f);
+    display: grid;
+    font-size: 12px;
+    gap: 9px;
+    grid-template-columns: 16px minmax(0, 1fr);
+    padding: 5px 9px;
+}
+
+.user-profile-email span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.user-profile-menu-divider {
+    border-top: 1px solid var(--border-primary, #dce7d9);
+    margin: 2px 0;
+}
+
+.profile-dropdown-menu .user-profile-logout {
+    color: #a72828;
 }
 
 .dropdown-menu {

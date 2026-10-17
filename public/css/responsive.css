@@ -304,6 +304,20 @@
         width: min(340px, calc(100vw - 40px));
     }
 
+    .user-profile-copy {
+        display: none;
+    }
+
+    .user-profile-trigger {
+        gap: 5px;
+        padding-right: 7px;
+    }
+
+    .user-profile-dropdown .profile-dropdown-menu {
+        max-width: calc(100vw - 40px);
+        min-width: 230px;
+    }
+
     .dropdown-footer {
         flex-wrap: wrap;
     }

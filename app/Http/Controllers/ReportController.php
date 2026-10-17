@@ -97,7 +97,8 @@ class ReportController extends Controller
         }
         $errors = Report::validateFilters($this->get, $filters);
         $isAjax = ($this->get['ajax'] ?? '') === '1';
-        $mode = ($this->get['report'] ?? 'analytics') === 'yearly' ? 'yearly' : 'analytics';
+        $headAnalyticsOnly = in_array($roleKey, ['head-of-sdru', 'sdru-head'], true);
+        $mode = !$headAnalyticsOnly && ($this->get['report'] ?? 'analytics') === 'yearly' ? 'yearly' : 'analytics';
 
         if ($errors && $isAjax) {
             $this->jsonExit(['success' => false, 'errors' => $errors], 422);
