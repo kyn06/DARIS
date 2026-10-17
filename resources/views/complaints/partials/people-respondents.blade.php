@@ -14,7 +14,7 @@
     $legacyUnknown = !$respondentKeys && !empty($old['respondent_unknown']);
 @endphp
 <div class="people-editor" data-people-editor="respondent">
-    <p class="people-help">Add each respondent. If you do not know who a respondent is, choose <strong>Unknown respondent</strong> and describe them instead &mdash; a name is not required.</p>
+    <p class="people-help">The respondent is the person the complaint is against. Choose <strong>Unknown respondent</strong> if you do not know their identity.</p>
     <div id="respondent-list" class="dynamic-list" data-person-list="respondent">
         @foreach ($respondentKeys as $itemKey)
             @include('complaints.partials.person-item', ['kind' => 'respondent', 'key' => $itemKey, 'old' => $old,

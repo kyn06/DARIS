@@ -22,9 +22,6 @@
             <label class="radio-item"><input type="radio" name="witness_mode" value="known" @checked($mode === 'known')> Known Witness</label>
             <label class="radio-item"><input type="radio" name="witness_mode" value="unknown" @checked($mode === 'unknown')> Unknown Witness</label>
         </div>
-        <p class="people-help" data-witness-help>
-            <strong>Known Witness</strong>: you know who they are. <strong>Unknown Witness</strong>: someone saw the incident but you do not know who they are &mdash; describe them instead.
-        </p>
     </div>
     <div data-witness-entries @if (!in_array($mode, ['known', 'unknown'], true)) hidden @endif>
         <div id="witness-list" class="dynamic-list" data-person-list="witness">

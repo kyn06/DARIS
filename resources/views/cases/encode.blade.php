@@ -78,13 +78,6 @@
             @include('layouts.topbar', ['pageTitle' => 'Encode Complaint'])
 
             <main class="complaint-wrap complaint-submission-page">
-                <div class="intake-banner" style="margin-bottom:18px">
-                    <i class="bi bi-person-workspace" aria-hidden="true"></i>
-                    <div>Use this form for a <strong>new</strong> complaint received at the SDRU office (walk-in, letter, email, referral) from a complainant who did not file it in DARIS.
-                        The complainant does not need an account. The complaint goes to the SDRU Head for verification and then follows the regular case workflow.
-                        For historical records, use <a href="{{ route('legacy_cases.create') }}">Digitize Migrated Case</a> instead.</div>
-                </div>
-
                 @php
                     // Section messages are shown in their section; the summary counts every highlighted item and lists only
                     // messages that belong to no section (for example an outdated form or a possible duplicate).
@@ -103,7 +96,7 @@
                 @endif
 
                 <form class="complaint-form" id="encodeForm" action="{{ route('cases.encode') }}" method="POST" enctype="multipart/form-data"
-                    data-sicms-validate data-no-ajax="true" novalidate
+                    data-sicms-validate data-no-ajax="true" data-complaint-wizard novalidate
                     data-confirm="Submit this complaint to the SDRU Head for verification?" data-confirm-title="Encode Complaint" data-confirm-button="Submit Complaint">
                     @darisCsrf
                     <input type="hidden" name="submission_token" value="{{ $submissionToken }}">
@@ -117,14 +110,10 @@
                             </span>
                         </div>
                     @endif
-                    <div class="draft-toolbar">
+                    <div class="draft-toolbar" hidden aria-hidden="true">
                         <span class="draft-status" id="encodeDraftStatus" role="status" aria-live="polite">{{ $restoringDraft ? 'Draft restored. Changes save automatically.' : 'Changes save automatically as a draft.' }}</span>
                         <button type="button" class="btn-secondary draft-save" id="saveEncodeDraft"><i class="bi bi-cloud-arrow-up"></i> Save Draft</button>
                     </div>
-                    @if ($restoringDraft)
-                        <p class="draft-evidence-note" role="note"><i class="bi bi-paperclip" aria-hidden="true"></i> Drafts do not keep uploaded evidence files. Please attach the files again before submitting; evidence links were kept.</p>
-                    @endif
-
                     @if ($possibleDuplicates)
                         <section class="alert alert-warning">
                             <strong><i class="bi bi-exclamation-triangle"></i> Possible duplicate</strong>
@@ -137,8 +126,9 @@
                         </section>
                     @endif
 
+                    <div data-wizard-step="1" class="wizard-step-group">
                     <section class="form-section" id="intakeSection">
-                        <div class="complaint-section-heading"><span><i class="bi bi-inbox"></i></span><div><h2>Intake Details</h2><p>How and when SDRU received the complaint</p></div></div>
+                        <div class="complaint-section-heading"><span><i class="bi bi-inbox"></i></span><div><h2>Intake Details</h2></div></div>
                         <div class="form-grid">
                             <div class="field">
                                 <label for="complaint_source">Complaint Source <span class="required">*</span></label>
@@ -211,7 +201,7 @@
                     </section>
 
                     <section class="form-section" id="complainantSection">
-                        <div class="complaint-section-heading"><span><i class="bi bi-person-badge"></i></span><div><h2>Complainant Information</h2><p>The person filing the complaint (not the SDRU staff member encoding it)</p></div></div>
+                        <div class="complaint-section-heading"><span><i class="bi bi-person-badge"></i></span><div><h2>Complainant Information</h2></div></div>
                         @php $complainantType = $old['complainant_type'] ?? ''; $complainantCollege = (string) ($old['complainant_college'] ?? ''); @endphp
                         <div class="form-grid">
                             <div class="field full">
@@ -321,9 +311,10 @@
                             </div>
                         </div>
                     </section>
+                    </div>
 
-                    <section class="form-section" id="complaintInformationSection">
-                        <div class="complaint-section-heading"><span><i class="bi bi-file-earmark-text"></i></span><div><h2>Complaint Information</h2><p>Incident and complaint details, as stated by the complainant</p></div></div>
+                    <section class="form-section" id="complaintInformationSection" data-wizard-step="2">
+                        <div class="complaint-section-heading"><span><i class="bi bi-file-earmark-text"></i></span><div><h2>Incident Information</h2></div></div>
                         <div class="form-grid">
                             <div class="field">
                                 <label for="incident_date">Date of Incident <span class="required">*</span></label>
@@ -348,20 +339,20 @@
                         </div>
                     </section>
 
-                    <section class="form-section" id="respondentSection">
-                        <div class="complaint-section-heading"><span><i class="bi bi-people"></i></span><div><h2>Respondent Information</h2><p class="required-note">At least one respondent &mdash; known or unknown</p></div></div>
+                    <section class="form-section" id="respondentSection" data-wizard-step="3">
+                        <div class="complaint-section-heading"><span><i class="bi bi-people"></i></span><div><h2>Respondent Information</h2></div></div>
                         @include('complaints.partials.people-respondents', ['old' => $old])
                         @if (!empty($sectionErrors['respondents']))<div class="field-error section-error" role="alert" data-section-error>@foreach ($sectionErrors['respondents'] as $sectionMessage)<div>{{ $sectionMessage }}</div>@endforeach</div>@endif
                     </section>
 
-                    <section class="form-section" id="witnessSection">
-                        <div class="complaint-section-heading"><span><i class="bi bi-person-lines-fill"></i></span><div><h2>Witness Information</h2><p class="required-note">Choose No Witness, Known Witness or Unknown Witness</p></div></div>
+                    <section class="form-section" id="witnessSection" data-wizard-step="4">
+                        <div class="complaint-section-heading"><span><i class="bi bi-person-lines-fill"></i></span><div><h2>Witness Information</h2></div></div>
                         @include('complaints.partials.people-witnesses', ['old' => $old])
                         @if (!empty($sectionErrors['witnesses']))<div class="field-error section-error" role="alert" data-section-error>@foreach ($sectionErrors['witnesses'] as $sectionMessage)<div>{{ $sectionMessage }}</div>@endforeach</div>@endif
                     </section>
 
-                    <section class="form-section">
-                        <div class="complaint-section-heading"><span><i class="bi bi-paperclip"></i></span><div><h2>Supporting Evidence</h2><p>Optional. Photos, documents, scanned letters, referral memos, signed intake forms, or links</p></div></div>
+                    <section class="form-section" id="evidenceSection" data-wizard-step="5">
+                        <div class="complaint-section-heading"><span><i class="bi bi-paperclip"></i></span><div><h2>Supporting Evidence</h2></div></div>
                         <div class="field">
                             <label>Did the complainant submit supporting evidence or documents?</label>
                             <div class="radio-group">
@@ -371,30 +362,30 @@
                         </div>
                         @if (!empty($sectionErrors['evidence']))<div class="field-error section-error" role="alert" data-section-error>@foreach ($sectionErrors['evidence'] as $sectionMessage)<div>{{ $sectionMessage }}</div>@endforeach</div>@endif
                         <div id="evidenceUploadField" hidden style="margin-top:12px">
-                            <x-forms.evidence-field label="Supporting Evidence Files" :links="$old['evidence_links'] ?? []" :disabled="true"
-                                help="Include every item received: photos or scans of paper evidence, the complainant's letter, the email printout, the referral memo, or the signed walk-in intake form. Files must be attached again if the form is returned with errors; links are kept." />
+                            <x-forms.evidence-field label="Supporting Evidence Files" :links="$old['evidence_links'] ?? []" :disabled="true" />
                         </div>
                     </section>
 
-                    <section class="form-section">
-                        <div class="complaint-section-heading"><span><i class="bi bi-shield-check"></i></span><div><h2>Staff Confirmation</h2><p>Required before the complaint is submitted for verification</p></div></div>
+                    <section class="form-section" id="encodeReviewSection" data-wizard-step="6">
+                        <div class="complaint-section-heading"><span><i class="bi bi-shield-check"></i></span><div><h2>Review &amp; Submit</h2></div></div>
+                        <div class="review-content" id="wizardReviewContent"></div>
                         <label class="check-row"><input type="checkbox" name="confirm_read_back" value="1" required {!! !empty($old['confirm_read_back']) ? 'checked' : '' !!}>
                             <span>The encoded details were read back to and confirmed by the complainant, or they match the letter, email, or referral received.</span></label>
                         <label class="check-row"><input type="checkbox" name="confirm_privacy_notice" value="1" required {!! !empty($old['confirm_privacy_notice']) ? 'checked' : '' !!}>
                             <span>The complainant was informed how DARIS will collect, use, and protect their personal information.</span></label>
                         @if (!empty($sectionErrors['confirmation']))<div class="field-error section-error" role="alert" data-section-error>@foreach ($sectionErrors['confirmation'] as $sectionMessage)<div>{{ $sectionMessage }}</div>@endforeach</div>@endif
                         <p class="hint" style="margin-top:8px">You are recorded as the encoding staff member. The complainant is recorded separately and is not given a DARIS account automatically.</p>
-                    </section>
-
-                    <div class="form-actions">
+                    <div class="form-actions" data-final-actions>
                         <a class="btn-secondary" href="{{ route('cases.index') }}"><i class="bi bi-x"></i> Cancel</a>
-                        <button type="submit" class="btn-submit"><i class="bi bi-send-check"></i> Submit for Verification</button>
+                        <button type="submit" class="btn-submit"><i class="bi bi-send-check"></i> Submit Complaint</button>
                     </div>
+                    </section>
                 </form>
             </main>
         </div>
     </div>
 
+    <script src="{{ asset('js/complaint-wizard.js') }}?v=20261017a" defer></script>
     <script>
     (() => {
         const form = document.getElementById('encodeForm');

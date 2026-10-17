@@ -42,6 +42,7 @@
 
     @if ($isWitness)
         <input type="hidden" name="{{ $name('identity') }}" value="{{ $identity }}" data-person-identity-value>
+        <div class="person-card-header witness-card-header">Witness Information</div>
     @else
         <div class="field full person-identity">
             <span class="person-identity-label">Respondent Identity</span>

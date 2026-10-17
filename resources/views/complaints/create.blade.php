@@ -272,7 +272,7 @@
         .draft-status { color:var(--text-muted, #617060); font-size:12px; }
         .draft-status.is-error { color:var(--status-danger-text, #a92c23); }
         .draft-evidence-note { color:var(--text-muted, #657064); font-size:12px; margin:7px 0 0; }
-        .profile-locked-note p { background: var(--surface-inset, #eef6ee); border: 1px solid var(--border-primary, #d7e5d3); border-radius: 8px; color: var(--text-secondary, #2f4a2c); font-size: 13px; line-height: 1.5; margin: 0; padding: 9px 12px; }
+        .profile-locked-note p { color: var(--text-muted, #536052); font-size: 12px; line-height: 1.4; margin: 0; padding: 0; }
         .profile-locked-note a { color: var(--accent, #146d20); font-weight: 700; white-space: nowrap; }
         .profile-locked-note .profile-locked-missing { background: var(--status-warning-bg, #fff4d6); border-color: var(--status-warning-border, #f0d48a); color: var(--status-warning-text, #8a5a00); margin-top: 8px; }
         .field.is-profile-locked input, .field.is-profile-locked select { background: var(--surface-secondary, #f3f6f2) !important; color: var(--text-secondary, #2f4a2c) !important; cursor: not-allowed; }
@@ -300,8 +300,10 @@
         .submission-modal h2 { margin: 0 0 9px; color: var(--text-primary); font-size: 22px; }
         .submission-modal p { margin: 0 auto; max-width: 380px; color: var(--text-muted); line-height: 1.6; font-size: 14px; white-space: pre-line; }
         .submission-case-number { margin: 18px auto 0; width: fit-content; padding: 9px 14px; border: 1px solid var(--border-primary); border-radius: 9px; background: var(--surface-soft); color: var(--text-primary); font-weight: 700; }
-        .submission-modal-actions { display: flex; gap: 10px; justify-content: center; margin-top: 22px; flex-wrap: wrap; }
-        .submission-modal-actions .btn { min-width: 120px; }
+        .submission-modal-actions { display: flex; flex-wrap: nowrap; gap: 10px; justify-content: center; margin-top: 22px; }
+        .submission-modal-actions .btn { align-items: center; display: inline-flex; flex: 1 1 0; justify-content: center; min-width: 0; white-space: nowrap; }
+        .submission-modal-actions .submission-dashboard { background: #176b2c !important; border-color: #176b2c !important; color: #fff !important; }
+        .submission-modal-actions .submission-dashboard:hover { background: #105622 !important; border-color: #105622 !important; }
         html[data-theme="dark"] .submission-modal p { color: var(--text-muted) !important; }
     </style>
 </head>
@@ -318,9 +320,8 @@
                 <p id="submissionModalMessage">Your complaint has been successfully submitted to SDRU. You can track its status through Complaint Cases.</p>
                 <div class="submission-case-number" id="submissionCaseNumber" hidden></div>
                 <div class="submission-modal-actions">
-                    <button type="button" class="btn btn-primary" id="submissionModalOkay">Okay</button>
                     <a class="btn btn-primary" id="submissionTrack" href="{{ route('complaints.my_cases') }}" hidden>Track My Cases</a>
-                    <a class="btn btn-secondary" id="submissionDashboard" href="{{ route('dashboard') }}" hidden>Back to Dashboard</a>
+                    <a class="btn submission-dashboard" id="submissionDashboard" href="{{ route('dashboard') }}" hidden>Back to Dashboard</a>
                 </div>
             </div>
         </div>
@@ -343,25 +344,19 @@
                 </section>
             @endif
 
-            <form class="complaint-form" id="complaintForm" action="{{ route('complaints.create') }}" method="POST" enctype="multipart/form-data" data-sicms-validate data-no-ajax="true" novalidate>
+            <form class="complaint-form" id="complaintForm" action="{{ route('complaints.create') }}" method="POST" enctype="multipart/form-data" data-sicms-validate data-no-ajax="true" data-complaint-wizard novalidate>
                 {!! \App\Helpers\Security::csrfField() !!}
                 <input type="hidden" name="submission_token" value="{{ $submissionToken }}">
-                <div class="draft-toolbar">
+                <div class="draft-toolbar" hidden aria-hidden="true">
                     <span class="draft-status" id="complaintDraftStatus" role="status" aria-live="polite">{!! $restoringDraft ? 'Draft restored. Changes will save automatically.' : 'Draft not saved yet.' !!}</span>
                     <button type="button" class="btn btn-secondary" id="saveComplaintDraft"><i class="bi bi-save"></i> Save as Draft</button>
                 </div>
-                <section class="form-section" id="complainantSection">
-                    <div class="complaint-section-heading"><span><i class="bi bi-person-badge"></i></span><div><h2>Complainant Information</h2><p id="complainantHelp">Your account details</p></div></div>
+                <section class="form-section" id="complainantSection" data-wizard-step="1">
+                    <div class="complaint-section-heading"><span><i class="bi bi-person-badge"></i></span><div><h2>Complainant Information</h2></div></div>
                     <div class="form-grid">
-                        <div class="field full">
-                            <span>Role</span>
-                            <input id="complainant_type" type="hidden" name="complainant_type" value="{{ $complainantType }}">
-                            <p class="profile-locked-note">{{ $complainantType }} (from your account)</p>
-                        </div>
+                        <input id="complainant_type" type="hidden" name="complainant_type" value="{{ $complainantType }}">
                         <div class="field full profile-locked-note">
-                            <p><i class="bi bi-info-circle" aria-hidden="true"></i> Your details below come from your Settings and cannot be changed on this form.
-                                If anything is wrong or missing, <a href="{{ route('settings.index') }}" data-settings-link><i class="bi bi-pencil-square" aria-hidden="true"></i> Update in Settings</a>.
-                                Your draft is kept, and this form shows your updated details when you come back.</p>
+                            <p><i class="bi bi-lock" aria-hidden="true"></i> Account details are read-only. <a href="{{ route('settings.index') }}" data-settings-link>Update in Settings</a>.</p>
                             @if (!empty($accountProfile['missing']))
                                 <p class="profile-locked-missing" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Missing in Settings: {{ implode(', ', $accountProfile['missing']) }}.</p>
                             @endif
@@ -465,8 +460,8 @@
                     </div>
                 </section>
 
-                <section class="form-section" id="complaintInformationSection">
-                    <div class="complaint-section-heading"><span><i class="bi bi-file-earmark-text"></i></span><div><h2>Complaint Information</h2><p>Incident and complaint details</p></div></div>
+                <section class="form-section" id="complaintInformationSection" data-wizard-step="2">
+                    <div class="complaint-section-heading"><span><i class="bi bi-file-earmark-text"></i></span><div><h2>Incident Information</h2></div></div>
                     <div class="form-grid">
                         <div class="field">
                             <label for="incident_date">Date of Incident <span class="required">*</span></label>
@@ -492,18 +487,18 @@
                     </div>
                 </section>
 
-                <section class="form-section" id="respondentSection">
-                    <div class="complaint-section-heading"><span><i class="bi bi-people"></i></span><div><h2>Respondent Information</h2><p class="required-note">At least one respondent &mdash; known or unknown</p></div></div>
+                <section class="form-section" id="respondentSection" data-wizard-step="3">
+                    <div class="complaint-section-heading"><span><i class="bi bi-people"></i></span><div><h2>Respondent Information</h2></div></div>
                     @include('complaints.partials.people-respondents', ['old' => $old])
                 </section>
 
-                <section class="form-section" id="witnessSection">
-                    <div class="complaint-section-heading"><span><i class="bi bi-person-lines-fill"></i></span><div><h2>Witness Information</h2><p class="required-note">Choose No Witness, Known Witness or Unknown Witness</p></div></div>
+                <section class="form-section" id="witnessSection" data-wizard-step="4">
+                    <div class="complaint-section-heading"><span><i class="bi bi-person-lines-fill"></i></span><div><h2>Witness Information</h2></div></div>
                     @include('complaints.partials.people-witnesses', ['old' => $old])
                 </section>
 
-                <section class="form-section">
-                    <div class="complaint-section-heading"><span><i class="bi bi-paperclip"></i></span><div><h2>Supporting Evidence</h2><p>Optional. Photos, documents, screenshots, or links to evidence posted online</p></div></div>
+                <section class="form-section" id="evidenceSection" data-wizard-step="5">
+                    <div class="complaint-section-heading"><span><i class="bi bi-paperclip"></i></span><div><h2>Supporting Evidence</h2></div></div>
                     <div class="field">
                         <label>Do you have supporting evidence to submit?</label>
                         <div class="radio-group">
@@ -518,22 +513,17 @@
                     </div>
                 </section>
 
-                <div class="complaint-validation-notice" id="complaintValidationNotice" role="alert" hidden>Please complete the required fields before reviewing your complaint.</div>
-                <div class="form-actions">
-                    <div class="submission-progress hidden" id="submissionProgress"><span></span> Submitting Complaint...</div>
-                    <button type="submit" class="btn-submit" id="reviewButton"><i class="bi bi-send-check"></i> Submit Complaint</button>
-                    <a class="btn-secondary" href="{{ route('dashboard') }}"><i class="bi bi-x"></i> Cancel</a>
-                </div>
-            </form>
-
-            <dialog class="review-dialog review-complaint-modal" id="reviewDialog" aria-labelledby="reviewTitle">
-                <div class="review-dialog-header"><div><h2 id="reviewTitle">Review Complaint</h2><p>Carefully verify each section before submitting your complaint to SDRU.</p></div><button type="button" class="dialog-close" id="closeReview" aria-label="Close review"><i class="bi bi-x-lg"></i></button></div>
+                <section class="form-section review-complaint-modal" id="reviewDialog" data-wizard-step="6" aria-labelledby="reviewTitle">
+                <div class="review-dialog-header"><div><h2 id="reviewTitle">Review &amp; Submit</h2></div><button type="button" class="dialog-close" id="closeReview" aria-label="Return to evidence"><i class="bi bi-x-lg"></i></button></div>
                 <div class="review-content" id="reviewContent"></div>
                 <div class="review-confirmation">
                     <label class="certification"><input id="certification" type="checkbox"> <span>I have reviewed my complaint and confirm that the information and evidence provided are complete and accurate.</span></label>
                 </div>
-                <div class="review-actions"><button class="btn btn-primary" id="confirmSubmit" type="button" disabled><i class="bi bi-send-check"></i> Submit Complaint</button><button class="btn btn-secondary" id="editComplaint" type="button">Continue Editing</button></div>
-            </dialog>
+                <div class="complaint-validation-notice" id="complaintValidationNotice" role="alert" hidden>Please complete the required fields before reviewing your complaint.</div>
+                <div class="review-actions"><div class="submission-progress hidden" id="submissionProgress"><span></span> Submitting Complaint...</div><a class="btn btn-secondary" href="{{ route('dashboard') }}"><i class="bi bi-x-lg"></i> Cancel</a><button class="btn btn-primary" id="confirmSubmit" type="button" disabled><i class="bi bi-send-check"></i> Submit Complaint</button></div>
+                <button type="submit" id="reviewButton" hidden aria-hidden="true">Submit Complaint</button>
+                </section>
+            </form>
         </main>
         </div>
 
@@ -545,9 +535,9 @@ $profileGateMode = 'auto';
 @include('layouts.profile-gate')
     </div>
 
+    <script src="{{ asset('js/complaint-wizard.js') }}?v=20261017a" defer></script>
     <script>
         const complaintForm = document.getElementById('complaintForm');
-        complaintForm.insertBefore(document.getElementById('complaintInformationSection'), document.getElementById('complainantSection'));
         const complaintDetails = document.getElementById('complaint_details');
         const complaintCharacterCount = document.getElementById('complaintCharacterCount');
         const incidentDate = document.getElementById('incident_date');
@@ -707,7 +697,6 @@ $profileGateMode = 'auto';
                     control.required = visible && control.dataset.typeRequired === '1';
                 });
             });
-            document.getElementById('complainantHelp').textContent = isStudent ? 'Authenticated student information' : selectedType === 'Employee' ? 'Employee and department information' : 'Personal contact information';
             if (isStudent) syncComplainantPrograms(true);
             lockAccountProfile();
             composeCourseSections();
@@ -752,6 +741,13 @@ $profileGateMode = 'auto';
             const heading = document.createElement('h3');
             heading.textContent = title;
             section.appendChild(heading);
+            const edit = document.createElement('button');
+            edit.type = 'button';
+            edit.className = 'review-edit';
+            edit.innerHTML = '<i class="bi bi-pencil-square" aria-hidden="true"></i><span>Edit</span>';
+            const editStep = title.startsWith('Complainant') ? 1 : title.startsWith('Incident') ? 2 : title.startsWith('Respondent') ? 3 : title.startsWith('Witness') || title.startsWith('Statements') ? 4 : 5;
+            edit.addEventListener('click', () => window.DARISComplaintWizard?.show(editStep));
+            section.appendChild(edit);
             rows.forEach(([label, value]) => {
                 const row = document.createElement('div');
                 row.className = 'review-row';
@@ -802,8 +798,6 @@ $profileGateMode = 'auto';
             ]);
             addReviewGroup('Witness Information', [
                 ['Witnesses', window.DARISPeople.summarize('witness').join('\n') || 'None provided'],
-            ]);
-            addReviewGroup('Statements and Other Information', [
                 ['Additional Details / Statements', window.DARISPeople.statements().join('\n') || 'None provided'],
             ]);
             const evidence = hasEvidence() && window.DARISEvidence ? window.DARISEvidence.describe(evidenceField) : { files: [], links: [] };
@@ -825,8 +819,13 @@ $profileGateMode = 'auto';
         certification.addEventListener('change', () => {
             confirmSubmit.disabled = !certification.checked;
         });
-        document.getElementById('closeReview').addEventListener('click', () => reviewDialog.close());
-        document.getElementById('editComplaint').addEventListener('click', () => reviewDialog.close());
+        document.getElementById('closeReview').addEventListener('click', () => window.DARISComplaintWizard?.show(5));
+        complaintForm.addEventListener('complaint-wizard-review', buildReview);
+        complaintForm.addEventListener('complaint-wizard-invalid', () => {
+            confirmed = false;
+            confirmSubmit.disabled = !certification.checked;
+            confirmSubmit.innerHTML = '<i class="bi bi-send-check"></i> Submit Complaint';
+        });
 
         complaintForm.addEventListener('submit', event => {
             composeIncidentDatetime();
@@ -845,10 +844,8 @@ $profileGateMode = 'auto';
             complaintValidationNotice.hidden = true;
             if (!confirmed) {
                 event.preventDefault();
-                certification.checked = false;
-                confirmSubmit.disabled = true;
                 buildReview();
-                reviewDialog.showModal();
+                window.DARISComplaintWizard?.show(6);
                 return;
             }
             complaintFinalizing = true;
@@ -883,7 +880,6 @@ $profileGateMode = 'auto';
         const submissionModalTitle = document.getElementById('submissionModalTitle');
         const submissionModalMessage = document.getElementById('submissionModalMessage');
         const submissionCaseNumber = document.getElementById('submissionCaseNumber');
-        const submissionModalOkay = document.getElementById('submissionModalOkay');
         const submissionModalClose = document.getElementById('submissionModalClose');
         const submissionTrack = document.getElementById('submissionTrack');
         const submissionDashboard = document.getElementById('submissionDashboard');
@@ -907,7 +903,6 @@ $profileGateMode = 'auto';
             submissionModalBackdrop.setAttribute('aria-hidden', 'false');
         }
 
-        submissionModalOkay?.addEventListener('click', closeSubmissionModal);
         submissionModalClose?.addEventListener('click', closeSubmissionModal);
         submissionModalBackdrop?.addEventListener('click', event => {
             if (event.target === submissionModalBackdrop) closeSubmissionModal();
