@@ -15,14 +15,14 @@
         .header h1 { font-size: 24px; margin-bottom: 4px; }
         .header p { color: rgba(255,255,255,0.75); font-size: 13px; }
         .header a { background: var(--surface-primary, #fff); border-radius: 8px; color: var(--text-secondary, #123c1b); padding: 10px 14px; text-decoration: none; }
-        .wrap { max-width: 1320px; margin: 0 auto; padding: 28px; }
-        .report-section { margin-bottom: 28px; }
-        .section-heading { align-items: end; display: flex; justify-content: space-between; margin-bottom: 14px; }
+        .wrap { max-width: 1320px; margin: 0 auto; padding: 18px 28px; }
+        .report-section { margin-bottom: 20px; }
+        .section-heading { align-items: end; display: flex; justify-content: space-between; margin-bottom: 10px; }
         .section-heading h2 { color: var(--text-primary, #123c1b); font-size: 18px; margin: 0; }
         .section-heading p { color: var(--text-muted, #637060); font-size: 12px; margin: 3px 0 0; }
-        .cards { display: grid; gap: 10px; grid-template-columns: repeat(9, minmax(0, 1fr)); }
+        .cards { display: grid; gap: 8px; grid-template-columns: repeat(9, minmax(0, 1fr)); }
           .card, .panel, .filters { background: var(--surface-primary, #fff); border: 1px solid var(--border-primary, #dce5da); border-radius: 8px; box-shadow: var(--sicms-shadow, 0 3px 12px rgba(18, 60, 27, 0.06)); }
-          .card { min-height: 70px; padding: 12px 14px; }
+          .card { min-height: 60px; padding: 10px 12px; }
         .card span { color: var(--text-muted, #637060); display: block; font-size: 11px; line-height: 1.3; margin-bottom: 8px; min-height: 24px; }
         .card strong { color: var(--text-primary, #123c1b); font-size: 22px; line-height: 1; }
         .filters { margin-bottom: 28px; padding: 20px; }
@@ -39,9 +39,9 @@
         .btn { align-items: center; border: 0; border-radius: 8px; cursor: pointer; display: inline-flex; font: inherit; gap: 7px; min-height: 40px; padding: 10px 14px; text-decoration: none; }
         .btn-primary { background: var(--accent, #1A9D00); color: #fff; }
         .btn-secondary { background: var(--surface-accent, #eef5ed); color: var(--text-secondary, #123c1b); }
-        .charts { display: grid; gap: 18px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 28px; }
-        .panel { padding: 18px; }
-        .panel h2 { color: var(--text-primary, #123c1b); font-size: 17px; margin-bottom: 12px; }
+        .charts { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 20px; }
+        .panel { padding: 14px 16px; }
+        .panel h2 { color: var(--text-primary, #123c1b); font-size: 15px; margin-bottom: 10px; }
         .chart-box { height: 300px; position: relative; }
         .table-wrap { overflow-x: auto; }
         table { border-collapse: collapse; min-width: 980px; width: 100%; }
@@ -70,11 +70,11 @@
         .print-filters { color: #536052; font-size: 12px; margin-top: 8px; }
         .filter-error { background: #fff5f5; border: 1px solid #dc3545; border-radius: 8px; color: #b42318; margin-bottom: 16px; padding: 12px 14px; }
         .chart-empty { align-items: center; color: #637060; display: none; inset: 0; justify-content: center; position: absolute; }
-        .hearing-section { background: #edf5ec; border: 1px solid #dce8da; border-radius: 8px; padding: 18px; }
-        .hearing-stats { display: grid; gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-        .hearing-stat { border-top: 3px solid #1A9D00; min-height: 92px; padding: 15px 16px; }
-        .hearing-stat span { color: #637060; display: block; font-size: 12px; margin-bottom: 10px; }
-        .hearing-stat strong { color: #123c1b; font-size: 25px; }
+        .hearing-section { background: transparent; border: none; margin-bottom: 20px; padding: 0; }
+        .hearing-stats { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .hearing-stat { border-top: 3px solid #1A9D00; min-height: 60px; padding: 10px 12px; }
+        .hearing-stat span { color: #637060; display: block; font-size: 11px; margin-bottom: 6px; }
+        .hearing-stat strong { color: #123c1b; font-size: 20px; }
         @media (max-width: 700px) {
             .wrap { padding: 18px 14px; }
             .cards, .filter-grid, .filter-grid.two, .hearing-stats { grid-template-columns: 1fr; }
@@ -118,17 +118,17 @@
 
         .cards .card span {
             color: #5f6f5c;
-            font-size: 12.5px;
+            font-size: 10.5px;
             font-weight: 700;
             letter-spacing: .03em;
-            margin-bottom: 10px;
+            margin-bottom: 6px;
             min-height: 0;
             text-transform: uppercase;
         }
 
         .cards .card strong {
             color: #123c1b;
-            font-size: 30px;
+            font-size: 22px;
         }
 
         .cards .card[data-summary="total_cases"] {
@@ -140,18 +140,18 @@
             box-shadow: 0 16px 34px rgba(18, 60, 27, .38) !important;
         }
 
-        .cards .card[data-summary="total_cases"] strong {
+        .wrap .card[data-summary="total_cases"] strong {
             color: #fff;
         }
 
-        .cards .card[data-summary="total_cases"] span {
+        .wrap .card[data-summary="total_cases"] span {
             color: rgba(255, 255, 255, .88);
         }
 
         .hearing-section {
             background: transparent;
             border: none;
-            margin-bottom: 28px;
+            margin-bottom: 20px;
             padding: 0;
         }
 
@@ -685,9 +685,9 @@
             </div>
             <div class="hearing-stats">
                 @foreach (['Scheduled Hearings' => 'scheduled_hearings', 'Hearings Today' => 'hearings_today', 'Completed Hearings' => 'completed_hearings'] as $label => $key)
-                    <article class="panel hearing-stat">
+                    <article class="panel hearing-stat" style="min-height: 60px; padding: 10px 12px;">
                         <span>{{ $label }}</span>
-                        <strong data-summary="{{ $key }}">{!! (int) ($summary[$key] ?? 0) !!}</strong>
+                        <strong data-summary="{{ $key }}" style="font-size: 20px;">{!! (int) ($summary[$key] ?? 0) !!}</strong>
                     </article>
                 @endforeach
             </div>
