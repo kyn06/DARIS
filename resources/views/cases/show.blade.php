@@ -1764,17 +1764,100 @@
         max-width: none;
         width: 100%;
     }
+
+    /* Head of SDRU: compact record-first case workspace. */
+    .head-case-details .case-wrap { max-width: none; padding: 16px 20px 28px; }
+    .head-case-details .case-section-nav { display: none; }
+    .head-case-details .status-banner { display: none; }
+    .head-case-details .case-detail-view > .grid {
+        align-items: start;
+        display: grid;
+        gap: 16px;
+        grid-template-columns: minmax(0, 7fr) minmax(280px, 3fr);
+    }
+    .head-case-details .case-detail-view > .grid > div,
+    .head-case-details .case-detail-view > .grid > aside { display: grid; gap: 12px; min-width: 0; }
+    .head-case-details .case-content-section,
+    .head-case-details .case-slot > .panel,
+    .head-case-details #reformation-records-slot > .panel { margin: 0; }
+    .head-case-details .panel { border-radius: 10px; box-shadow: 0 3px 12px rgba(18,60,27,.05); padding: 14px; }
+    .head-case-details .panel h2 { font-size: 15px; margin-bottom: 10px; }
+    .head-case-details .case-summary-grid {
+        display: grid;
+        gap: 0;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .head-case-details .case-summary-item { border: 0; border-right: 1px solid var(--border-primary, #e1e9df); border-radius: 0; min-width: 0; padding: 7px 12px; }
+    .head-case-details .case-summary-item:nth-child(3n) { border-right: 0; }
+    .head-case-details .head-summary-title { align-items: center; display: flex; justify-content: space-between; margin-bottom: 8px; }
+    .head-case-details .head-summary-title h2 { margin: 0; }
+    .head-case-details .head-last-updated { color: var(--text-muted, #637060); font-size: 11.5px; }
+    .head-case-details .details-grid { gap: 8px 12px; }
+    .head-case-details .detail { padding: 8px 0; }
+    .head-case-details .head-record-heading { align-items: center; display: flex; gap: 8px; justify-content: space-between; margin-bottom: 0 !important; }
+    .head-case-details .head-record-heading-copy { align-items: center; display: flex; flex-wrap: wrap; gap: 7px; }
+    .head-case-details .head-record-meta { color: var(--text-muted, #637060); font-size: 11px; font-weight: 500; }
+    .head-case-details .head-update-badge { background: rgba(26,157,0,.1); border: 1px solid rgba(26,157,0,.2); border-radius: 999px; color: #177328; font-size: 10px; font-weight: 800; padding: 3px 7px; text-transform: uppercase; }
+    .head-case-details .head-section-toggle { align-items: center; background: transparent; border: 0; color: var(--text-secondary, #536052); cursor: pointer; display: inline-flex; height: 30px; justify-content: center; width: 30px; }
+    .head-case-details .head-section-toggle i { transition: transform .16s ease; }
+    .head-case-details .head-collapsible.is-collapsed > :not(.head-record-heading) { display: none !important; }
+    .head-case-details .head-collapsible.is-collapsed .head-section-toggle i { transform: rotate(-90deg); }
+    .head-case-details .head-recent-record { background: rgba(26,157,0,.035); border-left: 3px solid rgba(26,157,0,.45); }
+    .head-case-details .head-sidebar-card { position: relative; }
+    .head-case-details .head-group-title { color: var(--text-primary, #18301d); font-size: 13px; font-weight: 800; letter-spacing: .02em; margin: 4px 2px -4px; text-transform: uppercase; }
+    .head-case-details .head-parties-layout { align-items: stretch; display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .head-case-details .head-parties-layout > .panel { height: 100%; }
+    .head-case-details .head-parties-layout > #witnesses { grid-column: 1 / -1; }
+    .head-case-details .head-classification-history { border-top: 1px solid var(--border-primary, #e1e9df); display: grid; gap: 7px; margin-top: 10px; padding-top: 10px; }
+    .head-case-details .head-classification-event { align-items: start; display: grid; font-size: 12px; gap: 10px; grid-template-columns: minmax(0, 1fr) auto; }
+    .head-case-details .head-classification-event time { color: var(--text-muted, #637060); white-space: nowrap; }
+    .head-case-details .head-quick-info { display: grid; gap: 8px; }
+    .head-case-details .head-quick-row { display: flex; font-size: 12px; gap: 12px; justify-content: space-between; }
+    .head-case-details .head-quick-row span { color: var(--text-muted, #637060); }
+    .head-case-details #case-actions { order: 4; }
+    .head-case-details #case-timeline { order: 1; }
+    .head-case-details #case-evidence { order: 3; }
+    .head-case-details #case-evidence .list-item:nth-child(n+4),
+    .head-case-details #case-evidence .evidence-links-heading,
+    .head-case-details #case-evidence .evidence-links-heading ~ .list { display: none; }
+    .head-case-details #case-evidence.is-showing-all .list-item,
+    .head-case-details #case-evidence.is-showing-all .evidence-links-heading,
+    .head-case-details #case-evidence.is-showing-all .evidence-links-heading ~ .list { display: block; }
+    .head-case-details #case-timeline .timeline-scroll { max-height: 430px; }
+    .head-case-details .timeline-item:nth-child(n+7) { display: none; }
+    .head-case-details #case-timeline.is-showing-all .timeline-item { display: block; }
+    .head-case-details .head-view-all { background: transparent; border: 0; color: var(--accent, #1a8c2b); cursor: pointer; font-size: 12px; font-weight: 700; margin-top: 8px; padding: 4px 0; }
+    .head-case-details #case-actions .case-action-body { display: none; }
+    .head-case-details #case-actions.is-actions-open .case-action-body { display: block; margin-top: 12px; }
+    .head-case-details #case-actions .case-action-header { cursor: pointer; margin: 0; }
+    .head-case-details #case-actions .case-action-header::after { content: '\F282'; font-family: 'bootstrap-icons'; margin-left: auto; }
+    .head-case-details #case-actions.is-actions-open .case-action-header::after { transform: rotate(180deg); }
+    @media (max-width: 1050px) {
+        .head-case-details .case-detail-view > .grid { grid-template-columns: minmax(0, 1fr); }
+        .head-case-details .case-detail-view > .grid > aside { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .head-case-details #case-actions { grid-column: 1 / -1; }
+    }
+    @media (max-width: 680px) {
+        .head-case-details .case-wrap { padding: 12px; }
+        .head-case-details .case-summary-grid { grid-template-columns: 1fr 1fr; }
+        .head-case-details .case-summary-item:nth-child(3n) { border-right: 1px solid var(--border-primary, #e1e9df); }
+        .head-case-details .case-summary-item:nth-child(2n) { border-right: 0; }
+        .head-case-details .case-detail-view > .grid > aside { grid-template-columns: 1fr; }
+        .head-case-details .head-parties-layout { grid-template-columns: 1fr; }
+        .head-case-details .head-parties-layout > #witnesses { grid-column: auto; }
+    }
     </style>
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
 </head>
 
-<body class="{{ $readOnlyDetails ? 'case-readonly-mode' : '' }} {{ $embeddedReformation ? 'reformation-workspace-embed' : '' }} {{ $embeddedCaseActions ? 'case-actions-workspace-embed' : '' }}">
+<body class="{{ $readOnlyDetails ? 'case-readonly-mode' : '' }} {{ $embeddedReformation ? 'reformation-workspace-embed' : '' }} {{ $embeddedCaseActions ? 'case-actions-workspace-embed' : '' }} {{ $isHeadViewer ? 'head-case-details' : '' }}">
     <div class="dashboard-shell">
         @include('layouts.sidebar')
         <div class="case-page app-content">
             @include('layouts.topbar', ['pageTitle' => $case['case_number']])
 
             <main class="case-wrap case-detail-view {!! $viewerRoleKey === 'coordinator' ? 'discipline-workspace' : '' !!}">
+                @unless ($isHeadViewer)
                 <nav class="case-section-nav" aria-label="Case details sections">
                     @if ($viewerRoleKey === 'coordinator')
                     <a href="#case-overview">Overview</a>
@@ -1818,6 +1901,7 @@
                     @endif
                     @endif
                 </nav>
+                @endunless
                 <div style="margin-bottom:14px"><a class="btn btn-secondary"
                         href="{{ route('cases.index') }}"><i class="bi bi-arrow-left"></i> Back to Case
                         Management</a></div>
@@ -1940,11 +2024,47 @@
                 </div>
                 @endif
 
+                @if ($isHeadViewer)
+                @php
+                    $headNewest = static function (array $rows, array $fields): ?string {
+                        $timestamps = [];
+                        foreach ($rows as $row) {
+                            foreach ($fields as $field) {
+                                if (!empty($row[$field]) && ($timestamp = strtotime((string) $row[$field]))) $timestamps[] = $timestamp;
+                            }
+                        }
+                        return $timestamps ? date('Y-m-d H:i:s', max($timestamps)) : null;
+                    };
+                    usort($updates, static fn ($left, $right) => strcmp((string) ($right['created_at'] ?? ''), (string) ($left['created_at'] ?? '')));
+                    usort($timelineItems, static fn ($left, $right) => strcmp((string) ($right['created_at'] ?? ''), (string) ($left['created_at'] ?? '')));
+                    usort($evidence, static fn ($left, $right) => strcmp((string) ($right['uploaded_at'] ?? ''), (string) ($left['uploaded_at'] ?? '')));
+                    usort($reformationRecords, static fn ($left, $right) => strcmp((string) ($right['progress_date'] ?? $right['created_at'] ?? ''), (string) ($left['progress_date'] ?? $left['created_at'] ?? '')));
+                    $headRecordMeta = [
+                        'case-updates' => ['count' => count($updates), 'latest' => $headNewest($updates, ['created_at'])],
+                        'hearings' => ['count' => count($caseHearings), 'latest' => $headNewest($caseHearings, ['updated_at', 'created_at', 'hearing_datetime'])],
+                        'reformation-records-slot' => ['count' => count($reformationRecords) + count($reformationReports), 'latest' => $headNewest(array_merge($reformationRecords, $reformationReports), ['updated_at', 'uploaded_at', 'created_at', 'progress_date'])],
+                        'case-evidence' => ['count' => count($evidence) + count($evidenceLinks), 'latest' => $headNewest(array_merge($evidence, $evidenceLinks), ['uploaded_at', 'added_at', 'created_at'])],
+                        'counter-statements' => ['count' => count($counterStatements), 'latest' => $headNewest($counterStatements, ['submitted_at', 'updated_at', 'created_at'])],
+                    ];
+                @endphp
+                @endif
+
                 <div class="grid">
                     <div>
                         <section class="panel case-content-section" id="case-overview">
+                            @if ($isHeadViewer)
+                            <div class="head-summary-title">
+                                <h2>Case Summary</h2>
+                                <span class="head-last-updated"><i class="bi bi-clock-history"></i> Last updated {{ $caseUpdatedAt ? date('M d, Y h:i A', strtotime($caseUpdatedAt)) : 'Not recorded' }}</span>
+                            </div>
+                            @else
                             <h2>Case Overview</h2>
+                            @endif
                             <div class="case-summary-grid">
+                                @if ($isHeadViewer)
+                                <div class="case-summary-item"><div class="label">Case Number</div><div class="value">{{ $case['case_number'] }}</div></div>
+                                <div class="case-summary-item"><div class="label">Status</div><div class="value"><span class="status-pill status-{{ status_class($caseStatus) }}">{{ case_status_label($caseStatus) }}</span></div></div>
+                                @endif
                                 <div class="case-summary-item"><div class="label">Classification</div><div class="value">{{ $case['case_classification'] ?: 'Unclassified' }}</div></div>
                                 <div class="case-summary-item"><div class="label">{!! $isReformationCoordinator || !empty($case['assigned_reformation_coordinator_account_id']) ? 'Reformation Coordinator' : 'Discipline Coordinator' !!}</div><div class="value">{{ $isReformationCoordinator || !empty($case['assigned_reformation_coordinator_account_id']) ? person_name($case['reformation_coordinator_first_name'], $case['reformation_coordinator_last_name']) : person_name($case['coordinator_first_name'], $case['coordinator_last_name']) }}</div></div>
                                 <div class="case-summary-item"><div class="label">{!! $isStaffAssisted ? 'Encoded' : 'Submitted' !!}</div><div class="value">{{ date('M d, Y', strtotime($case['submitted_at'])) }}</div></div>
@@ -1972,11 +2092,11 @@
                                 <div class="detail"><div class="label">Referred By</div><div class="value">{{ $case['referring_office'] }}</div></div>
                                 @endif
                                 @if (!empty($case['reported_on_behalf']))
-                                <div class="detail"><div class="label">Reported On Behalf By</div><div class="value">{{ $case['reporter_name'] }} ({{ other_label($case['reporter_relationship'] ?? '', $case['reporter_relationship_other'] ?? null) }}){{ !empty($case['reporter_contact']) ? ' Â· ' . $case['reporter_contact'] : '' }}</div></div>
+                                <div class="detail"><div class="label">Reported On Behalf By</div><div class="value">{{ $case['reporter_name'] }} ({{ other_label($case['reporter_relationship'] ?? '', $case['reporter_relationship_other'] ?? null) }}){{ !empty($case['reporter_contact']) ? ' · ' . $case['reporter_contact'] : '' }}</div></div>
                                 @endif
                                 <div class="detail"><div class="label">Complainant DARIS Account</div><div class="value">
                                     @if ($complainantAccount)
-                                        <span class="badge-status active">Linked</span> {{ trim(($complainantAccount['first_name'] ?? '') . ' ' . ($complainantAccount['last_name'] ?? '')) }} Â· {{ $complainantAccount['email'] ?? '' }}{{ !empty($case['complainant_linked_at']) ? ' Â· since ' . date('M d, Y', strtotime($case['complainant_linked_at'])) : '' }}
+                                        <span class="badge-status active">Linked</span> {{ trim(($complainantAccount['first_name'] ?? '') . ' ' . ($complainantAccount['last_name'] ?? '')) }} · {{ $complainantAccount['email'] ?? '' }}{{ !empty($case['complainant_linked_at']) ? ' · since ' . date('M d, Y', strtotime($case['complainant_linked_at'])) : '' }}
                                     @else
                                         Not linked to the complainant does not track this case in DARIS yet. Link their account before the complaint can be returned for revision.
                                     @endif
@@ -1988,7 +2108,7 @@
                                 <h3>Complainant Account Linking</h3>
                                 @if ($newClaimCode !== '')
                                     <div class="intake-new-code" role="status">
-                                        <div>New claim code â€” give it to the complainant now. It will not be shown again.</div>
+                                        <div>New claim code — give it to the complainant now. It will not be shown again.</div>
                                         <strong>{{ $newClaimCode }}</strong>
                                     </div>
                                 @endif
@@ -1998,7 +2118,7 @@
                                     @else
                                         No active claim code. Issue one if the complainant wants to track this case online.
                                     @endif
-                                    The complainant enters it under <em>My Cases â†’ Link a Complaint</em>; their account must also match the recorded email or student number.
+                                    The complainant enters it under <em>My Cases → Link a Complaint</em>; their account must also match the recorded email or student number.
                                 </p>
                                 <div class="intake-actions">
                                     <form method="POST" action="{{ route('cases.intake') }}?id={!! (int) $case['complaint_id'] !!}" data-no-ajax="true"
@@ -2133,7 +2253,7 @@
                                     $respondentUnknown = ($respondent['identity_status'] ?? 'known') === 'unknown';
                                 @endphp
                                 <details class="respondent-record">
-                                    <summary>{{ person_display_name($respondent) }} Â· {{ $respondentUnknown ? 'Identity not known' : other_label($rtype, $respondent['respondent_type_other'] ?? null) }}</summary>
+                                    <summary>{{ person_display_name($respondent) }} · {{ $respondentUnknown ? 'Identity not known' : other_label($rtype, $respondent['respondent_type_other'] ?? null) }}</summary>
                                     <div class="respondent-record-body">
                                     @include('cases.partials.person-identity', ['person' => $respondent, 'kind' => 'respondent'])
                                     <div class="details-grid">
@@ -2208,7 +2328,7 @@
                                         <div class="respondent-account-copy">
                                             <span class="respondent-account-badge is-none"><i class="bi bi-person-dash"></i> No linked DARIS account</span>
                                             @if ($accountMatch)
-                                                <span>An existing account uses this respondent's email: <strong>{{ $accountMatch['name'] }}</strong> ({{ $accountMatch['email'] }} Â· {{ $accountMatch['role'] }}{{ $accountMatch['active'] ? '' : ' Â· inactive' }}).
+                                                <span>An existing account uses this respondent's email: <strong>{{ $accountMatch['name'] }}</strong> ({{ $accountMatch['email'] }} · {{ $accountMatch['role'] }}{{ $accountMatch['active'] ? '' : ' · inactive' }}).
                                                     {{ !$accountMatch['eligible'] ? 'Only Student accounts can receive invitations.'
                                                         : (!$accountMatch['active'] ? 'This account is inactive and cannot verify an invitation.' : 'Send an invitation; the student must sign in through it before this case is linked.') }}</span>
                                             @else
@@ -2344,6 +2464,29 @@
                                 @endforeach
                             </div>
                         </section>
+
+                        @if ($isHeadViewer)
+                        @php
+                            $classificationHistory = array_values(array_filter($timelineItems, static fn ($item) => ($item['action'] ?? '') === 'Case Classification'));
+                        @endphp
+                        <section class="panel case-content-section" id="case-classification-history">
+                            <h2>Case Classification</h2>
+                            <div class="details-grid">
+                                <div class="detail"><div class="label">Current Classification</div><div class="value">{{ $case['case_classification'] ?: 'Unclassified' }}</div></div>
+                                <div class="detail"><div class="label">History</div><div class="value">{{ count($classificationHistory) }} recorded change{{ count($classificationHistory) === 1 ? '' : 's' }}</div></div>
+                            </div>
+                            @if ($classificationHistory)
+                            <div class="head-classification-history">
+                                @foreach (array_slice($classificationHistory, 0, 3) as $history)
+                                <div class="head-classification-event">
+                                    <span>{{ timeline_person($history) }}{{ !empty($history['official_remarks']) ? ' · ' . $history['official_remarks'] : '' }}</span>
+                                    <time datetime="{{ $history['created_at'] }}">{{ date('M d, Y', strtotime($history['created_at'])) }}</time>
+                                </div>
+                                @endforeach
+                            </div>
+                            @endif
+                        </section>
+                        @endif
 
                         <section class="panel case-content-section" id="case-evidence" {!! $hasEvidence ? '' : 'hidden' !!}>
                             <h2>Evidence Attachments</h2>
@@ -2544,7 +2687,7 @@ $scheduledHearings = array_values(array_filter($caseHearings, fn($h) => ($h['sta
                                     @foreach ($pastHearings as $hearing)
                                         <div class="list-item">
                                             <strong>{{ date('M d, Y - h:i A', strtotime($hearing['hearing_datetime'])) }}</strong>
-                                            <div class="muted">{{ $hearing['status'] }} Â· {{ $hearing['venue'] }}</div>
+                                            <div class="muted">{{ $hearing['status'] }} · {{ $hearing['venue'] }}</div>
                                         </div>
                                     @endforeach
                                 @endif
@@ -2671,9 +2814,9 @@ $totalSessions = count($reformationRecords);
                                 <div class="list">
                                     @foreach ($reformationParticipants as $participant)
                                     <div class="list-item">
-                                        <strong>{{ $participant['full_name'] }}</strong> <span class="muted">Â· {{ ucfirst($participant['participant_role']) }}</span>
+                                        <strong>{{ $participant['full_name'] }}</strong> <span class="muted">· {{ ucfirst($participant['participant_role']) }}</span>
                                         <span class="badge-status {{ $participant['status'] === \App\Models\ReformationParticipant::STATUS_COMPLETED ? 'active' : 'inactive' }}" style="margin-left:6px">{{ \App\Models\ReformationParticipant::statusLabel($participant['status']) }}</span>
-                                        <div class="muted">Assigned by {{ person_name($participant['assigned_by_first_name'] ?? '', $participant['assigned_by_last_name'] ?? '') ?: 'SDRU Head' }} on {{ date('M d, Y', strtotime($participant['assigned_at'])) }}@if (!empty($participant['completed_at'])) Â· completed {{ date('M d, Y', strtotime($participant['completed_at'])) }}@endif</div>
+                                        <div class="muted">Assigned by {{ person_name($participant['assigned_by_first_name'] ?? '', $participant['assigned_by_last_name'] ?? '') ?: 'SDRU Head' }} on {{ date('M d, Y', strtotime($participant['assigned_at'])) }}@if (!empty($participant['completed_at'])) · completed {{ date('M d, Y', strtotime($participant['completed_at'])) }}@endif</div>
                                         @if (!empty($participant['outcome']))<div class="muted">Outcome: {{ $participant['outcome'] }}</div>@endif
                                     </div>
                                     @endforeach
@@ -2980,7 +3123,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             @endphp
                             <div class="participant-forward" data-participant-forward="{{ $fpId }}">
                                 <div class="participant-forward-head">
-                                    <span><strong>{{ $fp['full_name'] }}</strong> <span class="muted">Â· {{ ucfirst($fp['participant_role']) }}</span></span>
+                                    <span><strong>{{ $fp['full_name'] }}</strong> <span class="muted">· {{ ucfirst($fp['participant_role']) }}</span></span>
                                     <span class="participant-status is-{{ strtolower($fpStatus) }}">{{ $fpStatus }}</span>
                                 </div>
                                 <div class="muted participant-forward-meta">{{ $fpSessions }} session{{ $fpSessions === 1 ? '' : 's' }} &middot; Final report: {{ $fpReports ? count($fpReports) . ' uploaded' : 'not uploaded' }}</div>
@@ -3065,7 +3208,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                         $reportGroups = [];
                                         foreach ($reformationParticipants as $groupParticipant) {
                                             $groupStatus = \App\Models\ReformationParticipant::statusLabel($groupParticipant['status'] ?? '');
-                                            $reportGroups[] = ['title' => ucfirst($groupParticipant['participant_role']) . ' â€“ ' . $groupParticipant['full_name'], 'status' => $groupStatus,
+                                            $reportGroups[] = ['title' => ucfirst($groupParticipant['participant_role']) . ' – ' . $groupParticipant['full_name'], 'status' => $groupStatus,
                                                 'reports' => array_values(array_filter($reformationReports, fn ($r) => (int) ($r['participant_id'] ?? 0) === (int) $groupParticipant['participant_id']))];
                                         }
                                         $caseLevelReports = array_values(array_filter($reformationReports, fn ($r) => empty($r['participant_id'])));
@@ -3255,13 +3398,13 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 <strong>{{ timeline_title($item['action'] ?? '') }}</strong>
                                 <div class="muted">{{ timeline_date_range($item['created_at'], $item['oldest_at'] ?? null) }}</div>
                                 @if (($item['action'] ?? '') === 'Counter-Statement Submitted')
-                                    <div class="value">{!! (int) $item['count'] !!} submission{!! (int) $item['count'] === 1 ? '' : 's' !!}@if (!empty($item['actors'])) Â· {{ implode(' Â· ', $item['actors']) }}@endif</div>
+                                    <div class="value">{!! (int) $item['count'] !!} submission{!! (int) $item['count'] === 1 ? '' : 's' !!}@if (!empty($item['actors'])) · {{ implode(' · ', $item['actors']) }}@endif</div>
                                 @elseif (($item['action'] ?? '') === 'Assigned Reformation Coordinator')
                                     <div class="value">{{ person_name($item['reformation_coordinator_first_name'] ?? '', $item['reformation_coordinator_last_name'] ?? '') }}</div>
                                 @elseif (in_array(($item['action'] ?? ''), ['Assigned Coordinator', 'Forwarded to Respondent'], true))
-                                    <div class="value">Coordinator: {{ person_name($item['coordinator_first_name'] ?? '', $item['coordinator_last_name'] ?? '') }} Â· {{ timeline_person($item) }}</div>
+                                    <div class="value">Coordinator: {{ person_name($item['coordinator_first_name'] ?? '', $item['coordinator_last_name'] ?? '') }} · {{ timeline_person($item) }}</div>
                                 @elseif (($item['action'] ?? '') === 'Resolved Case')
-                                    <div class="value">Outcome: {{ trim((string) ($case['outcome'] ?? '')) ?: 'Done' }} Â· {{ timeline_person($item) }}</div>
+                                    <div class="value">Outcome: {{ trim((string) ($case['outcome'] ?? '')) ?: 'Done' }} · {{ timeline_person($item) }}</div>
                                 @else
                                     <div class="value">{{ timeline_person($item) }}</div>
                                 @endif
@@ -3279,6 +3422,178 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             </main>
         </div>
     </div>
+
+    @if ($isHeadViewer)
+    <script>
+    (() => {
+        const sectionMeta = @json($headRecordMeta);
+        const recentWindow = 7 * 24 * 60 * 60 * 1000;
+        const isRecent = value => value && (Date.now() - new Date(String(value).replace(' ', 'T')).getTime()) <= recentWindow;
+        const formatRecordDate = value => {
+            if (!value) return 'No records yet';
+            const date = new Date(String(value).replace(' ', 'T'));
+            return Number.isNaN(date.getTime()) ? String(value) : new Intl.DateTimeFormat('en-US', {
+                month: 'short', day: '2-digit', year: 'numeric'
+            }).format(date);
+        };
+
+        const decorateRecordSection = (id, openByDefault = false) => {
+            const host = document.getElementById(id);
+            if (!host) return;
+            const panel = host.matches('.panel') ? host : host.querySelector('.panel');
+            if (!panel || panel.dataset.headEnhanced === 'true') return;
+            const heading = panel.querySelector(':scope > h2, :scope > div > h2');
+            if (!heading) return;
+            const meta = sectionMeta[id] || { count: 0, latest: null };
+            panel.dataset.headEnhanced = 'true';
+            panel.classList.add('head-collapsible');
+            if (!openByDefault && !isRecent(meta.latest)) panel.classList.add('is-collapsed');
+            heading.classList.add('head-record-heading');
+            const details = document.createElement('span');
+            details.className = 'head-record-meta';
+            details.textContent = `${Number(meta.count || 0)} record${Number(meta.count || 0) === 1 ? '' : 's'} · ${formatRecordDate(meta.latest)}`;
+            heading.appendChild(details);
+            if (isRecent(meta.latest)) {
+                const badge = document.createElement('span');
+                badge.className = 'head-update-badge';
+                badge.textContent = 'Updated';
+                heading.appendChild(badge);
+                panel.querySelector('.update-item, .list-item, .timeline-item')?.classList.add('head-recent-record');
+            }
+            const toggle = document.createElement('button');
+            toggle.className = 'head-section-toggle';
+            toggle.type = 'button';
+            toggle.setAttribute('aria-label', `Toggle ${heading.textContent.trim()}`);
+            toggle.setAttribute('aria-expanded', String(!panel.classList.contains('is-collapsed')));
+            toggle.innerHTML = '<i class="bi bi-chevron-down" aria-hidden="true"></i>';
+            toggle.addEventListener('click', event => {
+                event.stopPropagation();
+                panel.classList.toggle('is-collapsed');
+                toggle.setAttribute('aria-expanded', String(!panel.classList.contains('is-collapsed')));
+            });
+            heading.appendChild(toggle);
+        };
+
+        const enhanceHeadCaseDetails = () => {
+            const grid = document.querySelector('.head-case-details .case-detail-view > .grid');
+            const main = grid?.firstElementChild;
+            const sidebar = grid?.querySelector(':scope > aside');
+            if (!grid || !main || !sidebar) return;
+
+            const complaintHeading = document.querySelector('#complaint-details > h2');
+            if (complaintHeading) complaintHeading.childNodes[0].nodeValue = 'Complaint Information';
+            const respondentHeading = document.querySelector('#respondents > h2');
+            if (respondentHeading) respondentHeading.childNodes[0].nodeValue = 'Involved Parties · Respondents';
+            const witnessHeading = document.querySelector('#witnesses > h2');
+            if (witnessHeading) witnessHeading.childNodes[0].nodeValue = 'Involved Parties · Witnesses';
+
+            const complaint = document.getElementById('complaint-details');
+            const respondents = document.getElementById('respondents');
+            const witnesses = document.getElementById('witnesses');
+            let partiesLayout = main.querySelector('.head-parties-layout');
+            if (!partiesLayout && complaint) {
+                partiesLayout = document.createElement('div');
+                partiesLayout.className = 'head-parties-layout';
+                complaint.before(partiesLayout);
+            }
+            if (partiesLayout) {
+                if (complaint && complaint.parentElement !== partiesLayout) partiesLayout.appendChild(complaint);
+                if (respondents && respondents.parentElement !== partiesLayout) partiesLayout.appendChild(respondents);
+                if (witnesses && witnesses.parentElement !== partiesLayout) partiesLayout.appendChild(witnesses);
+            }
+
+            const evidence = document.getElementById('case-evidence');
+            if (evidence && evidence.parentElement !== sidebar) sidebar.appendChild(evidence);
+
+            const firstProgressSection = document.getElementById('counter-statements')
+                || document.getElementById('hearings')
+                || document.getElementById('case-updates')
+                || document.getElementById('reformation-records-slot');
+            if (firstProgressSection && !main.querySelector('.head-progress-title')) {
+                const title = document.createElement('div');
+                title.className = 'head-group-title head-progress-title';
+                title.textContent = 'Case Progress & Records';
+                firstProgressSection.before(title);
+            }
+
+            if (!sidebar.querySelector('.head-quick-info-card')) {
+                const quick = document.createElement('section');
+                quick.className = 'panel head-sidebar-card head-quick-info-card';
+                quick.style.order = '2';
+                quick.innerHTML = `
+                    <h2><i class="bi bi-info-circle"></i> Quick Information</h2>
+                    <div class="head-quick-info">
+                        <div class="head-quick-row"><span>Source</span><strong>{{ case_source_label($case) }}</strong></div>
+                        <div class="head-quick-row"><span>Respondents</span><strong>{{ count($respondents) }}</strong></div>
+                        <div class="head-quick-row"><span>Witnesses</span><strong>{{ count($witnesses) }}</strong></div>
+                        <div class="head-quick-row"><span>Evidence items</span><strong>{{ count($evidence) + count($evidenceLinks) }}</strong></div>
+                    </div>`;
+                sidebar.appendChild(quick);
+            }
+
+            const timeline = document.getElementById('case-timeline');
+            const timelineTitle = timeline?.querySelector('.timeline-disclosure > summary > span:first-child');
+            if (timelineTitle) timelineTitle.textContent = 'Case Timeline · Recent Activity';
+            if (timeline && timeline.querySelectorAll('.timeline-item').length > 6 && !timeline.querySelector('.head-view-all')) {
+                const viewAll = document.createElement('button');
+                viewAll.className = 'head-view-all';
+                viewAll.type = 'button';
+                viewAll.textContent = 'View all activity';
+                viewAll.addEventListener('click', () => {
+                    timeline.classList.toggle('is-showing-all');
+                    viewAll.textContent = timeline.classList.contains('is-showing-all') ? 'Show recent only' : 'View all activity';
+                });
+                timeline.querySelector('.timeline-content')?.appendChild(viewAll);
+            }
+
+            if (evidence) {
+                const evidenceCount = evidence.querySelectorAll('.list-item').length;
+                const hasEvidenceLinks = Boolean(evidence.querySelector('.evidence-links-heading'));
+                if ((evidenceCount > 3 || hasEvidenceLinks) && !evidence.querySelector('.head-view-all')) {
+                    const viewAllAttachments = document.createElement('button');
+                    viewAllAttachments.className = 'head-view-all';
+                    viewAllAttachments.type = 'button';
+                    viewAllAttachments.textContent = 'View all attachments';
+                    viewAllAttachments.addEventListener('click', () => {
+                        evidence.classList.toggle('is-showing-all');
+                        viewAllAttachments.textContent = evidence.classList.contains('is-showing-all')
+                            ? 'Show recent only'
+                            : 'View all attachments';
+                    });
+                    evidence.appendChild(viewAllAttachments);
+                }
+            }
+
+            const actions = document.getElementById('case-actions');
+            const actionHeader = actions?.querySelector('.case-action-header');
+            if (actions && actionHeader && actions.dataset.headActionToggle !== 'true') {
+                actions.dataset.headActionToggle = 'true';
+                actionHeader.setAttribute('role', 'button');
+                actionHeader.setAttribute('tabindex', '0');
+                actionHeader.setAttribute('aria-expanded', 'false');
+                const toggleActions = event => {
+                    if (event?.target?.closest('a, button, input, select, textarea')) return;
+                    actions.classList.toggle('is-actions-open');
+                    actionHeader.setAttribute('aria-expanded', String(actions.classList.contains('is-actions-open')));
+                };
+                actionHeader.addEventListener('click', toggleActions);
+                actionHeader.addEventListener('keydown', event => {
+                    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleActions(event); }
+                });
+            }
+
+            decorateRecordSection('case-updates', true);
+            decorateRecordSection('hearings');
+            decorateRecordSection('reformation-records-slot');
+            decorateRecordSection('case-evidence');
+            decorateRecordSection('counter-statements');
+        };
+
+        enhanceHeadCaseDetails();
+        document.addEventListener('daris:ajax-success', enhanceHeadCaseDetails);
+    })();
+    </script>
+    @endif
 
     <div class="case-modal-overlay" id="returnModalOverlay">
         <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="returnModalTitle">
@@ -3461,7 +3776,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                      <select id="reformationParticipant" name="participant_id" required style="margin-bottom:8px;" @disabled($noSessionParticipant)>
                          <option value="">Select the participant this session is for</option>
                          @foreach ($sessionChoices as $participant)
-                         <option value="{{ (int) $participant['participant_id'] }}" @disabled(!$participant['accepts_sessions'])>{{ $participant['full_name'] }} ({{ ucfirst($participant['participant_role']) }}) â€” {{ \App\Models\ReformationParticipant::statusLabel($participant['status']) }}{{ $participant['accepts_sessions'] ? '' : ' (no new sessions)' }}</option>
+                         <option value="{{ (int) $participant['participant_id'] }}" @disabled(!$participant['accepts_sessions'])>{{ $participant['full_name'] }} ({{ ucfirst($participant['participant_role']) }}) — {{ \App\Models\ReformationParticipant::statusLabel($participant['status']) }}{{ $participant['accepts_sessions'] ? '' : ' (no new sessions)' }}</option>
                          @endforeach
                      </select>
                      @if ($noSessionParticipant)
@@ -3615,7 +3930,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         @php $reportStatus = \App\Models\ReformationParticipant::statusLabel($reportParticipant['status'] ?? ''); $reportCount = $reportsByParticipant[(int) $reportParticipant['participant_id']] ?? 0; @endphp
                         <label class="pdf-participant-choice">
                             <input type="radio" name="participant_id" value="{{ (int) $reportParticipant['participant_id'] }}" required{!! count($reformationParticipants) === 1 ? ' checked' : '' !!}>
-                            <span class="pdf-participant-name"><strong>{{ $reportParticipant['full_name'] }}</strong><small>{{ ucfirst($reportParticipant['participant_role']) }}{{ $reportCount ? ' Â· ' . $reportCount . ' report' . ($reportCount === 1 ? '' : 's') . ' uploaded' : '' }}</small></span>
+                            <span class="pdf-participant-name"><strong>{{ $reportParticipant['full_name'] }}</strong><small>{{ ucfirst($reportParticipant['participant_role']) }}{{ $reportCount ? ' · ' . $reportCount . ' report' . ($reportCount === 1 ? '' : 's') . ' uploaded' : '' }}</small></span>
                             <span class="participant-status is-{{ strtolower($reportStatus) }}">{{ $reportStatus }}</span>
                         </label>
                         @endforeach
@@ -4124,7 +4439,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 const name = document.createElement('strong');
                 name.textContent = account.full_name || 'Unnamed Student';
                 const sub = document.createElement('span');
-                sub.textContent = [account.student_number, account.college, account.course].filter(Boolean).join(' Â· ');
+                sub.textContent = [account.student_number, account.college, account.course].filter(Boolean).join(' · ');
                 meta.appendChild(name);
                 meta.appendChild(sub);
 
@@ -4182,7 +4497,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             if (linkedAccountField) linkedAccountField.value = '';
             const hint = document.createElement('div');
             hint.className = 'find-hint';
-            hint.textContent = 'Searchingâ€¦';
+            hint.textContent = 'Searching…';
             studentResultsBox.appendChild(hint);
             try {
                 const response = await fetch(studentLookupUrl + '?student_number=' + encodeURIComponent(query), {
@@ -4249,7 +4564,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 if (linkedAccountField) linkedAccountField.value = '';
                 const hint = document.createElement('div');
                 hint.className = 'find-hint';
-                hint.textContent = 'Searchingâ€¦';
+                hint.textContent = 'Searching…';
                 studentResultsBox.appendChild(hint);
                 try {
                     const response = await fetch(studentLookupUrl + '?student_number=' + encodeURIComponent(query), {
@@ -4687,7 +5002,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 : messageKey.includes('report') ? 'Report Saved'
                 : 'Case Updated';
             const detail = messageKey.includes('classification')
-                ? {!! json_encode('Classification has been set to â€œ' . (string) ($case['case_classification'] ?? '') . 'â€.', $jsonEncodeFlags) !!}                : messageKey.includes('rejected') ? 'The complaint has been rejected successfully.'
+                ? {!! json_encode('Classification has been set to “' . (string) ($case['case_classification'] ?? '') . '”.', $jsonEncodeFlags) !!}                : messageKey.includes('rejected') ? 'The complaint has been rejected successfully.'
                 : messageKey.includes('revision') ? 'The complaint has been returned with the revision instructions.'
                 : message;
             (window.DARISAlert?.toast('success', title, detail) || Swal.fire({ toast: true, position: 'top', icon: 'success', title, text: detail, timer: 4800, showConfirmButton: false, showCloseButton: true, backdrop: false }));

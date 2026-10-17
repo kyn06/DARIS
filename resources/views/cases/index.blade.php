@@ -578,7 +578,7 @@
                                 <td>{{ $case['case_classification'] }}</td>
                                 <td>{{ date('M d, Y', strtotime($case['original_case_date'] ?: $case['submitted_at'])) }}</td>
                                 <td><button class="status status-filter status-{{ status_class($case['status']) }}" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ case_status_label($case['status']) }}</button></td>
-                                <td>@if (!empty($case['migration_review_status']))<span class="status">{{ $case['migration_review_status'] }}</span>@elseâ€”@endif</td>
+                                <td>@if (!empty($case['migration_review_status']))<span class="status">{{ $case['migration_review_status'] }}</span>@else—@endif</td>
                                 <td class="case-actions-cell">
                                     @include('cases.partials.table-actions', ['case' => $case, 'detailsUrl' => case_show_url($case, true)])
                                 </td>
@@ -961,7 +961,7 @@
              * best available date is rendered instead of an empty value. */
             const caseDate = (item) => {
                 const value = String(item.effective_date || item.original_case_date || item.submitted_at || '').trim();
-                if (!value) return 'â€”';
+                if (!value) return '—';
                 return value.includes(':') ? formatDate(value) : formatDateShort(value);
             };
 
@@ -1086,7 +1086,7 @@
                 } else if (source === 'Staff-Assisted') {
                     let channel = String(item.intake_channel || '').trim();
                     if (channel === 'Other' && String(item.intake_channel_other || '').trim()) channel = String(item.intake_channel_other).trim();
-                    label = channel ? `Staff-Assisted Â· ${channel}` : 'Staff-Assisted';
+                    label = channel ? `Staff-Assisted · ${channel}` : 'Staff-Assisted';
                     slug = 'staff-assisted';
                 }
                 const cell = document.createElement('td');
@@ -1106,7 +1106,7 @@
                     appendHighlightedText(badge, value);
                     cell.appendChild(badge);
                 } else {
-                    cell.textContent = 'â€”';
+                    cell.textContent = '—';
                 }
                 row.appendChild(cell);
             };

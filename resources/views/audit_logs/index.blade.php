@@ -224,7 +224,7 @@
 $approvalDetails = \App\Models\CaseApproval::description($approval);
 @endphp
                     <tr>
-                        <td><strong>{{ $approval['action_label'] }}</strong><div class="muted">Case {{ $approval['case_number'] }} Â· {{ $approval['complainant_name'] }}</div><div class="audit-approval-details" title="{{ $approvalDetails }}">{{ $approvalDetails }}</div></td>
+                        <td><strong>{{ $approval['action_label'] }}</strong><div class="muted">Case {{ $approval['case_number'] }} · {{ $approval['complainant_name'] }}</div><div class="audit-approval-details" title="{{ $approvalDetails }}">{{ $approvalDetails }}</div></td>
                         <td>{{ date('M d, Y', strtotime($approval['created_at'])) }}</td>
                         <td>{{ trim($approval['requester_first_name'] . ' ' . $approval['requester_last_name']) }}</td>
                         <td><span class="audit-role">Pending</span></td>
@@ -757,7 +757,7 @@ $start = max(1, $pagination['currentPage'] - 2);
             if (formData.get('date_from')) activeParts.push(`From: ${formData.get('date_from')}`);
             if (formData.get('date_to')) activeParts.push(`To: ${formData.get('date_to')}`);
 
-            auditExportFiltersSummary.textContent = activeParts.length ? activeParts.join(' Â· ') : 'None (All records)';
+            auditExportFiltersSummary.textContent = activeParts.length ? activeParts.join(' · ') : 'None (All records)';
             auditExportColumnsGrid.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = true);
             auditExportFeedback.textContent = '';
             auditExportOverlay.hidden = false;

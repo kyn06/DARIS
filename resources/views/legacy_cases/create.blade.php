@@ -462,7 +462,7 @@
                 if (!response.ok || !result.success) throw new Error(result.message || 'Save failed');
                 draftVersion = Number(result.version);
                 dirty = false;
-                saveStatus.textContent = 'Saved Â· Last saved: ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+                saveStatus.textContent = 'Saved · Last saved: ' + new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
                 return true;
             } catch (error) {
                 saveStatus.textContent = error.message || 'Unable to save';

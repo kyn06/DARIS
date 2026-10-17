@@ -438,7 +438,7 @@
                 const result = await response.json();
                 if (!response.ok || !result.success) throw new Error(result.message || 'Unable to save');
                 revisionDirty = false;
-                revisionStatus.textContent = 'Saved Â· Last saved: ' + new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+                revisionStatus.textContent = 'Saved · Last saved: ' + new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
             } catch (error) {
                 revisionStatus.textContent = error.message;
                 revisionStatus.classList.add('is-error');

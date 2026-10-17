@@ -152,7 +152,7 @@
                         <div style="display:flex;gap:10px;flex-wrap:wrap">
                             <button class="btn btn-secondary" id="saveCounterDraft" type="button"><i class="bi bi-save"></i> Save Draft</button>
                             <button class="btn btn-primary" type="submit" name="case_action" value="submit_counter_statement" data-sicms-processing-label="Submitting statement..." data-swal-confirm="Submit this counter-statement to the SDRU? You will no longer be able to edit it unless the SDRU returns it for revision."><i class="bi bi-send"></i> Submit Counter-Statement</button>
-                            <span class="counter-draft-status" id="counterDraftStatus" role="status" aria-live="polite">{{ trim((string) ($statement['content'] ?? '')) !== '' && !empty($statement['updated_at']) ? 'Draft restored Ã‚Â· last saved ' . date('M d, Y h:i A', strtotime($statement['updated_at'])) . '. Changes save automatically.' : 'Changes save automatically.' }}</span>
+                            <span class="counter-draft-status" id="counterDraftStatus" role="status" aria-live="polite">{{ trim((string) ($statement['content'] ?? '')) !== '' && !empty($statement['updated_at']) ? 'Draft restored · last saved ' . date('M d, Y h:i A', strtotime($statement['updated_at'])) . '. Changes save automatically.' : 'Changes save automatically.' }}</span>
                         </div>
                     </form>
 
@@ -197,7 +197,7 @@
                     <div class="statement-locked">
                         <p class="muted" style="margin:0 0 8px;font-size:12px">
                             @if ($statement['status'] === 'Submitted')
-                                <i class="bi bi-lock-fill"></i> Submitted on {{ date('M d, Y h:i A', strtotime($statement['submitted_at'])) }} Ã¢â‚¬â€ this statement is final unless the SDRU requests a revision.
+                                <i class="bi bi-lock-fill"></i> Submitted on {{ date('M d, Y h:i A', strtotime($statement['submitted_at'])) }} — this statement is final unless the SDRU requests a revision.
                             @else
                                 <i class="bi bi-lock-fill"></i> This case is closed and can no longer be edited.
                             @endif
@@ -216,7 +216,7 @@
                 @else @foreach ($timeline as $event)
                     <div class="timeline-item">
                         <div class="timeline-action">{{ $stageLabel($event['action']) }}</div>
-                        <div class="timeline-time">{{ date('M d, Y h:i A', strtotime($event['created_at'])) }}{!! !empty($event['is_own_action']) ? ' Ã‚Â· You' : '' !!}{!! !empty($event['new_status']) && $event['new_status'] !== $event['action'] ? ' Ã‚Â· Status: ' . h($event['new_status']) : '' !!}</div>
+                        <div class="timeline-time">{{ date('M d, Y h:i A', strtotime($event['created_at'])) }}{!! !empty($event['is_own_action']) ? ' · You' : '' !!}{!! !empty($event['new_status']) && $event['new_status'] !== $event['action'] ? ' · Status: ' . h($event['new_status']) : '' !!}</div>
                     </div>
                 @endforeach @endif
             </section>
@@ -295,7 +295,7 @@
         if (counterSaving) { counterPending = true; return; }
         counterSaving = true;
         counterSaveButton.disabled = true;
-        setCounterStatus('Saving draftÃ¢â‚¬Â¦');
+        setCounterStatus('Saving draft…');
         const body = new FormData();
         body.set('csrf_token', counterForm.elements.csrf_token.value);
         body.set('case_action', 'autosave_counter_statement');
@@ -367,7 +367,7 @@
         const copy = action === 'submit_counter_statement'
             ? { title: 'Submit this counter-statement?', text: 'It will be sent to the SDRU and cannot be edited unless it is returned for revision.', confirm: 'Submit Counter-Statement' }
             : action === 'remove_counter_evidence'
-                ? { title: 'Remove Evidence?', text: `Are you sure you want to remove Ã¢â‚¬Å“${button.dataset.evidenceName || 'this file'}Ã¢â‚¬Â?`, confirm: 'Remove Evidence' }
+                ? { title: 'Remove Evidence?', text: `Are you sure you want to remove “${button.dataset.evidenceName || 'this file'}”?`, confirm: 'Remove Evidence' }
                 : { title: 'Attach these supporting files?', text: button.dataset.swalConfirm, confirm: 'Attach Files' };
         if (action === 'submit_counter_statement') {
             const statement = button.form?.querySelector('[name="statement_content"]');

@@ -150,6 +150,49 @@
         margin-top: 12px;
     }
 
+    .dashboard-filter-chips,
+    .report-filter-chips {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+        margin: -5px 0 14px;
+        min-height: 0;
+    }
+
+    .dashboard-filter-chips:empty,
+    .report-filter-chips:empty { display: none; }
+
+    .active-filter-chip {
+        align-items: center;
+        background: #edf8ed;
+        border: 1px solid #cce5ca;
+        border-radius: 999px;
+        color: #176d25;
+        display: inline-flex;
+        font-size: 11.5px;
+        font-weight: 700;
+        gap: 6px;
+        line-height: 1;
+        padding: 6px 7px 6px 10px;
+    }
+
+    .active-filter-chip button {
+        align-items: center;
+        background: transparent;
+        border: 0;
+        border-radius: 50%;
+        color: inherit;
+        cursor: pointer;
+        display: inline-flex;
+        height: 20px;
+        justify-content: center;
+        padding: 0;
+        width: 20px;
+    }
+
+    .active-filter-chip button:hover { background: rgba(26, 157, 0, .13); }
+
     #dashboardFiltersPanel .section-title {
         font-size: 13.5px;
         margin-bottom: 8px;
@@ -378,6 +421,44 @@
 
     .main-panel .panel .chart-box {
         margin-top: 8px;
+    }
+
+    .chart-box.has-breakdown { align-items: center; display: grid; gap: 14px; grid-template-columns: minmax(150px, .9fr) minmax(180px, 1.1fr); }
+    .chart-visual { height: 100%; min-height: 0; min-width: 0; position: relative; }
+    .chart-breakdown { align-content: center; display: grid; gap: 7px; min-width: 0; }
+    .chart-breakdown-row { align-items: center; display: grid; gap: 7px; grid-template-columns: 9px minmax(0, 1fr); }
+    .chart-breakdown-dot { border-radius: 50%; height: 8px; width: 8px; }
+    .chart-breakdown-copy { color: #536052; font-size: 10.5px; line-height: 1.25; min-width: 0; }
+    .chart-breakdown-copy strong { color: #263326; font-weight: 700; }
+    .chart-breakdown-empty { color: #71806e; font-size: 11px; }
+    .chart-box.has-breakdown .dashboard-chart-empty { grid-column: 1 / -1; }
+    .main-panel .sex-charts-grid { align-items: stretch; grid-auto-rows: 292px; }
+    .main-panel .sex-charts-grid > .panel { align-self: stretch; display: flex; flex-direction: column; grid-row: 1; height: 100%; margin: 0 !important; min-height: 0; padding: 14px; position: relative; top: 0; transform: none !important; }
+    .main-panel .sex-charts-grid > .panel:first-child { grid-column: 1; }
+    .main-panel .sex-charts-grid > .panel:nth-child(2) { grid-column: 2; }
+    .main-panel .sex-charts-grid .section-title { flex: none; min-height: 22px; }
+    .main-panel .sex-charts-grid .section-subtitle { flex: none; min-height: 16px; }
+    .main-panel .sex-charts-grid .chart-box.has-breakdown,
+    .main-panel .coordinator-charts-grid .sex-charts-grid .chart-box.has-breakdown {
+        flex: 1; gap: 12px; grid-template-columns: minmax(0, 46%) minmax(0, 54%); height: auto; margin-top: 4px; min-height: 0;
+    }
+    .main-panel .sex-charts-grid .chart-visual { align-self: stretch; height: 100%; min-height: 0; }
+    .main-panel .sex-charts-grid .chart-breakdown { align-self: stretch; align-content: center; max-height: 220px; overflow-x: hidden; overflow-y: auto; padding: 4px 2px; }
+    .main-panel .sex-charts-grid .chart-breakdown-row { min-height: 25px; }
+    .main-panel .sex-charts-grid .chart-breakdown-copy { font-size: 10px; overflow-wrap: anywhere; }
+    @media (max-width: 680px) {
+        .chart-box.has-breakdown { grid-template-columns: 1fr; }
+        .chart-box.has-breakdown .chart-visual { min-height: 190px; }
+        .chart-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .main-panel .sex-charts-grid { grid-auto-rows: auto; }
+        .main-panel .sex-charts-grid > .panel { min-height: 410px; }
+        .main-panel .sex-charts-grid > .panel,
+        .main-panel .sex-charts-grid > .panel:first-child,
+        .main-panel .sex-charts-grid > .panel:nth-child(2) { grid-column: 1; grid-row: auto; }
+        .main-panel .sex-charts-grid .chart-box.has-breakdown,
+        .main-panel .coordinator-charts-grid .sex-charts-grid .chart-box.has-breakdown { grid-template-columns: 1fr; }
+        .main-panel .sex-charts-grid .chart-visual { height: 210px; min-height: 210px; }
+        .main-panel .sex-charts-grid .chart-breakdown { align-content: start; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 130px; }
     }
 
     .main-panel .coordinator-dashboard-grid {
@@ -808,7 +889,7 @@ $respondentStatCards = [
                     @foreach ($respondentRequiredAction as $respondentCase)
                     <article class="student-case-card">
                         <div>
-                            <div class="student-case-meta" style="margin-top:0">{{ $respondentCase['case_number'] }} Ã‚Â· Filed {{ date('M d, Y', strtotime($respondentCase['submitted_at'])) }}</div>
+                            <div class="student-case-meta" style="margin-top:0">{{ $respondentCase['case_number'] }} · Filed {{ date('M d, Y', strtotime($respondentCase['submitted_at'])) }}</div>
                             <div style="margin-top:3px"><strong>Counter-Statement Required</strong></div>
                         </div>
                         <span class="status-pill status-{{ status_class($respondentCase['status']) }}">{{ $respondentCase['status'] }}</span>
@@ -928,7 +1009,7 @@ $gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', '
                         Go to Account Settings</a>
                 </div>
                 <div class="student-profile-reminder-missing"><strong>Still missing:</strong>
-                    {{ implode(', ', array_slice($profileMissingFields, 0, 5)) . (count($profileMissingFields) > 5 ? ', Ã¢â‚¬Â¦' : '') }}
+                    {{ implode(', ', array_slice($profileMissingFields, 0, 5)) . (count($profileMissingFields) > 5 ? ', …' : '') }}
                 </div>
             </section>
             @endif
@@ -947,7 +1028,7 @@ $gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', '
                             <div>
                                 <a class="student-case-number"
                                     href="{{ route('complaints.case_details') }}?id={{ (int) $studentCase['complaint_id'] }}">{{ $studentCase['case_classification'] }}</a>
-                                <div class="student-case-meta">{{ $studentCase['case_number'] }} Ã‚Â· Submitted
+                                <div class="student-case-meta">{{ $studentCase['case_number'] }} · Submitted
                                     {{ date('M d, Y', strtotime($studentCase['submitted_at'])) }}</div>
                             </div>
                             <span class="status-pill status-{{ status_class($studentCase['status']) }}">{{ case_status_label($studentCase['status'], true) }}</span>
@@ -1071,6 +1152,24 @@ $gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', '
                             </select>
                         </div>
                         <div class="field">
+                            <label for="college">College</label>
+                            <select id="college" name="college">
+                                <option value="">All Colleges</option>
+                                @foreach ($options['colleges'] as $college)
+                                <option value="{{ $college }}" {!! selected($filters['college'], $college) !!}>{{ $college }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="year_level">Year Level</label>
+                            <select id="year_level" name="year_level">
+                                <option value="">All Year Levels</option>
+                                @foreach ($options['year_levels'] as $yearLevel)
+                                <option value="{{ $yearLevel }}" {!! selected($filters['year_level'], $yearLevel) !!}>{{ $yearLevel }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="field">
                             <label for="sex">Sex</label>
                             <select id="sex" name="sex">
                                 <option value="">All Sexes</option>
@@ -1085,6 +1184,7 @@ $gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', '
                             <select id="case_source" name="case_source">
                                 <option value="">All case sources</option>
                                 <option value="Online Submission" {!! selected($filters['case_source'], 'Online Submission') !!}>Online</option>
+                                <option value="Staff-Assisted" {!! selected($filters['case_source'], 'Staff-Assisted') !!}>Staff-Assisted</option>
                                 <option value="Legacy" {!! selected($filters['case_source'], 'Legacy') !!}>Migrated</option>
                             </select>
                         </div>
@@ -1113,6 +1213,7 @@ $gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', '
                     </div>
                 </div>
             </form>
+            <div class="dashboard-filter-chips" id="dashboardFilterChips" aria-label="Active dashboard filters"></div>
 
             @if ($filterError)
                 <div class="filter-error" id="dashboardFilterError" role="alert">{{ $filterError }}</div>
@@ -1297,9 +1398,9 @@ $isHero = $card['key'] === 'total_cases';
                         <div class="section-subtitle">Filings for the last 12 months</div>
                         <div class="chart-box"><canvas id="casesByMonth"></canvas></div>
                     </article>
-                    <article class="panel">
+                    <article class="panel chart-wide">
                         <div class="section-title"><i class="bi bi-pie-chart"></i> Cases by Status</div>
-                        <div class="chart-box"><canvas id="casesByStatus"></canvas></div>
+                        <div class="chart-box has-breakdown"><div class="chart-visual"><canvas id="casesByStatus"></canvas></div><div class="chart-breakdown" data-chart-breakdown="casesByStatus"></div></div>
                     </article>
                     <article class="panel">
                         <div class="section-title"><i class="bi bi-bar-chart"></i> Cases by Classification</div>
@@ -1309,12 +1410,12 @@ $isHero = $card['key'] === 'total_cases';
                         <div class="panel">
                             <div class="section-title"><i class="bi bi-gender-ambiguous"></i> Complainants by Sex</div>
                             <div class="section-subtitle">Male / Female complainants</div>
-                            <div class="chart-box"><canvas id="casesBySex"></canvas></div>
+                            <div class="chart-box has-breakdown"><div class="chart-visual"><canvas id="casesBySex"></canvas></div><div class="chart-breakdown" data-chart-breakdown="casesBySex"></div></div>
                         </div>
                         <div class="panel">
                             <div class="section-title"><i class="bi bi-gender-ambiguous"></i> Respondents by Sex</div>
                             <div class="section-subtitle">Male / Female respondents</div>
-                            <div class="chart-box"><canvas id="respondentsBySex"></canvas></div>
+                            <div class="chart-box has-breakdown"><div class="chart-visual"><canvas id="respondentsBySex"></canvas></div><div class="chart-breakdown" data-chart-breakdown="respondentsBySex"></div></div>
                         </div>
                     </div>
                     @if (!$isCoordinator)
@@ -1446,6 +1547,7 @@ $profileGateMode = 'popup';
         'Escalated': '#cf5525',
         'Archived': '#718078'
     };
+    const dashboardSexColors = { Male: '#1A9D00', Female: '#4338ca', Other: '#e0a800', Unspecified: '#7c8b78' };
     const dashboardCharts = {};
 
     Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
@@ -1530,12 +1632,14 @@ $profileGateMode = 'popup';
         };
 
         if (!canvas) return;
-        const box = canvas.parentElement;
+        const box = canvas.closest('.chart-box') || canvas.parentElement;
         dashboardCharts[id]?.destroy();
         delete dashboardCharts[id];
         box.querySelector('.dashboard-chart-empty')?.remove();
+        box.querySelector('[data-chart-breakdown]')?.replaceChildren();
 
-        if (data.labels.length === 0) {
+        const hasData = data.labels.length > 0 && data.values.some(value => Number(value) > 0);
+        if (!hasData) {
             canvas.hidden = true;
             const empty = document.createElement('div');
             empty.className = 'empty-state dashboard-chart-empty';
@@ -1544,6 +1648,12 @@ $profileGateMode = 'popup';
             return;
         }
         canvas.hidden = false;
+
+        const colors = id === 'casesByStatus'
+            ? data.labels.map(label => caseStatusChartColors[label] || '#7c8b78')
+            : ((id === 'casesBySex' || id === 'respondentsBySex')
+                ? data.labels.map(label => dashboardSexColors[label] || '#7c8b78')
+                : data.labels.map((_, index) => chartPalette[index % chartPalette.length]));
 
         const dataset = {
             label: 'Total',
@@ -1571,9 +1681,7 @@ $profileGateMode = 'popup';
             });
         } else if (type === 'doughnut') {
             Object.assign(dataset, {
-                backgroundColor: id === 'casesByStatus'
-                    ? data.labels.map(label => caseStatusChartColors[label] || '#7c8b78')
-                    : chartPalette,
+                backgroundColor: colors,
                 borderWidth: 0,
                 hoverOffset: 8,
                 spacing: 3
@@ -1593,17 +1701,19 @@ $profileGateMode = 'popup';
                 maintainAspectRatio: false,
                 plugins: {
                     legend: {
-                        display: type === 'doughnut',
-                        position: 'bottom',
-                        labels: {
-                            usePointStyle: true,
-                            pointStyle: 'circle',
-                            boxWidth: 8,
-                            boxHeight: 8,
-                            padding: 16
-                        }
+                        display: false
                     },
-                    tooltip: chartTooltipStyle
+                    tooltip: type === 'doughnut' ? {
+                        ...chartTooltipStyle,
+                        callbacks: {
+                            label(context) {
+                                const values = context.dataset.data || [];
+                                const total = values.reduce((sum, value) => sum + (Number(value) || 0), 0);
+                                const value = Number(context.raw) || 0;
+                                return `${context.label}: ${value} (${total ? (value / total * 100).toFixed(1) : '0.0'}%)`;
+                            }
+                        }
+                    } : chartTooltipStyle
                 },
                 scales: type === 'doughnut' ? {} : {
                     [categoryAxisKey]: {
@@ -1650,6 +1760,30 @@ $profileGateMode = 'popup';
         if (options.showValues) config.options.showValues = true;
 
         dashboardCharts[id] = new Chart(canvas, config);
+        if (type === 'doughnut') renderDashboardBreakdown(id, data, colors);
+    }
+
+    function renderDashboardBreakdown(id, data, colors) {
+        const panel = document.querySelector(`[data-chart-breakdown="${id}"]`);
+        if (!panel) return;
+        panel.replaceChildren();
+        const total = data.values.reduce((sum, value) => sum + (Number(value) || 0), 0);
+        const noun = id === 'casesBySex' ? 'complainants' : (id === 'respondentsBySex' ? 'respondents' : 'cases');
+        data.labels.forEach((label, index) => {
+            const value = Number(data.values[index]) || 0;
+            const row = document.createElement('div');
+            row.className = 'chart-breakdown-row';
+            const dot = document.createElement('span');
+            dot.className = 'chart-breakdown-dot';
+            dot.style.backgroundColor = colors[index] || '#7c8b78';
+            const copy = document.createElement('span');
+            copy.className = 'chart-breakdown-copy';
+            const name = document.createElement('strong');
+            name.textContent = label;
+            copy.append(name, document.createTextNode(` — ${value} ${noun} (${total ? (value / total * 100).toFixed(1) : '0.0'}%)`));
+            row.append(dot, copy);
+            panel.appendChild(row);
+        });
     }
 
     makeChart('casesByMonth', 'bar', {
@@ -1662,8 +1796,8 @@ $profileGateMode = 'popup';
         showValues: true
     });
     makeChart('hearingsByMonth', 'line');
-    makeChart('casesBySex', 'bar', { showValues: true });
-    makeChart('respondentsBySex', 'bar', { showValues: true });
+    makeChart('casesBySex', 'doughnut', { centerLabel: 'COMPLAINANTS' });
+    makeChart('respondentsBySex', 'doughnut', { centerLabel: 'RESPONDENTS' });
 
     const dashboardFilters = document.getElementById('dashboardFilters');
     const dashboardFilterStatus = document.getElementById('dashboardFilterStatus');
@@ -1672,6 +1806,7 @@ $profileGateMode = 'popup';
     const dashboardFiltersToggle = document.getElementById('dashboardFiltersToggle');
     const dashboardFiltersPanel = document.getElementById('dashboardFiltersPanel');
     const dashboardFiltersCount = document.getElementById('dashboardFiltersCount');
+    const dashboardFilterChips = document.getElementById('dashboardFilterChips');
     let dashboardRequest;
     let dashboardFilterTimer;
 
@@ -1690,6 +1825,32 @@ $profileGateMode = 'popup';
             dashboardFiltersCount.hidden = activeCount === 0;
             dashboardFiltersCount.textContent = activeCount;
         }
+        renderDashboardFilterChips();
+    }
+
+    function renderDashboardFilterChips() {
+        if (!dashboardFilterChips || !dashboardFilters) return;
+        dashboardFilterChips.replaceChildren();
+        [...dashboardFilters.elements].filter(control => control.name && control.type !== 'hidden' && String(control.value).trim() !== '').forEach(control => {
+            const label = dashboardFilters.querySelector(`label[for="${CSS.escape(control.id)}"]`)?.textContent.trim() || control.name;
+            const value = control instanceof HTMLSelectElement
+                ? control.options[control.selectedIndex]?.textContent.trim()
+                : control.value;
+            const chip = document.createElement('span');
+            chip.className = 'active-filter-chip';
+            chip.append(document.createTextNode(`${label}: ${value}`));
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.setAttribute('aria-label', `Remove ${label} filter`);
+            remove.innerHTML = '<i class="bi bi-x" aria-hidden="true"></i>';
+            remove.addEventListener('click', () => {
+                control.value = '';
+                updateDashboardFilterButton();
+                applyDashboardFilters();
+            });
+            chip.appendChild(remove);
+            dashboardFilterChips.appendChild(chip);
+        });
     }
 
     dashboardFiltersToggle?.addEventListener('click', event => {
@@ -1811,6 +1972,7 @@ $profileGateMode = 'popup';
         const params = new URLSearchParams(new FormData(dashboardFilters));
         params.set('ajax', 'dashboard');
         dashboardFilters.classList.add('sicms-ajax-loading');
+        dashboardFilters.setAttribute('aria-busy', 'true');
         dashboardFilterStatus.textContent = 'Updating dashboard...';
 
         try {
@@ -1842,8 +2004,8 @@ $profileGateMode = 'popup';
                 showValues: true
             });
             makeChart('hearingsByMonth', 'line');
-            makeChart('casesBySex', 'bar', { showValues: true });
-            makeChart('respondentsBySex', 'bar', { showValues: true });
+            makeChart('casesBySex', 'doughnut', { centerLabel: 'COMPLAINANTS' });
+            makeChart('respondentsBySex', 'doughnut', { centerLabel: 'RESPONDENTS' });
             history.replaceState({}, '', dashboardFilters.action);
             dashboardFilterStatus.textContent = 'Dashboard updated.';
             const dashboardErrorBox = document.getElementById('dashboardFilterError');
@@ -1855,6 +2017,7 @@ $profileGateMode = 'popup';
             if (error.name !== 'AbortError') dashboardFilterStatus.textContent = error.message;
         } finally {
             dashboardFilters.classList.remove('sicms-ajax-loading');
+            dashboardFilters.removeAttribute('aria-busy');
             updateDashboardFilterButton();
         }
     }
@@ -1880,6 +2043,7 @@ $profileGateMode = 'popup';
     if (dashboardFilters) {
         [...dashboardFilters.elements].forEach(control => { if (control.name) control.value = ''; });
         history.replaceState({}, '', dashboardFilters.action);
+        updateDashboardFilterButton();
         applyDashboardFilters();
     }
 

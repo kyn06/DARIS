@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Previous Versions â€” {{ $case['case_number'] }} | DARIS</title>
+    <title>Previous Versions — {{ $case['case_number'] }} | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -60,7 +60,7 @@
     <div class="dashboard-shell">
         @include('layouts.sidebar')
         <div class="app-content">
-            @include('layouts.topbar', ['pageTitle' => 'Previous Versions â€” ' . $case['case_number']])
+            @include('layouts.topbar', ['pageTitle' => 'Previous Versions — ' . $case['case_number']])
             <main class="versions-wrap">
                 <div class="versions-back-row">
                     <a class="btn btn-primary versions-back" href="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}">

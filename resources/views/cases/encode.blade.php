@@ -119,7 +119,7 @@
                             <strong><i class="bi bi-exclamation-triangle"></i> Possible duplicate</strong>
                             <ul class="duplicate-list">
                                 @foreach ($possibleDuplicates as $duplicate)
-                                    <li><a href="{{ case_show_url($duplicate) }}" target="_blank" rel="noopener">{{ $duplicate['case_number'] }}</a> Â· {{ case_status_label($duplicate['status']) }} Â· {{ $duplicate['case_source'] ?: 'Online Submission' }} Â· {{ date('M d, Y', strtotime($duplicate['submitted_at'])) }}</li>
+                                    <li><a href="{{ case_show_url($duplicate) }}" target="_blank" rel="noopener">{{ $duplicate['case_number'] }}</a> · {{ case_status_label($duplicate['status']) }} · {{ $duplicate['case_source'] ?: 'Online Submission' }} · {{ date('M d, Y', strtotime($duplicate['submitted_at'])) }}</li>
                                 @endforeach
                             </ul>
                             <label class="check-row"><input type="checkbox" name="confirm_not_duplicate" value="1"> <span>I reviewed the case(s) above and this is a separate complaint.</span></label>
@@ -563,7 +563,7 @@
             if (draftSaving) { draftPending = true; return; }
             draftSaving = true;
             saveDraftButton.disabled = true;
-            setDraftStatus('Saving draftâ€¦');
+            setDraftStatus('Saving draft…');
             const body = new FormData();
             body.set('csrf_token', form.querySelector('[name=csrf_token], [name=_token]')?.value || '');
             body.set('_token', form.querySelector('[name=_token], [name=csrf_token]')?.value || '');

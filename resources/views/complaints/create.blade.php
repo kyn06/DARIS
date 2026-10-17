@@ -589,7 +589,7 @@ $profileGateMode = 'auto';
             if (complaintDraftSaving) { complaintDraftPending = true; return; }
             complaintDraftSaving = true;
             saveComplaintDraftButton.disabled = true;
-            setComplaintDraftStatus('Saving draftâ€¦');
+            setComplaintDraftStatus('Saving draft…');
             const body = new FormData();
             body.set('csrf_token', complaintForm.elements.csrf_token.value);
             body.set('submission_token', complaintForm.elements.submission_token.value);

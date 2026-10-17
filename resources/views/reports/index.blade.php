@@ -272,6 +272,129 @@
             margin-top: 16px;
         }
 
+        .report-filter-chips {
+            align-items: center;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            flex-basis: 100%;
+            margin: 0;
+            order: 3;
+        }
+
+        .report-filter-chips:empty { display: none; }
+
+        .active-filter-chip {
+            align-items: center;
+            background: #edf8ed;
+            border: 1px solid #cce5ca;
+            border-radius: 999px;
+            color: #176d25;
+            display: inline-flex;
+            font-size: 11.5px;
+            font-weight: 700;
+            gap: 6px;
+            line-height: 1;
+            padding: 6px 7px 6px 10px;
+        }
+
+        .active-filter-chip button {
+            align-items: center;
+            background: transparent;
+            border: 0;
+            border-radius: 50%;
+            color: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            height: 20px;
+            justify-content: center;
+            padding: 0;
+            width: 20px;
+        }
+
+        .active-filter-chip button:hover { background: rgba(26, 157, 0, .13); }
+
+        .chart-box.has-breakdown { align-items: center; display: grid; gap: 12px; grid-template-columns: minmax(125px, .85fr) minmax(155px, 1.15fr); }
+        .chart-visual { height: 100%; min-height: 0; min-width: 0; position: relative; }
+        .chart-breakdown { align-content: center; display: grid; gap: 7px; min-width: 0; }
+        .chart-breakdown-row { align-items: center; display: grid; gap: 7px; grid-template-columns: 8px minmax(0, 1fr); }
+        .chart-breakdown-dot { border-radius: 50%; height: 8px; width: 8px; }
+        .chart-breakdown-copy { color: #596756; font-size: 9.5px; line-height: 1.25; min-width: 0; }
+        .chart-breakdown-copy strong { color: #263326; font-weight: 700; }
+        .analytics-chart-card.is-scroll-chart .chart-box { overflow-x: hidden; overflow-y: auto; padding-right: 5px; scrollbar-color: #bfd7bc transparent; scrollbar-width: thin; }
+        .analytics-chart-card.is-scroll-chart .chart-visual { flex: none; min-height: 220px; width: 100%; }
+
+        /* Head of SDRU analytics: compact reference-aligned dashboard. */
+        .head-report-analytics .wrap { max-width: none; padding: 18px 20px 28px; }
+        .head-report-analytics .reports-toolbar { margin-bottom: 14px; }
+        .head-report-analytics .report-section { margin-bottom: 14px; }
+        .head-report-analytics #analyticsView > .section-heading { margin: 2px 0 8px; }
+        .head-report-analytics .section-heading { align-items: flex-end; display: flex; justify-content: space-between; margin-bottom: 8px; }
+        .head-report-analytics .section-heading h2 { font-size: 14px; }
+        .head-report-analytics .section-caption { color: #71806e; font-size: 10.5px; margin: 2px 0 0; }
+        .head-report-analytics .analytics-summary-grid { display: grid; gap: 9px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .head-report-analytics .analytics-kpi {
+            align-items: center; display: grid; gap: 10px; grid-template-columns: 36px minmax(0, 1fr); min-height: 72px; padding: 10px 12px;
+        }
+        .head-report-analytics .analytics-kpi:hover,
+        .head-report-analytics .analytics-chart-card:hover,
+        .head-report-analytics .hearing-stat:hover { transform: none; }
+        .head-report-analytics .analytics-kpi-icon,
+        .head-report-analytics .hearing-stat-icon {
+            align-items: center; background: var(--kpi-soft, #edf8ed); border-radius: 50%; color: var(--kpi-color, #1a8c2b); display: inline-flex; flex: none; height: 36px; justify-content: center; width: 36px;
+        }
+        .head-report-analytics .analytics-kpi-copy { display: flex; flex-direction: column; min-width: 0; }
+        .head-report-analytics .analytics-kpi-copy strong { color: #172017; font-size: 21px; line-height: 1; order: 1; }
+        .head-report-analytics .analytics-kpi-copy span { color: #61705e; font-size: 10.5px; font-weight: 700; letter-spacing: 0; margin: 5px 0 0; order: 2; text-transform: none; }
+        .head-report-analytics .hearing-stats { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .head-report-analytics .hearing-stat { align-items: center; display: grid; gap: 10px; grid-template-columns: 36px minmax(0, 1fr); min-height: 72px !important; padding: 10px 12px !important; }
+        .head-report-analytics .hearing-stat-copy { display: flex; flex-direction: column; }
+        .head-report-analytics .hearing-stat-copy strong { color: #172017; font-size: 20px !important; line-height: 1; order: 1; }
+        .head-report-analytics .hearing-stat-copy span { font-size: 10.5px; margin-top: 5px; order: 2; text-transform: none; }
+        .head-report-analytics .analytics-chart-grid { align-items: stretch; display: grid; gap: 10px; grid-auto-rows: 310px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 14px; }
+        .head-report-analytics .analytics-chart-card { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 12px; }
+        .head-report-analytics .analytics-chart-card h2 { font-size: 12.5px; margin: 0; }
+        .head-report-analytics .chart-subtitle { color: #788576; font-size: 10px; margin: 2px 0 7px; }
+        .head-report-analytics .analytics-chart-card .chart-box { flex: 1; height: 245px; min-height: 0; }
+        .head-report-analytics .sex-disaggregated { margin-top: 4px; }
+        .head-report-analytics .sex-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .head-report-analytics .sex-charts { align-items: stretch; grid-auto-rows: 300px; }
+        .head-report-analytics .sex-charts .analytics-chart-card { align-self: stretch; display: flex; grid-row: 1; height: 100%; margin: 0 !important; min-height: 0; position: relative; top: 0; transform: none !important; }
+        .head-report-analytics .sex-charts .analytics-chart-card:first-child { grid-column: 1; }
+        .head-report-analytics .sex-charts .analytics-chart-card:nth-child(2) { grid-column: 2; }
+        .head-report-analytics .sex-charts .analytics-chart-card h2 { letter-spacing: 0; text-align: left; text-transform: none; }
+        .head-report-analytics .sex-charts .chart-subtitle { flex: none; min-height: 13px; }
+        .head-report-analytics .sex-charts .chart-box.has-breakdown { flex: 1; gap: 12px; grid-template-columns: minmax(0, 46%) minmax(0, 54%); height: auto; min-height: 0; }
+        .head-report-analytics .sex-charts .chart-visual { align-self: stretch; height: 100%; min-height: 0; }
+        .head-report-analytics .sex-charts .chart-breakdown { align-self: stretch; align-content: center; max-height: 220px; overflow-x: hidden; overflow-y: auto; padding: 4px 2px; }
+        .head-report-analytics .sex-charts .chart-breakdown-row { min-height: 25px; }
+        .head-report-analytics .sex-charts .chart-breakdown-copy { font-size: 10px; overflow-wrap: anywhere; }
+        .head-report-analytics .sex-data-range { font-size: 11px; margin: 0; }
+        @media (max-width: 1180px) {
+            .head-report-analytics .analytics-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .head-report-analytics .analytics-chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 720px) {
+            .head-report-analytics .wrap { padding: 14px 12px 24px; }
+            .head-report-analytics .analytics-summary-grid,
+            .head-report-analytics .hearing-stats,
+            .head-report-analytics .analytics-chart-grid,
+            .head-report-analytics .sex-charts { grid-template-columns: 1fr; }
+            .head-report-analytics .analytics-chart-card { min-height: 280px; }
+            .head-report-analytics .analytics-chart-grid { grid-auto-rows: minmax(290px, auto); }
+            .head-report-analytics .section-heading { align-items: flex-start; flex-direction: column; gap: 3px; }
+            .chart-box.has-breakdown { grid-template-columns: 1fr; }
+            .chart-box.has-breakdown .chart-visual { min-height: 175px; }
+            .chart-breakdown { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .head-report-analytics .sex-charts { grid-auto-rows: 410px; }
+            .head-report-analytics .sex-charts .analytics-chart-card,
+            .head-report-analytics .sex-charts .analytics-chart-card:first-child,
+            .head-report-analytics .sex-charts .analytics-chart-card:nth-child(2) { grid-column: 1; grid-row: auto; }
+            .head-report-analytics .sex-charts .chart-box.has-breakdown { grid-template-columns: 1fr; }
+            .head-report-analytics .sex-charts .chart-visual { height: 210px; min-height: 210px; }
+            .head-report-analytics .sex-charts .chart-breakdown { align-content: start; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 130px; }
+        }
+
         .export-group {
             align-items: center;
             display: flex;
@@ -502,11 +625,8 @@
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
 </head>
 
-@php
-    $reportRoleKey = strtolower(str_replace(['_', ' '], '-', (string) ($user['role'] ?? '')));
-    $headAnalyticsOnly = in_array($reportRoleKey, ['head-of-sdru', 'sdru-head'], true);
-@endphp
-<body class="{{ $isPrint ? 'report-print-view' : '' }}">
+@php $headAnalyticsOnly = true; @endphp
+<body class="{{ $isPrint ? 'report-print-view' : '' }} {{ $headAnalyticsOnly ? 'head-report-analytics' : '' }}">
     <div class="dashboard-shell {!! $isPrint ? 'sicms-print-allowed' : '' !!}">
         @include('layouts.sidebar')
         <div class="app-content">
@@ -627,11 +747,38 @@
                         @endforeach
                     </select>
                 </div>
+                <div class="field">
+                    <label for="department">Course</label>
+                    <select id="department" name="department">
+                        <option value="">All Courses</option>
+                        @foreach (($options['departments'] ?? []) as $department)
+                            <option value="{{ $department }}" {!! selected($filters['department'], $department) !!}>{{ $department }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="year_level">Year Level</label>
+                    <select id="year_level" name="year_level">
+                        <option value="">All Year Levels</option>
+                        @foreach (($options['year_levels'] ?? []) as $yearLevel)
+                            <option value="{{ $yearLevel }}" {!! selected($filters['year_level'], $yearLevel) !!}>{{ $yearLevel }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="sex">Sex</label>
+                    <select id="sex" name="sex">
+                        <option value="">All Sexes</option>
+                        @foreach (($options['sexes'] ?? []) as $sex)
+                            <option value="{{ $sex }}" {!! selected($filters['sex'], $sex) !!}>{{ $sex }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 </div>
             </fieldset>
             </div>
                     <div class="actions">
-                        <button class="btn btn-secondary" id="resetFilters" type="button"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
+                        <button class="btn btn-secondary" id="resetFilters" type="button"><i class="bi bi-arrow-counterclockwise"></i> Reset Filters</button>
                     </div>
                 </div>
             </form>
@@ -640,6 +787,7 @@
                 <a class="btn btn-primary" data-export="excel" href="{{ query_with(['export' => 'excel', 'csrf_token' => \App\Helpers\Security::csrfToken()]) }}"><i class="bi bi-file-earmark-spreadsheet"></i> Generate Excel</a>
                 <a class="btn btn-primary" data-export="print" href="{{ query_with(['export' => 'print', 'csrf_token' => \App\Helpers\Security::csrfToken()]) }}" target="_blank"><i class="bi bi-printer"></i> Print Diagram</a>
             </div>
+        <div class="report-filter-chips" id="reportFilterChips" aria-label="Active report filters"></div>
             <div class="pdf-columns-overlay" id="pdfColumnsOverlay" hidden>
                 <div class="pdf-columns-modal" role="dialog" aria-modal="true" aria-labelledby="pdfColumnsTitle">
                     <h2 id="pdfColumnsTitle">Choose Columns to Include</h2>
@@ -662,23 +810,23 @@
         <section id="analyticsView" {!! !$headAnalyticsOnly && $mode !== 'analytics' ? 'hidden' : '' !!}>
         <section class="report-section" aria-labelledby="case-summary-title">
             <div class="section-heading">
-                <h2 id="case-summary-title">Case Summary</h2>
+                <div><h2 id="case-summary-title">Case Summary</h2><p class="section-caption">Overview of cases in the selected period.</p></div>
             </div>
-            <div class="cards">
+            <div class="cards analytics-summary-grid">
             @foreach ([
-                'Total Cases' => 'total_cases',
-                'Pending Verification' => 'pending_verification_cases',
-                'Verified' => 'verified_cases',
-                'Under Investigation' => 'under_investigation_cases',
-                'Returned for Revision' => 'returned_for_revision_cases',
-                'Rejected' => 'rejected_cases',
-                'Resolved' => 'resolved_cases',
-                'Escalated' => 'escalated_cases',
-                'Archived' => 'archived_cases',
-            ] as $label => $key)
-                <article class="card">
-                    <span>{{ $label }}</span>
-                    <strong data-summary="{{ $key }}">{!! (int) ($summary[$key] ?? 0) !!}</strong>
+                ['Total Cases', 'total_cases', 'bi-files', '#1a8c2b', '#edf8ed'],
+                ['Pending Verification', 'pending_verification_cases', 'bi-clock-history', '#b87900', '#fff7df'],
+                ['Verified', 'verified_cases', 'bi-patch-check', '#3265a8', '#eef4ff'],
+                ['Under Investigation', 'under_investigation_cases', 'bi-search', '#276b57', '#eaf7f2'],
+                ['Returned for Revision', 'returned_for_revision_cases', 'bi-arrow-counterclockwise', '#b87900', '#fff7df'],
+                ['Rejected', 'rejected_cases', 'bi-x-lg', '#bd3e38', '#fff0ef'],
+                ['Resolved', 'resolved_cases', 'bi-check-circle', '#16865f', '#eaf8f2'],
+                ['Escalated', 'escalated_cases', 'bi-arrow-up-right-circle', '#a14f23', '#fff2e9'],
+                ['Archived', 'archived_cases', 'bi-archive', '#66756a', '#f0f3f0'],
+            ] as [$label, $key, $icon, $color, $soft])
+                <article class="card analytics-kpi" style="--kpi-color:{{ $color }};--kpi-soft:{{ $soft }}">
+                    <span class="analytics-kpi-icon"><i class="bi {{ $icon }}" aria-hidden="true"></i></span>
+                    <div class="analytics-kpi-copy"><span>{{ $label }}</span><strong data-summary="{{ $key }}">{!! (int) ($summary[$key] ?? 0) !!}</strong></div>
                 </article>
             @endforeach
             </div>
@@ -686,13 +834,13 @@
 
         <section class="report-section hearing-section" aria-labelledby="hearing-summary-title">
             <div class="section-heading">
-                <h2 id="hearing-summary-title">Hearing Summary</h2>
+                <div><h2 id="hearing-summary-title">Hearing Summary</h2><p class="section-caption">Current hearing activity for the selected period.</p></div>
             </div>
             <div class="hearing-stats">
-                @foreach (['Scheduled Hearings' => 'scheduled_hearings', 'Hearings Today' => 'hearings_today', 'Completed Hearings' => 'completed_hearings'] as $label => $key)
-                    <article class="panel hearing-stat" style="min-height: 60px; padding: 10px 12px;">
-                        <span>{{ $label }}</span>
-                        <strong data-summary="{{ $key }}" style="font-size: 20px;">{!! (int) ($summary[$key] ?? 0) !!}</strong>
+                @foreach ([['Scheduled Hearings', 'scheduled_hearings', 'bi-calendar-event'], ['Hearings Today', 'hearings_today', 'bi-play-circle'], ['Completed Hearings', 'completed_hearings', 'bi-check-circle']] as [$label, $key, $icon])
+                    <article class="panel hearing-stat">
+                        <span class="hearing-stat-icon"><i class="bi {{ $icon }}" aria-hidden="true"></i></span>
+                        <div class="hearing-stat-copy"><span>{{ $label }}</span><strong data-summary="{{ $key }}">{!! (int) ($summary[$key] ?? 0) !!}</strong></div>
                     </article>
                 @endforeach
             </div>
@@ -700,20 +848,21 @@
 
         <div class="filter-error" id="reportFilterError" {!! empty($errors) ? 'hidden' : '' !!}>{{ implode(' ', $errors) }}</div>
 
-        <div class="section-heading"><h2>Case Analytics</h2></div>
-        <section class="charts" aria-label="Report charts" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+        <div class="section-heading"><div><h2>Case Analytics</h2><p class="section-caption">Distribution and volume of cases.</p></div></div>
+        <section class="charts analytics-chart-grid" aria-label="Report charts">
             @foreach ([
-                'casesByMonth' => 'Cases by Month',
-                'casesByYear' => 'Cases by Year',
-                'casesByClassification' => 'Cases by Classification',
-                'casesByStatus' => 'Cases by Status',
-                'casesByCollege' => 'Cases by College',
-                'casesByCoordinator' => 'Cases by Coordinator',
-            ] as $key => $title)
-                <article class="panel">
-                    <h2>{{ $title }}</h2>
-                    <div class="chart-box">
-                        <canvas id="{{ $key }}"></canvas>
+                ['casesByMonth', 'Cases by Month', 'Monthly case volume'],
+                ['casesByClassification', 'Cases by Classification', 'Distribution of cases'],
+                ['casesByStatus', 'Cases by Status', 'Distribution by workflow status'],
+                ['casesByYear', 'Cases by Year', 'Total cases per year'],
+                ['casesByCollege', 'Cases by College', 'Distribution across colleges'],
+                ['casesByCoordinator', 'Cases by Coordinator', 'Distribution of assigned cases'],
+            ] as [$key, $title, $subtitle])
+                <article class="panel analytics-chart-card">
+                    <h2>{{ $title }}</h2><p class="chart-subtitle">{{ $subtitle }}</p>
+                    <div class="chart-box{{ in_array($key, ['casesByClassification'], true) ? ' has-breakdown' : '' }}">
+                        <div class="chart-visual"><canvas id="{{ $key }}"></canvas></div>
+                        @if (in_array($key, ['casesByClassification'], true))<div class="chart-breakdown" data-chart-breakdown="{{ $key }}"></div>@endif
                         <div class="chart-empty" data-chart-empty="{{ $key }}">No records found for the selected filters.</div>
                     </div>
                 </article>
@@ -722,21 +871,23 @@
 
         <section class="report-section sex-disaggregated" aria-labelledby="sex-disaggregated-title">
             <div class="section-heading">
-                <h2 id="sex-disaggregated-title"><i class="bi bi-gender-ambiguous"></i> SEX-DISAGGREGATED DATA</h2>
+                <div><h2 id="sex-disaggregated-title"><i class="bi bi-gender-ambiguous"></i> Sex-Disaggregated Data</h2><p class="section-caption">Distribution of complainants and respondents.</p></div>
                 <div class="sex-data-range">Year Range: <span id="sexDataRange">{{ $sexRange }}</span></div>
             </div>
             <div class="charts sex-charts">
-                <article class="panel">
-                    <h2>COMPLAINANTS</h2>
-                    <div class="chart-box">
-                        <canvas id="sexComplainants"></canvas>
+                <article class="panel analytics-chart-card">
+                    <h2>Complainants by Sex</h2><p class="chart-subtitle">Distribution of complainants</p>
+                    <div class="chart-box has-breakdown">
+                        <div class="chart-visual"><canvas id="sexComplainants"></canvas></div>
+                        <div class="chart-breakdown" data-chart-breakdown="sexComplainants"></div>
                         <div class="chart-empty" data-chart-empty="sexComplainants">No sex records found for the selected filters.</div>
                     </div>
                 </article>
-                <article class="panel">
-                    <h2>RESPONDENTS</h2>
-                    <div class="chart-box">
-                        <canvas id="sexRespondents"></canvas>
+                <article class="panel analytics-chart-card">
+                    <h2>Respondents by Sex</h2><p class="chart-subtitle">Distribution of respondents</p>
+                    <div class="chart-box has-breakdown">
+                        <div class="chart-visual"><canvas id="sexRespondents"></canvas></div>
+                        <div class="chart-breakdown" data-chart-breakdown="sexRespondents"></div>
                         <div class="chart-empty" data-chart-empty="sexRespondents">No sex records found for the selected filters.</div>
                     </div>
                 </article>
@@ -1053,18 +1204,66 @@
                 const meta = chart.getDatasetMeta(0);
                 if (!meta || !meta.data.length) return;
                 const ctx = chart.ctx;
+                const horizontal = chart.options.indexAxis === 'y';
                 ctx.save();
-                ctx.font = '700 13px ' + Chart.defaults.font.family;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'bottom';
+                ctx.font = '700 11px ' + Chart.defaults.font.family;
+                ctx.textAlign = horizontal ? 'left' : 'center';
+                ctx.textBaseline = horizontal ? 'middle' : 'bottom';
                 meta.data.forEach((bar, index) => {
                     const value = Number(chart.data.datasets[0].data[index]) || 0;
                     if (!value) return;
                     ctx.fillStyle = '#123c1b';
-                    ctx.fillText(String(value), bar.x, bar.y - 6);
+                    ctx.fillText(String(value), horizontal ? bar.x + 6 : bar.x, horizontal ? bar.y : bar.y - 5);
                 });
                 ctx.restore();
             }
+        };
+
+        const doughnutCenterTotal = {
+            id: 'doughnutCenterTotal',
+            afterDraw(chart) {
+                if (chart.config.type !== 'doughnut') return;
+                const values = chart.data.datasets[0]?.data || [];
+                const total = values.reduce((sum, value) => sum + (Number(value) || 0), 0);
+                const area = chart.chartArea;
+                if (!area) return;
+                const ctx = chart.ctx;
+                const x = (area.left + area.right) / 2;
+                const y = (area.top + area.bottom) / 2;
+                ctx.save();
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#172017';
+                ctx.font = '800 18px ' + Chart.defaults.font.family;
+                ctx.fillText(String(total), x, y - 5);
+                ctx.fillStyle = '#71806e';
+                ctx.font = '600 9px ' + Chart.defaults.font.family;
+                ctx.fillText('TOTAL', x, y + 12);
+                ctx.restore();
+            }
+        };
+
+        const renderReportBreakdown = (id, data, colors) => {
+            const panel = document.querySelector(`[data-chart-breakdown="${id}"]`);
+            if (!panel) return;
+            panel.replaceChildren();
+            const total = data.values.reduce((sum, value) => sum + (Number(value) || 0), 0);
+            const noun = id === 'sexComplainants' ? 'complainants' : (id === 'sexRespondents' ? 'respondents' : 'cases');
+            data.labels.forEach((label, index) => {
+                const value = Number(data.values[index]) || 0;
+                const row = document.createElement('div');
+                row.className = 'chart-breakdown-row';
+                const dot = document.createElement('span');
+                dot.className = 'chart-breakdown-dot';
+                dot.style.backgroundColor = colors[index] || '#7c8b78';
+                const copy = document.createElement('span');
+                copy.className = 'chart-breakdown-copy';
+                const name = document.createElement('strong');
+                name.textContent = label;
+                copy.append(name, document.createTextNode(` — ${value} ${noun} (${total ? (value / total * 100).toFixed(1) : '0.0'}%)`));
+                row.append(dot, copy);
+                panel.appendChild(row);
+            });
         };
 
         const renderCharts = (dataSet) => Object.entries(dataSet).forEach(([id, data]) => {
@@ -1074,8 +1273,22 @@
                 return;
             }
 
+            const chartBox = canvas.closest('.chart-box');
+            const chartCard = canvas.closest('.analytics-chart-card');
+            const chartVisual = canvas.closest('.chart-visual');
+            let displayData = { labels: [...data.labels], values: [...data.values] };
+            if (id === 'casesByCollege') {
+                const ranked = displayData.labels.map((label, index) => ({ label, value: Number(displayData.values[index]) || 0 }))
+                    .sort((left, right) => right.value - left.value || String(left.label).localeCompare(String(right.label)));
+                displayData = { labels: ranked.map(item => item.label), values: ranked.map(item => item.value) };
+                const needsScroll = ranked.length > 8;
+                chartCard?.classList.toggle('is-scroll-chart', needsScroll);
+                if (chartVisual) chartVisual.style.height = needsScroll ? `${Math.max(245, ranked.length * 30)}px` : '100%';
+                if (chartBox) chartBox.scrollTop = 0;
+            }
             const emptyState = document.querySelector(`[data-chart-empty="${id}"]`);
-            const hasData = data.values.some((value) => Number(value) > 0);
+            document.querySelector(`[data-chart-breakdown="${id}"]`)?.replaceChildren();
+            const hasData = displayData.values.some((value) => Number(value) > 0);
             canvas.hidden = !hasData;
             if (emptyState) emptyState.style.display = hasData ? 'none' : 'flex';
 
@@ -1084,58 +1297,91 @@
                 Chart.getChart(canvas)?.destroy();
                 if (!hasData) return;
 
-                const isLine = id.includes('Month');
+                const isLine = id === 'casesByMonth';
                 const isSexChart = id === 'sexComplainants' || id === 'sexRespondents';
+                const isDoughnut = id === 'casesByClassification' || isSexChart;
+                const isHorizontal = id === 'casesByCollege';
+                const chartType = isLine ? 'line' : (isDoughnut ? 'doughnut' : 'bar');
+                const colors = id === 'casesByStatus'
+                    ? displayData.labels.map((label) => caseStatusChartColors[label] || '#7c8b78')
+                    : (isSexChart ? displayData.labels.map((label) => sexBarColors[label] || '#1A9D00') : displayData.labels.map((_, index) => palette[index % palette.length]));
                 const dataset = isLine ? {
                     label: 'Total',
-                    data: data.values,
+                    data: displayData.values,
                     borderColor: '#1A9D00',
                     backgroundColor: lineGradientFill,
-                    borderWidth: 3,
+                    borderWidth: 2.5,
                     fill: true,
-                    tension: 0.4,
-                    pointRadius: 0,
+                    tension: 0.35,
+                    pointRadius: 2,
                     pointHoverRadius: 5,
+                    pointHitRadius: 12,
                     pointBackgroundColor: '#1A9D00',
                     pointBorderColor: '#fff',
                     pointBorderWidth: 2
+                } : isDoughnut ? {
+                    label: 'Cases',
+                    data: displayData.values,
+                    backgroundColor: colors,
+                    borderColor: '#ffffff',
+                    borderWidth: 2,
+                    hoverOffset: 5,
+                    spacing: 1
                 } : {
                     label: 'Total',
-                    data: data.values,
-                    backgroundColor: id === 'casesByStatus'
-                        ? data.labels.map((label) => caseStatusChartColors[label] || '#7c8b78')
-                        : (isSexChart ? data.labels.map((label) => sexBarColors[label] || '#1A9D00') : data.labels.map((_, index) => palette[index % palette.length])),
+                    data: displayData.values,
+                    backgroundColor: colors,
                     borderWidth: 0,
-                    borderRadius: 8,
-                    maxBarThickness: isSexChart ? 54 : 36
+                    borderRadius: 6,
+                    maxBarThickness: isHorizontal ? 19 : 34,
+                    categoryPercentage: isHorizontal ? .72 : .8,
+                    barPercentage: .86
                 };
 
                 const config = {
-                    type: isLine ? 'line' : 'bar',
-                    data: { labels: data.labels, datasets: [dataset] },
+                    type: chartType,
+                    data: { labels: displayData.labels, datasets: [dataset] },
                     options: {
+                        indexAxis: isHorizontal ? 'y' : 'x',
                         maintainAspectRatio: false,
-                        showValues: isSexChart,
+                        showValues: !isDoughnut,
                         plugins: {
                             legend: { display: false },
-                            tooltip: reportTooltipStyle
+                            tooltip: {
+                                ...reportTooltipStyle,
+                                callbacks: isDoughnut ? {
+                                    label(context) {
+                                        const values = context.dataset.data || [];
+                                        const total = values.reduce((sum, value) => sum + (Number(value) || 0), 0);
+                                        const value = Number(context.raw) || 0;
+                                        return `${context.label}: ${value} (${total ? (value / total * 100).toFixed(1) : '0.0'}%)`;
+                                    }
+                                } : undefined
+                            }
                         },
-                        layout: isSexChart ? { padding: { top: 24 } } : undefined,
-                        scales: {
-                            x: { grid: { display: false }, border: { display: false } },
+                        layout: isDoughnut ? { padding: 4 } : { padding: { top: 14, right: isHorizontal ? 24 : 4 } },
+                        scales: isDoughnut ? {} : {
+                            x: {
+                                beginAtZero: isHorizontal,
+                                grid: { display: isHorizontal, color: 'rgba(219, 231, 216, .5)' },
+                                border: { display: false },
+                                ticks: { autoSkip: true, maxTicksLimit: isLine ? 12 : undefined, maxRotation: id === 'casesByCoordinator' ? 20 : 0, padding: 6, precision: isHorizontal ? 0 : undefined }
+                            },
                             y: {
                                 beginAtZero: true,
                                 border: { display: false },
-                                grid: { color: 'rgba(219, 231, 216, .55)', drawTicks: false },
-                                ticks: { precision: 0, padding: 8 }
+                                grid: { display: !isHorizontal, color: 'rgba(219, 231, 216, .55)', drawTicks: false },
+                                ticks: { autoSkip: false, precision: 0, padding: 8 }
                             }
                         }
                     },
-                    plugins: isSexChart ? [barValueLabels] : []
+                    plugins: isDoughnut ? [doughnutCenterTotal] : [barValueLabels]
                 };
                 if (isLine) config.options.interaction = { mode: 'index', intersect: false };
+                if (isDoughnut) config.options.cutout = '62%';
 
                 chartInstances[id] = new Chart(canvas, config);
+                if (isDoughnut) renderReportBreakdown(id, displayData, colors);
             } catch (error) {
                 console.error(`Unable to render chart ${id}:`, error);
             }
@@ -1272,7 +1518,7 @@
                 const selectedYear = yearSelect ? yearSelect.value : '';
                 if (selectedYear) rangeEl.textContent = 'Year ' + selectedYear;
                 else if (yearly.trend.labels && yearly.trend.labels.length) {
-                    rangeEl.textContent = 'All Years Â· ' + yearly.trend.labels[0] + ' â€“ ' + yearly.trend.labels[yearly.trend.labels.length - 1];
+                    rangeEl.textContent = 'All Years · ' + yearly.trend.labels[0] + ' – ' + yearly.trend.labels[yearly.trend.labels.length - 1];
                 } else {
                     rangeEl.textContent = 'No case records';
                 }
@@ -1349,6 +1595,7 @@
         const resetFilters = document.getElementById('resetFilters');
         const reportTableBody = document.getElementById('reportTableBody');
         const reportFilterError = document.getElementById('reportFilterError');
+        const reportFilterChips = document.getElementById('reportFilterChips');
         const csrfToken = {!! json_encode(\App\Helpers\Security::csrfToken()) !!};
         let reportRequest;
         let reportDebounceTimer;
@@ -1497,6 +1744,32 @@
                 reportFiltersCount.hidden = activeCount === 0;
                 reportFiltersCount.textContent = activeCount;
             }
+            renderReportFilterChips();
+        };
+
+        const renderReportFilterChips = () => {
+            if (!reportFilterChips || !reportForm) return;
+            reportFilterChips.replaceChildren();
+            [...reportForm.elements].filter(control => control.name && control.type !== 'hidden' && String(control.value).trim() !== '').forEach(control => {
+                const label = reportForm.querySelector(`label[for="${CSS.escape(control.id)}"]`)?.textContent.trim() || control.name;
+                const value = control instanceof HTMLSelectElement
+                    ? control.options[control.selectedIndex]?.textContent.trim()
+                    : control.value;
+                const chip = document.createElement('span');
+                chip.className = 'active-filter-chip';
+                chip.append(document.createTextNode(`${label}: ${value}`));
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.setAttribute('aria-label', `Remove ${label} filter`);
+                remove.innerHTML = '<i class="bi bi-x" aria-hidden="true"></i>';
+                remove.addEventListener('click', () => {
+                    control.value = '';
+                    updateReportFilterButton();
+                    updateReport();
+                });
+                chip.appendChild(remove);
+                reportFilterChips.appendChild(chip);
+            });
         };
 
         reportFiltersToggle?.addEventListener('click', (event) => {
@@ -1518,6 +1791,7 @@
             if (control.name && control.type !== 'hidden') control.value = '';
         });
         history.replaceState(null, '', reportForm.action);
+        updateReportFilterButton();
         updateReport();
 
         renderCharts(chartData);

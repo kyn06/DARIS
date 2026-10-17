@@ -518,7 +518,7 @@
                                             @if ((int) $loginSession['is_current'] === 1)
                                                 <span class="settings-device-current"><i class="bi bi-check-circle-fill"></i> Currently logged in here</span>
                                             @endif
-                                            <span>Location: {{ $loginSession['location'] ?: session_location($loginSession['ip_address']) }}{{ (int) $loginSession['is_current'] === 1 ? ' Ãƒâ€šÃ‚Â· Current connection' : '' }}</span>
+                                            <span>Location: {{ $loginSession['location'] ?: session_location($loginSession['ip_address']) }}{{ (int) $loginSession['is_current'] === 1 ? ' · Current connection' : '' }}</span>
                                             <span>Last login: {{ date('M d, Y h:i A', strtotime($loginSession['last_login_at'])) }}</span>
                                         </div>
 

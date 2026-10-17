@@ -513,7 +513,7 @@ $person = conversation_person($conversation);
                 }
 
                 if (caseNumbers.length > 0) {
-                    roleText = `${relation} Â· Case: ${caseNumbers.join(', ')}`;
+                    roleText = `${relation} · Case: ${caseNumbers.join(', ')}`;
                 } else {
                     roleText = relation;
                 }
@@ -565,11 +565,11 @@ $person = conversation_person($conversation);
             setAvatar(infoAvatar, selectedRecipient?.avatar_url || conversation?.counterpart_avatar_url, person.name);
             infoName.textContent = person.name;
             infoRole.textContent = selectedRecipient
-                ? `${normalizeRole(selectedRecipient.role)}${selectedRecipient.email ? ' Â· ' + selectedRecipient.email : ''}`
+                ? `${normalizeRole(selectedRecipient.role)}${selectedRecipient.email ? ' · ' + selectedRecipient.email : ''}`
                 : person.role;
 
             if (selectedIsStaff) {
-                infoBody.innerHTML = '<div class="info-note"><i class="bi bi-person-badge"></i>Staff conversation â€” not linked to any case.</div>';
+                infoBody.innerHTML = '<div class="info-note"><i class="bi bi-person-badge"></i>Staff conversation — not linked to any case.</div>';
                 return;
             }
 
@@ -697,7 +697,7 @@ $person = conversation_person($conversation);
             });
         }
 
-        // ---- Mobile: one view at a time (Messages list â‡„ full-width chat). Desktop/tablet keep the split pane.
+        // ---- Mobile: one view at a time (Messages list ⇄ full-width chat). Desktop/tablet keep the split pane.
         const messengerShell = document.getElementById('messengerShell');
         const messagesContent = document.querySelector('.messages-content');
         const chatBackBtn = document.getElementById('chatBackBtn');

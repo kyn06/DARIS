@@ -97,8 +97,9 @@ class ReportController extends Controller
         }
         $errors = Report::validateFilters($this->get, $filters);
         $isAjax = ($this->get['ajax'] ?? '') === '1';
-        $headAnalyticsOnly = in_array($roleKey, ['head-of-sdru', 'sdru-head'], true);
-        $mode = !$headAnalyticsOnly && ($this->get['report'] ?? 'analytics') === 'yearly' ? 'yearly' : 'analytics';
+        // Dashboard Analytics is the single reports interface for every authorized role.
+        // Ignore legacy ?report=yearly links without changing shared report queries or exports.
+        $mode = 'analytics';
 
         if ($errors && $isAjax) {
             $this->jsonExit(['success' => false, 'errors' => $errors], 422);

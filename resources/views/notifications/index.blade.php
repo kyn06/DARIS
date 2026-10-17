@@ -153,7 +153,7 @@ $isUnread = (int) $notification['is_read'] === 0;
         event.preventDefault();
         button.disabled = true;
         const original = button.innerHTML;
-        button.innerHTML = '<span class="sicms-processing-spinner" aria-hidden="true"></span> Markingâ€¦';
+        button.innerHTML = '<span class="sicms-processing-spinner" aria-hidden="true"></span> Marking…';
         try {
             const data = new FormData(form);
             data.set('notification_action', 'mark_one');
