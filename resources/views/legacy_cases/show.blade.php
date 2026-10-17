@@ -197,7 +197,7 @@
         .legacy-readonly-mode .case-detail-view a[href*="legacy-cases/edit"] { display:none !important; }
         .readonly-notice { background:var(--surface-accent, #eef8ec); border:1px solid var(--border-primary, #dce5da); border-radius:8px; color:var(--text-secondary, #123c1b); font-size:12.5px; margin-bottom:14px; padding:9px 12px; }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
 </head>
 
 <body class="{{ $readOnlyDetails ? 'legacy-readonly-mode' : '' }}">
@@ -296,7 +296,7 @@
                                 </div>
                                 <div class="detail">
                                     <div class="label">Historical Case Status</div>
-                                    <div class="value"><span class="status">{{ $case['status'] }}</span></div>
+                                    <div class="value"><span class="status status-{{ status_class($case['status']) }}">{{ $case['status'] }}</span></div>
                                 </div>
                                 <div class="detail">
                                     <div class="label">Migration Review Status</div>

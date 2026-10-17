@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\CaseRecord;
 use App\Models\User;
+use App\Support\FieldEncryption;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
@@ -125,5 +126,90 @@ class ArchiveUnarchiveTest extends TestCase
             $this->act('head', $id, ['case_action' => 'approval_decision', 'approval_id' => $approvalId, 'approval_decision' => 'approve']);
             $this->assertSame($after, $this->caseStatus($id));
         }
+    }
+
+    public function test_archived_cases_are_separate_role_scoped_and_read_only(): void
+    {
+        $visibleId = $this->caseIn('Resolved');
+        $hiddenId = $this->caseIn('Resolved');
+        $otherCoordinator = User::findOrFail(DB::table('accounts')->insertGetId([
+            'first_name' => 'Other', 'last_name' => 'Coordinator', 'address' => 'Test', 'role' => 'coordinator', 'status' => 'active',
+            'email' => 'arc-test-other-coordinator-' . bin2hex(random_bytes(3)) . '@example.test',
+        ]));
+        DB::table('complaints')->where('complaint_id', $hiddenId)->update(['assigned_coordinator_account_id' => $otherCoordinator->account_id]);
+        $this->act('head', $visibleId, ['case_action' => 'archive']);
+        $this->act('head', $hiddenId, ['case_action' => 'archive']);
+        DB::table('complaints')->where('complaint_id', $visibleId)
+            ->update(['complainant_name' => FieldEncryption::encrypt('Visible Complainant')]);
+        CaseRecord::createRespondent($visibleId, [
+            'respondent_type' => 'Student',
+            'full_name' => FieldEncryption::encrypt('Visible Respondent'),
+        ]);
+
+        $visibleNumber = (string) DB::table('complaints')->where('complaint_id', $visibleId)->value('case_number');
+        $hiddenNumber = (string) DB::table('complaints')->where('complaint_id', $hiddenId)->value('case_number');
+
+        $this->actingAs($this->a['head'])->get(route('cases.index'))
+            ->assertOk()
+            ->assertDontSee($visibleNumber);
+        $this->actingAs($this->a['head'])->get(route('archived_cases.index'))
+            ->assertOk()
+            ->assertSee($visibleNumber)
+            ->assertSee('Original Case Status')
+            ->assertSee('Resolved')
+            ->assertSee('Visible Complainant')
+            ->assertSee('Visible Respondent')
+            ->assertDontSee('enc:v1:')
+            ->assertDontSee('status-archived')
+            ->assertSee('View Details')
+            ->assertDontSee('case-actions-trigger')
+            ->assertDontSee('value="unarchive"', false)
+            ->assertSee('readonly=1');
+        $this->actingAs($this->a['staff'])->get(route('archived_cases.index'))
+            ->assertOk()
+            ->assertSee($visibleNumber)
+            ->assertDontSee('value="unarchive"', false);
+        $this->actingAs($this->a['coordinator'])->get(route('archived_cases.index'))
+            ->assertOk()
+            ->assertSee($visibleNumber)
+            ->assertDontSee($hiddenNumber);
+        $this->actingAs($this->a['student'])->get(route('archived_cases.index'))->assertForbidden();
+    }
+
+    public function test_archived_search_filters_sorting_and_server_pagination_compose(): void
+    {
+        $ids = [];
+        for ($index = 0; $index < 12; $index++) {
+            $id = $this->caseIn('Resolved');
+            DB::table('complaints')->where('complaint_id', $id)->update([
+                'case_number' => sprintf('ARC-PAGE-%02d', $index),
+                'complainant_name' => $index === 4 ? 'Searchable Complainant' : 'Archive Person ' . $index,
+                'case_classification' => 'Test Classification',
+                'status' => 'Archived',
+                'updated_at' => now()->subDays($index),
+            ]);
+            $ids[] = $id;
+        }
+
+        $this->actingAs($this->a['head'])
+            ->get(route('archived_cases.index', [
+                'search' => 'Searchable Complainant',
+                'classification' => 'Test Classification',
+                'date_from' => now()->subDays(5)->toDateString(),
+                'date_to' => now()->toDateString(),
+                'sort' => 'case_number',
+                'direction' => 'asc',
+                'per_page' => 10,
+            ]))
+            ->assertOk()
+            ->assertSee('ARC-PAGE-04')
+            ->assertDontSee('ARC-PAGE-03');
+
+        $this->actingAs($this->a['head'])
+            ->get(route('archived_cases.index', ['per_page' => 10]))
+            ->assertOk()
+            ->assertSee('ARC-PAGE-00')
+            ->assertSee('Next')
+            ->assertSee('per_page=10');
     }
 }

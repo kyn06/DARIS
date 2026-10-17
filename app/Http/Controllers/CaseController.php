@@ -37,7 +37,9 @@ use App\Services\Mailer;
 use Exception;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -91,9 +93,15 @@ class CaseController extends Controller
     // ---- HTTP entry points ---------------------------------------------------------
 
     /** Case Management list (?ajax=1 returns the filtered lists as JSON). */
-    public function index(Request $request): View|JsonResponse
+    public function index(Request $request): View|JsonResponse|RedirectResponse
     {
         $this->bootLegacyRequest($request);
+        if (($this->get['status'] ?? '') === 'Archived') {
+            if (($this->get['ajax'] ?? '') === '1') {
+                return $this->archivedSearchJson();
+            }
+            return redirect()->route('archived_cases.index', $request->except(['status', 'ajax']));
+        }
         if (($this->get['ajax'] ?? '') === '1') {
             return $this->searchJson();
         }
@@ -397,7 +405,6 @@ class CaseController extends Controller
 
     private function indexData(): array {
         $filters = $this->filters($this->get);
-        $archivedFilter = $this->isArchivedFilter($filters);
         $migratedView = $this->isMigratedView($filters);
 
         $isCoordinator = $this->roleKey() === 'coordinator';
@@ -405,11 +412,7 @@ class CaseController extends Controller
         $showOnline = $this->showOnlineCases($filters);
         $showMigrated = $this->showMigratedCases($filters);
 
-        /* All Cases lists the active cases first and the archived cases last. */
-        $archivedCases = $migratedView ? [] : $this->archivedRows($filters, $archivedFilter);
-        $cases = $archivedFilter
-            ? $archivedCases
-            : ($migratedView ? [] : array_merge($showOnline ? CaseRecord::listCases($filters) : [], $archivedCases));
+        $cases = $migratedView ? [] : ($showOnline ? CaseRecord::listCases($filters) : []);
 
         $assignedActive = $migratedView ? [] : ($isCoordinator
             ? ($showOnline
@@ -421,7 +424,7 @@ class CaseController extends Controller
                     : [])
                 : []));
 
-        $assignedCases = $archivedFilter ? $archivedCases : array_merge($assignedActive, $archivedCases);
+        $assignedCases = $assignedActive;
 
         $filterError = session('case_filter_error') ?? '';
         session()->forget(['case_filter_error']);
@@ -430,9 +433,9 @@ class CaseController extends Controller
             'user' => $this->user,
             'cases' => $this->withListActions($cases),
             'assignedCases' => $this->withListActions($assignedCases),
-            'migratedCases' => $this->withLegacyListActions(($showMigrated && !$archivedFilter) ? CaseRecord::listLegacyCases($this->legacyFilters($filters)) : []),
-            'archivedCases' => ($archivedFilter || $migratedView) ? [] : $this->withListActions($archivedCases),
-            'migratedDraft' => $showMigrated && !$archivedFilter && in_array($this->roleKey(), ['sdr-staff', 'sdru-staff'], true)
+            'migratedCases' => $this->withLegacyListActions($showMigrated ? CaseRecord::listLegacyCases($this->legacyFilters($filters)) : []),
+            'archivedCases' => [],
+            'migratedDraft' => $showMigrated && in_array($this->roleKey(), ['sdr-staff', 'sdru-staff'], true)
                 ? LegacyCaseDraft::forAccount((int) $this->user['account_id']) : null,
             'canEditMigrated' => in_array($this->roleKey(), ['sdr-staff', 'sdru-staff'], true),
             'filters' => $filters,
@@ -712,52 +715,11 @@ class CaseController extends Controller
         }, $rows);
     }
 
-    private function isArchivedFilter(array $filters) {
-        return ($filters['status'] ?? '') === 'Archived';
-    }
-
     /* The Migrated Cases pill is a view of this page, not a status: it keeps
      * only the migrated cases on screen. It reuses the case source filter so
      * the same view is reachable from the Case Source dropdown. */
     private function isMigratedView(array $filters) {
         return in_array(strtolower((string) ($filters['case_source'] ?? '')), ['migrated', 'legacy'], true);
-    }
-
-    /* Archived rows for the Archived filter, and for the default All Cases
-     * view where they are listed underneath the active cases. Selecting a
-     * specific active status keeps the list to that status only. */
-    private function archivedRows(array $filters, bool $archivedFilter) {
-        if (!$archivedFilter && ($filters['status'] ?? '') !== '') {
-            return [];
-        }
-
-        return CaseRecord::listArchivedCasesAcrossSources($this->archivedStatusFilters($filters));
-    }
-
-    /* Query filters for the Archived status filter. Both case sources are
-     * returned regardless of the stored case source, and coordinators or
-     * reformation coordinators only ever see archived cases assigned to them
-     * so every row they can open is also a case they may access. */
-    private function archivedStatusFilters(array $filters) {
-        $archivedFilters = [
-            'search' => $filters['search'] ?? '',
-            'classification' => $filters['classification'] ?? '',
-            'case_source' => $filters['case_source'] ?? '',
-            'date_from' => $filters['date_from'] ?? '',
-            'date_to' => $filters['date_to'] ?? '',
-            'month' => $filters['month'] ?? 0,
-            'year' => $filters['year'] ?? 0,
-        ];
-
-        if ($this->roleKey() === 'coordinator') {
-            $archivedFilters['assigned_coordinator_account_id'] = (int) $this->user['account_id'];
-        } elseif ($this->roleKey() === 'reformation-coordinator') {
-            $archivedFilters['assigned_reformation_coordinator_account_id'] = (int) $this->user['account_id'];
-        } elseif (!empty($filters['coordinator'])) {
-            $archivedFilters['assigned_coordinator_account_id'] = (int) $filters['coordinator'];
-        }
-
-        return $archivedFilters;
     }
 
     private function activeStatuses() {
@@ -768,7 +730,6 @@ class CaseController extends Controller
 
         try {
             $filters = $this->filters($this->get);
-            $archivedFilter = $this->isArchivedFilter($filters);
             $migratedView = $this->isMigratedView($filters);
 
             $isCoordinator = $this->roleKey() === 'coordinator';
@@ -776,13 +737,9 @@ class CaseController extends Controller
             $showOnline = $this->showOnlineCases($filters);
             $showMigrated = $this->showMigratedCases($filters);
 
-            $archivedCases = $migratedView ? [] : $this->archivedRows($filters, $archivedFilter);
-            $cases = $archivedFilter
-                ? $archivedCases
-                : ($migratedView ? [] : array_merge($showOnline ? CaseRecord::listCases($filters) : [], $archivedCases));
+            $cases = $migratedView ? [] : ($showOnline ? CaseRecord::listCases($filters) : []);
 
-            $migratedCases = ($showMigrated && !$archivedFilter) ? CaseRecord::listLegacyCases($this->legacyFilters($filters)) : [];
-            $archivedCases = ($archivedFilter || $migratedView) ? [] : $archivedCases;
+            $migratedCases = $showMigrated ? CaseRecord::listLegacyCases($this->legacyFilters($filters)) : [];
 
             $assignedActive = $migratedView ? [] : ($isCoordinator
                 ? ($showOnline
@@ -794,7 +751,7 @@ class CaseController extends Controller
                         : [])
                     : []));
 
-            $assignedCases = $archivedFilter ? $archivedCases : array_merge($assignedActive, $archivedCases);
+            $assignedCases = $assignedActive;
 
             $filterError = session('case_filter_error') ?? '';
             session()->forget(['case_filter_error']);
@@ -819,7 +776,7 @@ class CaseController extends Controller
                 'cases' => $withStatusLabel($cases),
                 'assignedCases' => $withStatusLabel($assignedCases),
                 'migratedCases' => $withStatusLabel($migratedCases, true),
-                'archivedCases' => $withStatusLabel($archivedCases),
+                'archivedCases' => [],
                 'total' => count($cases),
                 'filterError' => $filterError,
             ], 200, [], JSON_THROW_ON_ERROR);
@@ -860,8 +817,7 @@ class CaseController extends Controller
             'date_to' => $filters['date_to'] ?? '',
             'month' => $filters['month'] ?? 0,
             'year' => $filters['year'] ?? 0,
-            // Archived migrated cases are listed at the bottom of the main case
-            // table, so they are kept out of this list to avoid duplicates.
+            // Archived migrated cases belong to the dedicated Archived Cases page.
             'exclude_archived' => true,
         ];
 
@@ -875,10 +831,22 @@ class CaseController extends Controller
     }
 
     private function archivedIndexData(): array {
+        $filters = $this->archivedFilters($this->get);
+        $page = max(1, (int) ($this->get['page'] ?? 1));
+        $result = CaseRecord::paginateArchivedCases($filters, $page, (int) $filters['per_page']);
+        $cases = new LengthAwarePaginator(
+            $result['data'],
+            $result['total'],
+            (int) $filters['per_page'],
+            $page,
+            ['path' => route('archived_cases.index'), 'query' => request()->except('page', 'ajax')]
+        );
+
         $viewData = [
             'user' => $this->user,
-            'cases' => CaseRecord::listArchivedCases($this->archivedFilters($this->get)),
-            'filters' => $this->archivedFilters($this->get),
+            'cases' => $cases,
+            'filters' => $filters,
+            'classifications' => CaseRecord::getClassifications(),
             'message' => session('case_message') ?? null,
             'errors' => session('case_errors') ?? [],
         ];
@@ -889,11 +857,16 @@ class CaseController extends Controller
     private function archivedSearchJson(): JsonResponse {
 
         try {
-            $cases = CaseRecord::listArchivedCases($this->archivedFilters($this->get));
+            $filters = $this->archivedFilters($this->get);
+            $page = max(1, (int) ($this->get['page'] ?? 1));
+            $result = CaseRecord::paginateArchivedCases($filters, $page, (int) $filters['per_page']);
             return response()->json([
                 'success' => true,
-                'cases' => $cases,
-                'total' => count($cases),
+                'cases' => $result['data'],
+                'total' => $result['total'],
+                'current_page' => $page,
+                'per_page' => (int) $filters['per_page'],
+                'last_page' => max(1, (int) ceil($result['total'] / (int) $filters['per_page'])),
             ], 200, [], JSON_THROW_ON_ERROR);
         } catch (Throwable $exception) {
             return response()->json([
@@ -2152,10 +2125,26 @@ class CaseController extends Controller
     }
 
     private function archivedFilters(array $input) {
+        $dateFrom = substr(trim((string) ($input['date_from'] ?? '')), 0, 10);
+        $dateTo = substr(trim((string) ($input['date_to'] ?? '')), 0, 10);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom) || !checkdate((int) substr($dateFrom, 5, 2), (int) substr($dateFrom, 8, 2), (int) substr($dateFrom, 0, 4))) {
+            $dateFrom = '';
+        }
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo) || !checkdate((int) substr($dateTo, 5, 2), (int) substr($dateTo, 8, 2), (int) substr($dateTo, 0, 4))) {
+            $dateTo = '';
+        }
+        $perPage = (int) ($input['per_page'] ?? 25);
+
         $filters = [
             'case_number' => substr(trim((string) ($input['case_number'] ?? '')), 0, 100),
-            'student_name' => substr(trim((string) ($input['student_name'] ?? '')), 0, 255),
             'search' => substr(trim((string) ($input['search'] ?? '')), 0, 255),
+            'classification' => substr(trim((string) ($input['classification'] ?? '')), 0, 100),
+            'case_source' => substr(trim((string) ($input['case_source'] ?? '')), 0, 50),
+            'date_from' => $dateFrom,
+            'date_to' => $dateTo,
+            'sort' => in_array($input['sort'] ?? '', ['archive_date', 'case_number', 'classification'], true) ? $input['sort'] : 'archive_date',
+            'direction' => ($input['direction'] ?? 'desc') === 'asc' ? 'asc' : 'desc',
+            'per_page' => in_array($perPage, [10, 25, 50, 100], true) ? $perPage : 25,
         ];
         if ($this->roleKey() === 'coordinator') {
             $filters['assigned_coordinator_account_id'] = (int) ($this->user['account_id'] ?? 0);

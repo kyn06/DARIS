@@ -16,7 +16,7 @@ class LayoutComposer
 {
     /** Child pages highlight their parent's sidebar entry. */
     private const PARENT_ROUTES = [
-        'archived_cases.index' => 'cases.index',
+        'archived_cases.index' => 'archived_cases.index',
         'legacy_cases.index' => 'cases.index',
         'legacy_cases.create' => 'cases.index',
         'legacy_cases.edit' => 'cases.index',
@@ -60,6 +60,7 @@ class LayoutComposer
             'MAIN' => [
                 ['route' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'bi-speedometer2', 'roles' => ['*']],
                 ['route' => 'cases.index', 'label' => 'Case Management', 'icon' => 'bi-folder2-open', 'roles' => $staff],
+                ['route' => 'archived_cases.index', 'label' => 'Archived Cases', 'icon' => 'bi-archive', 'roles' => $staff],
                 ['route' => 'reports.index', 'label' => 'Reports', 'icon' => 'bi-bar-chart-line', 'roles' => $staff],
                 ['route' => 'complaints.create', 'label' => 'Submit Complaint', 'icon' => 'bi-send-plus', 'roles' => ['student', 'employee', 'private-individual']],
                 ['route' => 'complaints.my_cases', 'label' => 'Track My Cases', 'icon' => 'bi-folder-check', 'roles' => ['student', 'employee', 'private-individual']],

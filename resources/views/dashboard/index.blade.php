@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="{{ asset('css/accounts.css') }}?v=2">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
     <link rel="stylesheet" href="{{ asset('css/sysad-dashboard.css') }}?v=2">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
@@ -812,7 +812,7 @@ $respondentStatCards = [
                             <div class="student-case-meta" style="margin-top:0">{{ $respondentCase['case_number'] }} Ã‚Â· Filed {{ date('M d, Y', strtotime($respondentCase['submitted_at'])) }}</div>
                             <div style="margin-top:3px"><strong>Counter-Statement Required</strong></div>
                         </div>
-                        <span class="status-pill status-{{ strtolower(str_replace(' ', '-', $respondentCase['status'])) }}">{{ $respondentCase['status'] }}</span>
+                        <span class="status-pill status-{{ status_class($respondentCase['status']) }}">{{ $respondentCase['status'] }}</span>
                         <div class="student-case-action">
                             <a class="btn btn-primary" href="{{ route('student.involved_case_show') }}?id={{ (int) $respondentCase['complaint_id'] }}#counter-statement"><i class="bi bi-pencil-square"></i> Submit Counter-Statement</a>
                         </div>
@@ -843,7 +843,7 @@ $respondentProgressStatement = ($respondentCase['counter_updated_at'] ?? 0) > 0
                         </div>
                         <div class="student-case-meta">Filed {{ date('M d, Y', strtotime($respondentCase['submitted_at'])) }}</div>
                     </div>
-                    <span class="status-pill status-{{ strtolower(str_replace(' ', '-', $respondentCase['status'])) }}">{{ $respondentCase['status'] }}</span>
+                    <span class="status-pill status-{{ status_class($respondentCase['status']) }}">{{ $respondentCase['status'] }}</span>
                     <div class="status-steps">
                         @for ($respondentStepIndex = 0; $respondentStepIndex < 6; $respondentStepIndex++)
                         @php
@@ -1207,7 +1207,7 @@ $isHero = $card['key'] === 'total_cases';
                                 </td>
 
                                 <td>
-                                    <span class="status-pill">
+                                    <span class="status-pill status-{{ status_class($row['status']) }}">
                                         {{ case_status_label($row['status']) }}
                                     </span>
                                 </td>
@@ -1449,6 +1449,22 @@ $profileGateMode = 'popup';
     let dashboardChartData =
         {!! json_encode($chartData, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!};
     const chartPalette = ['#1A9D00', '#0d7b66', '#4338ca', '#e0a800', '#be123c', '#557a95', '#7e22ce'];
+    const caseStatusChartColors = {
+        'Submitted': '#d49a16',
+        'Pending Verification': '#d49a16',
+        'Complaint Submitted': '#d49a16',
+        'Verified': '#4776c5',
+        'Under Investigation': '#3265a8',
+        'Returned for Revision': '#d49a16',
+        'Rejected': '#d6534b',
+        'Resolved': '#1f916f',
+        'For Reformation': '#8055be',
+        'Reformation in Progress': '#18877e',
+        'Awaiting Reformation Approval': '#ce7c22',
+        'Reformation Completed': '#138467',
+        'Escalated': '#cf5525',
+        'Archived': '#718078'
+    };
     const dashboardCharts = {};
 
     Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
@@ -1574,7 +1590,9 @@ $profileGateMode = 'popup';
             });
         } else if (type === 'doughnut') {
             Object.assign(dataset, {
-                backgroundColor: chartPalette,
+                backgroundColor: id === 'casesByStatus'
+                    ? data.labels.map(label => caseStatusChartColors[label] || '#7c8b78')
+                    : chartPalette,
                 borderWidth: 0,
                 hoverOffset: 8,
                 spacing: 3
@@ -1738,7 +1756,7 @@ $profileGateMode = 'popup';
                 </td>
 
                 <td>
-                    <span class="status-pill">
+                    <span class="status-pill status-${escapeDashboardHtml(String(item.status || '').toLowerCase().replace(/\s+/g, '-'))}">
                         ${escapeDashboardHtml(item.status_label || item.status)}
                     </span>
                 </td>

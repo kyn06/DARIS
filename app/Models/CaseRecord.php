@@ -226,10 +226,8 @@ class CaseRecord extends Model
         return self::applyTextFilters(static::selectRows($sql, $params), $filters, 'student_name', static fn ($row) => $row['submitted_at'] ?? null);
     }
 
-    /* Archived rows for the Case Management "Archived" status filter. Unlike
-     * listCases() and listLegacyCases(), this returns online and migrated
-     * (case_source = 'Legacy') cases together. Migrated rows are dated by their
-     * original case date, normalised into effective_date. */
+    /* Unpaginated compatibility query for archived rows across online and
+     * migrated sources. Migrated rows use their original case date. */
     public static function listArchivedCasesAcrossSources(array $filters = []): array
     {
         $dateExpr = 'COALESCE(c.original_case_date, c.submitted_at)';
@@ -278,6 +276,109 @@ class CaseRecord extends Model
         $sql .= ' ORDER BY c.updated_at DESC';
 
         return self::applyTextFilters(static::selectRows($sql, $params), ['student_name' => $filters['student_name'] ?? ''], 'student_name', static fn ($row) => $row['submitted_at'] ?? null);
+    }
+
+    /**
+     * Fetch one server-side page of archived cases. Names are encrypted at rest,
+     * so free-text searches scan decrypted rows after SQL access/filter scopes.
+     */
+    public static function paginateArchivedCases(array $filters, int $page, int $perPage): array
+    {
+        $page = max(1, $page);
+        $perPage = min(100, max(10, $perPage));
+        $archiveDate = "COALESCE((SELECT MAX(ch.created_at) FROM case_history ch WHERE ch.complaint_id = c.complaint_id AND ch.new_status = 'Archived' AND NOT (ch.previous_status <=> 'Archived')), c.updated_at)";
+        $where = " WHERE c.status = 'Archived'";
+        $params = [];
+
+        if (!empty($filters['case_number'])) {
+            $where .= ' AND c.case_number LIKE ?';
+            $params[] = '%' . $filters['case_number'] . '%';
+        }
+        if (!empty($filters['classification'])) {
+            $where .= ' AND c.case_classification = ?';
+            $params[] = $filters['classification'];
+        }
+        if (!empty($filters['case_source'])) {
+            $source = strtolower((string) $filters['case_source']);
+            if (in_array($source, ['migrated', 'legacy'], true)) {
+                $where .= " AND c.case_source = 'Legacy'";
+            } else {
+                $where .= self::sourceClause($source);
+            }
+        }
+        if (!empty($filters['assigned_coordinator_account_id'])) {
+            $where .= ' AND c.assigned_coordinator_account_id = ?';
+            $params[] = (int) $filters['assigned_coordinator_account_id'];
+        }
+        if (!empty($filters['assigned_reformation_coordinator_account_id'])) {
+            $where .= ' AND c.assigned_reformation_coordinator_account_id = ?';
+            $params[] = (int) $filters['assigned_reformation_coordinator_account_id'];
+        }
+        if (!empty($filters['date_from'])) {
+            $where .= " AND $archiveDate >= ?";
+            $params[] = $filters['date_from'] . ' 00:00:00';
+        }
+        if (!empty($filters['date_to'])) {
+            $where .= " AND $archiveDate <= ?";
+            $params[] = $filters['date_to'] . ' 23:59:59';
+        }
+
+        $sortColumns = [
+            'archive_date' => $archiveDate,
+            'case_number' => 'c.case_number',
+            'classification' => 'c.case_classification',
+        ];
+        $sortColumn = $sortColumns[$filters['sort'] ?? 'archive_date'] ?? $sortColumns['archive_date'];
+        $direction = ($filters['direction'] ?? 'desc') === 'asc' ? 'ASC' : 'DESC';
+        $orderBy = " ORDER BY $sortColumn $direction, c.complaint_id DESC";
+        $select = 'SELECT ' . self::CASE_COLUMNS . ",
+                       $archiveDate AS archive_date,
+                       (SELECT ch.previous_status FROM case_history ch
+                        WHERE ch.complaint_id = c.complaint_id AND ch.new_status = 'Archived'
+                          AND ch.previous_status IS NOT NULL AND ch.previous_status <> 'Archived'
+                        ORDER BY ch.created_at DESC, ch.history_id DESC LIMIT 1) AS original_status,
+                       (SELECT GROUP_CONCAT(IF(TRIM(r.full_name) = '', 'Unidentified respondent', r.full_name) ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names
+                " . self::CASE_JOINS . $where . $orderBy;
+        $search = trim((string) ($filters['search'] ?? ''));
+        $offset = ($page - 1) * $perPage;
+
+        if ($search === '') {
+            $total = (int) self::selectValue('SELECT COUNT(*) FROM complaints c' . $where, $params, 0);
+            $rows = self::selectRows($select . ' LIMIT ' . $perPage . ' OFFSET ' . $offset, $params);
+            return ['data' => array_map([self::class, 'normalizeArchivedCaseNames'], $rows), 'total' => $total];
+        }
+
+        $rows = [];
+        $total = 0;
+        foreach (DB::cursor($select, $params) as $row) {
+            $row = self::normalizeArchivedCaseNames((array) $row);
+            $matches = FieldEncryption::contains($row['case_number'] ?? '', $search)
+                || FieldEncryption::contains($row['complainant_name'] ?? '', $search)
+                || FieldEncryption::contains($row['respondent_names'] ?? '', $search);
+            if (!$matches) continue;
+
+            if ($total >= $offset && count($rows) < $perPage) {
+                $rows[] = $row;
+            }
+            $total++;
+        }
+
+        return ['data' => $rows, 'total' => $total];
+    }
+
+    private static function normalizeArchivedCaseNames(array $row): array
+    {
+        foreach (['complainant_name', 'respondent_names'] as $field) {
+            if (!isset($row[$field]) || !is_string($row[$field])) continue;
+
+            $value = FieldEncryption::decryptTokens($row[$field]);
+            if (str_contains($value, FieldEncryption::PREFIX)) {
+                $value = preg_replace('/enc:v1:[A-Za-z0-9+\/=]+/', 'Name unavailable', $value) ?? 'Name unavailable';
+            }
+            $row[$field] = $value;
+        }
+
+        return $row;
     }
 
     public static function getClassifications(): array

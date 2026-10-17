@@ -499,7 +499,7 @@
         body.report-print-view tr { break-inside: avoid; }
         body.report-print-view .section-heading, body.report-print-view .panel h2, body.report-print-view .section-heading h2 { break-after: avoid; page-break-after: avoid; }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
 </head>
 
 <body class="{{ $isPrint ? 'report-print-view' : '' }}">
@@ -768,7 +768,7 @@
                                 <td>{{ $row['complainant_gender'] ?: 'Not provided' }}</td>
                                 <td>{{ $row['complainant_college'] }}</td>
                                 <td>{{ $row['case_classification'] }}</td>
-                                <td><span class="status">{{ case_status_label($row['status']) }}</span></td>
+                                <td><span class="status status-{{ status_class($row['status']) }}">{{ case_status_label($row['status']) }}</span></td>
                                 <td>{{ trim($row['coordinator_name']) ?: 'Unassigned' }}</td>
                                 <td>{!! (int) $row['hearing_count'] !!}</td>
                                 <td>{{ date('M d, Y h:i A', strtotime($row['submitted_at'])) }}</td>
@@ -1022,6 +1022,22 @@
             Other: '#e0a800',
             Unspecified: '#7c8b78'
         };
+        const caseStatusChartColors = {
+            Submitted: '#d49a16',
+            'Pending Verification': '#d49a16',
+            'Complaint Submitted': '#d49a16',
+            Verified: '#4776c5',
+            'Under Investigation': '#3265a8',
+            'Returned for Revision': '#d49a16',
+            Rejected: '#d6534b',
+            Resolved: '#1f916f',
+            'For Reformation': '#8055be',
+            'Reformation in Progress': '#18877e',
+            'Awaiting Reformation Approval': '#ce7c22',
+            'Reformation Completed': '#138467',
+            Escalated: '#cf5525',
+            Archived: '#718078'
+        };
 
         const barValueLabels = {
             id: 'barValueLabels',
@@ -1079,7 +1095,9 @@
                 } : {
                     label: 'Total',
                     data: data.values,
-                    backgroundColor: isSexChart ? data.labels.map((label) => sexBarColors[label] || '#1A9D00') : data.labels.map((_, index) => palette[index % palette.length]),
+                    backgroundColor: id === 'casesByStatus'
+                        ? data.labels.map((label) => caseStatusChartColors[label] || '#7c8b78')
+                        : (isSexChart ? data.labels.map((label) => sexBarColors[label] || '#1A9D00') : data.labels.map((_, index) => palette[index % palette.length])),
                     borderWidth: 0,
                     borderRadius: 8,
                     maxBarThickness: isSexChart ? 54 : 36

@@ -148,31 +148,45 @@
         transition: border-color 0.3s ease, box-shadow 0.4s ease;
     }
 
-    .status-banner[data-status="under-investigation"],
+    .status-banner[data-status="under-investigation"] {
+        --status-color: #1d5fa8;
+        --status-bg: #e8f1fb;
+    }
+
     .status-banner[data-status="verified"] {
-        --status-color: #1c6dd0;
-        --status-bg: #eaf3fd;
+        --status-color: #244f9e;
+        --status-bg: #eaf1ff;
     }
 
     .status-banner[data-status="returned"],
     .status-banner[data-status="pending-verification"] {
-        --status-color: #936d00;
-        --status-bg: #fbf3dd;
+        --status-color: #754b00;
+        --status-bg: #fff4d6;
     }
 
     .status-banner[data-status="rejected"] {
-        --status-color: #b42318;
-        --status-bg: #fdeceb;
+        --status-color: #a92c23;
+        --status-bg: #fff0ef;
     }
 
     .status-banner[data-status="resolved"] {
-        --status-color: #157000;
-        --status-bg: #e6f5e0;
+        --status-color: #116554;
+        --status-bg: #e4f5f0;
     }
 
-    .status-banner[data-status="for-reformation"], .status-banner[data-status="reformation-in-progress"], .status-banner[data-status="awaiting-reformation-approval"] {
-        --status-color: #8a5a00;
-        --status-bg: #fff4d6;
+    .status-banner[data-status="for-reformation"] {
+        --status-color: #6841a5;
+        --status-bg: #f2eafd;
+    }
+
+    .status-banner[data-status="reformation-in-progress"] {
+        --status-color: #0f6d63;
+        --status-bg: #e0f2f0;
+    }
+
+    .status-banner[data-status="awaiting-reformation-approval"] {
+        --status-color: #99520b;
+        --status-bg: #fff0df;
     }
 
     .status-banner[data-status="reformation-completed"] {
@@ -181,12 +195,12 @@
     }
 
     .status-banner[data-status="escalated"] {
-        --status-color: #c2410c;
+        --status-color: #a53b12;
         --status-bg: #fdeee3;
     }
 
     .status-banner[data-status="archived"] {
-        --status-color: #59635a;
+        --status-color: #536052;
         --status-bg: #eef1ee;
     }
 
@@ -1751,7 +1765,7 @@
         width: 100%;
     }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
 </head>
 
 <body class="{{ $readOnlyDetails ? 'case-readonly-mode' : '' }} {{ $embeddedReformation ? 'reformation-workspace-embed' : '' }} {{ $embeddedCaseActions ? 'case-actions-workspace-embed' : '' }}">
@@ -1818,7 +1832,7 @@
                         <span class="status-banner-badge"><i class="bi {{ $caseStatusIcon }}"></i></span>
                         <div>
                             <div class="status-banner-label">Current Status</div>
-                            <div class="status-banner-title"><span class="status-pill"
+                            <div class="status-banner-title"><span class="status-pill status-{{ status_class($case['status']) }}"
                                     id="caseStatusPill">{{ case_status_label($caseStatus) }}</span></div>
                         </div>
                     </div>
@@ -4763,6 +4777,8 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
         if (!nodes.banner || !nodes.pill) return;
         const slug = statusSlugs[newStatus] || 'under-investigation';
         nodes.pill.textContent = statusLabel || newStatus;
+        const statusClass = newStatus === 'Submitted' ? 'pending-verification' : String(newStatus).toLowerCase().replace(/\s+/g, '-');
+        nodes.pill.className = 'status-pill status-' + statusClass;
         nodes.banner.dataset.status = slug;
         const icon = nodes.banner.querySelector('.status-banner-badge i');
         if (icon && statusIcons[newStatus]) icon.className = 'bi ' + statusIcons[newStatus];

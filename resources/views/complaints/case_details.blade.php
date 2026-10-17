@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Case Details | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -48,7 +48,7 @@
         @include('layouts.topbar', ['pageTitle' => 'Case Details'])
         <main class="wrap case-detail-view">
             <div class="back-row" style="margin-bottom:14px"><a class="btn btn-secondary" href="{{ route('complaints.my_cases') }}"><i class="bi bi-arrow-left"></i> Back to My Complaints</a></div>
-            <header class="case-heading"><div><h1>{{ $case['complaint_title'] ?? $case['case_classification'] }}</h1><p>{{ $case['case_number'] }}</p></div><span class="status-pill">{{ case_status_label($case['status'], true) }}</span></header>
+            <header class="case-heading"><div><h1>{{ $case['complaint_title'] ?? $case['case_classification'] }}</h1><p>{{ $case['case_number'] }}</p></div><span class="status-pill status-{{ status_class($case['status']) }}">{{ case_status_label($case['status'], true) }}</span></header>
             <nav class="case-detail-nav" aria-label="Case details sections">
                 <a href="#case-overview">Overview</a>
                 @if ($counterStatement)<a href="#respondent-counter-statement">Statement Exchange</a>@endif

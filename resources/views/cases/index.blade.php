@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
     <link rel="stylesheet" href="{{ asset('css/cases.css') }}?v=20261016j">
     <style>
     .case-section-nav { align-items: center; background: var(--bg-page, #f5f7f4); display: flex; gap: 8px; overflow-x: auto; padding: 0 0 16px; position: sticky; top: 0; z-index: 5; margin-top: 10px; }
@@ -290,7 +290,6 @@
                                     @foreach ($statuses as $status)
                                         <option value="{{ $status }}" {!! $filters['status'] === $status ? 'selected' : '' !!}>{{ case_status_label($status) }}</option>
                                     @endforeach
-                                    <option value="Archived" {!! $filters['status'] === 'Archived' ? 'selected' : '' !!}>Archived</option>
                                 </select>
                             </div>
                             <div class="field">
@@ -341,22 +340,20 @@
                         <button class="status-filter" type="button" data-status="{{ $status }}" title="Filter by {{ $status }}">{{ $status }}</button>
                     @endforeach
                     <button class="status-filter" type="button" data-case-source="migrated" data-migrated-filter {!! empty($migratedCases) ? 'hidden' : '' !!} title="Show migrated cases only">Migrated Cases</button>
-                    <button class="status-filter" type="button" data-status="Archived" title="Filter by Archived">Archived Cases</button>
                 @else
                 <button class="status-filter" type="button" data-status="" title="Show all active cases">All Cases</button>
                 @foreach ($statuses as $status)
                     <button class="status-filter" type="button" data-status="{{ $status }}" title="Filter by {{ case_status_label($status) }}">{{ case_status_label($status) }}</button>
                 @endforeach
                 <button class="status-filter" type="button" data-case-source="migrated" data-migrated-filter {!! empty($migratedCases) ? 'hidden' : '' !!} title="Show migrated cases only">Migrated Cases</button>
-                <button class="status-filter" type="button" data-status="Archived" title="Filter by Archived">Archived Cases</button>
                 @endif
             </nav>
             @if (!$migratedView && in_array($viewerRoleKey, ['coordinator', 'reformation-coordinator'], true))
             <section class="table-panel case-list-section" id="assigned-cases">
                     <div class="table-heading table-heading-row">
-                        <h2><i class="bi {!! $filters['status'] === 'Archived' ? 'bi-archive' : 'bi-folder-check' !!}" id="assignedTableIcon" data-default-icon="bi-folder-check"></i> <span id="assignedTableHeading" data-default-label="{!! $viewerRoleKey === 'reformation-coordinator' ? 'My Reformation Cases' : 'Assigned Cases' !!}">{!! $filters['status'] === 'Archived' ? 'My Archived Cases' : ($viewerRoleKey === 'reformation-coordinator' ? 'My Reformation Cases' : 'Assigned Cases') !!}</span></h2>
+                        <h2><i class="bi bi-folder-check" id="assignedTableIcon" data-default-icon="bi-folder-check"></i> <span id="assignedTableHeading" data-default-label="{!! $viewerRoleKey === 'reformation-coordinator' ? 'My Reformation Cases' : 'Assigned Cases' !!}">{!! $viewerRoleKey === 'reformation-coordinator' ? 'My Reformation Cases' : 'Assigned Cases' !!}</span></h2>
                     </div>
-                    <div class="empty-state" id="assignedEmptyState" {!! empty($assignedCases) ? '' : 'hidden' !!}>{!! $filters['status'] === 'Archived' ? 'No archived cases found.' : 'No cases are assigned to you.' !!}</div>
+                    <div class="empty-state" id="assignedEmptyState" {!! empty($assignedCases) ? '' : 'hidden' !!}>No cases are assigned to you.</div>
                     <table id="assignedCaseTable" data-legacy-show-url="{{ route('legacy_cases.show') }}" {!! empty($assignedCases) ? 'hidden' : '' !!}>
                         <thead>
                             <tr>
@@ -381,7 +378,7 @@
                                     <td>{{ respondents_label($case) }}</td>
                                     <td>{{ $case['case_classification'] }}</td>
                                     <td><span class="source-badge" data-source="{{ source_slug($case) }}">{{ case_source_label($case) }}</span></td>
-                                    <td><button class="status status-filter" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ case_status_label($case['status']) }}</button></td>
+                                    <td><button class="status status-filter status-{{ status_class($case['status']) }}" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ case_status_label($case['status']) }}</button></td>
                                     <td>{{ case_display_date($case) }}</td>
                                     <td class="case-actions-cell">
                                         @include('cases.partials.table-actions', ['case' => $case, 'detailsUrl' => case_show_url($case, true)])
@@ -396,12 +393,12 @@
             @if (!$migratedView && !in_array($viewerRoleKey, ['coordinator', 'reformation-coordinator'], true))
             <section class="table-panel case-list-section" id="online-cases">
                     <div class="table-heading table-heading-row">
-                        <h2><i class="bi {!! $filters['status'] === 'Archived' ? 'bi-archive' : 'bi-globe2' !!}" id="caseTableIcon"></i> <span id="caseTableHeading">{!! $filters['status'] === 'Archived' ? 'Archived Cases' : 'Complaint Cases' !!}</span></h2>
+                        <h2><i class="bi bi-globe2" id="caseTableIcon"></i> <span id="caseTableHeading">Complaint Cases</span></h2>
                         @if ($canEncodeComplaint)
                             <a class="btn btn-primary" href="{{ route('cases.encode') }}" title="Encode a new complaint received at the SDRU office (walk-in, letter, email, referral)"><i class="bi bi-pencil-square"></i> Encode Complaint</a>
                         @endif
                     </div>
-                    <div class="empty-state" id="caseEmptyState" {!! empty($cases) ? '' : 'hidden' !!}>{!! $filters['status'] === 'Archived' ? 'No archived cases found.' : 'No complaint cases found.' !!}</div>
+                    <div class="empty-state" id="caseEmptyState" {!! empty($cases) ? '' : 'hidden' !!}>No complaint cases found.</div>
                     <table id="caseTable" data-legacy-show-url="{{ route('legacy_cases.show') }}" {!! empty($cases) ? 'hidden' : '' !!}>
                         <thead>
                             <tr>
@@ -426,7 +423,7 @@
                                     <td>{{ respondents_label($case) }}</td>
                                     <td>{{ $case['case_classification'] }}</td>
                                     <td><span class="source-badge" data-source="{{ source_slug($case) }}">{{ case_source_label($case) }}</span></td>
-                                    <td><button class="status status-filter" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ case_status_label($case['status']) }}</button></td>
+                                    <td><button class="status status-filter status-{{ status_class($case['status']) }}" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ case_status_label($case['status']) }}</button></td>
                                     <td>{{ case_display_date($case) }}</td>
                                     <td class="case-actions-cell">
                                         @include('cases.partials.table-actions', ['case' => $case, 'detailsUrl' => case_show_url($case, true)])
@@ -439,7 +436,7 @@
             @endif
 
             @if ($canEditMigrated)
-            <div class="migrated-empty-actions" id="migratedEmptyActions" {!! !empty($migratedCases) || $filters['status'] === 'Archived' ? 'hidden' : '' !!}>
+            <div class="migrated-empty-actions" id="migratedEmptyActions" {!! !empty($migratedCases) ? 'hidden' : '' !!}>
                 @if ($migratedDraft)
                     <a class="btn btn-primary" href="{{ route('legacy_cases.create') }}"><i class="bi bi-pencil-square"></i> Continue Migrated Draft</a>
                 @else
@@ -447,7 +444,7 @@
                 @endif
             </div>
             @endif
-            <section class="table-panel case-list-section" id="migrated-cases" {!! empty($migratedCases) || $filters['status'] === 'Archived' ? 'hidden' : '' !!}><div class="table-heading table-heading-row">
+            <section class="table-panel case-list-section" id="migrated-cases" {!! empty($migratedCases) ? 'hidden' : '' !!}><div class="table-heading table-heading-row">
                     <h2><i class="bi bi-archive"></i> Migrated Cases</h2>
                     @if ($canEditMigrated)
                         <a class="btn btn-primary" href="{{ route('legacy_cases.create') }}"><i class="bi bi-plus-lg"></i> Digitize Migrated Case</a>
@@ -485,7 +482,7 @@
                                 <td>{{ $case['complainant_name'] }}</td>
                                 <td>{{ $case['case_classification'] }}</td>
                                 <td>{{ date('M d, Y', strtotime($case['original_case_date'] ?: $case['submitted_at'])) }}</td>
-                                <td><button class="status status-filter" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ case_status_label($case['status']) }}</button></td>
+                                <td><button class="status status-filter status-{{ status_class($case['status']) }}" type="button" data-status="{{ $case['status'] }}" title="Filter by this status">{{ case_status_label($case['status']) }}</button></td>
                                 <td>@if (!empty($case['migration_review_status']))<span class="status">{{ $case['migration_review_status'] }}</span>@elseâ€”@endif</td>
                                 <td class="case-actions-cell">
                                     @include('cases.partials.table-actions', ['case' => $case, 'detailsUrl' => case_show_url($case, true)])
@@ -496,47 +493,6 @@
                 </table>
             </section>
 
-            @if ($filters['status'] !== 'Archived' && !$migratedView)
-            <section class="table-panel case-list-section" id="archived-cases">
-                <div class="table-heading table-heading-row">
-                    <h2><i class="bi bi-archive-fill"></i> Archived Cases</h2>
-                </div>
-                <div class="empty-state" id="archivedEmptyState" {!! empty($archivedCases) ? '' : 'hidden' !!}>No archived cases found.</div>
-                <table id="archivedCaseTable" data-legacy-show-url="{{ route('legacy_cases.show') }}" {!! empty($archivedCases) ? 'hidden' : '' !!}>
-                    <thead>
-                        <tr>
-                            <th>Case Number</th>
-                            <th>Complainant Name</th>
-                            <th>Respondent</th>
-                            <th>Classification</th>
-                            <th>Source</th>
-                            <th>Status</th>
-                            <th>Date Submitted</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="archivedCaseTableBody">
-                        @foreach ($archivedCases as $case)
-                            <tr>
-                                <td>
-                                    <a class="case-link" href="{{ case_show_url($case) }}">
-                                        {{ $case['case_number'] }}                                    </a>
-                                </td>
-                                <td>{{ $case['complainant_name'] }}</td>
-                                <td>{{ respondents_label($case) }}</td>
-                                <td>{{ $case['case_classification'] }}</td>
-                                <td><span class="source-badge" data-source="{{ source_slug($case) }}">{{ case_source_label($case) }}</span></td>
-                                <td><span class="status">{{ case_status_label($case['status']) }}</span></td>
-                                <td>{{ case_display_date($case) }}</td>
-                                <td class="case-actions-cell">
-                                    @include('cases.partials.table-actions', ['case' => $case, 'detailsUrl' => case_show_url($case, true)])
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </section>
-            @endif
         </main>
         </div>
     </div>
@@ -869,10 +825,6 @@
                 || '';
             const migratedTable = document.getElementById('migratedCaseTable');
             const migratedSection = document.getElementById('migrated-cases');
-            const archivedTable = document.getElementById('archivedCaseTable');
-            const archivedBody = document.getElementById('archivedCaseTableBody');
-            const archivedEmptyState = document.getElementById('archivedEmptyState');
-            const archivedSection = document.getElementById('archived-cases');
             const onlineSection = document.getElementById('online-cases');
             const assignedSection = document.getElementById('assigned-cases');
             const legacyShowUrl = (migratedTable && migratedTable.dataset.legacyShowUrl) || legacyCaseUrl;
@@ -937,39 +889,30 @@
                 return wrapper;
             };
 
-            const archivedFilterActive = () => String(form.elements.status?.value || '') === 'Archived';
-
             const migratedViewActive = () => String(form.elements.case_source?.value || '') === 'migrated';
 
             /* Migrated Cases is a view of this page: it keeps only the migrated
              * table on screen and steps the other sections aside. */
             const updateSectionVisibility = () => {
                 const migratedView = migratedViewActive();
-                const archived = archivedFilterActive();
-
                 if (onlineSection) onlineSection.hidden = migratedView;
                 if (assignedSection) assignedSection.hidden = migratedView;
                 const hasMigratedCases = Boolean(migratedBody && migratedBody.children.length);
-                if (migratedSection) migratedSection.hidden = archived || !hasMigratedCases;
-                if (migratedEmptyActions) migratedEmptyActions.hidden = archived || hasMigratedCases;
+                if (migratedSection) migratedSection.hidden = !hasMigratedCases;
+                if (migratedEmptyActions) migratedEmptyActions.hidden = hasMigratedCases;
                 document.querySelectorAll('[data-migrated-filter]').forEach((button) => {
                     button.hidden = !hasMigratedCases;
                 });
-                if (archivedSection) archivedSection.hidden = archived || migratedView;
             };
 
             const updateTableHeadings = () => {
-                const archived = archivedFilterActive();
-
-                if (caseTableHeading) caseTableHeading.textContent = archived ? 'Archived Cases' : 'Complaint Cases';
-                if (caseTableIcon) caseTableIcon.className = `bi ${archived ? 'bi-archive' : 'bi-globe2'}`;
+                if (caseTableHeading) caseTableHeading.textContent = 'Complaint Cases';
+                if (caseTableIcon) caseTableIcon.className = 'bi bi-globe2';
                 if (assignedTableHeading) {
-                    assignedTableHeading.textContent = archived
-                        ? 'My Archived Cases'
-                        : (assignedTableHeading.dataset.defaultLabel || assignedTableHeading.textContent);
+                    assignedTableHeading.textContent = assignedTableHeading.dataset.defaultLabel || assignedTableHeading.textContent;
                 }
                 if (assignedTableIcon) {
-                    assignedTableIcon.className = `bi ${archived ? 'bi-archive' : (assignedTableIcon.dataset.defaultIcon || 'bi-folder-check')}`;
+                    assignedTableIcon.className = `bi ${assignedTableIcon.dataset.defaultIcon || 'bi-folder-check'}`;
                 }
             };
 
@@ -1023,7 +966,8 @@
             const appendStatusCell = (row, value, label) => {
                 const cell = document.createElement('td');
                 const status = document.createElement('button');
-                status.className = 'status status-filter';
+                const statusSlug = String(value || '').toLowerCase().replace(/\s+/g, '-');
+                status.className = 'status status-filter status-' + (statusSlug === 'submitted' ? 'pending-verification' : statusSlug);
                 status.type = 'button';
                 status.dataset.status = value ?? '';
                 status.title = 'Filter by this status';
@@ -1097,9 +1041,7 @@
                 const hasCases = cases.length > 0;
                 table.hidden = !hasCases;
                 emptyState.hidden = hasCases;
-                emptyState.textContent = archivedFilterActive()
-                    ? 'No archived cases found.'
-                    : 'No complaint cases found.';
+                emptyState.textContent = 'No complaint cases found.';
             };
 
             const renderAssigned = (cases) => {
@@ -1131,23 +1073,12 @@
                 const hasCases = cases.length > 0;
                 assignedTable.hidden = !hasCases;
                 assignedEmptyState.hidden = hasCases;
-                assignedEmptyState.textContent = archivedFilterActive()
-                    ? 'No archived cases found.'
-                    : 'No cases are assigned to you.';
+                assignedEmptyState.textContent = 'No cases are assigned to you.';
             };
 
             const renderMigrated = (cases) => {
                 if (!migratedTable || !migratedBody || !migratedEmptyState) return;
                 migratedBody.replaceChildren();
-
-                // Archived migrated cases are listed in the main case table, so
-                // the separate migrated table stays out of the way.
-                if (archivedFilterActive()) {
-                    if (migratedSection) migratedSection.hidden = true;
-                    migratedTable.hidden = true;
-                    migratedEmptyState.hidden = true;
-                    return;
-                }
 
                 cases.forEach((item) => {
                     const row = document.createElement('tr');
@@ -1173,37 +1104,7 @@
                 const hasCases = cases.length > 0;
                 migratedTable.hidden = !hasCases;
                 migratedEmptyState.hidden = hasCases;
-                if (migratedSection) migratedSection.hidden = archivedFilterActive() || !hasCases;
-            };
-
-            const renderArchived = (cases) => {
-                if (!archivedTable || !archivedBody || !archivedEmptyState) return;
-                archivedBody.replaceChildren();
-
-                cases.forEach((item) => {
-                    const row = document.createElement('tr');
-                    const numberCell = document.createElement('td');
-                    const link = document.createElement('a');
-                    link.className = 'case-link';
-                    link.href = caseUrl(item);
-                    appendHighlightedText(link, item.case_number);
-                    numberCell.appendChild(link);
-                    row.appendChild(numberCell);
-                    appendCell(row, item.complainant_name);
-                    appendCell(row, respondentsLabel(item));
-                    appendCell(row, item.case_classification);
-                    appendSourceCell(row, item);
-                    appendStatusCell(row, item.status, item.status_label);
-                    appendCell(row, caseDate(item));
-                    const actionsCell = document.createElement('td');
-                    actionsCell.appendChild(buildRowActions(item));
-                    row.appendChild(actionsCell);
-                    archivedBody.appendChild(row);
-                });
-
-                const hasCases = cases.length > 0;
-                archivedTable.hidden = !hasCases;
-                archivedEmptyState.hidden = hasCases;
+                if (migratedSection) migratedSection.hidden = !hasCases;
             };
 
             const updateCases = async () => {
@@ -1229,7 +1130,6 @@
                     if (!response.ok || !data.success) throw new Error(data.message || 'Search failed.');
                     renderCases(data.cases);
                     renderMigrated(data.migratedCases || []);
-                    renderArchived(data.archivedCases || []);
                     renderAssigned(data.assignedCases || []);
                     document.dispatchEvent(new CustomEvent('daris:ajax-success'));
                     updateTableHeadings();
@@ -1255,11 +1155,6 @@
                         if (migratedEmptyState) {
                             migratedEmptyState.hidden = false;
                             migratedEmptyState.textContent = 'Unable to filter cases. Please try again.';
-                        }
-                        if (archivedTable) archivedTable.hidden = true;
-                        if (archivedEmptyState) {
-                            archivedEmptyState.hidden = false;
-                            archivedEmptyState.textContent = 'Unable to filter cases. Please try again.';
                         }
                     }
                 } finally {
@@ -1323,7 +1218,7 @@
             updateTableHeadings();
             updateSectionVisibility();
 
-            document.querySelectorAll('#caseTableBody td, #assignedCaseTableBody td, #migratedCaseTableBody td, #archivedCaseTableBody td').forEach((cell) => {
+            document.querySelectorAll('#caseTableBody td, #assignedCaseTableBody td, #migratedCaseTableBody td').forEach((cell) => {
                 if (cell.querySelector('.case-row-actions')) return;
                 const target = cell.querySelector('.case-link, .status-filter, .source-badge') || cell;
                 const value = target.textContent;
