@@ -303,7 +303,6 @@ $approvalDetails = \App\Models\CaseApproval::description($approval);
                     </div>
                 </div>
                         <div class="actions">
-                            <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i> Apply Filters</button>
                             <button class="btn btn-secondary" id="resetAuditFilters" type="button"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
                         </div>
                     </div>
@@ -648,9 +647,7 @@ $start = max(1, $pagination['currentPage'] - 2);
                 const resolvedPage = Math.max(1, Number(pagination.currentPage) || 1);
                 if (resolvedPage > 1) params.set('page', String(resolvedPage));
                 else params.delete('page');
-                const nextUrl = params.toString() ? `${auditEndpoint}?${params.toString()}` : auditEndpoint;
-                if (historyMode === 'push') history.pushState(null, '', nextUrl);
-                else if (historyMode === 'replace') history.replaceState(null, '', nextUrl);
+                history.replaceState(null, '', auditEndpoint);
                 updateAuditFilterButton();
                 updateAuditExportLink();
             } catch (error) {
@@ -710,16 +707,13 @@ $start = max(1, $pagination['currentPage'] - 2);
             const page = Number(link.dataset.page || new URL(link.href, location.href).searchParams.get('page') || 1);
             loadAuditLogs({ page, historyMode: 'push' });
         });
-        window.addEventListener('popstate', () => {
-            const params = new URLSearchParams(location.search);
-            ['search', 'account_id', 'role', 'action', 'date_from', 'date_to'].forEach((name) => {
-                if (auditFiltersForm.elements[name]) auditFiltersForm.elements[name].value = params.get(name) || '';
-            });
-            loadAuditLogs({ page: Number(params.get('page')) || 1, historyMode: 'none' });
-        });
         window.addEventListener('pageshow', () => { updateAuditFilterButton(); updateAuditExportLink(); });
         updateAuditFilterButton();
         updateAuditExportLink();
+
+        [...auditFiltersForm.elements].forEach((control) => { if (control.name) control.value = ''; });
+        history.replaceState(null, '', auditEndpoint);
+        loadAuditLogs();
 
         if (auditFiltersForm.elements.search.value.trim()) {
             auditLogTableBody.querySelectorAll('td').forEach((cell) => {

@@ -168,6 +168,16 @@
         .archive-table .status { font-size: 10.5px; padding: 3px 7px; }
         .archive-actions { display: inline-flex; white-space: nowrap; }
         .archive-actions .btn { font-size: 11px; min-height: 32px; padding: 6px 8px !important; }
+        .archive-table mark.search-match {
+            background: #fff19a;
+            border-radius: 2px;
+            color: inherit;
+            padding: 0 1px;
+        }
+        html[data-theme="dark"] .archive-table mark.search-match {
+            background: #806b00;
+            color: #fff8c7;
+        }
         .archive-empty { color: var(--text-muted, #637060); padding: 32px 16px !important; text-align: center; }
         .archive-empty i { color: var(--text-muted, #8eaa8a); display: block; font-size: 24px; margin-bottom: 7px; }
         .archive-pagination {
@@ -271,8 +281,7 @@
                                 </div>
                             </div>
                             <div class="filter-actions">
-                                <a class="btn btn-secondary" href="{{ route('archived_cases.index') }}"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Clear Filters</a>
-                                <button class="btn btn-primary" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> Apply Filters</button>
+                                <button class="btn btn-secondary" id="resetArchiveFilters" type="button"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reset Filters</button>
                             </div>
                         </div>
                     </form>
@@ -372,17 +381,22 @@
             const count = document.getElementById('archiveFiltersCount');
             if (!form || !toggle || !panel || !count) return;
 
-            const controls = [...panel.querySelectorAll('select, input:not([type="hidden"])')];
-            const activeCount = controls.filter(control => control.value !== '').filter(control => {
-                if (control.name === 'sort') return control.value !== 'archive_date';
-                if (control.name === 'per_page') return control.value !== '25';
-                return true;
-            }).length;
-            if (activeCount) {
+            const controls = [...form.querySelectorAll('select, input:not([type="hidden"])')];
+            const resultsSelector = '.archive-results';
+            let request;
+            let requestSequence = 0;
+            let searchTimer;
+
+            const updateCount = () => {
+                const activeCount = controls.filter(control => control.value !== '').filter(control => {
+                    if (control.name === 'sort') return control.value !== 'archive_date';
+                    if (control.name === 'per_page') return control.value !== '25';
+                    return true;
+                }).length;
                 count.textContent = String(activeCount);
-                count.hidden = false;
-                form.classList.add('is-active');
-            }
+                count.hidden = activeCount === 0;
+                form.classList.toggle('is-active', activeCount > 0);
+            };
 
             const close = () => {
                 panel.classList.remove('open');
@@ -399,6 +413,111 @@
             document.addEventListener('keydown', event => {
                 if (event.key === 'Escape') close();
             });
+
+            const highlightArchiveMatches = () => {
+                const term = String(form.elements.search?.value || '').trim();
+                if (!term) return;
+                const needle = term.toLocaleLowerCase();
+                document.querySelectorAll('.archive-table tbody td:not(.case-actions-cell)').forEach(cell => {
+                    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+                    const textNodes = [];
+                    while (walker.nextNode()) {
+                        const node = walker.currentNode;
+                        if (node.nodeValue && node.nodeValue.trim() && !node.parentElement?.closest('mark')) textNodes.push(node);
+                    }
+                    textNodes.forEach(node => {
+                        const text = node.nodeValue;
+                        const lowerText = text.toLocaleLowerCase();
+                        let cursor = 0;
+                        let index = lowerText.indexOf(needle);
+                        if (index < 0) return;
+                        const fragment = document.createDocumentFragment();
+                        while (index >= 0) {
+                            fragment.append(document.createTextNode(text.slice(cursor, index)));
+                            const mark = document.createElement('mark');
+                            mark.className = 'search-match';
+                            mark.textContent = text.slice(index, index + term.length);
+                            fragment.append(mark);
+                            cursor = index + term.length;
+                            index = lowerText.indexOf(needle, cursor);
+                        }
+                        fragment.append(document.createTextNode(text.slice(cursor)));
+                        node.replaceWith(fragment);
+                    });
+                });
+            };
+
+            const load = async (page = 1) => {
+                if (window.SICMSValidation && !window.SICMSValidation.run(form)) return;
+                request?.abort();
+                request = new AbortController();
+                const sequence = ++requestSequence;
+                const params = new URLSearchParams(new FormData(form));
+                if (page > 1) params.set('page', String(page));
+                const currentResults = document.querySelector(resultsSelector);
+                form.setAttribute('aria-busy', 'true');
+                currentResults?.setAttribute('aria-busy', 'true');
+                try {
+                    const response = await fetch(`${form.action}?${params.toString()}`, {
+                        cache: 'no-store',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        signal: request.signal,
+                    });
+                    if (!response.ok) throw new Error('Unable to update archived cases.');
+                    const documentResult = new DOMParser().parseFromString(await response.text(), 'text/html');
+                    const incoming = documentResult.querySelector(resultsSelector);
+                    if (!incoming) throw new Error('The archived case results could not be loaded.');
+                    if (sequence !== requestSequence) return;
+                    currentResults?.replaceWith(incoming);
+                    highlightArchiveMatches();
+                    document.dispatchEvent(new CustomEvent('daris:ajax-success'));
+                    history.replaceState(null, '', form.action);
+                    updateCount();
+                } catch (error) {
+                    if (error.name !== 'AbortError' && sequence === requestSequence) {
+                        window.DARISAlert?.toast('error', 'Unable to Filter Cases', error.message);
+                    }
+                } finally {
+                    if (sequence === requestSequence) {
+                        form.removeAttribute('aria-busy');
+                        document.querySelector(resultsSelector)?.removeAttribute('aria-busy');
+                    }
+                }
+            };
+
+            form.addEventListener('submit', event => { event.preventDefault(); load(); });
+            form.querySelectorAll('select, input[type="date"]').forEach(control => {
+                control.addEventListener('change', () => load());
+            });
+            form.elements.search?.addEventListener('input', () => {
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(() => load(), 300);
+            });
+            document.getElementById('resetArchiveFilters')?.addEventListener('click', () => {
+                controls.forEach(control => { control.value = ''; });
+                form.elements.sort.value = 'archive_date';
+                form.elements.direction.value = 'desc';
+                form.elements.per_page.value = '25';
+                close();
+                load();
+            });
+            document.addEventListener('click', event => {
+                const link = event.target.closest('.archive-pagination a, .archive-table th a');
+                if (!link) return;
+                event.preventDefault();
+                const params = new URL(link.href, location.href).searchParams;
+                if (params.has('sort')) form.elements.sort.value = params.get('sort');
+                if (params.has('direction')) form.elements.direction.value = params.get('direction');
+                load(Number(params.get('page')) || 1);
+            });
+
+            controls.forEach(control => { control.value = ''; });
+            form.elements.sort.value = 'archive_date';
+            form.elements.direction.value = 'desc';
+            form.elements.per_page.value = '25';
+            history.replaceState(null, '', form.action);
+            updateCount();
+            load();
         })();
 
         document.addEventListener('submit', event => {

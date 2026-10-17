@@ -428,6 +428,7 @@ class CaseController extends Controller
 
         $filterError = session('case_filter_error') ?? '';
         session()->forget(['case_filter_error']);
+        $statusCounts = $this->statusCounts($filters);
 
         return [
             'user' => $this->user,
@@ -440,6 +441,7 @@ class CaseController extends Controller
             'canEditMigrated' => in_array($this->roleKey(), ['sdr-staff', 'sdru-staff'], true),
             'filters' => $filters,
             'statuses' => $this->activeStatuses(),
+            'statusCounts' => $statusCounts,
             'classifications' => CaseRecord::getClassifications(),
             'coordinators' => CaseRecord::getCoordinators(),
             'reformationCoordinators' => CaseRecord::getCoordinators('reformation-coordinator'),
@@ -726,6 +728,41 @@ class CaseController extends Controller
         return array_values(array_filter(CaseRecord::getStatuses(), fn($status) => $status !== 'Archived'));
     }
 
+    /** Counts use the active non-status filters and the viewer's normal case scope. */
+    private function statusCounts(array $filters): array
+    {
+        $countFilters = array_merge($filters, ['status' => '', 'statuses' => []]);
+        $isCoordinator = $this->roleKey() === 'coordinator';
+        $isReformationCoordinator = $this->roleKey() === 'reformation-coordinator';
+        $rows = [];
+
+        if ($this->showOnlineCases($countFilters)) {
+            if ($isCoordinator) {
+                $rows = CaseRecord::listCases(array_merge($countFilters, [
+                    'assigned_coordinator_account_id' => (int) $this->user['account_id'],
+                ]));
+            } elseif ($isReformationCoordinator) {
+                $rows = CaseRecord::listCases(array_merge($countFilters, [
+                    'assigned_reformation_coordinator_account_id' => (int) $this->user['account_id'],
+                ]));
+            } else {
+                $rows = CaseRecord::listCases($countFilters);
+            }
+        }
+
+        if ($this->showMigratedCases($countFilters)) {
+            $rows = array_merge($rows, CaseRecord::listLegacyCases($this->legacyFilters($countFilters)));
+        }
+
+        $counts = array_fill_keys($this->activeStatuses(), 0);
+        foreach ($rows as $row) {
+            $status = (string) ($row['status'] ?? '');
+            if (array_key_exists($status, $counts)) $counts[$status]++;
+        }
+
+        return $counts;
+    }
+
     private function searchJson(): JsonResponse {
 
         try {
@@ -778,6 +815,7 @@ class CaseController extends Controller
                 'migratedCases' => $withStatusLabel($migratedCases, true),
                 'archivedCases' => [],
                 'total' => count($cases),
+                'statusCounts' => $this->statusCounts($filters),
                 'filterError' => $filterError,
             ], 200, [], JSON_THROW_ON_ERROR);
         } catch (Throwable $exception) {
@@ -812,6 +850,7 @@ class CaseController extends Controller
         $legacyFilters = [
             'search' => $filters['search'] ?? '',
             'status' => $filters['status'] ?? '',
+            'statuses' => $filters['statuses'] ?? [],
             'classification' => $filters['classification'] ?? '',
             'date_from' => $filters['date_from'] ?? '',
             'date_to' => $filters['date_to'] ?? '',
@@ -2110,9 +2149,20 @@ class CaseController extends Controller
             session()->put('case_filter_error', 'The start date must be on or before the end date.');
         }
 
+        $requestedStatuses = $input['statuses'] ?? ($input['status'] ?? []);
+        if (!is_array($requestedStatuses)) {
+            $requestedStatuses = [$requestedStatuses];
+        }
+        $allowedStatuses = $this->activeStatuses();
+        $statuses = array_values(array_unique(array_filter(array_map(
+            static fn ($status) => substr(trim((string) $status), 0, 50),
+            $requestedStatuses
+        ), static fn ($status) => in_array($status, $allowedStatuses, true))));
+
         return [
             'search' => substr(trim((string) ($input['search'] ?? '')), 0, 255),
-            'status' => substr(trim((string) ($input['status'] ?? '')), 0, 50),
+            'status' => count($statuses) === 1 ? $statuses[0] : '',
+            'statuses' => $statuses,
             'classification' => substr(trim((string) ($input['classification'] ?? '')), 0, 100),
             'case_source' => substr(trim((string) ($input['case_source'] ?? '')), 0, 50),
             'date_from' => $dateFrom,

@@ -631,7 +631,6 @@
             </fieldset>
             </div>
                     <div class="actions">
-                        <button class="btn btn-primary" id="reportApplyFilters" type="submit"><i class="bi bi-check2"></i> Apply Filters</button>
                         <button class="btn btn-secondary" id="resetFilters" type="button"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
                     </div>
                 </div>
@@ -1351,6 +1350,8 @@
         const reportTableBody = document.getElementById('reportTableBody');
         const reportFilterError = document.getElementById('reportFilterError');
         const csrfToken = {!! json_encode(\App\Helpers\Security::csrfToken()) !!};
+        let reportRequest;
+        let reportDebounceTimer;
 
         const addCell = (row, value) => {
             const cell = document.createElement('td');
@@ -1414,19 +1415,16 @@
             const params = new URLSearchParams(new FormData(reportForm));
             const requestParams = new URLSearchParams(params);
             requestParams.set('ajax', '1');
-            const applyButton = document.getElementById('reportApplyFilters');
-            const originalApplyLabel = applyButton?.innerHTML;
-            if (applyButton) {
-                applyButton.disabled = true;
-                applyButton.setAttribute('aria-busy', 'true');
-                applyButton.innerHTML = '<span class="sicms-processing-spinner" aria-hidden="true"></span> Updating...';
-            }
+            reportRequest?.abort();
+            reportRequest = new AbortController();
             reportForm.setAttribute('aria-busy', 'true');
+            reportForm.classList.add('sicms-ajax-loading');
             reportFilterError.hidden = true;
             try {
                 const response = await fetch(`${reportForm.action}?${requestParams.toString()}`, {
                     cache: 'no-store',
-                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    signal: reportRequest.signal,
                 });
                 const data = await response.json();
                 if (!response.ok || !data.success) throw new Error((data.errors || [data.message || 'Unable to update report.']).join(' '));
@@ -1447,18 +1445,14 @@
                     if (sexDataRange && data.sexRange) sexDataRange.textContent = data.sexRange;
                 }
                 updateExportLinks(params);
-                const query = params.toString();
-                history.replaceState(null, '', query ? `${reportForm.action}?${query}` : reportForm.action);
+                history.replaceState(null, '', reportForm.action);
             } catch (error) {
+                if (error.name === 'AbortError') return;
                 reportFilterError.textContent = error.message || 'Unable to update the report. Please try again.';
                 reportFilterError.hidden = false;
             } finally {
                 reportForm.removeAttribute('aria-busy');
-                if (applyButton) {
-                    applyButton.disabled = false;
-                    applyButton.removeAttribute('aria-busy');
-                    applyButton.innerHTML = originalApplyLabel;
-                }
+                reportForm.classList.remove('sicms-ajax-loading');
                 updateReportFilterButton();
             }
         };
@@ -1473,6 +1467,16 @@
                 if (control.name && control.type !== 'hidden') control.value = '';
             });
             updateReport();
+        });
+
+        reportForm.querySelectorAll('select, input[type="date"]').forEach((control) => {
+            control.addEventListener('change', updateReport);
+        });
+        reportForm.querySelectorAll('input[type="search"], input[type="text"], input[type="number"]').forEach((control) => {
+            control.addEventListener('input', () => {
+                clearTimeout(reportDebounceTimer);
+                reportDebounceTimer = setTimeout(updateReport, 300);
+            });
         });
 
         const reportFiltersToggle = document.getElementById('reportFiltersToggle');
@@ -1509,6 +1513,12 @@
         });
         window.addEventListener('pageshow', () => updateReportFilterButton());
         updateReportFilterButton();
+
+        Array.from(reportForm.elements).forEach((control) => {
+            if (control.name && control.type !== 'hidden') control.value = '';
+        });
+        history.replaceState(null, '', reportForm.action);
+        updateReport();
 
         renderCharts(chartData);
         if (Object.keys(yearlyData).length) renderYearly(yearlyData);

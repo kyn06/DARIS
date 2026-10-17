@@ -378,10 +378,12 @@ $isOwnAccount = (int) $account['account_id'] === (int) $user['account_id'];
             if (staffCount) staffCount.textContent = (data.accounts || []).length;
             if (complainantCount) complainantCount.textContent = (data.complainants || []).length;
             Object.entries(data.summary).forEach(([key,value]) => { const node=document.querySelector(`[data-user-summary="${key}"]`); if(node) node.textContent=value; });
-            const q = input.value.trim();
-            history.replaceState(null, '', q ? `{{ route('accounts.index') }}?search=${encodeURIComponent(q)}` : '{{ route('accounts.index') }}');
+            history.replaceState(null, '', '{{ route('accounts.index') }}');
         }
         input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 400); });
+        input.value = '';
+        history.replaceState(null, '', '{{ route('accounts.index') }}');
+        load().catch(() => {});
     })();
     </script>
     <script>

@@ -200,7 +200,14 @@ class CaseRecord extends Model
                 WHERE 1 = 1';
         $params = [];
 
-        if (!empty($filters['status'])) { $sql .= ' AND c.status = ?'; $params[] = $filters['status']; }
+        $statuses = array_values(array_filter((array) ($filters['statuses'] ?? []), static fn ($status) => trim((string) $status) !== ''));
+        if ($statuses) {
+            $sql .= ' AND c.status IN (' . implode(', ', array_fill(0, count($statuses), '?')) . ')';
+            array_push($params, ...$statuses);
+        } elseif (!empty($filters['status'])) {
+            $sql .= ' AND c.status = ?';
+            $params[] = $filters['status'];
+        }
         if (!empty($filters['classification'])) { $sql .= ' AND c.case_classification = ?'; $params[] = $filters['classification']; }
         if (!empty($filters['case_number'])) { $sql .= ' AND c.case_number LIKE ?'; $params[] = '%' . $filters['case_number'] . '%'; }
         if (!empty($filters['date_from'])) { $sql .= ' AND c.submitted_at >= ?'; $params[] = $filters['date_from'] . ' 00:00:00'; }
@@ -558,7 +565,14 @@ class CaseRecord extends Model
                 WHERE c.case_source = 'Legacy'";
         $params = [];
 
-        if (!empty($filters['status'])) { $sql .= ' AND c.status = ?'; $params[] = $filters['status']; }
+        $statuses = array_values(array_filter((array) ($filters['statuses'] ?? []), static fn ($status) => trim((string) $status) !== ''));
+        if ($statuses) {
+            $sql .= ' AND c.status IN (' . implode(', ', array_fill(0, count($statuses), '?')) . ')';
+            array_push($params, ...$statuses);
+        } elseif (!empty($filters['status'])) {
+            $sql .= ' AND c.status = ?';
+            $params[] = $filters['status'];
+        }
         if (!empty($filters['exclude_archived'])) { $sql .= " AND c.status <> 'Archived'"; }
         if (!empty($filters['classification'])) { $sql .= ' AND c.case_classification = ?'; $params[] = $filters['classification']; }
         if (!empty($filters['college'])) { $sql .= ' AND c.complainant_college LIKE ?'; $params[] = '%' . $filters['college'] . '%'; }

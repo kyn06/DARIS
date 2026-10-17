@@ -133,6 +133,7 @@ $profileGateMode = 'auto';
     let cases = initialCases;
     let currentPage = 1;
     let debounceTimer;
+    let caseRequest;
 
     const escapeHtml = value => String(value).replace(/[&<>'"]/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[character]));
     const statusClass = status => status.toLowerCase().replaceAll(' ', '-');
@@ -162,21 +163,25 @@ $profileGateMode = 'auto';
         debounceTimer = setTimeout(async () => {
             results.classList.add('loading');
             try {
+                caseRequest?.abort();
+                caseRequest = new AbortController();
                 const query = new URLSearchParams(new FormData(form)); query.set('ajax', '1');
-                const response = await fetch(`${MY_CASES_URL}?${query}`, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+                const response = await fetch(`${MY_CASES_URL}?${query}`, {headers: {'X-Requested-With': 'XMLHttpRequest'}, signal: caseRequest.signal});
                 if (!response.ok) throw new Error('Unable to load complaints.');
                 const data = await response.json(); cases = data.cases; currentPage = 1;
                 Object.entries(data.summary).forEach(([key, value]) => { const target = document.querySelector(`[data-summary="${key}"]`); if (target) target.textContent = value; });
                 render();
-            } catch (error) { console.error(error); }
+            } catch (error) { if (error.name !== 'AbortError') console.error(error); }
             finally { results.classList.remove('loading'); }
         }, 350);
     }
 
     form.addEventListener('input', loadCases);
     form.addEventListener('change', loadCases);
-    document.getElementById('resetFilters').addEventListener('click', () => { form.reset(); loadCases(); });
-    render();
+    document.getElementById('resetFilters').addEventListener('click', () => { [...form.elements].forEach(control => { if (control.name) control.value = ''; }); loadCases(); });
+    [...form.elements].forEach(control => { if (control.name) control.value = ''; });
+    history.replaceState(null, '', MY_CASES_URL);
+    loadCases();
 </script>
 </body>
 </html>

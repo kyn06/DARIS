@@ -11,15 +11,6 @@
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
     <link rel="stylesheet" href="{{ asset('css/cases.css') }}?v=20261016j">
     <style>
-    .case-section-nav { align-items: center; background: var(--bg-page, #f5f7f4); display: flex; gap: 8px; overflow-x: auto; padding: 0 0 16px; position: sticky; top: 0; z-index: 5; margin-top: 10px; }
-    .case-section-nav a,
-    .case-section-nav button { flex: 0 0 auto; }
-    .case-section-nav a,
-    .case-section-nav button { background: var(--surface-primary, #fff); border: 1px solid var(--border-primary, #dce5da); border-radius: 999px; color: var(--text-secondary, #123c1b); font-size: 12px; padding: 7px 10px; text-decoration: none; white-space: nowrap; }
-    .case-section-nav a:hover,
-    .case-section-nav button:hover { background: rgba(26, 157, 0, 0.08); }
-    .case-section-nav .status-filter { cursor: pointer; }
-    .case-section-nav .status-filter.is-active { background: var(--accent, #1A9D00); border-color: var(--accent, #1A9D00); color: #fff; font-weight: 700; }
     .case-list-section { min-width: 0; scroll-margin-top: 58px; }
     .case-list-section > table { max-width: 100%; }
     .case-list-section td { overflow-wrap: anywhere; }
@@ -227,6 +218,106 @@
         margin-right: auto;
     }
 
+    .case-status-picker {
+        border: 1px solid var(--border-primary, #dce5da);
+        border-radius: 9px;
+        grid-column: 1 / -1;
+        overflow: hidden;
+    }
+
+    .case-status-picker-head {
+        align-items: center;
+        background: var(--surface-secondary, #f7faf6);
+        border-bottom: 1px solid var(--border-primary, #e4ece2);
+        display: flex;
+        justify-content: space-between;
+        min-height: 38px;
+        padding: 7px 10px;
+    }
+
+    .case-status-picker-head strong {
+        color: var(--text-primary, #172017);
+        font-size: 12px;
+    }
+
+    .case-status-clear {
+        background: none;
+        border: 0;
+        color: var(--accent, #168329);
+        cursor: pointer;
+        font: inherit;
+        font-size: 11.5px;
+        font-weight: 700;
+        padding: 3px 4px;
+    }
+
+    .case-status-options {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        max-height: 230px;
+        overflow-y: auto;
+        padding: 6px;
+    }
+
+    .case-status-option {
+        align-items: center;
+        border-radius: 7px;
+        color: var(--text-primary, #172017);
+        cursor: pointer;
+        display: grid;
+        font-size: 12.5px;
+        gap: 8px;
+        grid-template-columns: 17px minmax(0, 1fr) auto;
+        min-height: 34px;
+        padding: 6px 8px;
+    }
+
+    .case-status-option:hover { background: rgba(26, 157, 0, .07); }
+    .case-status-option input { accent-color: var(--accent, #1a9d00); height: 15px; margin: 0; width: 15px; }
+    .case-status-option-count { color: var(--text-muted, #70806d); font-size: 11px; }
+
+    .case-filter-chips {
+        align-items: center;
+        display: flex;
+        flex: 1 0 100%;
+        flex-wrap: wrap;
+        gap: 6px;
+        min-height: 0;
+    }
+
+    .case-filter-chips:empty { display: none; }
+
+    .case-filter-chip {
+        align-items: center;
+        background: rgba(26, 157, 0, .09);
+        border: 1px solid rgba(26, 157, 0, .22);
+        border-radius: 999px;
+        color: var(--text-secondary, #145321);
+        display: inline-flex;
+        font-size: 11.5px;
+        font-weight: 700;
+        gap: 5px;
+        line-height: 1;
+        padding: 5px 7px 5px 9px;
+    }
+
+    .case-filter-chip button {
+        align-items: center;
+        background: transparent;
+        border: 0;
+        border-radius: 50%;
+        color: inherit;
+        cursor: pointer;
+        display: inline-flex;
+        font-size: 13px;
+        height: 18px;
+        justify-content: center;
+        padding: 0;
+        width: 18px;
+    }
+
+    .case-filter-chip button:hover { background: rgba(26, 157, 0, .14); }
+
     @media (max-width: 640px) {
         .filters-popover {
             width: calc(100vw - 32px);
@@ -235,6 +326,8 @@
         #caseFilters .filter-grid {
             grid-template-columns: 1fr;
         }
+
+        .case-status-options { grid-template-columns: 1fr; }
     }
     </style>
 </head>
@@ -283,14 +376,31 @@
                             </div>
 
                             <div class="filter-group-title"><i class="bi bi-briefcase"></i> Case</div>
-                            <div class="field">
-                                <label for="status">Status</label>
-                                <select id="status" name="status">
-                                    <option value="">All statuses</option>
-                                    @foreach ($statuses as $status)
-                                        <option value="{{ $status }}" {!! $filters['status'] === $status ? 'selected' : '' !!}>{{ case_status_label($status) }}</option>
+                            @php
+                                $statusFilterOptions = $viewerRoleKey === 'reformation-coordinator'
+                                    ? array_values(array_intersect($statuses, ['For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed']))
+                                    : $statuses;
+                                $selectedStatuses = $filters['statuses'] ?? [];
+                            @endphp
+                            <div class="case-status-picker" role="group" aria-labelledby="caseStatusFilterLabel">
+                                <div class="case-status-picker-head">
+                                    <strong id="caseStatusFilterLabel">Case Status</strong>
+                                    <button class="case-status-clear" id="clearCaseStatuses" type="button">Clear All</button>
+                                </div>
+                                <div class="case-status-options">
+                                    <label class="case-status-option">
+                                        <input id="allCaseStatuses" type="checkbox" {!! empty($selectedStatuses) ? 'checked' : '' !!}>
+                                        <span>All Cases</span>
+                                        <span class="case-status-option-count" data-all-status-count>{{ array_sum($statusCounts ?? []) }}</span>
+                                    </label>
+                                    @foreach ($statusFilterOptions as $status)
+                                        <label class="case-status-option">
+                                            <input type="checkbox" name="statuses[]" value="{{ $status }}" {!! in_array($status, $selectedStatuses, true) ? 'checked' : '' !!}>
+                                            <span>{{ case_status_label($status) }}</span>
+                                            <span class="case-status-option-count" data-status-count="{{ $status }}">{{ (int) ($statusCounts[$status] ?? 0) }}</span>
+                                        </label>
                                     @endforeach
-                                </select>
+                                </div>
                             </div>
                             <div class="field">
                                 <label for="classification">Classification</label>
@@ -325,29 +435,14 @@
                         <div class="filter-actions">
                             <span id="caseFilterStatus" class="muted" role="status" aria-live="polite"></span>
                             <a class="btn btn-secondary" id="resetCaseFilters" href="{{ route('cases.index') }}"><i class="bi bi-arrow-counterclockwise"></i> Reset Filters</a>
-                            <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i> Apply Filters</button>
                         </div>
                     </div>
                 </form>
+                <div class="case-filter-chips" id="caseStatusChips" aria-label="Selected case statuses"></div>
                 @if ($filterError)
                     <div class="filter-error" role="alert">{{ $filterError }}</div>
                 @endif
             </section>
-            <nav class="case-section-nav" aria-label="Case management sections">
-                @if ($viewerRoleKey === 'reformation-coordinator')
-                    <button class="status-filter" type="button" data-status="" title="Show all reformation cases">All Cases</button>
-                    @foreach (['For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed'] as $status)
-                        <button class="status-filter" type="button" data-status="{{ $status }}" title="Filter by {{ $status }}">{{ $status }}</button>
-                    @endforeach
-                    <button class="status-filter" type="button" data-case-source="migrated" data-migrated-filter {!! empty($migratedCases) ? 'hidden' : '' !!} title="Show migrated cases only">Migrated Cases</button>
-                @else
-                <button class="status-filter" type="button" data-status="" title="Show all active cases">All Cases</button>
-                @foreach ($statuses as $status)
-                    <button class="status-filter" type="button" data-status="{{ $status }}" title="Filter by {{ case_status_label($status) }}">{{ case_status_label($status) }}</button>
-                @endforeach
-                <button class="status-filter" type="button" data-case-source="migrated" data-migrated-filter {!! empty($migratedCases) ? 'hidden' : '' !!} title="Show migrated cases only">Migrated Cases</button>
-                @endif
-            </nav>
             @if (!$migratedView && in_array($viewerRoleKey, ['coordinator', 'reformation-coordinator'], true))
             <section class="table-panel case-list-section" id="assigned-cases">
                     <div class="table-heading table-heading-row">
@@ -836,8 +931,12 @@
             const filtersToggle = document.getElementById('caseFiltersToggle');
             const filtersPanel = document.getElementById('caseFiltersPanel');
             const filtersCount = document.getElementById('caseFiltersCount');
+            const statusChips = document.getElementById('caseStatusChips');
+            const allCaseStatuses = document.getElementById('allCaseStatuses');
+            const clearCaseStatuses = document.getElementById('clearCaseStatuses');
+            const statusCheckboxes = [...form.querySelectorAll('input[name="statuses[]"]')];
             const textInputs = [form.elements.date_from, form.elements.date_to, form.elements.year, form.elements.search];
-            const selects = [form.elements.month, form.elements.status, form.elements.classification, form.elements.case_source, form.elements.coordinator];
+            const selects = [form.elements.month, form.elements.classification, form.elements.case_source, form.elements.coordinator];
             let debounceTimer;
             let activeRequest;
 
@@ -1108,7 +1207,7 @@
             };
 
             const updateCases = async () => {
-                updateStatusFilterButtons();
+                syncStatusControls();
                 if (window.SICMSValidation && !SICMSValidation.run(form)) {
                     filterStatus.textContent = '';
                     return;
@@ -1131,12 +1230,19 @@
                     renderCases(data.cases);
                     renderMigrated(data.migratedCases || []);
                     renderAssigned(data.assignedCases || []);
+                    Object.entries(data.statusCounts || {}).forEach(([status, count]) => {
+                        const target = [...document.querySelectorAll('[data-status-count]')]
+                            .find((node) => node.dataset.statusCount === status);
+                        if (target) target.textContent = String(count);
+                    });
+                    const allStatusCount = document.querySelector('[data-all-status-count]');
+                    if (allStatusCount) {
+                        allStatusCount.textContent = String(Object.values(data.statusCounts || {}).reduce((sum, count) => sum + Number(count || 0), 0));
+                    }
                     document.dispatchEvent(new CustomEvent('daris:ajax-success'));
                     updateTableHeadings();
                     updateSectionVisibility();
-                    params.delete('ajax');
-                    const query = params.toString();
-                    history.replaceState(null, '', query ? `${form.action}?${query}` : form.action);
+                    history.replaceState(null, '', form.action);
                     filterStatus.textContent = data.filterError ? String(data.filterError) : 'Cases updated.';
                 } catch (error) {
                     if (error.name !== 'AbortError') {
@@ -1186,18 +1292,29 @@
                 }
             };
 
-            const updateStatusFilterButtons = () => {
-                const selectedStatus = String(form.elements.status?.value || '');
-                const selectedSource = String(form.elements.case_source?.value || '');
-                const migratedView = selectedSource === 'migrated';
-                document.querySelectorAll('.case-section-nav .status-filter').forEach((button) => {
-                    const isSourceButton = Boolean(button.dataset.caseSource);
-                    const isActive = isSourceButton
-                        ? selectedSource === button.dataset.caseSource
-                        : (!migratedView && (button.dataset.status || '') === selectedStatus);
-                    button.classList.toggle('is-active', isActive);
-                    button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+            const selectedStatusCheckboxes = () => statusCheckboxes.filter((checkbox) => checkbox.checked);
+
+            const renderStatusChips = () => {
+                if (!statusChips) return;
+                statusChips.replaceChildren();
+                selectedStatusCheckboxes().forEach((checkbox) => {
+                    const chip = document.createElement('span');
+                    chip.className = 'case-filter-chip';
+                    chip.append(document.createTextNode(checkbox.closest('label')?.querySelector('span')?.textContent?.trim() || checkbox.value));
+                    const remove = document.createElement('button');
+                    remove.type = 'button';
+                    remove.dataset.removeStatus = checkbox.value;
+                    remove.setAttribute('aria-label', `Remove ${checkbox.value} filter`);
+                    remove.innerHTML = '<i class="bi bi-x" aria-hidden="true"></i>';
+                    chip.appendChild(remove);
+                    statusChips.appendChild(chip);
                 });
+            };
+
+            const syncStatusControls = () => {
+                if (allCaseStatuses) allCaseStatuses.checked = selectedStatusCheckboxes().length === 0;
+                renderStatusChips();
+                updateCaseFilterButton();
             };
 
             filtersToggle.addEventListener('click', (event) => {
@@ -1213,8 +1330,7 @@
                 if (event.key === 'Escape') closeCaseFilters();
             });
             window.addEventListener('pageshow', updateCaseFilterButton);
-            updateCaseFilterButton();
-            updateStatusFilterButtons();
+            syncStatusControls();
             updateTableHeadings();
             updateSectionVisibility();
 
@@ -1228,25 +1344,43 @@
 
             document.addEventListener('click', (event) => {
                 const statusFilter = event.target.closest('.status-filter');
-                if (!statusFilter || !form.elements.status) return;
-                if (statusFilter.dataset.caseSource) {
-                    // Migrated Cases is a view: it shows every migrated case.
-                    const source = statusFilter.dataset.caseSource;
-                    form.elements.case_source.value = form.elements.case_source.value === source ? '' : source;
-                    form.elements.status.value = '';
-                } else {
-                    form.elements.status.value = statusFilter.dataset.status || '';
-                    form.elements.case_source.value = '';
-                }
+                if (!statusFilter || !statusFilter.dataset.status) return;
+                statusCheckboxes.forEach((checkbox) => {
+                    checkbox.checked = checkbox.value === statusFilter.dataset.status;
+                });
+                form.elements.case_source.value = '';
                 clearTimeout(debounceTimer);
+                syncStatusControls();
+                updateCases();
+            });
+
+            statusCheckboxes.forEach((checkbox) => checkbox.addEventListener('change', syncStatusControls));
+            allCaseStatuses?.addEventListener('change', () => {
+                if (allCaseStatuses.checked) statusCheckboxes.forEach((checkbox) => { checkbox.checked = false; });
+                syncStatusControls();
+                updateCases();
+            });
+            clearCaseStatuses?.addEventListener('click', () => {
+                statusCheckboxes.forEach((checkbox) => { checkbox.checked = false; });
+                syncStatusControls();
+                updateCases();
+            });
+            statusChips?.addEventListener('click', (event) => {
+                const remove = event.target.closest('[data-remove-status]');
+                if (!remove) return;
+                const checkbox = statusCheckboxes.find((candidate) => candidate.value === remove.dataset.removeStatus);
+                if (checkbox) checkbox.checked = false;
+                syncStatusControls();
                 updateCases();
             });
 
             textInputs.forEach((input) => input.addEventListener('input', debounceSearch));
             selects.forEach((select) => select.addEventListener('change', updateCases));
+            statusCheckboxes.forEach((checkbox) => checkbox.addEventListener('change', updateCases));
             form.addEventListener('submit', (event) => {
                 event.preventDefault();
                 clearTimeout(debounceTimer);
+                closeCaseFilters();
                 updateCases();
             });
             resetFilters.addEventListener('click', (event) => {
@@ -1254,9 +1388,26 @@
                 clearTimeout(debounceTimer);
                 form.reset();
                 const controls = [...form.elements].filter((control) => control.name);
-                controls.forEach((control) => control.value = '');
+                controls.forEach((control) => {
+                    if (control instanceof HTMLInputElement && control.type === 'checkbox') control.checked = false;
+                    else control.value = '';
+                });
+                syncStatusControls();
                 updateCases();
             });
+
+            const restoreDefaultCaseFilters = () => {
+                [...form.elements].forEach((control) => {
+                    if (!control.name) return;
+                    if (control instanceof HTMLInputElement && control.type === 'checkbox') control.checked = false;
+                    else control.value = '';
+                });
+                if (allCaseStatuses) allCaseStatuses.checked = true;
+                history.replaceState(null, '', form.action);
+                syncStatusControls();
+            };
+            restoreDefaultCaseFilters();
+            updateCases();
         })();
     </script>
     @if ($viewerRoleKey === 'coordinator')

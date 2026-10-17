@@ -1110,8 +1110,6 @@ $gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', '
                         <a class="btn btn-secondary" id="resetDashboardFilters"
                             href="{{ route('dashboard') }}"><i class="bi bi-arrow-counterclockwise"></i> Reset
                             Filters</a>
-                        <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i> Apply
-                            Filters</button>
                     </div>
                 </div>
             </form>
@@ -1675,6 +1673,7 @@ $profileGateMode = 'popup';
     const dashboardFiltersPanel = document.getElementById('dashboardFiltersPanel');
     const dashboardFiltersCount = document.getElementById('dashboardFiltersCount');
     let dashboardRequest;
+    let dashboardFilterTimer;
 
     function closeDashboardFilters() {
         if (!dashboardFiltersPanel || !dashboardFiltersToggle) return;
@@ -1845,9 +1844,7 @@ $profileGateMode = 'popup';
             makeChart('hearingsByMonth', 'line');
             makeChart('casesBySex', 'bar', { showValues: true });
             makeChart('respondentsBySex', 'bar', { showValues: true });
-            params.delete('ajax');
-            const query = params.toString();
-            history.replaceState({}, '', query ? `${dashboardFilters.action}?${query}` : dashboardFilters.action);
+            history.replaceState({}, '', dashboardFilters.action);
             dashboardFilterStatus.textContent = 'Dashboard updated.';
             const dashboardErrorBox = document.getElementById('dashboardFilterError');
             if (dashboardErrorBox) {
@@ -1868,8 +1865,23 @@ $profileGateMode = 'popup';
     });
     resetDashboardFilters?.addEventListener('click', event => {
         event.preventDefault();
-        applyDashboardFilters(true);
+        [...dashboardFilters.elements].forEach(control => { if (control.name) control.value = ''; });
+        applyDashboardFilters();
     });
+    dashboardFilters?.querySelectorAll('select, input[type="date"]').forEach(control => {
+        control.addEventListener('change', () => applyDashboardFilters());
+    });
+    dashboardFilters?.querySelectorAll('input[type="search"], input[type="text"], input[type="number"]').forEach(control => {
+        control.addEventListener('input', () => {
+            clearTimeout(dashboardFilterTimer);
+            dashboardFilterTimer = setTimeout(() => applyDashboardFilters(), 300);
+        });
+    });
+    if (dashboardFilters) {
+        [...dashboardFilters.elements].forEach(control => { if (control.name) control.value = ''; });
+        history.replaceState({}, '', dashboardFilters.action);
+        applyDashboardFilters();
+    }
 
     </script>
     <script>window.SICMS_NOTIFY = { csrf: @json(csrf_token()), api: @json(route('api.notifications')) };</script>

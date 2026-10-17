@@ -122,6 +122,18 @@ $isUnread = (int) $notification['is_read'] === 0;
 </script>
 <script>
 (() => {
+    const form = document.getElementById('notificationFilters');
+    const list = document.getElementById('notificationList');
+    const cleanUrl = () => history.replaceState(null, '', '{{ route('notifications.index') }}');
+    if (!form || !list) return;
+    form.reset();
+    cleanUrl();
+    new MutationObserver(cleanUrl).observe(list, { childList: true, subtree: true });
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+})();
+</script>
+<script>
+(() => {
     const list = document.getElementById('notificationList');
     const updateSummary = unread => {
         const count = document.querySelector('.notification-summary .summary-count');
