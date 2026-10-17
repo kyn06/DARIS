@@ -3,6 +3,7 @@
 namespace App\View\Composers;
 
 use App\Models\Notification;
+use App\Models\Message;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
@@ -101,6 +102,7 @@ class LayoutComposer
         unset($items, $item);
 
         $accountId = (int) ($user['account_id'] ?? 0);
+        $canUseMessaging = in_array($roleKey, array_merge(['student', 'employee', 'private-individual'], $staff), true);
         $recentNotifications = $accountId ? Notification::recentForUser($accountId, 5) : [];
         foreach ($recentNotifications as &$notification) {
             $notification['destination'] = Notification::destinationUrl($notification, $user);
@@ -117,6 +119,8 @@ class LayoutComposer
             'currentRoute' => $currentRoute,
             'navGroups' => $navGroups,
             'unreadNotificationCount' => $accountId ? Notification::unreadCount($accountId) : 0,
+            'unreadMessageCount' => $accountId && $canUseMessaging ? Message::unreadCountForUser($user) : 0,
+            'unreadMessageCountUrl' => route('messages.index', ['ajax' => 'unread']),
             'recentNotifications' => $recentNotifications,
         ];
         $attributes->set('daris.layout', $data);

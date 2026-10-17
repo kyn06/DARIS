@@ -74,6 +74,28 @@ class ChatArchiveAvatarTest extends TestCase
         return count(Message::forPair($this->a[$x]->account_id, $this->a[$y]->account_id));
     }
 
+    public function test_unread_message_counts_are_user_scoped_and_clear_when_a_thread_is_read(): void
+    {
+        $this->send('student', 'coordinator', 'Unread counter test.')->assertOk()->assertJson(['success' => true]);
+
+        $this->actingAs($this->a['coordinator'])
+            ->getJson(route('messages.index') . '?ajax=unread')
+            ->assertOk()
+            ->assertJsonPath('unread_count', 1);
+        $this->actingAs($this->a['student'])
+            ->getJson(route('messages.index') . '?ajax=unread')
+            ->assertOk()
+            ->assertJsonPath('unread_count', 0);
+
+        $conversation = $this->conversation('coordinator', 'student')->assertOk();
+        $thread = collect($conversation->json('conversations'))->firstWhere('counterpart_account_id', $this->a['student']->account_id);
+        $this->assertSame(0, (int) $thread['unread_total']);
+        $this->actingAs($this->a['coordinator'])
+            ->getJson(route('messages.index') . '?ajax=unread')
+            ->assertOk()
+            ->assertJsonPath('unread_count', 0);
+    }
+
     public function test_an_archived_case_makes_its_conversation_read_only_for_every_role(): void
     {
         // Reformation Completed (before the automatic archive): chat works both ways.

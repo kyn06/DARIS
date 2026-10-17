@@ -162,6 +162,29 @@
     min-width: 0;
 }
 
+.nav-unread-badge {
+    align-items: center;
+    background: #c62828;
+    border: 1px solid rgba(255, 255, 255, .25);
+    border-radius: 999px;
+    color: #fff;
+    display: inline-flex;
+    flex: 0 0 auto;
+    font-size: 10px;
+    font-weight: 800;
+    justify-content: center;
+    line-height: 1;
+    margin-left: auto;
+    align-self: center;
+    min-height: 18px;
+    min-width: 18px;
+    padding: 0 5px;
+}
+
+.nav-unread-badge[hidden] {
+    display: none;
+}
+
 .sidebar-sysad .nav-group {
     margin-bottom: 12px;
 }

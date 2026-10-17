@@ -36,6 +36,11 @@
                             <span class="nav-link-copy">
                                 <span>{{ $item['label'] }}</span>
                             </span>
+                            @if ($item['route'] === 'messages.index')
+                                <span class="nav-unread-badge" data-unread-message-count data-count-url="{{ $unreadMessageCountUrl }}" role="status" aria-live="polite" aria-label="{{ $unreadMessageCount }} unread messages" @if ($unreadMessageCount === 0) hidden @endif>
+                                    {{ $unreadMessageCount > 99 ? '99+' : $unreadMessageCount }}
+                                </span>
+                            @endif
                         </a>
                         @else
                         <span class="nav-link nav-link-disabled" aria-disabled="true" title="This section is not available yet">
@@ -104,5 +109,45 @@
         document.cookie = 'sicms_cookie_consent=' + choice + ';expires=' + date.toUTCString() + ';path=/;SameSite=Lax';
         banner.style.display = 'none';
     };
+})();
+</script>
+<script>
+(function() {
+    var badges = document.querySelectorAll('[data-unread-message-count]');
+    if (!badges.length) return;
+    var url = badges[0].dataset.countUrl;
+    var inFlight = false;
+
+    function render(count) {
+        var unread = Math.max(0, Number(count) || 0);
+        badges.forEach(function(badge) {
+            badge.textContent = unread > 99 ? '99+' : String(unread);
+            badge.hidden = unread === 0;
+            badge.setAttribute('aria-label', unread + ' unread messages');
+        });
+    }
+
+    async function refresh() {
+        if (inFlight || document.hidden) return;
+        inFlight = true;
+        try {
+            var response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!response.ok) throw new Error('Unread message count request failed: ' + response.status);
+            var data = await response.json();
+            if (!data.success || !Number.isFinite(Number(data.unread_count))) {
+                throw new Error('Unread message count response was invalid.');
+            }
+            render(data.unread_count);
+        } catch (error) {
+            console.error(error);
+        } finally {
+            inFlight = false;
+        }
+    }
+
+    window.setInterval(refresh, 5000);
+    document.addEventListener('visibilitychange', function() {
+        if (!document.hidden) refresh();
+    });
 })();
 </script>

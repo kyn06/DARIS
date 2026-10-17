@@ -41,6 +41,12 @@ class MessageController extends Controller
         if ($request->query('ajax') === 'poll') {
             return $this->poll($user, (int) $request->query('conversation_id', 0));
         }
+        if ($request->query('ajax') === 'unread') {
+            return response()->json([
+                'success' => true,
+                'unread_count' => Message::unreadCountForUser($user),
+            ]);
+        }
 
         $conversations = Message::threadsForUser($user);
         $counterpartId = $token !== null
@@ -50,6 +56,9 @@ class MessageController extends Controller
             $counterpartId = (int) $conversations[0]['counterpart_account_id'];
         }
         $conversation = $counterpartId > 0 ? $this->conversationData($user, $counterpartId, true) : self::EMPTY_CONVERSATION;
+        if ($conversation['recipient']) {
+            $conversations = Message::threadsForUser($user);
+        }
 
         return view('messages.index', [
             'user' => $user,
@@ -212,14 +221,17 @@ class MessageController extends Controller
 
     private function poll(array $user, int $counterpartId): JsonResponse
     {
+        $conversation = $counterpartId > 0
+            ? $this->conversationData($user, $counterpartId, true)
+            : null;
         $payload = [
             'success' => true,
             'conversations' => Message::threadsForUser($user),
             'candidates' => Message::newConversationCandidates($user),
             'currentUserId' => (int) $user['account_id'],
         ];
-        if ($counterpartId > 0) {
-            $payload['conversation'] = $this->conversationData($user, $counterpartId, false);
+        if ($conversation !== null) {
+            $payload['conversation'] = $conversation;
         }
 
         return response()->json($payload);

@@ -55,6 +55,7 @@
         .conversation-meta { align-items: flex-end; display: flex; flex-direction: column; gap: 6px; min-width: 52px; padding-right: 18px; }
         .time { color: #6f7a6c; font-size: 11px; white-space: nowrap; }
         .badge { background: #1A9D00; border-radius: 999px; color: #fff; font-size: 11px; font-weight: 700; min-width: 20px; padding: 3px 6px; text-align: center; }
+        .conversation-meta .badge { background: #c62828; }
         .chat { background: #f7faf6; display: grid; grid-template-rows: auto 1fr auto; min-width: 0; }
         .chat-header { align-items: center; background: #fff; border-bottom: 1px solid #dce5da; display: flex; gap: 12px; justify-content: space-between; padding: 14px 20px; }
         .chat-person { align-items: center; display: flex; gap: 12px; min-width: 0; }
@@ -183,7 +184,7 @@ $person = conversation_person($conversation);
 @endphp
                     <div class="conversation-item">
                         <button
-                            class="conversation-card {!! ($selectedConversationId === (string) $conversation['counterpart_account_id']) ? 'active' : '' !!}"
+                            class="conversation-card {!! ($selectedConversationId === (string) $conversation['counterpart_account_id']) ? 'active' : '' !!} {!! (int) $conversation['unread_total'] > 0 ? 'has-unread' : '' !!}"
                             type="button"
                             data-conversation-id="{{ (int) $conversation['counterpart_account_id'] }}"
                             data-role="{{ $conversation['counterpart_role'] }}"
@@ -201,7 +202,10 @@ $person = conversation_person($conversation);
                             <span class="conversation-meta">
                                 <span class="time" data-time="{{ $conversation['latest_message_at'] ?? '' }}"></span>
                                 @if ((int) $conversation['unread_total'] > 0)
-                                    <span class="badge">{{ (int) $conversation['unread_total'] }}</span>
+                                    <span class="unread-label" title="{{ (int) $conversation['unread_total'] }} unread messages" aria-label="{{ (int) $conversation['unread_total'] }} new messages">
+                                        <span class="unread-dot" aria-hidden="true"></span>
+                                        {{ (int) $conversation['unread_total'] > 99 ? '99+' : (int) $conversation['unread_total'] }} new messages
+                                    </span>
                                 @endif
                             </span>
                         </button>
@@ -455,11 +459,12 @@ $person = conversation_person($conversation);
                 const threadId = String(conversation.counterpart_account_id);
                 const isActive = threadId === String(selectedConversationId);
                 const unread = Number(conversation.unread_total || 0);
+                const unreadLabel = unread > 99 ? '99+' : unread;
                 const searchable = `${person.name} ${person.role}`.toLowerCase();
 
                 return `
                     <div class="conversation-item">
-                        <button class="conversation-card ${isActive ? 'active' : ''}" type="button" data-conversation-id="${escapeHtml(threadId)}" data-role="${escapeHtml(conversation.counterpart_role)}" data-search="${escapeHtml(searchable)}">
+                        <button class="conversation-card ${isActive ? 'active' : ''} ${unread > 0 ? 'has-unread' : ''}" type="button" data-conversation-id="${escapeHtml(threadId)}" data-role="${escapeHtml(conversation.counterpart_role)}" data-search="${escapeHtml(searchable)}">
                             ${avatarMarkup(conversation.counterpart_avatar_url, person.name)}
                             <span class="conversation-main">
                                 <span class="name">${escapeHtml(person.name)}</span>
@@ -468,7 +473,7 @@ $person = conversation_person($conversation);
                             </span>
                             <span class="conversation-meta">
                                 <span class="time">${escapeHtml(cardTime(conversation.latest_message_at))}</span>
-                                ${unread > 0 ? `<span class="badge">${unread}</span>` : ''}
+                                ${unread > 0 ? `<span class="unread-label" title="${unread} unread messages" aria-label="${unread} new messages"><span class="unread-dot" aria-hidden="true"></span>${unreadLabel} new messages</span>` : ''}
                             </span>
                         </button>
                         <button class="conversation-menu-btn" type="button" aria-label="Conversation options" aria-haspopup="true" data-conversation-id="${escapeHtml(threadId)}"><i class="bi bi-three-dots"></i></button>

@@ -166,6 +166,11 @@ class Message extends Model
         }
     }
 
+    public static function unreadCountForUser(array $user): int
+    {
+        return array_sum(array_column(self::threadsForUser($user), 'unread_total'));
+    }
+
     public const ARCHIVED_READ_ONLY_MESSAGE = 'This case has been archived. You can still view previous messages, but new messages are no longer allowed.';
 
     private static array $avatarCache = [];

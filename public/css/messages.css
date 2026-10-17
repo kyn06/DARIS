@@ -108,6 +108,41 @@
     border-left-color: var(--accent, var(--sicms-green-600)) !important;
 }
 
+.conversation-card.has-unread .name {
+    font-weight: 800;
+}
+
+.conversation-card.has-unread .preview {
+    color: var(--text-primary, #172017);
+    font-weight: 700;
+}
+
+.conversation-card .conversation-meta {
+    min-width: 0;
+}
+
+.conversation-card .unread-label {
+    align-items: center;
+    background: #fff0ef;
+    border-radius: 999px;
+    color: #a51f1f;
+    display: inline-flex;
+    font-size: 10px;
+    font-weight: 700;
+    gap: 4px;
+    line-height: 1.2;
+    max-width: 132px;
+    padding: 4px 7px;
+    white-space: nowrap;
+}
+
+.conversation-card .unread-dot {
+    background: #c62828;
+    border-radius: 50%;
+    flex: 0 0 6px;
+    height: 6px;
+}
+
 .conversation-card .avatar {
     flex: 0 0 42px;
 }
