@@ -1904,15 +1904,15 @@ class CaseController extends Controller
             (int) $approval['requested_by_account_id'],
             'reformation_report_approved',
             'Reformation Report Approved',
-            'The SDRU Head approved the final reformation report of ' . $who . ' for case ' . $approval['case_number'] . '.'
+            'The SDRU Head approved the final reformation report for case ' . $approval['case_number'] . '.'
                 . ($caseCompleted ? ' Every participant is now approved; the reformation is completed.' : ''),
             'cases/show.php?id=' . $complaintId
         );
-        AuditLog::record($this->user, 'Reformation Report Approved', 'Approved the final reformation report of ' . $who . ' for ' . $approval['case_number'] . '.'
+        AuditLog::record($this->user, 'Reformation Report Approved', 'Approved the final reformation report for ' . $approval['case_number'] . '.'
             . ($caseCompleted ? ' All participants approved; reformation completed.' : ''));
         session()->put('case_message', $caseCompleted
-            ? 'Report of ' . $who . ' approved. Every participant is now approved, so the case is Reformation Completed.'
-            : 'Report of ' . $who . ' approved. The case stays Reformation in Progress until every participant\'s report is approved.');
+            ? 'Report approved. Every participant is now approved, so the case is Reformation Completed.'
+            : 'Report approved. The case stays Reformation in Progress until every participant\'s report is approved.');
         $this->redirectTo($this->caseRedirect($complaintId));
     }
 

@@ -20,11 +20,11 @@
         .section-heading { align-items: end; display: flex; justify-content: space-between; margin-bottom: 14px; }
         .section-heading h2 { color: var(--text-primary, #123c1b); font-size: 18px; margin: 0; }
         .section-heading p { color: var(--text-muted, #637060); font-size: 12px; margin: 3px 0 0; }
-        .cards { display: grid; gap: 12px; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-        .card, .panel, .filters { background: var(--surface-primary, #fff); border: 1px solid var(--border-primary, #dce5da); border-radius: 8px; box-shadow: var(--sicms-shadow, 0 3px 12px rgba(18, 60, 27, 0.06)); }
-        .card { min-height: 108px; padding: 16px; }
-        .card span { color: var(--text-muted, #637060); display: block; font-size: 12px; line-height: 1.35; margin-bottom: 12px; min-height: 32px; }
-        .card strong { color: var(--text-primary, #123c1b); font-size: 28px; line-height: 1; }
+        .cards { display: grid; gap: 10px; grid-template-columns: repeat(9, minmax(0, 1fr)); }
+          .card, .panel, .filters { background: var(--surface-primary, #fff); border: 1px solid var(--border-primary, #dce5da); border-radius: 8px; box-shadow: var(--sicms-shadow, 0 3px 12px rgba(18, 60, 27, 0.06)); }
+          .card { min-height: 70px; padding: 12px 14px; }
+        .card span { color: var(--text-muted, #637060); display: block; font-size: 11px; line-height: 1.3; margin-bottom: 8px; min-height: 24px; }
+        .card strong { color: var(--text-primary, #123c1b); font-size: 22px; line-height: 1; }
         .filters { margin-bottom: 28px; padding: 20px; }
         .filter-groups { display: grid; gap: 16px; }
         .filter-group { border: 0; border-top: 1px solid var(--divider, #e4ece2); margin: 0; padding: 16px 0 0; }
@@ -696,7 +696,7 @@
         <div class="filter-error" id="reportFilterError" {!! empty($errors) ? 'hidden' : '' !!}>{{ implode(' ', $errors) }}</div>
 
         <div class="section-heading"><h2>Case Analytics</h2></div>
-        <section class="charts" aria-label="Report charts">
+        <section class="charts" aria-label="Report charts" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
             @foreach ([
                 'casesByMonth' => 'Cases by Month',
                 'casesByYear' => 'Cases by Year',
