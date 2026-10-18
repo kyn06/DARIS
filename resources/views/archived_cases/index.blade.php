@@ -207,11 +207,6 @@
         <div class="case-shell app-content">
             @include('layouts.topbar', ['pageTitle' => 'Archived Cases'])
             <main class="case-wrap archive-page">
-                <header class="archive-heading">
-                    <h1><i class="bi bi-archive" aria-hidden="true"></i> Archived Cases</h1>
-                    <a class="btn btn-secondary" href="{{ route('cases.index') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to Active Case Management</a>
-                </header>
-
                 @if (!empty($message))
                     <div class="alert alert-success" role="status">{{ $message }}</div>
                 @endif

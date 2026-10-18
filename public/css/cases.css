@@ -160,15 +160,6 @@ th {
     color: var(--text-muted, #536052);
  }
 
- @media (max-width: 1100px) {
-     .case-list-section > table {
-         display: block;
-         max-width: 100%;
-         overflow-x: auto;
-         white-space: nowrap;
-     }
- }
-
  @media (max-width: 900px) {
      .case-header {
          align-items: flex-start;

@@ -9,10 +9,10 @@
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
-    <link rel="stylesheet" href="{{ asset('css/cases.css') }}?v=20261018d">
+    <link rel="stylesheet" href="{{ asset('css/cases.css') }}?v=20261019a">
     <style>
     .case-list-section { min-width: 0; scroll-margin-top: 58px; }
-    .case-list-section > table { max-width: 100%; }
+    .case-table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
     .case-list-section td { overflow-wrap: anywhere; }
     .head-table-action-overlay { align-items: center; background: rgba(15, 30, 18, .52); display: flex; inset: 0; justify-content: center; padding: 16px; position: fixed; z-index: 2100; }
     .head-table-action-overlay[hidden] { display: none; }
@@ -449,6 +449,7 @@
                         <h2><i class="bi bi-folder-check" id="assignedTableIcon" data-default-icon="bi-folder-check"></i> <span id="assignedTableHeading" data-default-label="{!! $viewerRoleKey === 'reformation-coordinator' ? 'My Reformation Cases' : 'Assigned Cases' !!}">{!! $viewerRoleKey === 'reformation-coordinator' ? 'My Reformation Cases' : 'Assigned Cases' !!}</span></h2>
                     </div>
                     <div class="empty-state" id="assignedEmptyState" {!! empty($assignedCases) ? '' : 'hidden' !!}>No cases are assigned to you.</div>
+                    <div class="case-table-scroll">
                     <table id="assignedCaseTable" data-legacy-show-url="{{ route('legacy_cases.show') }}" {!! empty($assignedCases) ? 'hidden' : '' !!}>
                         <thead>
                             <tr>
@@ -482,6 +483,7 @@
                             @endforeach
                         </tbody>
                     </table>
+                    </div>
             </section>
             @endif
 
@@ -494,6 +496,7 @@
                         @endif
                     </div>
                     <div class="empty-state" id="caseEmptyState" {!! empty($cases) ? '' : 'hidden' !!}>No complaint cases found.</div>
+                    <div class="case-table-scroll">
                     <table id="caseTable" data-legacy-show-url="{{ route('legacy_cases.show') }}" {!! empty($cases) ? 'hidden' : '' !!}>
                         <thead>
                             <tr>
@@ -527,6 +530,7 @@
                             @endforeach
                         </tbody>
                     </table>
+                    </div>
             </section>
             @endif
 
@@ -555,6 +559,7 @@
                     </div>
                 @endif
                 <div class="empty-state" id="migratedEmptyState" {!! empty($migratedCases) ? '' : 'hidden' !!}>No migrated cases found.</div>
+                <div class="case-table-scroll">
                 <table id="migratedCaseTable" data-legacy-show-url="{{ route('legacy_cases.show') }}" {!! empty($migratedCases) ? 'hidden' : '' !!}>
                     <thead>
                         <tr>
@@ -586,6 +591,7 @@
                         @endforeach
                     </tbody>
                 </table>
+                </div>
             </section>
 
         </main>
@@ -1411,7 +1417,7 @@
         })();
     </script>
     @if ($viewerRoleKey === 'coordinator')
-    <script src="{{ asset('js/coordinator-case-actions.js') }}?v=20261018o"></script>
+    <script src="{{ asset('js/coordinator-case-actions.js') }}?v=20261019a"></script>
     @endif
     @if ($viewerRoleKey === 'reformation-coordinator')
     <script src="{{ asset('js/reformation-case-actions.js') }}?v=20261016b"></script>

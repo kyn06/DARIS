@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Audit Logs | DARIS</title>
+    <title>{{ $pageTitle ?? 'Audit Logs' }} | DARIS</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
@@ -33,6 +33,9 @@
         th { color: var(--text-muted, #536052); font-size: 12px; text-transform: uppercase; white-space: nowrap; }
         td { color: var(--text-primary, #172017); font-size: 13px; line-height: 1.45; }
         .muted { color: var(--text-muted, #6b766a); font-size: 12px; }
+        .logs-error-panel .logs-error-message { max-width: 900px; white-space: pre-wrap; }
+        .logs-error-level { background: #fff0ee; color: #9e3025; }
+        .logs-error-empty { color: var(--text-muted, #536052); padding: 20px 10px; text-align: center; }
         @media (max-width: 1120px) {
             .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
@@ -185,7 +188,7 @@
     <div class="dashboard-shell">
         @include('layouts.sidebar')
         <div class="app-content">
-            @include('layouts.topbar', ['pageTitle' => 'Audit Logs'])
+            @include('layouts.topbar', ['pageTitle' => $pageTitle ?? 'Audit Logs'])
 
     <main class="wrap audit-page">
         <!-- 1. Audit Summary -->
@@ -203,6 +206,34 @@
                 <i class="bi bi-list-check" aria-hidden="true"></i>
             </article>
         </section>
+
+        @if ($isSysAd)
+        <section class="panel logs-error-panel" aria-labelledby="errorLogHeading">
+            <div class="audit-table-heading">
+                <div>
+                    <h2 id="errorLogHeading">Error Log</h2>
+                    <p>Recent application errors and critical events.</p>
+                </div>
+                <span class="audit-page-indicator">{{ count($errorLogs) }} recent</span>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Timestamp</th><th>Level</th><th>Message</th></tr></thead>
+                    <tbody>
+                    @forelse ($errorLogs as $entry)
+                        <tr>
+                            <td class="audit-time">{{ $entry['timestamp'] }}</td>
+                            <td><span class="audit-role logs-error-level">{{ $entry['level'] }}</span></td>
+                            <td class="logs-error-message">{{ $entry['message'] }}</td>
+                        </tr>
+                    @empty
+                        <tr><td class="logs-error-empty" colspan="3">No recent application errors were found in the configured log files.</td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        @endif
 
         <!-- 2. Case Activity Approval -->
         @if (!$isSysAd)

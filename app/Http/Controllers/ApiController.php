@@ -51,6 +51,7 @@ class ApiController extends Controller
         $data = $request->isJson() ? $request->json()->all() : $request->all();
         $events = [
             'printscreen' => ['action' => 'Screenshot Attempt', 'label' => 'PrintScreen'],
+            'apple_screenshot' => ['action' => 'Screenshot Attempt', 'label' => 'Apple screenshot shortcut'],
             'print_attempt' => ['action' => 'Print Attempt', 'label' => 'Print'],
         ];
 
