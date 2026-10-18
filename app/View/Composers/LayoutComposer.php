@@ -85,6 +85,7 @@ class LayoutComposer
                 ],
                 'MANAGEMENT' => [
                     ['route' => 'accounts.index', 'label' => 'Users', 'icon' => 'bi-people', 'roles' => ['sysad']],
+                    ['route' => 'logs.index', 'label' => 'Logs', 'icon' => 'bi-journal-text', 'roles' => ['sysad']],
                 ],
                 'SYSTEM' => [
                     ['route' => 'security.index', 'label' => 'Security', 'icon' => 'bi-shield-lock', 'roles' => ['sysad']],

@@ -47,7 +47,7 @@ class DashboardController extends Controller
         $isRespondent = false;
         $profileIncomplete = $isStudent && !ProfileCompletion::isComplete($user);
         $profileMissingFields = $isStudent ? ProfileCompletion::missingFields($user) : [];
-        $roleLabel = ucwords(str_replace(['-', '_'], ' ', $role));
+        $roleLabel = layout_role_label($role);
         $initials = trim(strtoupper(substr($user['first_name'] ?? $user['email'], 0, 1) . substr($user['last_name'] ?? '', 0, 1))) ?: 'U';
 
         $canViewAnalytics = in_array($roleKey, self::ANALYTICS_ROLES, true);

@@ -21,9 +21,7 @@
             </div>
         @endif
         <div class="app-topbar-actions">
-            <button class="theme-toggle topbar-icon" type="button" aria-label="Enable dark mode" title="Enable dark mode">
-                <i class="bi bi-moon-stars" aria-hidden="true"></i>
-            </button>
+            @include('layouts.profile-dropdown')
             <details class="profile-dropdown notification-dropdown">
                 <summary class="topbar-icon" title="Notifications" aria-label="Notifications">
                     <i class="bi bi-bell" aria-hidden="true" style="font-size:17px;"></i>
@@ -66,7 +64,9 @@
                     </div>
                 </div>
             </details>
-            @include('layouts.profile-dropdown')
+            <button class="theme-toggle topbar-icon" type="button" aria-label="Enable dark mode" title="Enable dark mode">
+                <i class="bi bi-moon-stars" aria-hidden="true"></i>
+            </button>
         </div>
     </header>
 </div>

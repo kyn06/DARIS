@@ -22,8 +22,8 @@ class AuditLog extends Model
     }
 
     /**
-     * Records a staff action. Student actions are not audited (except screenshot
-     * attempts); a null/absent user is recorded as "System".
+     * Records staff actions and authenticated-user screenshot/print attempts;
+     * a null/absent user is recorded as "System".
      */
     public static function record($user, $action, $description): ?array
     {
@@ -45,9 +45,10 @@ class AuditLog extends Model
 
                 $roleKey = strtolower(str_replace(['_', ' '], '-', trim((string) $userRole)));
                 $allowedRoles = ['admin', 'sysad', 'sdru-staff', 'coordinator', 'reformation-coordinator', 'head-of-sdru', 'sdru-head'];
-                $isStudentScreenshot = $roleKey === 'student' && $action === 'Screenshot Attempt';
+                $isPortalCaptureAttempt = in_array($roleKey, ['student', 'employee', 'private-individual'], true)
+                    && in_array($action, ['Screenshot Attempt', 'Print Attempt'], true);
 
-                if (!in_array($roleKey, $allowedRoles, true) && !$isStudentScreenshot) {
+                if (!in_array($roleKey, $allowedRoles, true) && !$isPortalCaptureAttempt) {
                     return null;
                 }
             }

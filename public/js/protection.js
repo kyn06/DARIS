@@ -4,6 +4,8 @@
 
     const THROTTLE_MS = 30000;
     const lastSent = {};
+    const platform = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || '';
+    const isApplePlatform = /mac|iphone|ipad|ipod/i.test(platform);
     let toastTimer = null;
     let verifying = false;
 
@@ -163,6 +165,14 @@
     });
 
     document.addEventListener('keydown', (e) => {
+        // macOS/iPadOS screenshot shortcuts. The OS may consume these before
+        // the browser sees them, so this only logs shortcuts delivered to JS.
+        if (isApplePlatform && e.metaKey && e.shiftKey && !e.ctrlKey && !e.altKey
+            && ['Digit3', 'Digit4', 'Digit5'].includes(e.code)) {
+            report('apple_screenshot');
+            showToast('Screenshot shortcut detected. This action has been logged.');
+        }
+
         if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey
             && String(e.key).toLowerCase() === 'p') {
             e.preventDefault();

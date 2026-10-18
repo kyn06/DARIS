@@ -713,9 +713,7 @@
                 </div>
 
                 <div class="topbar-actions">
-                    <button class="theme-toggle topbar-icon" type="button" aria-label="Enable dark mode" title="Enable dark mode">
-                        <i class="bi bi-moon-stars" aria-hidden="true"></i>
-                    </button>
+                    @include('layouts.profile-dropdown')
                     <details class="dropdown">
                         <summary class="icon-button" aria-label="Notifications">
                             <i class="bi bi-bell" aria-hidden="true"></i>
@@ -759,13 +757,14 @@
                             </div>
                         </div>
                     </details>
-                    @include('layouts.profile-dropdown')
+                    <button class="theme-toggle topbar-icon" type="button" aria-label="Enable dark mode" title="Enable dark mode">
+                        <i class="bi bi-moon-stars" aria-hidden="true"></i>
+                    </button>
                 </div>
             </header>
 
             @if ($roleKey === 'sysad')
             <div class="sysad-overview">
-                <p class="sysad-overview-intro">Monitor system activity, accounts, and technical status.</p>
 
                 <section class="sysad-overview-grid" aria-label="System overview">
                     <a class="sysad-overview-card" href="{{ route('accounts.index') }}">

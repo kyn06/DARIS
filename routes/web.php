@@ -209,6 +209,7 @@ Route::middleware(['auth', 'active', 'terms'])->group(function () use ($redirect
     Route::middleware('role:sysad')->group(function () {
         Route::get('/accounts', [AccountController::class, 'index'])->name('accounts.index');
         Route::get('/accounts/index.php', [AccountController::class, 'index']);
+        Route::get('/logs', [AuditLogController::class, 'index'])->name('logs.index');
         Route::post('/accounts', [AccountController::class, 'action']);
         Route::get('/security', [SecurityController::class, 'index'])->name('security.index');
         Route::post('/security', [SecurityController::class, 'update'])->name('security.update');

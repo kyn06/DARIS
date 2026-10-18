@@ -40,17 +40,81 @@ class AuditLogController extends Controller
             return $this->exportPdf($user, AuditLog::exportRows($filters), $filters, (array) $request->query('columns', []));
         }
 
+        $auditEndpoint = $isSysAd ? route('logs.index') : route('audit_logs.index');
+
         return view('audit_logs.index', [
             'user' => $user,
             'isSysAd' => $isSysAd,
+            'pageTitle' => $isSysAd ? 'Logs' : 'Audit Logs',
             'filters' => $filters,
             'logs' => AuditLog::listLogs($filters, self::PER_PAGE),
+            'errorLogs' => $isSysAd ? $this->recentErrorLogs() : [],
             'approvals' => $isSysAd ? [] : CaseApproval::pendingForHead(),
             'options' => AuditLog::filterOptions(),
             'pagination' => $pagination,
             'filterError' => $filterError,
-            'auditEndpoint' => route('audit_logs.index'),
+            'auditEndpoint' => $auditEndpoint,
         ]);
+    }
+
+    /** Read recent error entries from the configured Laravel log files. */
+    private function recentErrorLogs(): array
+    {
+        $channel = (string) config('logging.default', 'stack');
+        $channels = config('logging.channels', []);
+        $channelConfig = $channels[$channel] ?? [];
+        if (($channelConfig['driver'] ?? '') === 'stack') {
+            $stackChannels = $channelConfig['channels'] ?? [];
+            $channel = (string) (reset($stackChannels) ?: 'single');
+            $channelConfig = $channels[$channel] ?? [];
+        }
+
+        if (!in_array($channelConfig['driver'] ?? '', ['single', 'daily'], true)) {
+            return [];
+        }
+
+        $configuredPath = $channelConfig['path'] ?? storage_path('logs/laravel.log');
+        $directory = dirname($configuredPath);
+        $basename = basename($configuredPath);
+        $files = [];
+
+        if (is_file($configuredPath)) {
+            $files[] = $configuredPath;
+        }
+        if (($channelConfig['driver'] ?? '') === 'daily') {
+            $prefix = preg_replace('/\.log$/i', '', $basename);
+            $files = array_merge($files, glob($directory . DIRECTORY_SEPARATOR . $prefix . '-*.log') ?: []);
+        }
+
+        $files = array_values(array_unique(array_filter($files, 'is_file')));
+        usort($files, static fn (string $a, string $b): int => filemtime($b) <=> filemtime($a));
+        $files = array_slice($files, 0, 7);
+        $entries = [];
+        $levelPattern = '/^\[(.*?)\]\s+\S+\.(ERROR|CRITICAL|ALERT|EMERGENCY):\s*(.*)$/i';
+
+        foreach ($files as $path) {
+            $contents = @file_get_contents($path);
+            if (!is_string($contents) || $contents === '') {
+                continue;
+            }
+
+            // Bound memory use when a log file grows large; recent events are at the end.
+            $contents = substr($contents, -2_000_000);
+            foreach (preg_split('/\r\n|\n|\r/', $contents) ?: [] as $line) {
+                if (!preg_match($levelPattern, $line, $matches)) {
+                    continue;
+                }
+                $entries[] = [
+                    'timestamp' => $matches[1],
+                    'level' => strtoupper($matches[2]),
+                    'message' => mb_substr(trim($matches[3]), 0, 500),
+                ];
+            }
+        }
+
+        usort($entries, static fn (array $a, array $b): int => strcmp($b['timestamp'], $a['timestamp']));
+
+        return array_slice($entries, 0, 50);
     }
 
     private function search(Request $request): JsonResponse

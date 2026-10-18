@@ -500,6 +500,8 @@
                         </div>
                         @endif
 
+                        <div class="settings-group">
+                            <div class="settings-group-header">
                                 <h3 class="settings-group-title"><i class="bi bi-laptop"></i> Logged-in Devices</h3>
                                 <p class="settings-group-desc">Review where your account is signed in and end sessions you no longer recognize.</p>
                             </div>
