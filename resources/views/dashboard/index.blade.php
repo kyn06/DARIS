@@ -483,6 +483,51 @@
         margin-top: 2px;
     }
 
+    .main-panel .case-overview-grid {
+        display: grid;
+        gap: 12px;
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .main-panel .case-overview-grid > .panel,
+    .main-panel .coordinator-charts-grid .case-distribution-grid > .panel {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .main-panel .case-overview-grid .section-subtitle { min-height: 16px; }
+
+    /* Compare the same assigned-case population across the three dimensions. */
+    .main-panel .coordinator-charts-grid .case-distribution-grid {
+        display: grid;
+        gap: 12px;
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .main-panel .coordinator-charts-grid .case-distribution-grid > .panel { min-width: 0; }
+    .main-panel .coordinator-charts-grid .case-distribution-grid .chart-box.has-breakdown {
+        align-items: center;
+        gap: 10px;
+        grid-template-columns: minmax(125px, .8fr) minmax(150px, 1.2fr);
+    }
+    .main-panel .coordinator-charts-grid .case-distribution-grid .chart-visual { min-height: 0; }
+    .main-panel .coordinator-charts-grid .case-distribution-grid .chart-breakdown {
+        align-content: center;
+        max-height: 190px;
+        overflow-y: auto;
+    }
+
+    @media (max-width: 680px) {
+        .main-panel .case-overview-grid,
+        .main-panel .coordinator-charts-grid .case-distribution-grid { grid-template-columns: 1fr; }
+        .main-panel .coordinator-charts-grid .case-distribution-grid .chart-box.has-breakdown { grid-template-columns: 1fr; }
+        .main-panel .coordinator-charts-grid .case-distribution-grid .chart-visual { min-height: 190px; }
+        .main-panel .coordinator-charts-grid .case-distribution-grid .chart-breakdown { max-height: none; }
+    }
+
     .main-panel .coordinator-activity-panel {
         display: flex;
         flex-direction: column;
@@ -1392,22 +1437,36 @@ $isHero = $card['key'] === 'total_cases';
             <section class="dashboard-grid{!! $isCoordinator ? ' coordinator-dashboard-grid' : '' !!}">
                 <div class="charts-grid{!! $isCoordinator ? ' coordinator-charts-grid' : '' !!}">
                     @if ($canViewAnalytics)
-                    <article class="panel chart-wide">
-                        <div class="section-title"><i class="bi bi-bar-chart"></i> Cases Filed per Month</div>
-                        <div class="section-subtitle">Filings for the last 12 months</div>
-                        <div class="chart-box"><canvas id="casesByMonth"></canvas></div>
-                    </article>
-                    <article class="panel chart-wide">
+                    <div class="case-overview-grid chart-wide">
+                        <article class="panel">
+                            <div class="section-title"><i class="bi bi-bar-chart"></i> Cases Filed per Month</div>
+                            <div class="section-subtitle">Filings for the last 12 months</div>
+                            <div class="chart-box"><canvas id="casesByMonth"></canvas></div>
+                        </article>
+                        <article class="panel">
+                            <div class="section-title"><i class="bi bi-bar-chart"></i> Cases by Classification</div>
+                            <div class="section-subtitle">Classification of filed cases</div>
+                            <div class="chart-box"><canvas id="casesByClassification"></canvas></div>
+                        </article>
+                    </div>
+                    @if ($isCoordinator)
+                    <div class="case-distribution-grid chart-wide">
+                        <article class="panel">
+                            <div class="section-title"><i class="bi bi-pie-chart"></i> Cases by Status</div>
+                            <div class="chart-box has-breakdown"><div class="chart-visual"><canvas id="casesByStatus"></canvas></div><div class="chart-breakdown" data-chart-breakdown="casesByStatus"></div></div>
+                        </article>
+                        <article class="panel">
+                            <div class="section-title"><i class="bi bi-building"></i> Cases by College</div>
+                            <div class="chart-box"><canvas id="casesByCollege"></canvas></div>
+                        </article>
+                    </div>
+                    @else
+                    <article class="panel">
                         <div class="section-title"><i class="bi bi-pie-chart"></i> Cases by Status</div>
                         <div class="chart-box has-breakdown"><div class="chart-visual"><canvas id="casesByStatus"></canvas></div><div class="chart-breakdown" data-chart-breakdown="casesByStatus"></div></div>
                     </article>
                     <article class="panel">
-                        <div class="section-title"><i class="bi bi-bar-chart"></i> Cases by Classification</div>
-                        <div class="chart-box"><canvas id="casesByClassification"></canvas></div>
-                    </article>
-                    @if (!$isCoordinator)
-                    <article class="panel">
-                        <div class="section-title"><i class="bi bi-building"></i> Cases per College</div>
+                        <div class="section-title"><i class="bi bi-building"></i> Cases by College</div>
                         <div class="chart-box"><canvas id="casesByCollege"></canvas></div>
                     </article>
                     @endif
@@ -1423,7 +1482,7 @@ $isHero = $card['key'] === 'total_cases';
                             <div class="chart-box has-breakdown"><div class="chart-visual"><canvas id="respondentsBySex"></canvas></div><div class="chart-breakdown" data-chart-breakdown="respondentsBySex"></div></div>
                         </div>
                     </div>
-                    @if (!$isCoordinator)
+                    @if ($roleKey === 'admin')
                     <article class="panel chart-wide">
                         <div class="section-title"><i class="bi bi-calendar-range"></i> Hearings per Month</div>
                         <div class="section-subtitle">Scheduled hearings, last 12 months</div>
@@ -1791,7 +1850,10 @@ $profileGateMode = 'popup';
         showValues: true
     });
     makeChart('casesByStatus', 'doughnut');
-    makeChart('casesByClassification', 'bar', { rotateLabels: 45 });
+    makeChart('casesByClassification', 'bar', {
+        indexAxis: 'y',
+        showValues: true
+    });
     makeChart('casesByCollege', 'bar', {
         indexAxis: 'y',
         showValues: true
@@ -1999,7 +2061,10 @@ $profileGateMode = 'popup';
                 showValues: true
             });
             makeChart('casesByStatus', 'doughnut');
-            makeChart('casesByClassification', 'bar', { rotateLabels: 45 });
+            makeChart('casesByClassification', 'bar', {
+                indexAxis: 'y',
+                showValues: true
+            });
             makeChart('casesByCollege', 'bar', {
                 indexAxis: 'y',
                 showValues: true
