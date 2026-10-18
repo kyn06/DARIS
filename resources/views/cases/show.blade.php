@@ -1903,18 +1903,20 @@
         display: none !important;
     }
     .case-actions-workspace-embed {
+        background: transparent !important;
         overflow: auto;
         padding: 0;
     }
-    .case-actions-workspace-embed .dashboard-shell { display: block; min-height: 0; }
+    html:has(body.case-actions-workspace-embed) { background: transparent !important; }
+    .case-actions-workspace-embed .dashboard-shell { background: transparent !important; display: block; min-height: 0; }
     .case-actions-workspace-embed #app-sidebar,
     .case-actions-workspace-embed .case-page > .app-topbar-container,
     .case-actions-workspace-embed .case-section-nav,
-    .case-actions-workspace-embed .case-detail-view > :not(#case-actions):not(#respondents):not(#witnesses):not(#case-intake):not(#updateModalOverlay) {
+    .case-actions-workspace-embed .case-detail-view > :not(#case-actions):not(#respondents):not(#witnesses):not(#case-intake):not(#updateModalOverlay):not(#returnModalOverlay) {
         display: none !important;
     }
-    .case-actions-workspace-embed .case-page { min-height: 0; width: 100%; }
-    .case-actions-workspace-embed .case-wrap { max-width: none; padding: 0; }
+    .case-actions-workspace-embed .case-page { background: transparent !important; min-height: 0; width: 100%; }
+    .case-actions-workspace-embed .case-wrap { background: transparent !important; max-width: none; padding: 0; }
     .case-actions-workspace-embed .case-detail-view { margin: 0; max-width: none; padding: 0; width: 100%; }
     .case-actions-workspace-embed #case-actions,
     .case-actions-workspace-embed #respondents,
@@ -1926,6 +1928,17 @@
         margin: 0;
         max-width: none;
         width: 100%;
+    }
+    /* The source controls are clicked programmatically by the staff Actions
+       menu.  Hide that source page so only the requested modal is visible. */
+    .case-actions-workspace-embed #case-actions,
+    .case-actions-workspace-embed #respondents,
+    .case-actions-workspace-embed #witnesses,
+    .case-actions-workspace-embed #case-intake { display: none !important; }
+    .case-actions-workspace-embed .case-modal-overlay {
+        -webkit-backdrop-filter: none;
+        background: transparent;
+        backdrop-filter: none;
     }
 
     /* Head of SDRU: compact record-first case workspace. */
@@ -2056,7 +2069,6 @@
 
                     @if (!$isReformationCoordinator)
                         <a href="#case-updates">Updates</a>
-                        <a href="#case-actions">Actions</a>
                     @endif
 
                     @if ($hasTimeline)
@@ -3027,7 +3039,10 @@ $totalSessions = count($reformationRecords);
                         @php $caseStatus = $case['status'] ?? $caseStatus;
                             // Head-approved reformation: read-only; only archiving remains (enforced in CaseController too).
                             $reformationLocked = $caseStatus === 'Reformation Completed'; @endphp
-                        @if ($isViewOnlyStaff)
+                        {{-- Case action controls are rendered only in the embedded workspace
+                             consumed by Case Management's Actions menu.  Case Details itself
+                             remains an information page. --}}
+                        @if ($isViewOnlyStaff && $embeddedCaseActions)
                         <section class="panel case-content-section case-action-panel" id="case-actions">
                             <div class="case-action-header">
                                 <div class="case-action-heading">
@@ -3040,6 +3055,13 @@ $totalSessions = count($reformationRecords);
                             @if ($reformationLocked)
                             @include('partials.reformation-locked-actions', ['lockedCanArchive' => false])
                             @else
+                            @if ($caseStatus === \App\Models\CaseRecord::STATUS_SUBMITTED
+                                && !($isStaffAssisted && !$complainantAccount))
+                            <div class="case-action-group">
+                                <h3 class="case-action-label">Staff Review</h3>
+                                <button type="button" class="btn btn-return" id="openReturnModal"><i class="bi bi-arrow-return-left"></i> Return for Revision</button>
+                            </div>
+                            @endif
                             <div class="case-action-group">
                                 <h3 class="case-action-label">Case Classification</h3>
                                 <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}" data-ajax-reset="true">
@@ -3396,7 +3418,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             @endif
                             </div>
                         </section>
-                        @else
+                        @elseif (!$isReformationCoordinator && $embeddedCaseActions)
                         <section class="panel case-content-section case-action-panel" id="case-actions">
                             <div class="case-action-header">
                                 <div class="case-action-heading">

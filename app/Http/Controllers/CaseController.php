@@ -143,7 +143,7 @@ class CaseController extends Controller
             'embeddedReformation' => $request->boolean('embed_reformation')
                 && role_key($this->user['role'] ?? '') === 'reformation-coordinator',
             'embeddedCaseActions' => $request->boolean('embed_case_actions')
-                && in_array(role_key($this->user['role'] ?? ''), ['sdr-staff', 'sdru-staff'], true),
+                && in_array(role_key($this->user['role'] ?? ''), ['sdr-staff', 'sdru-staff', 'coordinator'], true),
         ]);
     }
 
@@ -510,13 +510,23 @@ class CaseController extends Controller
                 ));
             }
             $isStaff = in_array($this->roleKey(), ['sdr-staff', 'sdru-staff'], true);
-            $case['staff_action_menu'] = $isStaff && in_array((string) ($case['status'] ?? ''), [
-                CaseRecord::STATUS_SUBMITTED,
-                CaseRecord::STATUS_VERIFIED,
-                'Under Investigation',
-                'Rejected',
-                'Escalated',
-            ], true);
+            $classificationApprovalPending = (bool) array_filter(
+                CaseApproval::findPendingForCase($complaintId),
+                static fn (array $approval): bool => ($approval['action_type'] ?? '') === 'classify'
+            );
+            $staffCanReturn = (string) ($case['status'] ?? '') === CaseRecord::STATUS_SUBMITTED && !(
+                ($case['case_source'] ?? '') === CaseRecord::SOURCE_STAFF_ASSISTED
+                && empty($case['submitted_by_account_id'])
+            );
+            // These are the staff workflows already rendered by the embedded
+            // action workspace.  Do not expose archive or other role-owned
+            // operations from the staff dropdown.
+            $case['staff_action_menu'] = $isStaff && !$pendingHeadApproval && match ((string) ($case['status'] ?? '')) {
+                CaseRecord::STATUS_SUBMITTED => $staffCanReturn,
+                CaseRecord::STATUS_VERIFIED => !$classificationApprovalPending,
+                'Under Investigation' => true,
+                default => false,
+            };
             if ($isStaff) {
                 $case['list_actions'] = [];
             }
@@ -1371,13 +1381,36 @@ class CaseController extends Controller
 
             $isViewOnlyStaff = in_array($this->roleKey(), ['sdr-staff', 'sdru-staff'], true);
             // Case outcome decisions (resolve/unresolve, escalate/withdraw) and archiving belong to the coordinator (with Head approval) and the Head.
-            $staffAllowedActions = ['classify', 'case_update', 'identify_witness', 'create_respondent_account', 'link_respondent_account', 'resend_respondent_invite'];
+            $staffAllowedActions = ['return', 'classify', 'case_update', 'identify_witness', 'create_respondent_account', 'link_respondent_account', 'resend_respondent_invite'];
             if ($action === 'identify_witness' && !in_array($this->roleKey(), RequireRole::GROUPS['intake-manage'], true)) {
                 session()->put('case_errors', ['Only SDRU staff or the SDRU Head can record a witness\'s identity.']);
                 $this->redirectTo($this->caseRedirect($complaintId));
             }
             if ($isViewOnlyStaff && !in_array($action, $staffAllowedActions, true)) {
                 session()->put('case_errors', ['Your role cannot perform this case action.']);
+                $this->redirectTo($this->caseRedirect($complaintId));
+            }
+            if ($isViewOnlyStaff && $action === 'classify') {
+                if (!in_array($caseStatus, [CaseRecord::STATUS_VERIFIED, 'Under Investigation'], true)) {
+                    session()->put('case_errors', ['SDRU Staff can update case classification only after verification and while the case is under investigation.']);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+                $classificationPending = (bool) array_filter(
+                    CaseApproval::findPendingForCase($complaintId),
+                    static fn (array $approval): bool => ($approval['action_type'] ?? '') === 'classify'
+                );
+                if ($classificationPending) {
+                    session()->put('case_errors', ['A classification update is already waiting for SDRU Head approval.']);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
+            }
+            if ($isViewOnlyStaff && $action === 'case_update' && $caseStatus !== 'Under Investigation') {
+                session()->put('case_errors', ['SDRU Staff can add case updates only while the case is Under Investigation.']);
+                $this->redirectTo($this->caseRedirect($complaintId));
+            }
+            if ($isViewOnlyStaff && $action === 'return'
+                && $caseStatus !== CaseRecord::STATUS_SUBMITTED) {
+                session()->put('case_errors', ['SDRU Staff can return a complaint for revision only while it is pending verification.']);
                 $this->redirectTo($this->caseRedirect($complaintId));
             }
 

@@ -270,7 +270,9 @@
         loading.textContent = 'Loading available actions…';
         menu.replaceChildren(loading);
         try {
-            const response = await fetch(sourceUrl, {
+            const workspaceUrl = new URL(sourceUrl, window.location.href);
+            workspaceUrl.searchParams.set('embed_case_actions', '1');
+            const response = await fetch(workspaceUrl, {
                 credentials: 'same-origin',
                 headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' }
             });
