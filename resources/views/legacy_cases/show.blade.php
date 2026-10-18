@@ -195,6 +195,14 @@
         .legacy-readonly-mode .case-detail-view button,
         .legacy-readonly-mode .case-detail-view .legacy-review,
         .legacy-readonly-mode .case-detail-view a[href*="legacy-cases/edit"] { display:none !important; }
+        .case-section-nav { display:flex; gap:8px; overflow-x:auto; padding:10px 0 18px; position:sticky; top:0; z-index:5; background:var(--bg-page, #f5f7f4); }
+        .case-section-tab { background:var(--surface-primary, #fff); border:1px solid var(--border-primary, #dce5da); border-radius:8px; color:var(--text-secondary, #123c1b); cursor:pointer; font:inherit; font-size:13px; font-weight:600; min-height:42px; padding:9px 16px; white-space:nowrap; }
+        .case-section-tab:hover { background:rgba(26, 157, 0, .08); }
+        .case-section-tab.active { background:var(--bg-sidebar, #123c1b); border-color:var(--bg-sidebar, #123c1b); color:#fff; }
+        .case-section-tab:focus-visible { outline:3px solid rgba(26, 157, 0, .3); outline-offset:2px; }
+        .legacy-readonly-mode .case-detail-view [data-case-tab-nav] button { display:inline-block !important; }
+        .case-detail-view [data-case-tab][hidden], .case-detail-view > .grid[hidden], .case-detail-view > .grid > [hidden] { display:none !important; }
+        .case-tab-empty { background:var(--surface-primary, #fff); border:1px solid var(--border-primary, #dce5da); border-radius:10px; color:var(--text-muted, #637162); margin:0 0 16px; padding:20px; text-align:center; }
         .readonly-notice { background:var(--surface-accent, #eef8ec); border:1px solid var(--border-primary, #dce5da); border-radius:8px; color:var(--text-secondary, #123c1b); font-size:12.5px; margin-bottom:14px; padding:9px 12px; }
     </style>
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
@@ -262,9 +270,15 @@
                     <div><h1>{{ $case['case_number'] }}</h1><p>Historical / digitized record</p></div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="status">Historical: {{ $case['status'] }}</span><span class="status">Migration Review: {{ $case['migration_review_status'] ?: 'Not Required' }}</span></div>
                 </header>
-                <nav class="case-detail-nav" aria-label="Case details sections">
-                    <a href="#legacy-overview">Overview</a><a href="#legacy-people">People</a><a href="#legacy-evidence">Evidence</a><a href="#legacy-hearings">Hearings</a>
+                <nav class="case-section-nav" aria-label="Case detail views" data-case-tab-nav>
+                    <button class="case-section-tab active" type="button" data-case-tab-target="overview" aria-pressed="true">Overview</button>
+                    <button class="case-section-tab" type="button" data-case-tab-target="complaint" aria-pressed="false">Complaint</button>
+                    <button class="case-section-tab" type="button" data-case-tab-target="respondent" aria-pressed="false">Respondent</button>
+                    <button class="case-section-tab" type="button" data-case-tab-target="witness" aria-pressed="false">Witness</button>
+                    <button class="case-section-tab" type="button" data-case-tab-target="updates" aria-pressed="false">Updates</button>
+                    <button class="case-section-tab" type="button" data-case-tab-target="timeline" aria-pressed="false">Timeline</button>
                 </nav>
+                <p class="case-tab-empty" data-case-tab-empty role="status" hidden>No details are available for this view.</p>
 
                 @if ($message)
                     <div class="alert alert-success">{{ $message }}</div>
@@ -279,7 +293,7 @@
 
                 <div class="grid migrated-detail-grid">
                     <div>
-                        <section class="panel" id="legacy-overview">
+                        <section class="panel" id="legacy-overview" data-case-tab="overview">
                             <h2>Case Overview</h2>
                             <div class="details-grid">
                                 <div class="detail">
@@ -325,7 +339,7 @@
                             </div>
                         </section>
 
-                        <section class="panel" id="legacy-people">
+                        <section class="panel" id="legacy-people" data-case-tab="complaint">
                             <h2>People Involved &mdash; Complainant</h2>
                             <div class="details-grid">
                                 <div class="detail">
@@ -392,7 +406,7 @@
                             </div>
                         </section>
 
-                        <section class="panel">
+                        <section class="panel" data-case-tab="respondent">
                             <h2>Respondents</h2>
                             <div class="list">
                                 @if (empty($respondents))
@@ -416,7 +430,7 @@
                             </div>
                         </section>
 
-                        <section class="panel">
+                        <section class="panel" data-case-tab="witness">
                             <h2>Witnesses</h2>
                             <div class="list">
                                 @if (empty($witnesses))
@@ -434,7 +448,7 @@
                             </div>
                         </section>
 
-                        <section class="panel" id="legacy-evidence">
+                        <section class="panel" id="legacy-evidence" data-case-tab="complaint">
                             <h2>Evidence Attachments</h2>
                             <div class="list">
                                 @if (empty($evidence) && empty($evidenceLinks))
@@ -475,7 +489,7 @@
                             </div>
                         </section>
 
-                        <section class="panel">
+                        <section class="panel" data-case-tab="updates">
                             <h2>Outcome &amp; Resolution</h2>
                             <div class="details-grid">
                                 <div class="detail">
@@ -497,7 +511,7 @@
                             </div>
                         </section>
 
-                        <section class="panel" id="legacy-hearings">
+                        <section class="panel" id="legacy-hearings" data-case-tab="timeline">
                             <h2>Hearings</h2>
                             <div class="list">
                                 @if (empty($hearings))
@@ -518,6 +532,73 @@
             </main>
         </div>
     </div>
+<script>
+(() => {
+    const nav = document.querySelector('[data-case-tab-nav]');
+    if (!nav) return;
+
+    const buttons = Array.from(nav.querySelectorAll('[data-case-tab-target]'));
+    const grid = document.querySelector('.case-detail-view > .grid');
+    const emptyState = document.querySelector('[data-case-tab-empty]');
+    let activeTab = 'overview';
+
+    const entries = () => Array.from(document.querySelectorAll('[data-case-tab]')).map((element) => ({
+        element,
+        tab: element.dataset.caseTab,
+        unavailable: element.dataset.caseTabUnavailable === 'true'
+    }));
+
+    const selectTab = (tab, focusButton = false) => {
+        activeTab = tab;
+        const tabEntries = entries();
+        let visibleCount = 0;
+
+        tabEntries.forEach(({ element, tab: entryTab }) => {
+            if (element.dataset.caseTabUnavailable === undefined) {
+                element.dataset.caseTabUnavailable = String(element.hidden);
+            }
+            const visible = entryTab === tab && element.dataset.caseTabUnavailable !== 'true';
+            element.hidden = !visible;
+            if (visible) visibleCount++;
+        });
+
+        buttons.forEach((button) => {
+            const selected = button.dataset.caseTabTarget === tab;
+            button.classList.toggle('active', selected);
+            button.setAttribute('aria-pressed', String(selected));
+            if (selected && focusButton) button.focus();
+        });
+
+        if (grid) {
+            let visibleColumns = 0;
+            Array.from(grid.children).forEach((column) => {
+                const hasVisibleCard = tabEntries.some(({ element, tab: entryTab }) =>
+                    entryTab === tab && !element.hidden && column.contains(element));
+                column.hidden = !hasVisibleCard;
+                if (hasVisibleCard) visibleColumns++;
+            });
+            grid.classList.toggle('case-grid-single-column', visibleColumns === 1);
+            grid.hidden = visibleColumns === 0;
+        }
+
+        if (emptyState) emptyState.hidden = visibleCount > 0;
+    };
+
+    buttons.forEach((button, index) => {
+        button.addEventListener('click', () => selectTab(button.dataset.caseTabTarget));
+        button.addEventListener('keydown', (event) => {
+            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+            event.preventDefault();
+            const next = event.key === 'Home' ? 0
+                : event.key === 'End' ? buttons.length - 1
+                : (index + (event.key === 'ArrowRight' ? 1 : buttons.length - 1)) % buttons.length;
+            selectTab(buttons[next].dataset.caseTabTarget, true);
+        });
+    });
+
+    selectTab(activeTab);
+})();
+</script>
 @if (($_GET['submitted'] ?? '') === '1')
 <script>
 document.addEventListener('DOMContentLoaded', () => {

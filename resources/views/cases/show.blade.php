@@ -91,8 +91,15 @@
     }
 
     .case-section-nav { display:flex; gap:8px; overflow-x:auto; padding:10px 0 18px; position:sticky; top:0; z-index:5; background: var(--bg-page, #f5f7f4); }
-    .case-section-nav a { white-space:nowrap; padding:7px 10px; border:1px solid var(--border-primary, #dce5da); border-radius:999px; color: var(--text-secondary, #123c1b); background: var(--surface-primary, #fff); text-decoration:none; font-size:12px; }
-    .case-section-nav a:hover { background: rgba(26, 157, 0, 0.08); }
+    .case-section-tab { background:var(--surface-primary, #fff); border:1px solid var(--border-primary, #dce5da); border-radius:8px; color:var(--text-secondary, #123c1b); cursor:pointer; font:inherit; font-size:13px; font-weight:600; min-height:42px; padding:9px 16px; white-space:nowrap; }
+    .case-section-tab:hover { background:rgba(26, 157, 0, .08); }
+    .case-section-tab.active { background:var(--bg-sidebar, #123c1b); border-color:var(--bg-sidebar, #123c1b); color:#fff; }
+    .case-section-tab:focus-visible { outline:3px solid rgba(26, 157, 0, .3); outline-offset:2px; }
+    .case-detail-view [data-case-tab][hidden],
+    .case-detail-view > .grid[hidden],
+    .case-detail-view > .grid > [hidden] { display:none !important; }
+    .case-detail-view > .grid.case-grid-single-column { grid-template-columns:minmax(0, 1fr) !important; }
+    .case-tab-empty { background:var(--surface-primary, #fff); border:1px solid var(--border-primary, #dce5da); border-radius:10px; color:var(--text-muted, #637162); margin:0 0 16px; padding:20px; text-align:center; }
     .person-identity-box { background:var(--surface-secondary, #f2f6f1); border:1px solid var(--border-primary, #dce5da); border-radius:8px; font-size:13px; margin:6px 0 10px; padding:9px 11px; }
     .person-identity-box.is-unknown { background:#fff8e6; border-color:#f1d9a0; }
     .person-identity-title { font-weight:700; margin-bottom:4px; }
@@ -451,7 +458,7 @@
 
     .button-row {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 8px;
     }
 
@@ -1703,7 +1710,7 @@
         scrollbar-width: thin;
     }
 
-    .discipline-workspace .case-section-nav a {
+    .discipline-workspace .case-section-tab {
         border-color: transparent;
         border-radius: 7px;
         color: var(--text-muted, #536052);
@@ -1711,8 +1718,8 @@
         padding: 7px 9px;
     }
 
-    .discipline-workspace .case-section-nav a:hover,
-    .discipline-workspace .case-section-nav a.active {
+    .discipline-workspace .case-section-tab:hover,
+    .discipline-workspace .case-section-tab.active {
         background: rgba(26, 157, 0, .1);
         border-color: rgba(26, 157, 0, .22);
         color: var(--accent, #157000);
@@ -1833,8 +1840,8 @@
     .discipline-workspace .timeline-item { padding-bottom: 13px; }
     .discipline-workspace .update-item { padding: 11px 12px; }
 
-    html[data-theme="dark"] .discipline-workspace .case-section-nav a.active,
-    html[data-theme="dark"] .discipline-workspace .case-section-nav a:hover {
+    html[data-theme="dark"] .discipline-workspace .case-section-tab.active,
+    html[data-theme="dark"] .discipline-workspace .case-section-tab:hover {
         background: rgba(74, 222, 128, .12);
         border-color: rgba(74, 222, 128, .24);
         color: #4ade80;
@@ -1891,6 +1898,9 @@
     .case-readonly-mode .case-detail-view [id^="open"] {
         display: none !important;
     }
+    .case-readonly-mode .case-detail-view [data-case-tab-nav] button {
+        display: inline-flex !important;
+    }
     .case-readonly-notice { align-items:center; background:var(--surface-accent, #eef8ec); border:1px solid var(--border-primary, #dce5da); border-radius:8px; color:var(--text-secondary, #123c1b); display:flex; font-size:12.5px; gap:8px; margin-bottom:14px; padding:9px 12px; }
     .reformation-workspace-embed {
         background: transparent !important;
@@ -1930,13 +1940,12 @@
 
     /* Head of SDRU: compact record-first case workspace. */
     .head-case-details .case-wrap { max-width: none; padding: 16px 20px 28px; }
-    .head-case-details .case-section-nav { display: none; }
     .head-case-details .status-banner { display: none; }
     .head-case-details .case-detail-view > .grid {
         align-items: start;
         display: grid;
         gap: 16px;
-        grid-template-columns: minmax(0, 7fr) minmax(280px, 3fr);
+        grid-template-columns: minmax(0, 1fr);
     }
     .head-case-details .case-detail-view > .grid > div,
     .head-case-details .case-detail-view > .grid > aside { display: grid; gap: 12px; min-width: 0; }
@@ -1951,7 +1960,7 @@
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .head-case-details .case-summary-item { border: 0; border-right: 1px solid var(--border-primary, #e1e9df); border-radius: 0; min-width: 0; padding: 7px 12px; }
-    .head-case-details .case-summary-item:nth-child(3n) { border-right: 0; }
+    .head-case-details .case-summary-item:nth-child(4n) { border-right: 0; }
     .head-case-details .head-summary-title { align-items: center; display: flex; justify-content: space-between; margin-bottom: 8px; }
     .head-case-details .head-summary-title h2 { margin: 0; }
     .head-case-details .head-last-updated { color: var(--text-muted, #637060); font-size: 11.5px; }
@@ -1968,7 +1977,7 @@
     .head-case-details .head-recent-record { background: rgba(26,157,0,.035); border-left: 3px solid rgba(26,157,0,.45); }
     .head-case-details .head-sidebar-card { position: relative; }
     .head-case-details .head-group-title { color: var(--text-primary, #18301d); font-size: 13px; font-weight: 800; letter-spacing: .02em; margin: 4px 2px -4px; text-transform: uppercase; }
-    .head-case-details .head-parties-layout { align-items: stretch; display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .head-case-details .head-parties-layout { align-items: stretch; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
     .head-case-details .head-parties-layout > .panel { height: 100%; }
     .head-case-details .head-parties-layout > #witnesses { grid-column: 1 / -1; }
     .head-case-details .head-classification-history { border-top: 1px solid var(--border-primary, #e1e9df); display: grid; gap: 7px; margin-top: 10px; padding-top: 10px; }
@@ -2003,7 +2012,7 @@
     @media (max-width: 680px) {
         .head-case-details .case-wrap { padding: 12px; }
         .head-case-details .case-summary-grid { grid-template-columns: 1fr 1fr; }
-        .head-case-details .case-summary-item:nth-child(3n) { border-right: 1px solid var(--border-primary, #e1e9df); }
+        .head-case-details .case-summary-item:nth-child(4n) { border-right: 1px solid var(--border-primary, #e1e9df); }
         .head-case-details .case-summary-item:nth-child(2n) { border-right: 0; }
         .head-case-details .case-detail-view > .grid > aside { grid-template-columns: 1fr; }
         .head-case-details .head-parties-layout { grid-template-columns: 1fr; }
@@ -2020,59 +2029,23 @@
             @include('layouts.topbar', ['pageTitle' => $case['case_number']])
 
             <main class="case-wrap case-detail-view {!! $viewerRoleKey === 'coordinator' ? 'discipline-workspace' : '' !!}">
-                @unless ($isHeadViewer)
-                <nav class="case-section-nav" aria-label="Case details sections">
-                    @if ($viewerRoleKey === 'coordinator')
-                    <a href="#case-overview">Overview</a>
-                    <a href="#complaint-details">Complaint</a>
-                    @if ($hasRespondents)<a href="#respondents">Respondents</a>@endif
-                    @if ($hasCounterStatements)<a href="#counter-statements">Statements</a>@endif
-                    <a href="#case-updates">Investigation</a>
-                    @if ($hasTimeline)<a href="#case-timeline">Timeline</a>@endif
-                    @else
-                    <a href="#case-overview">Overview</a>
-
-                    @if ($isStaffAssisted)
-                        <a href="#case-intake">Intake</a>
-                    @endif
-
-                    @if ($isReformationCoordinator)
-                        <a href="#case-actions">Reformation Actions</a>
-                    @endif
-
-                    <a href="#complaint-details">Complaint</a>
-
-                    @if (!$isReformationCoordinator && $hasCounterStatements)
-                        <a href="#counter-statements">Statements</a>
-                    @endif
-
-                    @if ($hasEvidence)
-                        <a href="#case-evidence">Evidence</a>
-                    @endif
-
-                    @if (!$isReformationCoordinator && $hasHearings)
-                        <a href="#hearings">Hearings</a>
-                    @endif
-
-                    @if (!$isReformationCoordinator)
-                        <a href="#case-updates">Updates</a>
-                        <a href="#case-actions">Actions</a>
-                    @endif
-
-                    @if ($hasTimeline)
-                        <a href="#case-timeline">Timeline</a>
-                    @endif
-                    @endif
-                </nav>
-                @endunless
                 <div style="margin-bottom:14px"><a class="btn btn-secondary"
                         href="{{ route('cases.index') }}"><i class="bi bi-arrow-left"></i> Back to Case
                         Management</a></div>
-                @if ($readOnlyDetails)
-                    <div class="case-readonly-notice" role="status"><i class="bi bi-eye"></i> Read-only case details. Workflow controls and editable forms are hidden.</div>
+                @if (!$embeddedReformation && !$embeddedCaseActions)
+                <nav class="case-section-nav" aria-label="Case detail views" data-case-tab-nav>
+                    <button class="case-section-tab active" type="button" data-case-tab-target="overview" aria-pressed="true">Overview</button>
+                    <button class="case-section-tab" type="button" data-case-tab-target="complaint" aria-pressed="false">Complaint</button>
+                    <button class="case-section-tab" type="button" data-case-tab-target="respondent" aria-pressed="false">Respondent</button>
+                    <button class="case-section-tab" type="button" data-case-tab-target="witness" aria-pressed="false">Witness</button>
+                    <button class="case-section-tab" type="button" data-case-tab-target="updates" aria-pressed="false">Updates</button>
+                    <button class="case-section-tab" type="button" data-case-tab-target="hearings" aria-pressed="false">Hearings</button>
+                    <button class="case-section-tab" type="button" data-case-tab-target="timeline" aria-pressed="false">Timeline</button>
+                </nav>
+                <p class="case-tab-empty" data-case-tab-empty role="status" hidden>No details are available for this view.</p>
                 @endif
 
-                <div class="status-banner" id="caseStatusBanner" data-status="{{ $caseStatusSlug }}"
+                <div class="status-banner" id="caseStatusBanner" data-case-tab="overview" data-status="{{ $caseStatusSlug }}"
                     data-status-endpoint="{{ route('api.case_status') }}"
                     data-case-id="{!! (int) $case['complaint_id'] !!}">
                     <div class="status-banner-main">
@@ -2089,7 +2062,7 @@
                     </div>
                 </div>
 
-                <div id="case-approval-slot">
+                <div id="case-approval-slot" data-case-tab="overview">
                     @if ($pendingApprovalActionable)
                     <section class="panel approval-panel" id="case-approval-panel">
                         <div class="approval-heading">
@@ -2214,7 +2187,7 @@
 
                 <div class="grid">
                     <div>
-                        <section class="panel case-content-section" id="case-overview">
+                        <section class="panel case-content-section" id="case-overview" data-case-tab="overview">
                             @if ($isHeadViewer)
                             <div class="head-summary-title">
                                 <h2>Case Summary</h2>
@@ -2230,12 +2203,20 @@
                                 @endif
                                 <div class="case-summary-item"><div class="label">Classification</div><div class="value">{{ $case['case_classification'] ?: 'Unclassified' }}</div></div>
                                 <div class="case-summary-item"><div class="label">{!! $isReformationCoordinator || !empty($case['assigned_reformation_coordinator_account_id']) ? 'Reformation Coordinator' : 'Discipline Coordinator' !!}</div><div class="value">{{ $isReformationCoordinator || !empty($case['assigned_reformation_coordinator_account_id']) ? person_name($case['reformation_coordinator_first_name'], $case['reformation_coordinator_last_name']) : person_name($case['coordinator_first_name'], $case['coordinator_last_name']) }}</div></div>
-                                <div class="case-summary-item"><div class="label">{!! $isStaffAssisted ? 'Encoded' : 'Submitted' !!}</div><div class="value">{{ date('M d, Y', strtotime($case['submitted_at'])) }}</div></div>
+                                <div class="case-summary-item"><div class="label">{!! $isStaffAssisted ? 'Encoded' : 'Submitted' !!}</div><div class="value">{{ date('M d, Y h:i A', strtotime($case['submitted_at'])) }}</div></div>
+                                @if ($isHeadViewer)
+                                <div class="case-summary-item"><div class="label">Complainant Type</div><div class="value">{{ other_label($case['complainant_type'] ?? 'Student', $case['complainant_type_other'] ?? null) }}</div></div>
+                                <div class="case-summary-item"><div class="label">Incident Date</div><div class="value">{{ !empty($case['incident_datetime']) ? date('M d, Y h:i A', strtotime($case['incident_datetime'])) : 'Not recorded' }}</div></div>
+                                <div class="case-summary-item"><div class="label">Source</div><div class="value">{{ case_source_label($case) }}</div></div>
+                                <div class="case-summary-item"><div class="label">Respondents</div><div class="value">{{ count($respondents) }}</div></div>
+                                <div class="case-summary-item"><div class="label">Witnesses</div><div class="value">{{ count($witnesses) }}</div></div>
+                                <div class="case-summary-item"><div class="label">Evidence Items</div><div class="value">{{ count($evidence) + count($evidenceLinks) }}</div></div>
+                                @endif
                             </div>
                         </section>
 
                         @if ($isStaffAssisted)
-                        <section class="panel case-content-section intake-panel" id="case-intake">
+                        <section class="panel case-content-section intake-panel" id="case-intake" data-case-tab="complaint">
                             <div class="intake-heading">
                                 <h2><i class="bi bi-person-workspace"></i> Staff-Assisted Intake</h2>
                             </div>
@@ -2315,7 +2296,7 @@
                         </section>
                         @endif
 
-                        <section class="panel case-content-section" id="complaint-details">
+                        <section class="panel case-content-section" id="complaint-details" data-case-tab="complaint">
                             <h2>Complaint Details</h2>
                             <div class="details-grid">
                                 <div class="detail">
@@ -2406,7 +2387,7 @@
                             </div>
                         </section>
 
-                        <section class="panel case-content-section" id="respondents" {!! $hasRespondents ? '' : 'hidden' !!}>
+                        <section class="panel case-content-section" id="respondents" data-case-tab="respondent" {!! $hasRespondents ? '' : 'hidden' !!}>
                             <h2>Respondents</h2>
                             <div class="respondent-details-list">
                                 @php $respondentAccountById = array_column($respondentAccounts, null, 'respondent_id'); @endphp
@@ -2565,7 +2546,7 @@
                             </div>
                         </section>
 
-                        <section class="panel case-content-section" id="witnesses" {!! $hasWitnesses ? '' : 'hidden' !!}>
+                        <section class="panel case-content-section" id="witnesses" data-case-tab="witness" {!! $hasWitnesses ? '' : 'hidden' !!}>
                             <h2>Witnesses</h2>
                             <div class="list">
                                 @foreach ($witnesses as $witness)
@@ -2628,30 +2609,7 @@
                             </div>
                         </section>
 
-                        @if ($isHeadViewer)
-                        @php
-                            $classificationHistory = array_values(array_filter($timelineItems, static fn ($item) => ($item['action'] ?? '') === 'Case Classification'));
-                        @endphp
-                        <section class="panel case-content-section" id="case-classification-history">
-                            <h2>Case Classification</h2>
-                            <div class="details-grid">
-                                <div class="detail"><div class="label">Current Classification</div><div class="value">{{ $case['case_classification'] ?: 'Unclassified' }}</div></div>
-                                <div class="detail"><div class="label">History</div><div class="value">{{ count($classificationHistory) }} recorded change{{ count($classificationHistory) === 1 ? '' : 's' }}</div></div>
-                            </div>
-                            @if ($classificationHistory)
-                            <div class="head-classification-history">
-                                @foreach (array_slice($classificationHistory, 0, 3) as $history)
-                                <div class="head-classification-event">
-                                    <span>{{ timeline_person($history) }}{{ !empty($history['official_remarks']) ? ' · ' . $history['official_remarks'] : '' }}</span>
-                                    <time datetime="{{ $history['created_at'] }}">{{ date('M d, Y', strtotime($history['created_at'])) }}</time>
-                                </div>
-                                @endforeach
-                            </div>
-                            @endif
-                        </section>
-                        @endif
-
-                        <section class="panel case-content-section" id="case-evidence" {!! $hasEvidence ? '' : 'hidden' !!}>
+                        <section class="panel case-content-section" id="case-evidence" data-case-tab="complaint" {!! $hasEvidence ? '' : 'hidden' !!}>
                             <h2>Evidence Attachments</h2>
                             <div class="list">
                                 @foreach ($evidence as $file)
@@ -2683,7 +2641,7 @@
                         </section>
 
                         @if (!$isReformationCoordinator)
-                        <section class="panel case-content-section" id="counter-statements" {!! $hasCounterStatements ? '' : 'hidden' !!}>
+                        <section class="panel case-content-section" id="counter-statements" data-case-tab="respondent" {!! $hasCounterStatements ? '' : 'hidden' !!}>
                             <h2>Statement Exchange</h2>
                             @foreach ($counterStatements as $statement)
                                 @php
@@ -2823,7 +2781,7 @@ $statementAttachments = \App\Models\CounterStatement::attachments((int) $stateme
                         @endif
 
                         @if (!$isReformationCoordinator)
-                        <section class="panel case-content-section" id="hearings" {!! ($hasHearings || (in_array($viewerRoleKey, ['sdr-staff', 'sdru-staff'], true) && $caseStatus === 'Under Investigation')) ? '' : 'hidden' !!}>
+                        <section class="panel case-content-section" id="hearings" data-case-tab="hearings" {!! ($hasHearings || (in_array($viewerRoleKey, ['sdr-staff', 'sdru-staff'], true) && $caseStatus === 'Under Investigation')) ? '' : 'hidden' !!}>
                             <h2>Hearing Schedule</h2>
                             @php
 $scheduledHearings = array_values(array_filter($caseHearings, fn($h) => ($h['status'] ?? '') === 'Scheduled'));
@@ -2859,7 +2817,7 @@ $scheduledHearings = array_values(array_filter($caseHearings, fn($h) => ($h['sta
                         @endif
 
                         @if (!$isReformationCoordinator)
-                        <section class="panel case-content-section" id="case-updates">
+                        <section class="panel case-content-section" id="case-updates" data-case-tab="updates">
                             <h2><i class="bi bi-journal-plus"></i> {!! $viewerRoleKey === 'coordinator' ? 'Investigation Updates' : 'Case Updates' !!}</h2>
                             <p class="muted" style="margin:-8px 0 14px"><i class="bi bi-shield-lock"></i> Internal SDRU
                                 records added by staff, coordinators, or the SDRU head. They are not shown to the
@@ -2922,7 +2880,7 @@ $outcomeText = trim((string) ($case['outcome'] ?? ''));
                             }
                         }
 @endphp
-                        <div class="case-slot" id="case-outcome-slot">
+                        <div class="case-slot" id="case-outcome-slot" data-case-tab="updates">
                             @if ($outcomeText !== '' && in_array($caseStatus, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Archived'], true))
                             <section class="panel case-outcome-panel">
                                 <h2><i class="bi bi-check2-circle"></i> Outcome / Resolution</h2>
@@ -2936,7 +2894,7 @@ $outcomeText = trim((string) ($case['outcome'] ?? ''));
                             @endif
                         </div>
 
-                        <div class="case-slot" id="reformation-records-slot">
+                        <div class="case-slot" id="reformation-records-slot" data-case-tab="updates">
                             @if (!empty($latestRejectedReformationApproval))
                             <div class="alert alert-warning" style="margin-bottom:14px">
                                 <strong><i class="bi bi-exclamation-triangle"></i> Returned for Revision by SDRU Head:</strong>
@@ -3035,7 +2993,7 @@ $totalSessions = count($reformationRecords);
                             // Head-approved reformation: read-only; only archiving remains (enforced in CaseController too).
                             $reformationLocked = $caseStatus === 'Reformation Completed'; @endphp
                         @if ($isViewOnlyStaff)
-                        <section class="panel case-content-section case-action-panel" id="case-actions">
+                        <section class="panel case-content-section case-action-panel" id="case-actions" data-case-tab="updates">
                             <div class="case-action-header">
                                 <div class="case-action-heading">
                                     <span class="case-action-heading-icon" aria-hidden="true"><i class="bi bi-sliders"></i></span>
@@ -3404,7 +3362,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             </div>
                         </section>
                         @else
-                        <section class="panel case-content-section case-action-panel" id="case-actions">
+                        <section class="panel case-content-section case-action-panel" id="case-actions" data-case-tab="updates">
                             <div class="case-action-header">
                                 <div class="case-action-heading">
                                     <span class="case-action-heading-icon" aria-hidden="true"><i class="bi bi-sliders"></i></span>
@@ -3553,7 +3511,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         </section>
                         @endif
 
-                        <section class="panel case-content-section" id="case-timeline" {!! ($hasTimeline || (in_array($viewerRoleKey, ['sdr-staff', 'sdru-staff'], true) && in_array($caseStatus, ['Rejected', 'Escalated'], true))) ? '' : 'hidden' !!}>
+                        <section class="panel case-content-section" id="case-timeline" data-case-tab="timeline" {!! ($hasTimeline || (in_array($viewerRoleKey, ['sdr-staff', 'sdru-staff'], true) && in_array($caseStatus, ['Rejected', 'Escalated'], true))) ? '' : 'hidden' !!}>
                             <details class="timeline-disclosure" open>
                                 <summary><span>Timeline</span><span class="timeline-toggle-label hide-timeline">Hide timeline</span><span class="timeline-toggle-label show-timeline">Show timeline</span></summary>
                                 <div class="timeline-content">
@@ -3620,6 +3578,10 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             panel.classList.add('head-collapsible');
             if (!openByDefault && !isRecent(meta.latest)) panel.classList.add('is-collapsed');
             heading.classList.add('head-record-heading');
+            const headingCopy = document.createElement('span');
+            headingCopy.className = 'head-record-heading-copy';
+            while (heading.firstChild) headingCopy.appendChild(heading.firstChild);
+            heading.appendChild(headingCopy);
             const details = document.createElement('span');
             details.className = 'head-record-meta';
             details.textContent = `${Number(meta.count || 0)} record${Number(meta.count || 0) === 1 ? '' : 's'} · ${formatRecordDate(meta.latest)}`;
@@ -3654,9 +3616,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             const complaintHeading = document.querySelector('#complaint-details > h2');
             if (complaintHeading) complaintHeading.childNodes[0].nodeValue = 'Complaint Information';
             const respondentHeading = document.querySelector('#respondents > h2');
-            if (respondentHeading) respondentHeading.childNodes[0].nodeValue = 'Involved Parties · Respondents';
+            if (respondentHeading) respondentHeading.childNodes[0].nodeValue = 'Respondents';
             const witnessHeading = document.querySelector('#witnesses > h2');
-            if (witnessHeading) witnessHeading.childNodes[0].nodeValue = 'Involved Parties · Witnesses';
+            if (witnessHeading) witnessHeading.childNodes[0].nodeValue = 'Witnesses';
 
             const complaint = document.getElementById('complaint-details');
             const respondents = document.getElementById('respondents');
@@ -3683,23 +3645,8 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             if (firstProgressSection && !main.querySelector('.head-progress-title')) {
                 const title = document.createElement('div');
                 title.className = 'head-group-title head-progress-title';
-                title.textContent = 'Case Progress & Records';
+                title.dataset.caseTab = 'updates';
                 firstProgressSection.before(title);
-            }
-
-            if (!sidebar.querySelector('.head-quick-info-card')) {
-                const quick = document.createElement('section');
-                quick.className = 'panel head-sidebar-card head-quick-info-card';
-                quick.style.order = '2';
-                quick.innerHTML = `
-                    <h2><i class="bi bi-info-circle"></i> Quick Information</h2>
-                    <div class="head-quick-info">
-                        <div class="head-quick-row"><span>Source</span><strong>{{ case_source_label($case) }}</strong></div>
-                        <div class="head-quick-row"><span>Respondents</span><strong>{{ count($respondents) }}</strong></div>
-                        <div class="head-quick-row"><span>Witnesses</span><strong>{{ count($witnesses) }}</strong></div>
-                        <div class="head-quick-row"><span>Evidence items</span><strong>{{ count($evidence) + count($evidenceLinks) }}</strong></div>
-                    </div>`;
-                sidebar.appendChild(quick);
             }
 
             const timeline = document.getElementById('case-timeline');
@@ -4431,40 +4378,80 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
     </script>
     @endif
     <script>
-    const disciplineSectionNav = document.querySelector('.discipline-workspace .case-section-nav');
-    if (disciplineSectionNav) {
-        const navLinks = Array.from(disciplineSectionNav.querySelectorAll('a[href^="#"]'));
-        const sectionLinks = navLinks.map((link) => ({
-            link,
-            section: document.querySelector(link.getAttribute('href'))
-        })).filter((item) => item.section && !item.section.hidden);
+    (() => {
+        const nav = document.querySelector('[data-case-tab-nav]');
+        if (!nav) return;
 
-        const setActiveSection = (activeLink) => {
-            navLinks.forEach((link) => {
-                const active = link === activeLink;
-                link.classList.toggle('active', active);
-                if (active) link.setAttribute('aria-current', 'location');
-                else link.removeAttribute('aria-current');
+        const buttons = Array.from(nav.querySelectorAll('[data-case-tab-target]'));
+        const grid = document.querySelector('.case-detail-view > .grid');
+        const emptyState = document.querySelector('[data-case-tab-empty]');
+        let activeTab = 'overview';
+
+        const collectEntries = () => Array.from(document.querySelectorAll('[data-case-tab]')).map((element) => {
+            const card = element.matches('.panel, .status-banner')
+                ? element
+                : element.querySelector('.panel, .status-banner');
+            if (element.dataset.caseTabUnavailable === undefined) {
+                element.dataset.caseTabUnavailable = String(element.hidden || (card && card.hidden));
+            }
+            return {
+                element,
+                card,
+                tab: element.dataset.caseTab,
+                unavailable: element.dataset.caseTabUnavailable === 'true'
+            };
+        });
+
+        const selectTab = (tab, focusButton = false) => {
+            activeTab = tab;
+            const entries = collectEntries();
+            let visibleCards = 0;
+
+            entries.forEach((entry) => {
+                const visible = entry.tab === tab && !entry.unavailable;
+                entry.element.hidden = !visible;
+                if (visible && entry.card) visibleCards++;
             });
+
+            buttons.forEach((button) => {
+                const selected = button.dataset.caseTabTarget === tab;
+                button.classList.toggle('active', selected);
+                button.setAttribute('aria-pressed', String(selected));
+                if (selected && focusButton) button.focus();
+            });
+
+            if (grid) {
+                let visibleColumns = 0;
+                Array.from(grid.children).forEach((column) => {
+                    const hasVisibleCard = entries.some((entry) => entry.card
+                        && !entry.unavailable
+                        && entry.tab === tab
+                        && column.contains(entry.element));
+                    column.hidden = !hasVisibleCard;
+                    if (hasVisibleCard) visibleColumns++;
+                });
+                grid.classList.toggle('case-grid-single-column', visibleColumns === 1);
+                grid.hidden = visibleColumns === 0;
+            }
+
+            if (emptyState) emptyState.hidden = visibleCards > 0;
         };
 
-        if (sectionLinks.length) setActiveSection(sectionLinks[0].link);
+        buttons.forEach((button, index) => {
+            button.addEventListener('click', () => selectTab(button.dataset.caseTabTarget));
+            button.addEventListener('keydown', (event) => {
+                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                event.preventDefault();
+                const next = event.key === 'Home' ? 0
+                    : event.key === 'End' ? buttons.length - 1
+                    : (index + (event.key === 'ArrowRight' ? 1 : buttons.length - 1)) % buttons.length;
+                selectTab(buttons[next].dataset.caseTabTarget, true);
+            });
+        });
 
-        navLinks.forEach((link) => link.addEventListener('click', () => setActiveSection(link)));
-
-        if ('IntersectionObserver' in window) {
-            const sectionObserver = new IntersectionObserver((entries) => {
-                const visible = entries
-                    .filter((entry) => entry.isIntersecting)
-                    .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-                if (!visible) return;
-                const match = sectionLinks.find((item) => item.section === visible.target);
-                if (match) setActiveSection(match.link);
-            }, { rootMargin: '-18% 0px -65% 0px', threshold: [0, .15, .4] });
-
-            sectionLinks.forEach((item) => sectionObserver.observe(item.section));
-        }
-    }
+        selectTab(activeTab);
+        document.addEventListener('daris:ajax-success', () => selectTab(activeTab));
+    })();
 
     const caseRespondents = {!! json_encode(array_values(array_map(function ($respondent) {
         return [
