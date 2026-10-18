@@ -135,7 +135,9 @@
 
                     const respondent = form.closest('.respondent-details-card')
                         ?.querySelector('.detail .value strong')?.textContent.trim();
-                    const label = submitter.textContent.trim() || submitter.value || action.replaceAll('_', ' ');
+                    const label = action === 'classify'
+                        ? 'Update Case Classification'
+                        : (submitter.textContent.trim() || submitter.value || action.replaceAll('_', ' '));
                     const prefixedLabel = respondent && sectionId === 'counter-statements'
                         ? `${label} — ${respondent}`
                         : label;
@@ -187,6 +189,16 @@
                 item.setAttribute('role', 'menuitem');
                 item.className = 'case-actions-menu-item';
                 item.dataset.originalActionIndex = String(entries.indexOf(entry));
+                if (entry.action === 'resolve' || entry.action === 'escalate') {
+                    // These decisions need a required explanation. Bind them
+                    // directly so the floating Actions menu cannot swallow the
+                    // click before the decision dialog is opened.
+                    item.addEventListener('click', (event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        openDecisionModal(entry);
+                    });
+                }
                 const icon = entry.trigger?.querySelector('i, .bi') || entry.submitter?.querySelector('i, .bi');
                 if (icon) {
                     const iconCopy = document.createElement('i');
@@ -316,6 +328,77 @@
         header.append(title, close);
         dialog.append(header, form);
         overlay.appendChild(dialog);
+        openOverlay(overlay);
+    };
+
+    const openDecisionModal = (entry) => {
+        const isResolve = entry.action === 'resolve';
+        const fieldName = isResolve ? 'outcome' : 'remarks';
+        const fieldId = isResolve ? 'coordinatorResolutionOutcome' : 'coordinatorEscalationReason';
+        const titleText = isResolve ? 'Mark as Resolved' : 'Mark as Escalated';
+        const labelText = isResolve ? 'Resolution outcome / reason' : 'Reason for escalation';
+        const placeholder = isResolve
+            ? 'Explain why this case is being resolved and record the final outcome.'
+            : 'Explain why this case is being escalated.';
+
+        const overlay = document.createElement('div');
+        overlay.className = 'case-modal-overlay case-action-modal-overlay';
+        overlay.hidden = true;
+        const dialog = document.createElement('section');
+        dialog.className = 'case-modal';
+        dialog.setAttribute('role', 'dialog');
+        dialog.setAttribute('aria-modal', 'true');
+        dialog.setAttribute('aria-labelledby', `${fieldId}Title`);
+        const header = document.createElement('div');
+        header.className = 'case-modal-header';
+        const heading = document.createElement('h3');
+        heading.id = `${fieldId}Title`;
+        heading.textContent = titleText;
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'case-modal-close';
+        close.setAttribute('data-coordinator-close-modal', '');
+        close.setAttribute('aria-label', 'Close');
+        close.textContent = '×';
+        header.append(heading, close);
+
+        const form = document.createElement('form');
+        form.method = entry.form.method || 'POST';
+        form.action = entry.form.action;
+        form.dataset.coordinatorTableActionForm = 'true';
+        entry.form.querySelectorAll('input[type="hidden"]').forEach((input) => form.append(input.cloneNode(true)));
+        const body = document.createElement('div');
+        body.className = 'case-modal-body';
+        const label = document.createElement('label');
+        label.className = 'case-modal-label';
+        label.htmlFor = fieldId;
+        label.textContent = labelText;
+        const textarea = document.createElement('textarea');
+        textarea.id = fieldId;
+        textarea.name = fieldName;
+        textarea.required = true;
+        textarea.placeholder = placeholder;
+        body.append(label, textarea);
+        const actions = document.createElement('div');
+        actions.className = 'case-modal-actions';
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'btn btn-secondary';
+        cancel.setAttribute('data-coordinator-close-modal', '');
+        cancel.textContent = 'Cancel';
+        const submit = document.createElement('button');
+        submit.type = 'submit';
+        submit.className = isResolve ? 'btn btn-resolve' : 'btn btn-escalate';
+        submit.name = 'case_action';
+        submit.value = entry.action;
+        submit.dataset.swalConfirm = isResolve
+            ? 'Submit this resolution for Head SDRU approval?'
+            : 'Submit this escalation for Head SDRU approval?';
+        submit.textContent = isResolve ? 'Submit Resolution' : 'Submit Escalation';
+        actions.append(cancel, submit);
+        form.append(body, actions);
+        dialog.append(header, form);
+        overlay.append(dialog);
         openOverlay(overlay);
     };
 
@@ -571,6 +654,9 @@
         }
     };
 
+    // Capture menu-item clicks before the floating Actions-menu handler moves
+    // the menu back into its table row. Resolve/Escalate (and every other
+    // coordinator action with fields) can then reliably open its form popup.
     document.addEventListener('click', (event) => {
         if (!(event.target instanceof Element)) return;
         const trigger = event.target.closest('.case-actions-trigger[data-case-action-source]');

@@ -247,6 +247,10 @@ class CaseController extends Controller
         $accountId = (int) ($user['account_id'] ?? 0);
         $assignedCoordinator = (int) ($case['assigned_coordinator_account_id'] ?? 0) === $accountId;
         $assignedReformation = (int) ($case['assigned_reformation_coordinator_account_id'] ?? 0) === $accountId;
+        $classificationApprovalPending = (bool) array_filter(
+            CaseApproval::findPendingForCase((int) $case['complaint_id']),
+            static fn (array $approval): bool => ($approval['action_type'] ?? '') === 'classify'
+        );
         $canManageRespondentAccounts = in_array($viewerRoleKey, $viewOnlyStaffRoles, true)
             || $isHeadViewer
             || ($viewerRoleKey === 'coordinator' && $assignedCoordinator)
@@ -356,6 +360,7 @@ class CaseController extends Controller
             'isViewOnlyStaff' => in_array($viewerRoleKey, $viewOnlyStaffRoles, true),
             'isReformationCoordinator' => $isReformationCoordinator,
             'isHeadViewer' => $isHeadViewer,
+            'classificationApprovalPending' => $classificationApprovalPending,
             'canManageCase' => !in_array($viewerRoleKey, $viewOnlyStaffRoles, true)
                 && ($viewerRoleKey !== 'coordinator' || $assignedCoordinator)
                 && ($viewerRoleKey !== 'reformation-coordinator' || $assignedReformation),
@@ -463,8 +468,10 @@ class CaseController extends Controller
     {
         return array_map(function (array $case): array {
             $complaintId = (int) ($case['complaint_id'] ?? 0);
+            // A classification proposal is independently reviewable and does
+            // not freeze other case work. All other pending approvals do.
             $pendingHeadApproval = $complaintId > 0
-                && in_array($complaintId, $this->pendingApprovalCaseIds(), true);
+                && in_array($complaintId, $this->blockingPendingApprovalCaseIds(), true);
             $case['pending_head_approval'] = $pendingHeadApproval;
             $case['pending_approval_notice'] = $pendingHeadApproval
                 && in_array($this->roleKey(), ['coordinator', 'reformation-coordinator'], true);
@@ -579,7 +586,7 @@ class CaseController extends Controller
             };
         }
 
-        if ($id > 0 && in_array($id, $this->pendingApprovalCaseIds(), true)) {
+        if ($id > 0 && in_array($id, $this->blockingPendingApprovalCaseIds(), true)) {
             if (!$isHead) return [];
 
             $pendingActions = $this->listPendingApprovalCaseActions[$id] ?? [];
@@ -640,7 +647,7 @@ class CaseController extends Controller
                 );
             }
         } elseif (in_array($role, ['sdr-staff', 'sdru-staff'], true) && !$closed) {
-            $actions[] = $action('Save Classification', 'bi-tags', 'classification');
+            $actions[] = $action('Update Case Classification', 'bi-pencil-square', 'classification');
             $actions[] = $action('Add Case Update', 'bi-plus-circle', 'update');
         }
 
@@ -665,9 +672,13 @@ class CaseController extends Controller
         };
     }
 
-    private function pendingApprovalCaseIds(): array
+    /** Classification proposals wait for review without blocking other work. */
+    private function blockingPendingApprovalCaseIds(): array
     {
-        return array_keys($this->pendingApprovalActions());
+        return array_keys(array_filter(
+            $this->pendingApprovalActions(),
+            static fn (array $actions): bool => (bool) array_filter($actions, static fn ($action): bool => $action !== 'classify')
+        ));
     }
 
     private function pendingApprovalActions(): array
@@ -1397,7 +1408,7 @@ class CaseController extends Controller
 
             $headRoles = ['head-of-sdru', 'sdru-head'];
             if (in_array($this->roleKey(), $headRoles, true) && !$approvalExecution) {
-                $verificationActions = ['assign', 'return', 'reject'];
+                $verificationActions = ['assign', 'return', 'reject', 'classify'];
                 if ($caseStatus === CaseRecord::STATUS_SUBMITTED && !in_array($action, $verificationActions, true)) {
                     session()->put('case_errors', ['This complaint is awaiting SDRU Head verification. Only verification decisions are available.']);
                     $this->redirectTo($this->caseRedirect($complaintId));
@@ -1447,7 +1458,7 @@ class CaseController extends Controller
 
             $pendingCaseApprovals = array_filter(
                 CaseApproval::findPendingForCase($complaintId),
-                static fn (array $approval): bool => empty($approval['participant_id'])
+                static fn (array $approval): bool => empty($approval['participant_id']) && ($approval['action_type'] ?? '') !== 'classify'
             );
             $independentParticipantReport = $action === ReformationParticipant::REPORT_REVIEW_ACTION
                 && !$approvalExecution;
@@ -1576,11 +1587,17 @@ class CaseController extends Controller
                 $this->redirectTo($this->caseRedirect($complaintId));
             }
 
-            $coordinatorRoles = ['coordinator', 'reformation-coordinator'];
+            // Classification proposals from SDRU staff and discipline coordinators
+            // are reviewed by the Head before changing the case. The Head may
+            // classify directly during the verification stage.
+            $approvalRoles = ['coordinator', 'reformation-coordinator'];
+            if ($action === 'classify') {
+                $approvalRoles = array_merge($approvalRoles, ['sdr-staff', 'sdru-staff']);
+            }
             $approvalActions = ['reject', 'assign', 'classify', 'escalate', 'withdraw_escalation', 'resolve', 'reopen', 'archive', 'unarchive', 'case_update', 'assign_reformation', 'reformation_report_submit'];
             $isRespondentDetailsUpdate = $action === 'case_update'
                 && ($this->post['update_type'] ?? '') === 'additional_details';
-            if (in_array($this->roleKey(), $coordinatorRoles, true)
+            if (in_array($this->roleKey(), $approvalRoles, true)
                 && in_array($action, $approvalActions, true)
                 && !$isRespondentDetailsUpdate
                 && !$approvalExecution
@@ -1595,8 +1612,18 @@ class CaseController extends Controller
                 $pendingApproval = $action === 'case_update'
                     ? null
                     : CaseApproval::findPendingForCaseAction($complaintId, $actorAccountId, $action);
+                if ($action === 'classify') {
+                    $pendingApproval = array_values(array_filter(
+                        CaseApproval::findPendingForCase($complaintId),
+                        static fn (array $approval): bool => ($approval['action_type'] ?? '') === 'classify'
+                    ))[0] ?? null;
+                }
                 if ($pendingApproval) {
-                    session()->put('case_message', 'This action is already waiting for head approval.');
+                    if ($action === 'classify') {
+                        session()->put('case_errors', ['A case classification update is already waiting for the Head of SDRU’s approval.']);
+                    } else {
+                        session()->put('case_message', 'This action is already waiting for head approval.');
+                    }
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
 
@@ -1626,7 +1653,7 @@ class CaseController extends Controller
                 Notification::createForHeads(
                     'case_action_approval_needed',
                     'Case Action Approval Needed',
-                    'A coordinator submitted "' . ($approval['action_label'] ?? ucwords(str_replace('_', ' ', $action))) . '" for case ' . $caseLabel . ' and is waiting for your review.',
+                    'A staff member submitted "' . ($approval['action_label'] ?? ucwords(str_replace('_', ' ', $action))) . '" for case ' . $caseLabel . ' and is waiting for your review.',
                     'cases/show.php?id=' . $complaintId . '&approval_id=' . (int) ($approval['approval_id'] ?? 0)
                 );
                 if ($this->roleKey() === 'coordinator' && $action === 'resolve') {
@@ -1679,7 +1706,9 @@ class CaseController extends Controller
                     ]);
                     AuditLog::record($this->user, $historyAction, $historyAction . ' for ' . $caseLabel . '.');
                 }
-                session()->put('case_message', 'Action submitted for head approval. The case was not changed.');
+                session()->put('case_message', $action === 'classify'
+                    ? 'Case classification updated successfully! The changes are now awaiting approval from the Head of SDRU.'
+                    : 'Action submitted for head approval. The case was not changed.');
                 $this->redirectTo($this->caseRedirect($complaintId));
             }
 

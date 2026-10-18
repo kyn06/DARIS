@@ -46,6 +46,7 @@
     const collectControls = (sourceDocument) => {
         const selectors = [
             '#case-actions #openUpdateModal:not(:disabled)',
+            '#case-actions [name="case_action"][value="classify"]:not(:disabled)',
             '#case-actions .case-chat-action[href]'
         ];
         const seen = new Set();
@@ -71,6 +72,7 @@
 
     const buildStatusActions = (menu, controls, sourceUrl) => {
         const update = controls.find((control) => control.selector === '#openUpdateModal');
+        const classification = controls.find((control) => control.selector.includes('[value="classify"]'));
         const chat = controls.find((control) => control.href);
         const detailsUrl = new URL(sourceUrl, window.location.href);
         const section = (label, icon, id) => {
@@ -85,17 +87,26 @@
             group: 'Case Updates',
             presetUpdateType
         } : null;
+        const classificationAction = classification ? {
+            ...classification,
+            label: 'Update Case Classification',
+            icon: 'bi bi-pencil-square',
+            group: 'Case Classification'
+        } : null;
 
         const actionsByStatus = {
             Submitted: [
+                classificationAction,
                 updateAction('Add Case Update'),
                 updateAction('Request Additional Information', 'clarification')
             ],
             Verified: [
+                classificationAction,
                 updateAction('Add Case Update'),
                 section('View Assignment Details', 'bi bi-person-badge', 'case-overview')
             ],
             'Under Investigation': [
+                classificationAction,
                 updateAction('Add Case Update'),
                 chat ? {
                     label: 'Assist with Respondent Communication',
@@ -153,6 +164,7 @@
                     item.dataset.staffSourceTrigger = control.selector;
                     item.dataset.staffSourceUrl = sourceUrl;
                     if (control.presetUpdateType) item.dataset.staffPresetUpdateType = control.presetUpdateType;
+                    if (control.selector.includes('[value="classify"]')) item.dataset.staffActionTitle = control.label;
                 }
                 const icon = document.createElement('i');
                 icon.className = control.icon.startsWith('bi ') ? control.icon : 'bi bi-arrow-right-circle';
@@ -203,13 +215,13 @@
         }
     };
 
-    const showWorkspace = (sourceUrl, selector, presetUpdateType = '') => {
+    const showWorkspace = (sourceUrl, selector, presetUpdateType = '', workspaceTitle = 'Case Actions') => {
         const url = new URL(sourceUrl, window.location.href);
         url.searchParams.set('embed_case_actions', '1');
         url.hash = 'case-actions';
         const sequence = ++loadSequence;
         dialog.classList.add('staff-modal-workspace');
-        dialog.querySelector('h2').textContent = 'Case Actions';
+        dialog.querySelector('h2').textContent = workspaceTitle;
         frame.title = 'Staff case action form';
         frame.addEventListener('load', () => {
             if (sequence !== loadSequence || !dialog.open) return;
@@ -253,7 +265,7 @@
         if (!item) return;
         event.preventDefault();
         const sourceUrl = new URL(item.dataset.staffSourceUrl, window.location.href);
-        showWorkspace(sourceUrl, item.dataset.staffSourceTrigger, item.dataset.staffPresetUpdateType || '');
+        showWorkspace(sourceUrl, item.dataset.staffSourceTrigger, item.dataset.staffPresetUpdateType || '', item.dataset.staffActionTitle || 'Case Actions');
     });
 
     dialog.addEventListener('close', () => {

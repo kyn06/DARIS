@@ -2896,7 +2896,8 @@ $totalSessions = count($reformationRecords);
                                         <option value="Others">Others (specify)</option>
                                     </select>
                                     <x-forms.other-specify for="#caseClassification" values="Others" name="classification_other" input-id="caseClassificationOther" label="Case Classification" placeholder="e.g. Unauthorized use of university facilities" />
-                                    <button class="btn btn-assign" type="submit" name="case_action" value="classify" {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!} data-swal-action="classify" data-sicms-processing-label="Saving Classification...">Save Classification</button>
+                                    <p class="muted" style="font-size:12px;margin:8px 0 0">{{ $classificationApprovalPending ? 'A classification update is waiting for Head SDRU approval.' : 'The SDRU Head must approve this classification before the case is updated.' }}</p>
+                                    <button class="btn btn-assign" type="submit" name="case_action" value="classify" {!! $caseLocked ? 'disabled title="This case is closed."' : ($classificationApprovalPending ? 'disabled title="A classification update is already waiting for Head SDRU approval."' : '') !!} data-swal-action="classify" data-classification-approval="true" data-sicms-success-title="Case Classification Updated" data-sicms-processing-label="Updating Classification..."><i class="bi bi-pencil-square" aria-hidden="true"></i> Update Classification</button>
                                 </form>
                             </div>
 
@@ -3277,7 +3278,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             </div>
                             @endif
 
-                            @if (!$isHeadViewer || $caseStatus !== \App\Models\CaseRecord::STATUS_SUBMITTED)
+                            @if (!$isHeadViewer || $caseStatus === \App\Models\CaseRecord::STATUS_SUBMITTED)
                             <div class="case-action-group">
                                 <h3 class="case-action-label">{!! $viewerRoleKey === 'coordinator' ? 'Classification' : 'Case Classification' !!}</h3>
                                 <form class="action-form" method="POST"
@@ -3292,8 +3293,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                         <option value="Others">Others (specify)</option>
                                     </select>
                                     <x-forms.other-specify for="#caseClassification" values="Others" name="classification_other" input-id="caseClassificationOther" label="Case Classification" placeholder="e.g. Unauthorized use of university facilities" />
+                                    @if (!$isHeadViewer)<p class="muted" style="font-size:12px;margin:8px 0 0">{{ $classificationApprovalPending ? 'A classification update is waiting for Head SDRU approval.' : 'The SDRU Head must approve this classification before the case is updated.' }}</p>@endif
                                     <button class="btn btn-primary" type="submit" name="case_action" value="classify"
-                                        {!! $caseLocked ? 'disabled title="This case is closed."' : '' !!}                                        data-swal-action="classify" data-sicms-processing-label="Saving Classification...">Save Classification</button>
+                                        {!! $caseLocked ? 'disabled title="This case is closed."' : ((!$isHeadViewer && $classificationApprovalPending) ? 'disabled title="A classification update is already waiting for Head SDRU approval."' : '') !!} data-swal-action="classify" {!! $isHeadViewer ? '' : 'data-classification-approval="true"' !!} {!! $isHeadViewer ? '' : 'data-sicms-success-title="Case Classification Updated"' !!} data-sicms-processing-label="{{ $isHeadViewer ? 'Saving Classification...' : 'Updating Classification...' }}"><i class="bi bi-pencil-square" aria-hidden="true"></i> {{ $isHeadViewer ? 'Save Classification' : 'Update Classification' }}</button>
                                 </form>
                             </div>
                             @endif
@@ -3355,24 +3357,26 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                     action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
                                     @darisCsrf
                                     <div class="outcome-field">
-                                        <textarea name="outcome" id="caseOutcome" placeholder="Record the final outcome/resolution of this case (required for Resolve)."></textarea>
+                                        <label class="case-modal-label" for="caseOutcome">Resolution outcome / reason</label>
+                                        <textarea name="outcome" id="caseOutcome" required placeholder="Explain why this case is being resolved and record the final outcome."></textarea>
                                     </div>
                                     <div class="button-row two">
                                         <button class="btn btn-resolve" type="submit" name="case_action" value="{!! $caseStatus === 'Resolved' ? 'reopen' : 'resolve' !!}"
                                             {!! ($caseStatus === 'Under Investigation') ? 'data-swal-confirm="Mark this case as resolved?"' : (($caseStatus === 'Resolved') ? 'data-swal-confirm="Unresolve this case? Its status will return to Under Investigation."' : 'disabled title="Available once the case is Under Investigation."') !!}><i class="bi {!! $caseStatus === 'Resolved' ? 'bi-arrow-counterclockwise' : 'bi-check-lg' !!}"></i> {!! $caseStatus === 'Resolved' ? 'Unresolve Case' : 'Mark as Resolved' !!}</button>
                                         @if ($caseStatus === 'Archived')
                                             <button class="btn btn-archive" type="submit" name="case_action" value="unarchive"
-                                                data-swal-confirm="Unarchive this case? Its previous status will be restored.">Unarchive Case</button>
+                                                data-swal-confirm="Unarchive this case? Its previous status will be restored."><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Unarchive Case</button>
                                         @else
                                             <button class="btn btn-archive" type="submit" name="case_action" value="archive"
-                                                {!! in_array($caseStatus, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true) ? 'data-swal-confirm="Archive this case? It will be moved to Archived Cases."' : 'disabled title="Available once the case is Resolved, Escalated, or Rejected."' !!}>Archive Case</button>
+                                                {!! in_array($caseStatus, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true) ? 'data-swal-confirm="Archive this case? It will be moved to Archived Cases."' : 'disabled title="Available once the case is Resolved, Escalated, or Rejected."' !!}><i class="bi bi-archive" aria-hidden="true"></i> Archive Case</button>
                                         @endif
                                     </div>
                                 </form>
                                 <form class="action-form" method="POST"
                                     action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
                                     @darisCsrf
-                                    <textarea name="remarks" placeholder="Reason for escalation (required to escalate)."></textarea>
+                                    <label class="case-modal-label" for="escalationRemarks">Reason for escalation</label>
+                                    <textarea name="remarks" id="escalationRemarks" required placeholder="Explain why this case is being escalated."></textarea>
                                     <button class="btn btn-escalate" type="submit" name="case_action" value="{!! $caseStatus === 'Escalated' ? 'withdraw_escalation' : 'escalate' !!}"
                                         {!! ($caseStatus === 'Under Investigation') ? 'data-swal-confirm="Mark this case as escalated? All case actions will be locked except archiving."' : (($caseStatus === 'Escalated') ? 'data-swal-confirm="Withdraw the escalation? The case will return to Under Investigation."' : 'disabled title="Available once the case is Under Investigation."') !!}><i class="bi {!! $caseStatus === 'Escalated' ? 'bi-arrow-counterclockwise' : 'bi-arrow-up-circle' !!}"></i> {!! $caseStatus === 'Escalated' ? 'Withdraw Escalation' : 'Mark as Escalated' !!}</button>
                                 </form>
@@ -4654,7 +4658,10 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 case_update: ['Add this Case Update?', 'The update will be added without changing the current case status.'],
                 forward_to_respondents: ['Forward Case to Respondent?', 'The selected case information will be shared with the selected respondent recipients.'],
             };
-            const copy = actionCopy[action];
+            const classificationNeedsApproval = action === 'classify' && button.dataset.classificationApproval === 'true';
+            const copy = classificationNeedsApproval
+                ? ['Submit this classification for Head approval?', 'The case classification will not change until the SDRU Head approves this request.']
+                : actionCopy[action];
             const topNotice = (icon, title, text, focusTarget) => {
                 const options = { toast: true, position: 'top', icon, title, text, timer: 5200, timerProgressBar: true, showConfirmButton: false, showCloseButton: true, backdrop: false };
                 (window.DARISAlert?.toast(icon, title, text) || Swal.fire(options));
@@ -4676,6 +4683,60 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                     return;
                 }
                 button.dataset.sicmsProcessingModal = 'true';
+            }
+
+            // On the full case page, collect the required decision detail in a
+            // focused dialog before continuing with the normal confirmation and
+            // Head-approval request. The coordinator Actions menu already opens
+            // the complete original form, so it keeps its existing popup.
+            if (!button.form?.dataset.coordinatorTableActionForm && action === 'resolve') {
+                const outcome = button.form?.querySelector('[name="outcome"]');
+                if (outcome && !outcome.value.trim()) {
+                    (window.DARISAlert?.fire({
+                        icon: 'question',
+                        title: 'Resolve Case',
+                        input: 'textarea',
+                        inputLabel: 'Resolution outcome / reason',
+                        inputPlaceholder: 'Explain why this case is being resolved and record the final outcome.',
+                        inputAttributes: { 'aria-label': 'Resolution outcome or reason' },
+                        showCancelButton: true,
+                        confirmButtonText: 'Continue',
+                        cancelButtonText: 'Cancel',
+                        reverseButtons: true,
+                        allowOutsideClick: false,
+                        inputValidator: value => value.trim() ? undefined : 'Please provide the resolution outcome or reason.'
+                    }) || Swal.fire({ input: 'textarea' })).then(result => {
+                        if (!result.isConfirmed) return;
+                        outcome.value = result.value.trim();
+                        button.click();
+                    });
+                    return;
+                }
+            }
+
+            if (!button.form?.dataset.coordinatorTableActionForm && action === 'escalate') {
+                const remarks = button.form?.querySelector('[name="remarks"]');
+                if (remarks && !remarks.value.trim()) {
+                    (window.DARISAlert?.fire({
+                        icon: 'warning',
+                        title: 'Escalate Case',
+                        input: 'textarea',
+                        inputLabel: 'Reason for escalation',
+                        inputPlaceholder: 'Explain why this case is being escalated.',
+                        inputAttributes: { 'aria-label': 'Reason for escalation' },
+                        showCancelButton: true,
+                        confirmButtonText: 'Continue',
+                        cancelButtonText: 'Cancel',
+                        reverseButtons: true,
+                        allowOutsideClick: false,
+                        inputValidator: value => value.trim() ? undefined : 'Please provide the reason for escalation.'
+                    }) || Swal.fire({ input: 'textarea' })).then(result => {
+                        if (!result.isConfirmed) return;
+                        remarks.value = result.value.trim();
+                        button.click();
+                    });
+                    return;
+                }
             }
 
             if (action === 'return') {
@@ -4762,7 +4823,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             } else if (action === 'assign') {
                 config.confirmButtonText = 'Yes, assign';
             } else if (action === 'classify') {
-                config.confirmButtonText = 'Yes, save';
+                config.confirmButtonText = classificationNeedsApproval ? 'Submit for approval' : 'Yes, save';
             } else if (action === 'resolve') {
                 config.confirmButtonText = 'Yes, resolve';
                 config.confirmButtonColor = '#157000';
@@ -4836,7 +4897,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                     const processingLabels = {
                         approval_decision: 'Processing approval...',
                         reject: 'Rejecting complaint...', return: 'Returning complaint...', assign: 'Assigning coordinator...',
-                        assign_reformation: 'Assigning coordinator...', classify: 'Saving classification...', resolve: 'Resolving case...',
+                        assign_reformation: 'Assigning coordinator...', classify: 'Updating classification...', resolve: 'Resolving case...',
                         reopen: 'Reopening case...', archive: 'Archiving case...', unarchive: 'Restoring case...',
                         escalate: 'Escalating case...', withdraw_escalation: 'Withdrawing escalation...',
                         reformation_completed: 'Submitting for approval...', forward_counter_statement: 'Forwarding statement...',
@@ -4991,7 +5052,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
         window.addEventListener('load', () => {
             const message = {!! json_encode((string) $message, $jsonEncodeFlags) !!};
             const messageKey = message.toLowerCase();
-            const title = messageKey.includes('classification') ? 'Classification Saved'
+            const classificationAwaitingApproval = message === 'Case classification updated successfully! The changes are now awaiting approval from the Head of SDRU.';
+            const title = classificationAwaitingApproval ? 'Case Classification Updated'
+                : messageKey.includes('classification') ? 'Classification Saved'
                 : messageKey.includes('rejected') ? 'Complaint Rejected'
                 : messageKey.includes('revision') ? 'Returned for Revision'
                 : messageKey.includes('assigned') ? 'Coordinator Assigned'
@@ -5001,7 +5064,8 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 : messageKey.includes('archiv') ? 'Case Record Updated'
                 : messageKey.includes('report') ? 'Report Saved'
                 : 'Case Updated';
-            const detail = messageKey.includes('classification')
+            const detail = classificationAwaitingApproval ? message
+                : messageKey.includes('classification')
                 ? {!! json_encode('Classification has been set to “' . (string) ($case['case_classification'] ?? '') . '”.', $jsonEncodeFlags) !!}                : messageKey.includes('rejected') ? 'The complaint has been rejected successfully.'
                 : messageKey.includes('revision') ? 'The complaint has been returned with the revision instructions.'
                 : message;

@@ -311,13 +311,20 @@ class CaseApprovalValidator {
         $requesterId = (int) ($approval['requested_by_account_id'] ?? 0);
         $requester = $requesterId > 0 ? User::findRow($requesterId) : null;
         if (!$requester || ($requester['status'] ?? '') !== 'active') {
-            return 'The coordinator who requested this action is no longer active.';
+            return 'The account that requested this action is no longer active.';
+        }
+
+        $requesterRole = Security::normalizeRole($requester['role'] ?? '');
+        // SDRU staff may propose only a classification; it has no coordinator
+        // assignment requirement, but it must still be approved by the Head.
+        if ($action === 'classify' && in_array($requesterRole, ['sdr-staff', 'sdru-staff'], true)) {
+            return null;
         }
 
         $isReformationAction = in_array($action, ['reformation_activity', 'reformation_report_submit', 'reformation_closure', 'reformation_completed',
             ReformationParticipant::REPORT_REVIEW_ACTION], true);
         $expectedRole = $isReformationAction ? 'reformation-coordinator' : 'coordinator';
-        if (Security::normalizeRole($requester['role'] ?? '') !== $expectedRole) {
+        if ($requesterRole !== $expectedRole) {
             return 'The requesting account no longer has the required coordinator role.';
         }
 

@@ -288,44 +288,12 @@
     <script src="{{ asset('js/person-fields.js') }}?v=2"></script>
     <script src="{{ asset('js/searchable-select.js') }}?v=20261016a"></script>
 
-    <style>
-        .submission-modal-backdrop { position: fixed; inset: 0; z-index: 9999; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(3,9,5,.72); backdrop-filter: blur(3px); }
-        .submission-modal-backdrop.show { display: flex; }
-        .submission-modal { position: relative; width: min(460px,100%); background: var(--surface-elevated); border: 1px solid var(--border-primary); border-radius: 18px; color: var(--text-primary); padding: 34px 30px 28px; text-align: center; box-shadow: 0 24px 70px rgba(0,0,0,.28); animation: submissionPop .18s ease-out; }
-        @keyframes submissionPop { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
-        .submission-modal-close { position: absolute; top: 10px; right: 14px; border: 0; border-radius: 8px; background: transparent; font-size: 28px; color: var(--text-muted); cursor: pointer; }
-        .submission-modal-close:hover, .submission-modal-close:focus-visible { background: var(--surface-accent); color: var(--danger); outline: 2px solid var(--accent); outline-offset: 2px; }
-        .submission-modal-icon { width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 50%; display: grid; place-items: center; background: var(--status-success-bg, var(--surface-accent)); color: var(--status-success-text, var(--success)); font-size: 30px; }
-        .submission-modal.error .submission-modal-icon { background: var(--status-danger-bg, color-mix(in srgb, var(--danger) 12%, var(--surface-primary))); color: var(--status-danger-text, var(--danger)); }
-        .submission-modal h2 { margin: 0 0 9px; color: var(--text-primary); font-size: 22px; }
-        .submission-modal p { margin: 0 auto; max-width: 380px; color: var(--text-muted); line-height: 1.6; font-size: 14px; white-space: pre-line; }
-        .submission-case-number { margin: 18px auto 0; width: fit-content; padding: 9px 14px; border: 1px solid var(--border-primary); border-radius: 9px; background: var(--surface-soft); color: var(--text-primary); font-weight: 700; }
-        .submission-modal-actions { display: flex; flex-wrap: nowrap; gap: 10px; justify-content: center; margin-top: 22px; }
-        .submission-modal-actions .btn { align-items: center; display: inline-flex; flex: 1 1 0; justify-content: center; min-width: 0; white-space: nowrap; }
-        .submission-modal-actions .submission-dashboard { background: #176b2c !important; border-color: #176b2c !important; color: #fff !important; }
-        .submission-modal-actions .submission-dashboard:hover { background: #105622 !important; border-color: #105622 !important; }
-        html[data-theme="dark"] .submission-modal p { color: var(--text-muted) !important; }
-    </style>
 </head>
 
 <body>
     <div class="dashboard-shell">
         @include('layouts.sidebar')
         <div class="complaint-page app-content">
-        <div class="submission-modal-backdrop" id="submissionModal" aria-hidden="true">
-            <div class="submission-modal" role="dialog" aria-modal="true" aria-labelledby="submissionModalTitle">
-                <button type="button" class="submission-modal-close" id="submissionModalClose" aria-label="Close">&times;</button>
-                <div class="submission-modal-icon" id="submissionModalIcon"><i class="bi bi-check-lg"></i></div>
-                <h2 id="submissionModalTitle">Complaint Submitted Successfully</h2>
-                <p id="submissionModalMessage">Your complaint has been successfully submitted to SDRU. You can track its status through Complaint Cases.</p>
-                <div class="submission-case-number" id="submissionCaseNumber" hidden></div>
-                <div class="submission-modal-actions">
-                    <a class="btn btn-primary" id="submissionTrack" href="{{ route('complaints.my_cases') }}" hidden>Track My Cases</a>
-                    <a class="btn submission-dashboard" id="submissionDashboard" href="{{ route('dashboard') }}" hidden>Back to Dashboard</a>
-                </div>
-            </div>
-        </div>
-
             @include('layouts.topbar', ['pageTitle' => 'Submit Complaint'])
 
         <main class="complaint-wrap complaint-submission-page">
@@ -874,47 +842,42 @@ $profileGateMode = 'auto';
         updateComplainantFields();
 
 
-        const submissionModalBackdrop = document.getElementById('submissionModal');
-        const submissionModal = submissionModalBackdrop?.querySelector('.submission-modal');
-        const submissionModalIcon = document.getElementById('submissionModalIcon');
-        const submissionModalTitle = document.getElementById('submissionModalTitle');
-        const submissionModalMessage = document.getElementById('submissionModalMessage');
-        const submissionCaseNumber = document.getElementById('submissionCaseNumber');
-        const submissionModalClose = document.getElementById('submissionModalClose');
-        const submissionTrack = document.getElementById('submissionTrack');
-        const submissionDashboard = document.getElementById('submissionDashboard');
-
-        function closeSubmissionModal() {
-            submissionModalBackdrop?.classList.remove('show');
-            submissionModalBackdrop?.setAttribute('aria-hidden', 'true');
-        }
-
-        function showSubmissionModal(type, title, message, caseNumber = '') {
-            if (!submissionModalBackdrop) return;
-            submissionModal.classList.toggle('error', type === 'error');
-            submissionModalIcon.innerHTML = type === 'error' ? '<i class="bi bi-exclamation-lg"></i>' : '<i class="bi bi-check-lg"></i>';
-            submissionModalTitle.textContent = title;
-            submissionModalMessage.textContent = message;
-            submissionCaseNumber.hidden = !caseNumber;
-            submissionCaseNumber.textContent = caseNumber ? 'Case Number: ' + caseNumber : '';
-            submissionTrack.hidden = type !== 'success';
-            submissionDashboard.hidden = type !== 'success';
-            submissionModalBackdrop.classList.add('show');
-            submissionModalBackdrop.setAttribute('aria-hidden', 'false');
-        }
-
-        submissionModalClose?.addEventListener('click', closeSubmissionModal);
-        submissionModalBackdrop?.addEventListener('click', event => {
-            if (event.target === submissionModalBackdrop) closeSubmissionModal();
-        });
-        document.addEventListener('keydown', event => {
-            if (event.key === 'Escape') closeSubmissionModal();
-        });
-
         @if ($success)
-        showSubmissionModal('success', 'Complaint Submitted Successfully', 'Your complaint has been successfully submitted to SDRU. You can track its status through Complaint Cases.', {!! json_encode($successCaseNumber) !!});
+        Swal.fire({
+            icon: 'success',
+            title: 'Complaint Submitted Successfully',
+            html: '<p>Your complaint has been received by SDRU.</p><p style="margin-top:12px">Case Number<br><strong id="submittedComplaintCaseNumber"></strong></p>',
+            showDenyButton: true,
+            confirmButtonText: 'Track My Cases',
+            denyButtonText: 'Back to Dashboard',
+            buttonsStyling: false,
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            reverseButtons: true,
+            customClass: {
+                popup: 'dar-is-swal',
+                title: 'dar-is-swal-title',
+                htmlContainer: 'dar-is-swal-copy',
+                actions: 'dar-is-swal-actions',
+                confirmButton: 'dar-is-swal-button dar-is-swal-confirm',
+                denyButton: 'dar-is-swal-button dar-is-swal-cancel'
+            },
+            didOpen: () => {
+                document.getElementById('submittedComplaintCaseNumber').textContent = {!! json_encode($successCaseNumber) !!};
+            }
+        }).then(result => {
+            if (result.isConfirmed) {
+                window.location.assign({!! json_encode(route('complaints.my_cases')) !!});
+            } else if (result.isDenied) {
+                window.location.assign({!! json_encode(route('dashboard')) !!});
+            }
+        });
         @elseif (!empty($errors))
-        showSubmissionModal('error', 'Unable to Submit Complaint', {!! json_encode(implode("\n", $errors)) !!});
+        Swal.fire({
+            icon: 'error',
+            title: 'Unable to Submit Complaint',
+            text: {!! json_encode(implode("\n", $errors)) !!}
+        });
         @endif
 
         @if ($complaintDraft && !$restoringDraft && !$success)
