@@ -332,27 +332,61 @@
         .head-report-analytics .section-heading { align-items: flex-end; display: flex; justify-content: space-between; margin-bottom: 8px; }
         .head-report-analytics .section-heading h2 { font-size: 14px; }
         .head-report-analytics .section-caption { color: #71806e; font-size: 10.5px; margin: 2px 0 0; }
-        .head-report-analytics .analytics-summary-grid { display: grid; gap: 9px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .head-report-analytics .analytics-summary-grid {
+            display: grid;
+            gap: 9px;
+            margin: 0;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+        }
         .head-report-analytics .analytics-kpi {
             align-items: center; display: grid; gap: 10px; grid-template-columns: 36px minmax(0, 1fr); min-height: 72px; padding: 10px 12px;
         }
         .head-report-analytics .analytics-kpi:hover,
-        .head-report-analytics .analytics-chart-card:hover,
-        .head-report-analytics .hearing-stat:hover { transform: none; }
-        .head-report-analytics .analytics-kpi-icon,
-        .head-report-analytics .hearing-stat-icon {
+        .head-report-analytics .analytics-chart-card:hover { transform: none; }
+        .head-report-analytics .analytics-kpi-icon {
             align-items: center; background: var(--kpi-soft, #edf8ed); border-radius: 50%; color: var(--kpi-color, #1a8c2b); display: inline-flex; flex: none; height: 36px; justify-content: center; width: 36px;
+        }
+        .head-report-analytics .analytics-kpi-icon { background: #eaf7e8; color: #167a22; }
+        html[data-theme="dark"] .head-report-analytics .analytics-kpi-icon {
+            background: rgba(26, 157, 0, .18) !important;
+            border: 1px solid rgba(90, 216, 124, .28);
+            color: #5ad87c !important;
+            box-shadow: inset 0 0 0 1px rgba(90, 216, 124, .06);
+        }
+        html[data-theme="dark"] .head-report-analytics .analytics-kpi-icon i { color: inherit !important; }
+        html[data-theme="dark"] .head-report-analytics .analytics-kpi-copy strong,
+        html[data-theme="dark"] .head-report-analytics .analytics-chart-card h2 { color: #edf8ee !important; }
+        html[data-theme="dark"] .head-report-analytics .analytics-kpi-copy span,
+        html[data-theme="dark"] .head-report-analytics .chart-subtitle { color: #b9cfbc !important; }
+        html[data-theme="dark"] .head-report-analytics .chart-breakdown-copy { color: #c5d8c8; }
+        html[data-theme="dark"] .head-report-analytics .chart-breakdown-copy strong { color: #f0fbf2; }
+        html[data-theme="dark"] .head-report-analytics .chart-breakdown {
+            scrollbar-color: rgba(90, 216, 124, .55) transparent;
+        }
+        html[data-theme="dark"] .head-report-analytics .analytics-chart-card .chart-box {
+            background: rgba(255, 255, 255, .018);
+            border: 1px solid rgba(90, 216, 124, .10);
+            border-radius: 10px;
+            padding: 8px;
         }
         .head-report-analytics .analytics-kpi-copy { display: flex; flex-direction: column; min-width: 0; }
         .head-report-analytics .analytics-kpi-copy strong { color: #172017; font-size: 21px; line-height: 1; order: 1; }
         .head-report-analytics .analytics-kpi-copy span { color: #61705e; font-size: 10.5px; font-weight: 700; letter-spacing: 0; margin: 5px 0 0; order: 2; text-transform: none; }
-        .head-report-analytics .hearing-stats { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-        .head-report-analytics .hearing-stat { align-items: center; display: grid; gap: 10px; grid-template-columns: 36px minmax(0, 1fr); min-height: 72px !important; padding: 10px 12px !important; }
-        .head-report-analytics .hearing-stat-copy { display: flex; flex-direction: column; }
-        .head-report-analytics .hearing-stat-copy strong { color: #172017; font-size: 20px !important; line-height: 1; order: 1; }
-        .head-report-analytics .hearing-stat-copy span { font-size: 10.5px; margin-top: 5px; order: 2; text-transform: none; }
         .head-report-analytics .analytics-chart-grid { align-items: stretch; display: grid; gap: 10px; grid-auto-rows: 310px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 14px; }
-        .head-report-analytics .analytics-chart-card { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 12px; }
+        .head-report-analytics .analytics-chart-card {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            min-height: 0;
+            padding: 12px;
+        }
+        .head-report-analytics .analytics-chart-grid > .analytics-chart-card {
+            align-self: stretch;
+            margin-top: 0 !important;
+            position: relative;
+            top: 0;
+            transform: none !important;
+        }
         .head-report-analytics .analytics-chart-card h2 { font-size: 12.5px; margin: 0; }
         .head-report-analytics .chart-subtitle { color: #788576; font-size: 10px; margin: 2px 0 7px; }
         .head-report-analytics .analytics-chart-card .chart-box { flex: 1; height: 245px; min-height: 0; }
@@ -371,13 +405,12 @@
         .head-report-analytics .sex-charts .chart-breakdown-copy { font-size: 10px; overflow-wrap: anywhere; }
         .head-report-analytics .sex-data-range { font-size: 11px; margin: 0; }
         @media (max-width: 1180px) {
-            .head-report-analytics .analytics-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .head-report-analytics .analytics-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
             .head-report-analytics .analytics-chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
         @media (max-width: 720px) {
             .head-report-analytics .wrap { padding: 14px 12px 24px; }
             .head-report-analytics .analytics-summary-grid,
-            .head-report-analytics .hearing-stats,
             .head-report-analytics .analytics-chart-grid,
             .head-report-analytics .sex-charts { grid-template-columns: 1fr; }
             .head-report-analytics .analytics-chart-card { min-height: 280px; }
@@ -832,20 +865,6 @@
             </div>
         </section>
 
-        <section class="report-section hearing-section" aria-labelledby="hearing-summary-title">
-            <div class="section-heading">
-                <div><h2 id="hearing-summary-title">Hearing Summary</h2></div>
-            </div>
-            <div class="hearing-stats">
-                @foreach ([['Scheduled Hearings', 'scheduled_hearings', 'bi-calendar-event'], ['Hearings Today', 'hearings_today', 'bi-play-circle'], ['Completed Hearings', 'completed_hearings', 'bi-check-circle']] as [$label, $key, $icon])
-                    <article class="panel hearing-stat">
-                        <span class="hearing-stat-icon"><i class="bi {{ $icon }}" aria-hidden="true"></i></span>
-                        <div class="hearing-stat-copy"><span>{{ $label }}</span><strong data-summary="{{ $key }}">{!! (int) ($summary[$key] ?? 0) !!}</strong></div>
-                    </article>
-                @endforeach
-            </div>
-        </section>
-
         <div class="filter-error" id="reportFilterError" {!! empty($errors) ? 'hidden' : '' !!}>{{ implode(' ', $errors) }}</div>
 
         <div class="section-heading"><div><h2>Case Analytics</h2></div></div>
@@ -1144,11 +1163,14 @@
         let yearlyData = {!! $headAnalyticsOnly ? '{}' : (json_encode($yearly, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?: '{}') !!};
         const palette = ['#1A9D00', '#0d7b66', '#4338ca', '#e0a800', '#be123c', '#557a95', '#7e22ce'];
         const chartInstances = {};
+        const isDarkReportTheme = () => document.documentElement.dataset.theme === 'dark';
+        const reportChartTextColor = () => isDarkReportTheme() ? '#c5d8c8' : '#6b7a67';
+        const reportChartGridColor = () => isDarkReportTheme() ? 'rgba(200, 225, 204, .26)' : 'rgba(128, 151, 132, .34)';
 
         if (typeof Chart !== 'undefined') {
             Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
             Chart.defaults.font.size = 12;
-            Chart.defaults.color = '#6b7a67';
+            Chart.defaults.color = reportChartTextColor();
             @if ($isPrint)
             // Drawn complete and at print resolution before the print dialog opens.
             Chart.defaults.animation = false;
@@ -1212,7 +1234,7 @@
                 meta.data.forEach((bar, index) => {
                     const value = Number(chart.data.datasets[0].data[index]) || 0;
                     if (!value) return;
-                    ctx.fillStyle = '#123c1b';
+                    ctx.fillStyle = isDarkReportTheme() ? '#8de39a' : '#123c1b';
                     ctx.fillText(String(value), horizontal ? bar.x + 6 : bar.x, horizontal ? bar.y : bar.y - 5);
                 });
                 ctx.restore();
@@ -1233,10 +1255,10 @@
                 ctx.save();
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillStyle = '#172017';
+                ctx.fillStyle = isDarkReportTheme() ? '#f0fbf2' : '#172017';
                 ctx.font = '800 18px ' + Chart.defaults.font.family;
                 ctx.fillText(String(total), x, y - 5);
-                ctx.fillStyle = '#71806e';
+                ctx.fillStyle = isDarkReportTheme() ? '#b9cfbc' : '#71806e';
                 ctx.font = '600 9px ' + Chart.defaults.font.family;
                 ctx.fillText('TOTAL', x, y + 12);
                 ctx.restore();
@@ -1363,15 +1385,15 @@
                         scales: isDoughnut ? {} : {
                             x: {
                                 beginAtZero: isHorizontal,
-                                grid: { display: isHorizontal, color: 'rgba(219, 231, 216, .5)' },
+                                grid: { display: isHorizontal, color: reportChartGridColor() },
                                 border: { display: false },
-                                ticks: { autoSkip: true, maxTicksLimit: isLine ? 12 : undefined, maxRotation: id === 'casesByCoordinator' ? 20 : 0, padding: 6, precision: isHorizontal ? 0 : undefined }
+                                ticks: { autoSkip: true, color: reportChartTextColor(), maxTicksLimit: isLine ? 12 : undefined, maxRotation: id === 'casesByCoordinator' ? 20 : 0, padding: 6, precision: isHorizontal ? 0 : undefined }
                             },
                             y: {
                                 beginAtZero: true,
                                 border: { display: false },
-                                grid: { display: !isHorizontal, color: 'rgba(219, 231, 216, .55)', drawTicks: false },
-                                ticks: { autoSkip: false, precision: 0, padding: 8 }
+                                grid: { display: !isHorizontal, color: reportChartGridColor(), drawTicks: false },
+                                ticks: { autoSkip: false, color: reportChartTextColor(), precision: 0, padding: 8 }
                             }
                         }
                     },
@@ -1403,12 +1425,12 @@
         const groupedBaseOptions = {
             maintainAspectRatio: false,
             plugins: {
-                legend: { position: 'bottom', labels: { boxWidth: 12, padding: 10, font: { size: 11 } } },
+                legend: { position: 'bottom', labels: { boxWidth: 12, color: reportChartTextColor(), padding: 10, font: { size: 11 } } },
                 tooltip: reportTooltipStyle
             },
             scales: {
-                x: { grid: { display: false }, border: { display: false }, stacked: false },
-                y: { beginAtZero: true, border: { display: false }, grid: { color: 'rgba(219, 231, 216, .55)', drawTicks: false }, ticks: { precision: 0, padding: 8 } }
+                x: { grid: { display: false }, border: { display: false }, stacked: false, ticks: { color: reportChartTextColor() } },
+                y: { beginAtZero: true, border: { display: false }, grid: { color: reportChartGridColor(), drawTicks: false }, ticks: { color: reportChartTextColor(), precision: 0, padding: 8 } }
             }
         };
 
