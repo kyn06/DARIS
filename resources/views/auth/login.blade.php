@@ -598,6 +598,7 @@ html[data-theme="dark"] .sdruchat-avatar {
 .form-wrap .btn-create-account:focus-visible { outline: 3px solid rgba(26, 157, 0, .35); outline-offset: 2px; }
 .form-wrap .btn-google { height: 46px; font-size: 15px; gap: 10px; }
 .form-wrap .btn-google .google-icon { width: 20px; height: 20px; }
+.google-verify-note { margin: 9px 0 0; color: #5f6f5c; font-size: 12px; text-align: center; line-height: 1.45; }
 .login-create { width: 100%; margin: 18px 0 8px; color: #5f6f5c; font-size: 13px; text-align: center; }
 /* Secondary action: outlined so "Log In" stays the primary button. */
 .form-wrap .btn-create-account { height: 44px; min-height: 44px; margin: 0; line-height: 42px; background: transparent; border: 1px solid #1a9d00; color: #167a22; font-size: 15px; font-weight: 500; box-shadow: none; }

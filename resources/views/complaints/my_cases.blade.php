@@ -14,11 +14,6 @@
         .track-intro { align-items: center; display: flex; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
         .track-intro h1 { color: var(--text-primary, #172017); font-size: 24px; margin: 0 0 4px; }
         .track-intro p { color: var(--text-muted, #637060); font-size: 13px; margin: 0; }
-        .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
-        .summary-card { align-items: center; background: var(--surface-primary, #fff); border: 1px solid var(--border-primary, #dce5da); border-radius: 8px; display: flex; gap: 12px; min-height: 88px; padding: 16px; box-shadow: var(--sicms-shadow, 0 4px 14px rgba(18,60,27,.06)); }
-        .summary-icon { align-items: center; background: var(--surface-accent, #eaf5e8); border-radius: 8px; color: var(--accent, #167322); display: flex; font-size: 20px; height: 42px; justify-content: center; width: 42px; }
-        .summary-label { color: var(--text-muted, #637060); font-size: 12px; font-weight: 700; }
-        .summary-value { color: var(--text-primary, #172017); font-size: 24px; font-weight: 800; line-height: 1.1; margin-top: 3px; }
         .filter-panel { background: var(--surface-primary, #fff); border: 1px solid var(--border-primary, #dce5da); border-radius: 8px; display: grid; grid-template-columns: minmax(220px, 1fr) 190px 150px auto; gap: 12px; padding: 16px; margin-bottom: 18px; }
         .filter-actions { align-items: end; display: flex; gap: 8px; }
         .table-panel { background: var(--surface-primary, #fff); border: 1px solid var(--border-primary, #dce5da); border-radius: 8px; overflow: hidden; box-shadow: var(--sicms-shadow, 0 4px 14px rgba(18,60,27,.06)); }
@@ -49,8 +44,8 @@
         .pagination-buttons { display: flex; gap: 5px; }
         .pagination-buttons button { min-width: 34px; }
         .loading { opacity: .55; pointer-events: none; }
-        @media (max-width: 900px) { .summary-grid { grid-template-columns: repeat(2, 1fr); } .filter-panel { grid-template-columns: 1fr 1fr; } .filter-panel .field:first-child { grid-column: 1 / -1; } }
-        @media (max-width: 560px) { .track-wrap { padding: 16px; } .track-intro { align-items: flex-start; flex-direction: column; } .summary-grid, .filter-panel { grid-template-columns: 1fr; } .filter-panel .field:first-child { grid-column: auto; } .filter-actions { align-items: stretch; } }        .sdru-remarks-line { color: var(--text-muted, #5f6f5c); font-size: 12px; line-height: 1.4; margin-top: 4px; max-width: 320px; overflow-wrap: anywhere; }
+        @media (max-width: 900px) { .filter-panel { grid-template-columns: 1fr 1fr; } .filter-panel .field:first-child { grid-column: 1 / -1; } }
+        @media (max-width: 560px) { .track-wrap { padding: 16px; } .track-intro { align-items: flex-start; flex-direction: column; } .filter-panel { grid-template-columns: 1fr; } .filter-panel .field:first-child { grid-column: auto; } .filter-actions { align-items: stretch; } }        .sdru-remarks-line { color: var(--text-muted, #5f6f5c); font-size: 12px; line-height: 1.4; margin-top: 4px; max-width: 320px; overflow-wrap: anywhere; }
     </style>
 </head>
 <body>
@@ -67,12 +62,6 @@
                     <a class="btn btn-primary" href="{{ route('complaints.create') }}"><i class="bi bi-plus-lg"></i> Submit Complaint</a>
                 </div>
             </header>
-
-            <section class="summary-grid" aria-label="Complaint summary">
-                @foreach ([['total','Total Complaints','bi-folder2-open'],['submitted','Complaint Submitted','bi-send-check'],['verified','Verified','bi-patch-check'],['under_investigation','Under Investigation','bi-search'],['returned_for_revision','Returned for Revision','bi-pencil-square'],['resolved','Resolved','bi-check2-circle']] as [$key,$label,$icon])
-                    <article class="summary-card"><span class="summary-icon"><i class="bi {{ $icon }}"></i></span><div><div class="summary-label">{{ $label }}</div><div class="summary-value" data-summary="{{ $key }}">{{ (int) $summary[$key] }}</div></div></article>
-                @endforeach
-            </section>
 
             <form class="filter-panel" id="caseFilters">
                 <div class="field"><label for="search">Search complaints</label><div class="sicms-search"><i class="bi bi-search sicms-search-icon" aria-hidden="true"></i><input id="search" name="search" type="search" autocomplete="off" placeholder="Case number or classification"></div></div>
@@ -169,7 +158,6 @@ $profileGateMode = 'auto';
                 const response = await fetch(`${MY_CASES_URL}?${query}`, {headers: {'X-Requested-With': 'XMLHttpRequest'}, signal: caseRequest.signal});
                 if (!response.ok) throw new Error('Unable to load complaints.');
                 const data = await response.json(); cases = data.cases; currentPage = 1;
-                Object.entries(data.summary).forEach(([key, value]) => { const target = document.querySelector(`[data-summary="${key}"]`); if (target) target.textContent = value; });
                 render();
             } catch (error) { if (error.name !== 'AbortError') console.error(error); }
             finally { results.classList.remove('loading'); }

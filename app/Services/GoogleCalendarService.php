@@ -468,6 +468,75 @@ class GoogleCalendarService
         return ['success' => true, 'html_link' => $response['htmlLink'] ?? null, 'hangout_link' => $response['hangoutLink'] ?? null];
     }
 
+    public static function isGoogleMeetLink(string $url): bool
+    {
+        $host = strtolower((string) parse_url(trim($url), PHP_URL_HOST));
+        if (!in_array($host, ['meet.google.com', 'www.meet.google.com'], true)) {
+            return false;
+        }
+
+        $segments = array_values(array_filter(explode('/', trim((string) parse_url(trim($url), PHP_URL_PATH), '/'))));
+        $meetingCode = strtolower((string) end($segments));
+
+        return preg_match('/^[a-z0-9]+(?:-[a-z0-9]+){2,}$/', $meetingCode) === 1;
+    }
+
+    /** Restricts a Meet space so participants need the host to admit them. */
+    public function requireHostFirstMeetAccess(string $meetLink): array
+    {
+        if (!self::isGoogleMeetLink($meetLink)) {
+            return ['success' => false, 'message' => 'A valid Google Meet link is required to apply host-first access.'];
+        }
+
+        $token = $this->accessToken();
+        if (!$token) {
+            return ['success' => false, 'message' => 'Google Calendar is not connected. Reconnect Google in Settings to apply restricted Meet access.'];
+        }
+
+        $segments = array_values(array_filter(explode('/', trim((string) parse_url(trim($meetLink), PHP_URL_PATH), '/'))));
+        $meetingCode = rawurlencode((string) end($segments));
+        $space = $this->httpJson('https://meet.googleapis.com/v2/spaces/' . $meetingCode, 'GET', [], $token);
+        if (!empty($space['error'])) {
+            return ['success' => false, 'message' => $this->meetAccessError($space)];
+        }
+
+        $spaceName = trim((string) ($space['name'] ?? ''));
+        if (!preg_match('/^spaces\/([A-Za-z0-9_-]+)$/', $spaceName, $matches)) {
+            return ['success' => false, 'message' => 'Google Meet did not return a valid meeting space. Please generate a new link.'];
+        }
+
+        $updated = $this->httpJson(
+            'https://meet.googleapis.com/v2/spaces/' . rawurlencode($matches[1]) . '?updateMask=config.accessType',
+            'PATCH',
+            ['config' => ['accessType' => 'RESTRICTED']],
+            $token
+        );
+        if (!empty($updated['error'])) {
+            return ['success' => false, 'message' => $this->meetAccessError($updated)];
+        }
+
+        if (strtoupper((string) ($updated['config']['accessType'] ?? '')) !== 'RESTRICTED') {
+            return ['success' => false, 'message' => 'Google Meet did not confirm restricted access for this link. The link was not returned.'];
+        }
+
+        return ['success' => true];
+    }
+
+    private function meetAccessError(array $response): string
+    {
+        $details = $response['error']['message'] ?? $response['error_description'] ?? '';
+        $reason = strtolower((string) ($response['error']['status'] ?? '') . ' ' . $details);
+
+        if (str_contains($reason, 'disabled') || str_contains($reason, 'has not been used')) {
+            return 'The Google Meet API is not enabled for DARIS. Ask the Google Cloud administrator to enable it, then reconnect Google Calendar in Settings.';
+        }
+        if (str_contains($reason, 'scope') || str_contains($reason, 'permission') || str_contains($reason, 'forbidden')) {
+            return 'Google access is missing permission to restrict Meet access. Reconnect Google Calendar in Settings and approve the Meet settings permission. If it still fails, ask the Google Workspace administrator to enable the Google Meet API.';
+        }
+
+        return 'Google Meet could not apply restricted access to this link. ' . ($details !== '' ? $details : 'Please try again or contact the Google Workspace administrator.');
+    }
+
     public function deleteEvent($eventId): array
     {
         $token = $this->accessToken();

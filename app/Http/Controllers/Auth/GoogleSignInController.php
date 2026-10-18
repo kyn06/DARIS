@@ -4,19 +4,24 @@ namespace App\Http\Controllers\Auth;
 
 use App\Helpers\GoogleAuth;
 use App\Http\Controllers\Controller;
+use App\Services\Mailer;
 use App\Models\User;
 use App\Services\SecuritySettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Throwable;
 
 /**
  * "Sign in with Google" (OpenID Connect authorization-code flow). The ID token
  * is verified against Google's keys and the nonce before any claim is used;
- * account resolution rules live in User::loginWithGoogle().
+ * account resolution rules live in User::loginWithGoogle(). A DARIS email
+ * verification code is required before that method creates an authenticated
+ * session or links/provisions an account.
  */
 class GoogleSignInController extends Controller
 {
@@ -139,13 +144,100 @@ class GoogleSignInController extends Controller
             $lastName = $lastName !== '' ? $lastName : trim(implode(' ', $nameParts));
         }
 
-        $result = User::loginWithGoogle([
+        $profile = [
             'email' => $email,
             'google_sub' => $verified['sub'],
             'first_name' => mb_substr($firstName, 0, 100),
             'last_name' => mb_substr($lastName !== '' ? $lastName : '-', 0, 100),
+        ];
+
+        // Send the code to the DARIS account's registered address when this
+        // Google identity is already linked; otherwise use the verified Google
+        // address that will be used to match or create the account.
+        $linkedAccount = User::findByGoogleSub($profile['google_sub']);
+        $emailAccount = $linkedAccount ?: User::findByEmailInexact($email);
+        $verificationEmail = strtolower(trim((string) ($emailAccount['email'] ?? $email)));
+        if (!filter_var($verificationEmail, FILTER_VALIDATE_EMAIL)) {
+            return $this->fail('DARIS could not find a valid registered email address for this account. Please contact the SDRU office.');
+        }
+
+        $sendLimitKey = 'google-signin-code:' . hash('sha256', strtolower($verificationEmail) . '|' . (string) $request->ip());
+        if (RateLimiter::tooManyAttempts($sendLimitKey, 3)) {
+            return $this->fail('Too many verification codes were requested. Please wait a few minutes before trying again.');
+        }
+
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $request->session()->put('google_login_pending', [
+            'profile' => $profile,
+            'email' => $verificationEmail,
+            'code_hash' => Hash::make($code),
+            'expires_at' => now()->addMinutes(10)->timestamp,
+            'attempts' => 0,
         ]);
 
+        $recipientName = trim((string) ($emailAccount['first_name'] ?? '') . ' ' . (string) ($emailAccount['last_name'] ?? ''));
+        RateLimiter::hit($sendLimitKey, 600);
+        if (!Mailer::send($verificationEmail, 'Your DARIS sign-in verification code', Mailer::googleSignInCodeEmailBody($recipientName, $code, 10))) {
+            $request->session()->forget('google_login_pending');
+            return $this->fail('DARIS could not email your verification code. Please try again later or use your email and password.');
+        }
+
+        return redirect()->route('auth.google_verify');
+    }
+
+    public function verificationPage(Request $request): RedirectResponse|\Illuminate\View\View
+    {
+        if ($request->user()) {
+            return redirect()->route('dashboard');
+        }
+
+        $pending = $request->session()->get('google_login_pending');
+        if (!is_array($pending) || empty($pending['expires_at']) || (int) $pending['expires_at'] <= now()->timestamp) {
+            $request->session()->forget('google_login_pending');
+            return $this->fail('Your Google sign-in verification expired. Please sign in with Google again.');
+        }
+
+        return view('auth.google-verify', [
+            'maskedEmail' => $this->maskEmail((string) ($pending['email'] ?? '')),
+            'errorMessage' => session('google_verify_error'),
+        ]);
+    }
+
+    public function verifyCode(Request $request): RedirectResponse
+    {
+        if ($request->user()) {
+            return redirect()->route('dashboard');
+        }
+
+        $pending = $request->session()->get('google_login_pending');
+        if (!is_array($pending) || empty($pending['expires_at']) || (int) $pending['expires_at'] <= now()->timestamp) {
+            $request->session()->forget('google_login_pending');
+            return $this->fail('Your Google sign-in verification expired. Please sign in with Google again.');
+        }
+
+        $code = trim((string) $request->input('code', ''));
+        if (!preg_match('/^\d{6}$/', $code)) {
+            return redirect()->route('auth.google_verify')->with('google_verify_error', 'Enter the six-digit code from your email.');
+        }
+
+        $attempts = (int) ($pending['attempts'] ?? 0) + 1;
+        if ($attempts > 5) {
+            $request->session()->forget('google_login_pending');
+            return $this->fail('Too many incorrect verification attempts. Please sign in with Google again.');
+        }
+        $pending['attempts'] = $attempts;
+        $request->session()->put('google_login_pending', $pending);
+
+        if (!Hash::check($code, (string) ($pending['code_hash'] ?? ''))) {
+            return redirect()->route('auth.google_verify')->with('google_verify_error', 'That code is incorrect. Check the email and try again.');
+        }
+
+        $request->session()->forget('google_login_pending');
+        if (!SecuritySettings::get()['google_signin_enabled']) {
+            return $this->fail('Google sign-in is currently disabled by the system administrator. Please use your email and password instead.');
+        }
+        $profile = is_array($pending['profile'] ?? null) ? $pending['profile'] : [];
+        $result = User::loginWithGoogle($profile);
         if (!$result) {
             return $this->fail(session('error') ?? 'Could not sign you in with Google. Please try again.');
         }
@@ -155,8 +247,16 @@ class GoogleSignInController extends Controller
             return redirect()->to(route('respondent.activate') . '?token=' . urlencode($invitationToken));
         }
 
-        // Back to the page that sent a signed-out user here (e.g. a case link in an email).
         return redirect()->intended(route('dashboard'));
+    }
+
+    private function maskEmail(string $email): string
+    {
+        [$local, $domain] = array_pad(explode('@', $email, 2), 2, '');
+        if ($local === '' || $domain === '') return 'your registered email';
+
+        $visible = mb_substr($local, 0, 1);
+        return $visible . str_repeat('*', max(2, mb_strlen($local) - 1)) . '@' . $domain;
     }
 
     private function redirectUri(array $config): string

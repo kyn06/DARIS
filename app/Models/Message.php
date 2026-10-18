@@ -69,7 +69,7 @@ class Message extends Model
         $first = (int) $firstAccountId;
         $second = (int) $secondAccountId;
 
-        return self::rows('SELECT m.*, sender.first_name AS sender_first_name, sender.last_name AS sender_last_name,
+        $messages = self::rows('SELECT m.*, sender.first_name AS sender_first_name, sender.last_name AS sender_last_name,
                            receiver.first_name AS receiver_first_name, receiver.last_name AS receiver_last_name
                     FROM case_messages m
                     INNER JOIN accounts sender ON m.sender_account_id = sender.account_id
@@ -85,6 +85,30 @@ class Message extends Model
                             AND m.created_at < hc.hidden_at
                       )
                     ORDER BY m.created_at ASC, m.message_id ASC', [$first, $second, $second, $first, $first, $second]);
+
+        if (!$messages || !Schema::hasTable('message_attachments')) {
+            return $messages;
+        }
+
+        $attachments = DB::table('message_attachments')
+            ->whereIn('message_id', array_column($messages, 'message_id'))
+            ->orderBy('attachment_id')
+            ->get()
+            ->groupBy('message_id');
+
+        foreach ($messages as &$message) {
+            $message['attachments'] = ($attachments->get($message['message_id']) ?? collect())
+                ->map(fn ($attachment) => [
+                    'attachment_id' => (int) $attachment->attachment_id,
+                    'original_filename' => (string) $attachment->original_filename,
+                    'mime_type' => (string) ($attachment->mime_type ?? 'application/octet-stream'),
+                    'file_size' => (int) $attachment->file_size,
+                    'download_url' => route('messages.attachment', ['attachment' => $attachment->attachment_id]),
+                ])->values()->all();
+        }
+        unset($message);
+
+        return $messages;
     }
 
     public static function markPairMessagesRead($receiverAccountId, $senderAccountId): bool

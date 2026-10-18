@@ -64,7 +64,7 @@
                                 </div>
                             </div>
 
-                            <label class="btn btn-secondary" style="cursor:pointer;width:fit-content;" for="settings-profile-pic-input">
+                            <label class="btn btn-primary" style="cursor:pointer;width:fit-content;" for="settings-profile-pic-input">
                                 <i class="bi bi-camera"></i> {!! !empty($user['profile_pic']) ? 'Change Photo' : 'Upload Photo' !!}
                             </label>
 
@@ -421,26 +421,10 @@
 
                                         <div class="settings-fields">
                                             <div class="google-connection-row">
-                                                <div class="settings-cal-info">
-                                                    <span class="settings-field-note">
-                                                        @if ($calConnected)
-                                                            Hearings sync to Calendar, case emails can use Gmail, and {{ $isPerUserCalendarRole ? 'evidence you upload (and evidence complainants and respondents add to cases assigned to you)' : 'evidence SDRU Staff upload' }} is saved in a private "DARIS Evidence" folder in this account's Google Drive. DARIS never shares these files.
-                                                        @else
-                                                            Connect to enable calendar sync and Gmail sending. The system mailbox remains available. Until then, evidence is kept on the DARIS server.
-                                                        @endif
-                                                    </span>
-                                                    @if ($calConnected)
-                                                        <span class="settings-field-note">
-                                                            <strong>Keep these files in the DARIS Evidence folder.</strong> If this Google account is disconnected, its files are deleted or moved, or access is lost, those attachments can no longer be opened in DARIS.
-                                                            @if ($driveEvidenceCount > 0) {{ $driveEvidenceCount }} evidence file(s) are currently stored there. @endif
-                                                        </span>
-                                                    @endif
-                                                </div>
 
                                                 <div class="google-actions">
-                                                    <a class="google-diagnostics-link" href="{{ route('auth.google_connect_calendar') }}?diag=1" target="_blank" rel="noopener">Connection diagnostics</a>
-
                                                     @if ($calConnected)
+                                                        <a class="btn btn-secondary" href="{{ route('auth.google_connect_calendar') }}"><i class="bi bi-arrow-repeat"></i> Reconnect Google</a>
                                                         <button type="submit" class="btn btn-danger"><i class="bi bi-x-circle"></i> Disconnect Calendar, Gmail &amp; Drive</button>
                                                     @else
                                                         <a class="btn btn-primary" href="{{ route('auth.google_connect_calendar') }}"><i class="bi bi-google"></i> Connect Google</a>
@@ -692,19 +676,39 @@
             })();
         </script>
 
+        @php
+            $settingsFlash = [
+                'profileSuccess' => (bool) $success,
+                'profileError' => !empty($errors) ? implode(' ', array_map('strval', $errors)) : null,
+                'passwordSuccess' => $pwSuccess ? (string) $pwSuccess : null,
+                'passwordError' => !empty($pwErrors) ? implode(' ', array_map('strval', $pwErrors)) : null,
+                'calendarSuccess' => ($calMessage || $calSuccess) ? (string) ($calMessage ?: $calSuccess) : null,
+                'calendarError' => $calError ? implode(' ', array_map('strval', (array) $calError)) : null,
+            ];
+        @endphp
+
         <script>
+            const settingsFlash = @json($settingsFlash);
+
             window.addEventListener('load', () => {
-                <?php if ($success): ?>window.DARISAlert?.toast('success', 'Changes Saved', 'Your account settings have been updated successfully.');@endif
-
-                <?php if (!empty($errors)): ?>window.DARISAlert?.toast('error', 'Unable to Save Changes', {!! json_encode(implode(' ', array_map('strval', $errors))) !!}, { timer: 7000 });@endif
-
-                <?php if ($pwSuccess): ?>window.DARISAlert?.toast('success', 'Password Updated', {!! json_encode((string) $pwSuccess) !!});@endif
-
-                <?php if (!empty($pwErrors)): ?>window.DARISAlert?.toast('error', 'Unable to Update Password', {!! json_encode(implode(' ', array_map('strval', $pwErrors))) !!}, { timer: 7000 });@endif
-
-                <?php if ($calMessage || $calSuccess): ?>window.DARISAlert?.toast('success', 'Calendar Settings Updated', {!! json_encode((string) ($calMessage ?: $calSuccess)) !!});@endif
-
-                <?php if ($calError): ?>window.DARISAlert?.toast('error', 'Unable to Update Calendar Settings', {!! json_encode(implode(' ', array_map('strval', (array) $calError))) !!}, { timer: 7000 });@endif
+                if (settingsFlash.profileSuccess) {
+                    window.DARISAlert?.toast('success', 'Changes Saved', 'Your account settings have been updated successfully.');
+                }
+                if (settingsFlash.profileError) {
+                    window.DARISAlert?.toast('error', 'Unable to Save Changes', settingsFlash.profileError, { timer: 7000 });
+                }
+                if (settingsFlash.passwordSuccess) {
+                    window.DARISAlert?.toast('success', 'Password Updated', settingsFlash.passwordSuccess);
+                }
+                if (settingsFlash.passwordError) {
+                    window.DARISAlert?.toast('error', 'Unable to Update Password', settingsFlash.passwordError, { timer: 7000 });
+                }
+                if (settingsFlash.calendarSuccess) {
+                    window.DARISAlert?.toast('success', 'Calendar Settings Updated', settingsFlash.calendarSuccess);
+                }
+                if (settingsFlash.calendarError) {
+                    window.DARISAlert?.toast('error', 'Unable to Update Calendar Settings', settingsFlash.calendarError, { timer: 7000 });
+                }
             }, { once: true });
 
             document.querySelectorAll('form.settings-form[data-sicms-validate]').forEach(form => {

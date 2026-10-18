@@ -17,7 +17,7 @@ return [
         // Local-only Google account testing (e.g. "gmail.com"); never set in production.
         'testing_google_domains' => array_values(array_filter(array_map('trim', explode(',', (string) env('GOOGLE_TESTING_DOMAINS', ''))))),
         'verify_ssl' => (bool) env('GOOGLE_VERIFY_SSL', true),
-        'calendar_scopes' => 'openid email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/drive.file',
+        'calendar_scopes' => 'openid email https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/meetings.space.settings https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/drive.file',
         'calendar_redirect_uri' => env('GOOGLE_CALENDAR_REDIRECT_URI', ''),
         'event_duration_minutes' => 60,
     ],

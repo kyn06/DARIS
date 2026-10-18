@@ -53,6 +53,8 @@ Route::get('/login.php', [LoginController::class, 'show']);
 Route::post('/login.php', [LoginController::class, 'login']);
 Route::get('/auth/login.php', fn () => redirect()->route('auth.login'));
 Route::get('/auth/google', GoogleSignInController::class)->name('auth.google_signin');
+Route::get('/auth/google/verify', [GoogleSignInController::class, 'verificationPage'])->name('auth.google_verify');
+Route::post('/auth/google/verify', [GoogleSignInController::class, 'verifyCode'])->name('auth.google_verify.submit');
 Route::get('/auth/forgot-password', [PasswordResetController::class, 'showForgot'])->name('auth.forgot_password');
 Route::post('/auth/forgot-password', [PasswordResetController::class, 'sendLink']);
 Route::get('/auth/reset-password', [PasswordResetController::class, 'showReset'])->name('auth.reset_password');
@@ -112,6 +114,7 @@ Route::middleware(['auth', 'active', 'terms'])->group(function () use ($redirect
     Route::get('/messages/c/{token}', [MessageController::class, 'index'])->name('messages.conversation');
     Route::get('/messages/index.php', [MessageController::class, 'index']);
     Route::post('/messages/send.php', [MessageController::class, 'send'])->name('messages.send');
+    Route::get('/messages/attachments/{attachment}', [MessageController::class, 'attachment'])->whereNumber('attachment')->name('messages.attachment');
     Route::post('/messages/start.php', [MessageController::class, 'start'])->name('messages.start');
     Route::post('/messages/delete.php', [MessageController::class, 'delete'])->name('messages.delete');
 

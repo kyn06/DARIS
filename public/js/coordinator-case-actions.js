@@ -208,8 +208,9 @@
         return entries;
     };
 
-    const renderMenu = (menu, sourceDocument, entries) => {
+    const renderMenu = (menu, sourceDocument, entries, detailsLink) => {
         menu.replaceChildren();
+        if (detailsLink) menu.appendChild(detailsLink);
         menus.set(menu, { sourceDocument, entries });
         if (!entries.length) {
             const empty = document.createElement('p');
@@ -263,12 +264,15 @@
         const menu = trigger.parentElement?.querySelector('.case-actions-menu');
         const sourceUrl = trigger.dataset.caseActionSource;
         if (!menu || !sourceUrl || menu.dataset.loading === 'true') return;
+        const detailsLink = menu.querySelector('a[aria-label^="View details for"]')?.cloneNode(true);
         menu.dataset.loading = 'true';
         const loading = document.createElement('p');
         loading.className = 'case-actions-loading';
         loading.setAttribute('role', 'status');
         loading.textContent = 'Loading available actions…';
-        menu.replaceChildren(loading);
+        menu.replaceChildren();
+        if (detailsLink) menu.appendChild(detailsLink);
+        menu.appendChild(loading);
         try {
             const workspaceUrl = new URL(sourceUrl, window.location.href);
             workspaceUrl.searchParams.set('embed_case_actions', '1');
@@ -283,10 +287,11 @@
             const allowedActionsForCase = new Set(
                 (trigger.dataset.coordinatorAllowedActions || '').split(',').filter(Boolean)
             );
-            renderMenu(menu, sourceDocument, collectActions(sourceDocument, allowedActionsForCase));
+            renderMenu(menu, sourceDocument, collectActions(sourceDocument, allowedActionsForCase), detailsLink);
             menu.dataset.loadedCaseId = new URL(sourceUrl, location.href).searchParams.get('id') || '';
         } catch (error) {
             menu.replaceChildren();
+            if (detailsLink) menu.appendChild(detailsLink);
             const message = document.createElement('p');
             message.className = 'case-actions-loading';
             message.setAttribute('role', 'alert');

@@ -1405,6 +1405,12 @@ $isHero = $card['key'] === 'total_cases';
                         <div class="section-title"><i class="bi bi-bar-chart"></i> Cases by Classification</div>
                         <div class="chart-box"><canvas id="casesByClassification"></canvas></div>
                     </article>
+                    @if (!$isCoordinator)
+                    <article class="panel">
+                        <div class="section-title"><i class="bi bi-building"></i> Cases per College</div>
+                        <div class="chart-box"><canvas id="casesByCollege"></canvas></div>
+                    </article>
+                    @endif
                     <div class="sex-charts-grid chart-wide">
                         <div class="panel">
                             <div class="section-title"><i class="bi bi-gender-ambiguous"></i> Complainants by Sex</div>
@@ -1418,10 +1424,6 @@ $isHero = $card['key'] === 'total_cases';
                         </div>
                     </div>
                     @if (!$isCoordinator)
-                    <article class="panel">
-                        <div class="section-title"><i class="bi bi-building"></i> Cases per College</div>
-                        <div class="chart-box"><canvas id="casesByCollege"></canvas></div>
-                    </article>
                     <article class="panel chart-wide">
                         <div class="section-title"><i class="bi bi-calendar-range"></i> Hearings per Month</div>
                         <div class="section-subtitle">Scheduled hearings, last 12 months</div>

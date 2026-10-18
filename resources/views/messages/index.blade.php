@@ -252,7 +252,10 @@ $person = conversation_person($conversation);
                 <input type="hidden" name="complaint_id" id="complaintId" value="0">
                 <input type="hidden" name="receiver_account_id" id="recipientInput" value="{{ (int) ($recipient['account_id'] ?? 0) }}">
                 <textarea class="message-input" id="messageInput" name="message" rows="2" placeholder="Write a message" disabled></textarea>
+                <input type="file" id="messageAttachments" name="attachments[]" multiple hidden disabled>
+                <button class="attachment-btn" id="attachmentButton" type="button" title="Attach files (up to 10 MB each)" aria-label="Attach files" disabled><i class="bi bi-paperclip"></i></button>
                 <button class="send-btn" id="sendButton" type="submit" title="Send message" aria-label="Send message" disabled><i class="bi bi-send-fill"></i></button>
+                <div class="attachment-preview hidden" id="attachmentPreview"></div>
                 <div class="recipient-note" id="recipientNote">Select a conversation to start messaging.</div>
                 <div class="archived-chat-notice hidden" id="archivedChatNotice" role="status"><i class="bi bi-archive" aria-hidden="true"></i><span>{{ $readOnlyMessage }}</span></div>
             </form>
@@ -298,6 +301,9 @@ $person = conversation_person($conversation);
         const messageForm = document.getElementById('messageForm');
         const complaintId = document.getElementById('complaintId');
         const messageInput = document.getElementById('messageInput');
+        const messageAttachments = document.getElementById('messageAttachments');
+        const attachmentButton = document.getElementById('attachmentButton');
+        const attachmentPreview = document.getElementById('attachmentPreview');
         const recipientInput = document.getElementById('recipientInput');
         const recipientNote = document.getElementById('recipientNote');
         const sendButton = document.getElementById('sendButton');
@@ -614,13 +620,33 @@ $person = conversation_person($conversation);
         function syncComposerState() {
             const hasConversation = Number(recipientInput.value) > 0;
             const readOnly = hasConversation && selectedReadOnly;
-            const canSend = hasConversation && !readOnly && messageInput.value.trim() !== '';
+            const canSend = hasConversation && !readOnly && (messageInput.value.trim() !== '' || messageAttachments.files.length > 0);
             messageForm.classList.toggle('read-only', readOnly);
             const showArchivedNotice = currentUserRole.toLowerCase() === 'student' && readOnly;
             archivedChatNotice.classList.toggle('hidden', !showArchivedNotice);
-            if (readOnly) messageInput.value = '';
+            if (readOnly) {
+                messageInput.value = '';
+                messageAttachments.value = '';
+                renderAttachmentPreview();
+            }
             messageInput.disabled = !hasConversation || readOnly;
+            messageAttachments.disabled = !hasConversation || readOnly;
+            attachmentButton.disabled = !hasConversation || readOnly;
             sendButton.disabled = !canSend;
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return `${bytes} B`;
+            if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+            return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+        }
+
+        function renderAttachmentPreview() {
+            const files = [...messageAttachments.files];
+            attachmentPreview.classList.toggle('hidden', files.length === 0);
+            attachmentPreview.textContent = files.length
+                ? `${files.length} file${files.length === 1 ? '' : 's'} selected: ${files.map(file => `${file.name} (${formatFileSize(file.size)})`).join(', ')} · Up to 10 MB each`
+                : '';
         }
 
         function renderRecipientNote() {
@@ -670,12 +696,24 @@ $person = conversation_person($conversation);
                     ? `<span class="message-receipt${Number(message.is_read) === 1 ? ' is-read' : ''}">${Number(message.is_read) === 1 ? 'Read' : 'Sent'}</span>`
                     : '';
 
+                const attachments = (message.attachments || []).map(file => `
+                    <a class="message-attachment" href="${escapeHtml(file.download_url)}" download>
+                        <i class="bi bi-paperclip" aria-hidden="true"></i>
+                        <span class="message-attachment-details"><strong>${escapeHtml(file.original_filename)}</strong><small>${escapeHtml(formatFileSize(Number(file.file_size) || 0))}</small></span>
+                        <i class="bi bi-download message-attachment-download" aria-hidden="true"></i>
+                    </a>
+                `).join('');
+                const textBubble = message.message
+                    ? `<div class="message-bubble">${escapeHtml(message.message)}</div>`
+                    : '';
+
                 return `
                     ${separator}
                     <div class="message-row ${isOutgoing ? 'outgoing' : 'incoming'}">
                         ${isOutgoing ? '' : avatarMarkup(selectedRecipient?.avatar_url, `${message.sender_first_name || ''} ${message.sender_last_name || ''}`, 'small')}
                         <div class="bubble-wrap">
-                            <div class="message-bubble">${escapeHtml(message.message)}</div>
+                            ${textBubble}
+                            ${attachments ? `<div class="message-attachments">${attachments}</div>` : ''}
                             <div class="message-time">${escapeHtml(messageTime(message.created_at))}${receipt}</div>
                         </div>
                     </div>
@@ -726,6 +764,8 @@ $person = conversation_person($conversation);
             recipientInput.value = '';
             complaintId.value = 0;
             messageInput.value = '';
+            messageAttachments.value = '';
+            renderAttachmentPreview();
             history.replaceState(null, '', MESSAGES_INDEX_URL);
             renderAll();
         }
@@ -967,6 +1007,21 @@ $person = conversation_person($conversation);
         }
 
         messageInput.addEventListener('input', () => { syncComposerState(); autoGrowComposer(); });
+        attachmentButton.addEventListener('click', () => messageAttachments.click());
+        messageAttachments.addEventListener('change', () => {
+            const files = [...messageAttachments.files];
+            if (files.length > 10) {
+                messageAttachments.value = '';
+                recipientNote.textContent = 'You can attach up to 10 files to one message.';
+                recipientNote.classList.add('recipient-error');
+            } else if (files.some(file => file.size > 10 * 1024 * 1024)) {
+                messageAttachments.value = '';
+                recipientNote.textContent = 'Each attachment must be 10 MB or smaller.';
+                recipientNote.classList.add('recipient-error');
+            }
+            renderAttachmentPreview();
+            syncComposerState();
+        });
         // Mobile keyboard: keep the newest message in view above the composer.
         messageInput.addEventListener('focus', () => { if (isMobile()) setTimeout(scrollToLatest, 300); });
         window.visualViewport?.addEventListener('resize', () => {
@@ -993,7 +1048,7 @@ $person = conversation_person($conversation);
                 recipientNote.classList.add('recipient-error');
                 return;
             }
-            if (messageInput.value.trim() === '') {
+            if (messageInput.value.trim() === '' && messageAttachments.files.length === 0) {
                 recipientNote.textContent = 'Please enter a message before sending.';
                 recipientNote.classList.add('recipient-error');
                 messageInput.focus();
@@ -1040,6 +1095,8 @@ $person = conversation_person($conversation);
                 recipientNote.classList.remove('recipient-error');
                 messageInput.value = '';
                 messageInput.style.height = '';
+                messageAttachments.value = '';
+                renderAttachmentPreview();
                 messages = data.messages;
                 conversations = data.conversations;
                 renderAll();

@@ -132,6 +132,18 @@ class Mailer
             . e($resetUrl) . '</p>';
     }
 
+    public static function googleSignInCodeEmailBody(string $fullName, string $code, int $validMinutes = 10): string
+    {
+        $name = trim($fullName);
+        $greeting = $name !== '' ? 'Hello ' . e($name) . ',' : 'Hello,';
+
+        return '<p>' . $greeting . '</p>'
+            . '<p>Use this one-time code to finish signing in to DARIS with Google:</p>'
+            . '<p style="font-size:28px;font-weight:bold;letter-spacing:8px;text-align:center;color:#123c1b;background:#eaf7e8;padding:16px;border-radius:8px">' . e($code) . '</p>'
+            . '<p>This code expires in ' . (int) $validMinutes . ' minutes and can be used once. DARIS will not ask you to share this code with anyone.</p>'
+            . '<p>If you did not try to sign in, you can ignore this email.</p>';
+    }
+
     public static function noticeEmailBody($greeting, $messageText, $actionUrl, $actionLabel): string
     {
         return '<p>' . e($greeting) . ',</p>'
