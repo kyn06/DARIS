@@ -47,6 +47,7 @@
         const selectors = [
             '#case-actions #openUpdateModal:not(:disabled)',
             '#case-actions [name="case_action"][value="classify"]:not(:disabled)',
+            '#case-actions #openReturnModal:not(:disabled)',
             '#case-actions .case-chat-action[href]'
         ];
         const seen = new Set();
@@ -70,16 +71,10 @@
         return controls;
     };
 
-    const buildStatusActions = (menu, controls, sourceUrl) => {
+    const buildStatusActions = (menu, controls) => {
         const update = controls.find((control) => control.selector === '#openUpdateModal');
         const classification = controls.find((control) => control.selector.includes('[value="classify"]'));
-        const chat = controls.find((control) => control.href);
-        const detailsUrl = new URL(sourceUrl, window.location.href);
-        const section = (label, icon, id) => {
-            const url = new URL(detailsUrl);
-            url.hash = id;
-            return { label, icon, href: url.toString(), group: 'Case Details' };
-        };
+        const returnForRevision = controls.find((control) => control.selector === '#openReturnModal');
         const updateAction = (label, presetUpdateType = '') => update ? {
             ...update,
             label,
@@ -95,33 +90,11 @@
         } : null;
 
         const actionsByStatus = {
-            Submitted: [
-                classificationAction,
-                updateAction('Add Case Update'),
-                updateAction('Request Additional Information', 'clarification')
-            ],
-            Verified: [
-                classificationAction,
-                updateAction('Add Case Update'),
-                section('View Assignment Details', 'bi bi-person-badge', 'case-overview')
-            ],
-            'Under Investigation': [
-                classificationAction,
-                updateAction('Add Case Update'),
-                chat ? {
-                    label: 'Assist with Respondent Communication',
-                    icon: 'bi bi-chat-dots',
-                    href: new URL(chat.href, detailsUrl).toString(),
-                    group: 'Communication'
-                } : null,
-                section('View Hearing Schedule', 'bi bi-calendar-event', 'hearings')
-            ],
-            Rejected: [
-                section('View Rejection Details', 'bi bi-file-earmark-text', 'case-timeline')
-            ],
-            Escalated: [
-                section('View Escalation Details', 'bi bi-exclamation-triangle', 'case-timeline')
-            ]
+            // Keep the existing staff revision, classification, and update
+            // workflows separate from role-owned archive/decision actions.
+            Submitted: [returnForRevision],
+            Verified: [classificationAction],
+            'Under Investigation': [updateAction('Add Case Update'), classificationAction]
         };
 
         return (actionsByStatus[menu.dataset.staffCaseStatus] || []).filter(Boolean);
@@ -193,6 +166,7 @@
         menu.dataset.staffLoading = 'true';
         try {
             const sourceUrl = new URL(trigger.dataset.caseActionSource, window.location.href);
+            sourceUrl.searchParams.set('embed_case_actions', '1');
             const response = await fetch(sourceUrl, {
                 credentials: 'same-origin',
                 headers: { Accept: 'text/html', 'X-Requested-With': 'XMLHttpRequest' }
@@ -203,7 +177,7 @@
                 throw new Error('The authorized case actions were not available.');
             }
             const controls = collectControls(sourceDocument);
-            renderMenu(menu, buildStatusActions(menu, controls, trigger.dataset.caseActionSource), trigger.dataset.caseActionSource);
+            renderMenu(menu, buildStatusActions(menu, controls), trigger.dataset.caseActionSource);
             menu.dataset.staffLoaded = 'true';
         } catch (error) {
             const message = document.createElement('p');
@@ -248,7 +222,10 @@
                 window.DARISAlert?.toast('error', 'Unable to Open Staff Action', error.message || 'Refresh the case list and try again.');
             }
         }, { once: true });
-        if (!dialog.open) dialog.show();
+        // A modal dialog is required for ::backdrop to exist.  `show()` opened
+        // this workspace as a regular dialog, so the Staff form could never
+        // dim the Case Management page regardless of its backdrop CSS.
+        if (!dialog.open) dialog.showModal();
         frame.src = url.toString();
     };
 

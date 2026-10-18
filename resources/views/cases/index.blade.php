@@ -1417,13 +1417,13 @@
         })();
     </script>
     @if ($viewerRoleKey === 'coordinator')
-    <script src="{{ asset('js/coordinator-case-actions.js') }}?v=20261018m"></script>
+    <script src="{{ asset('js/coordinator-case-actions.js') }}?v=20261018o"></script>
     @endif
     @if ($viewerRoleKey === 'reformation-coordinator')
     <script src="{{ asset('js/reformation-case-actions.js') }}?v=20261016b"></script>
     @endif
     @if (in_array($viewerRoleKey, ['sdr-staff', 'sdru-staff'], true))
-    <script src="{{ asset('js/staff-case-actions.js') }}?v=20261018a"></script>
+    <script src="{{ asset('js/staff-case-actions.js') }}?v=20261018f"></script>
     @endif
 </body>
 

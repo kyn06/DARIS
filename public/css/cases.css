@@ -437,6 +437,10 @@ th {
     height: 100%;
 }
 
+/* SDRU Staff action forms are still loaded in an isolated workspace so their
+   existing scripts and validation remain intact.  The workspace itself is
+   invisible: the browser dialog supplies the only backdrop and the iframe
+   supplies the one centered case modal. */
 .reformation-workspace-dialog.staff-modal-workspace {
     background: transparent;
     border: 0;
@@ -453,9 +457,15 @@ th {
     z-index: 5000;
 }
 
-.reformation-workspace-dialog.staff-modal-workspace::backdrop,
 .reformation-workspace-dialog.staff-modal-workspace .reformation-workspace-dialog-header {
     display: none;
+}
+
+.reformation-workspace-dialog.staff-modal-workspace::backdrop {
+    /* Match the shared Head of SDRU / Discipline Coordinator case-modal
+       overlay: the list stays visible, but softened behind one modal. */
+    background: rgba(15, 24, 16, .55);
+    backdrop-filter: blur(2px);
 }
 
 .reformation-workspace-dialog.staff-modal-workspace iframe {

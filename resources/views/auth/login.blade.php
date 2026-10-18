@@ -689,7 +689,6 @@ html[data-theme="dark"] .form-wrap .btn-create-account:hover { background: rgba(
 
         <button type="submit" class="btn-login" id="loginButton">Log In</button>
 
-        @if ($googleSignInEnabled)
         <div class="divider">
             <span class="divider-line"></span>
             <span class="divider-text">or continue with</span>
@@ -705,7 +704,6 @@ html[data-theme="dark"] .form-wrap .btn-create-account:hover { background: rgba(
             </svg>
             Sign in with Google
         </a>
-        @endif
 
         <p class="login-create">Employee or private individual without an account?</p>
         <a href="{{ route('auth.create_acc') }}" class="btn-create-account">Create Account</a>
