@@ -780,7 +780,10 @@
             if (entry.kind === 'modal') cloneOriginalModal(entry, sourceDocument);
             else if (entry.action === 'resolve' || entry.action === 'escalate') {
                 openDecisionModal(entry);
-            } else if (entry.action === 'archive' || entry.action === 'unarchive') {
+            // Reopen/Unresolve shares the on-page resolution form, including
+            // its required outcome textarea. That field applies only when
+            // resolving, so submit the action-only request for this table action.
+            } else if (['archive', 'unarchive', 'reopen', 'withdraw_escalation'].includes(entry.action)) {
                 submitSimpleAction(entry);
             }
             else {
