@@ -283,6 +283,25 @@ class CaseController extends Controller
 
         // Counter-statement submissions are grouped into one timeline entry.
         $history = $viewData['history'];
+        $resubmission = $viewData['resubmission'] ?? null;
+        if (!is_array($resubmission)) {
+            foreach ($history as $historyItem) {
+                $isResubmission = ($historyItem['action'] ?? '') === 'Submitted Revised Complaint'
+                    || (($historyItem['previous_status'] ?? '') === 'Returned for Revision'
+                        && ($historyItem['new_status'] ?? '') !== 'Returned for Revision'
+                        && !empty($historyItem['revision_fields']));
+                if (!$isResubmission) continue;
+
+                $revisionFields = $historyItem['revision_fields'] ?? [];
+                if (is_string($revisionFields)) {
+                    $decodedFields = json_decode($revisionFields, true);
+                    $revisionFields = is_array($decodedFields) ? $decodedFields : [];
+                }
+                $resubmission = $historyItem;
+                $resubmission['revision_fields'] = is_array($revisionFields) ? $revisionFields : [];
+                break;
+            }
+        }
         $timelineItems = [];
         $counterStatementGroup = null;
         foreach ($history as $historyItem) {
@@ -354,6 +373,7 @@ class CaseController extends Controller
             'caseStatusSlug' => $statusMeta[$caseStatus]['slug'] ?? 'under-investigation',
             'caseStatusIcon' => $statusMeta[$caseStatus]['icon'] ?? 'bi-tag',
             'caseUpdatedAt' => $case['updated_at'] ?? $case['submitted_at'] ?? null,
+            'resubmission' => $resubmission,
             'viewerRoleKey' => $viewerRoleKey,
             'canViewVersions' => SubmissionVersion::canView($this->user, $case),
             'reformationCandidates' => ReformationParticipant::candidates($case),

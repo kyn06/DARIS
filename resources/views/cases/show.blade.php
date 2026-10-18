@@ -83,6 +83,7 @@
         margin: 0 4px 2px 0;
         padding: 2px 10px;
     }
+    .case-overview-revision-banner { margin: 0 0 12px; }
 
     .case-wrap {
         max-width: 1180px;
@@ -99,7 +100,7 @@
     .case-detail-view > .grid[hidden],
     .case-detail-view > .grid > [hidden] { display:none !important; }
     .case-detail-view > .grid.case-grid-single-column { grid-template-columns:minmax(0, 1fr) !important; }
-    .case-tab-empty { background:var(--surface-primary, #fff); border:1px solid var(--border-primary, #dce5da); border-radius:10px; color:var(--text-muted, #637162); margin:0 0 16px; padding:20px; text-align:center; }
+    .case-tab-empty { background:var(--surface-primary, #fff); border:1px solid var(--border-primary, #dce5da); border-radius:10px; color:var(--text-muted, #637162); margin:16px 0 0; padding:20px; text-align:center; }
     .person-identity-box { background:var(--surface-secondary, #f2f6f1); border:1px solid var(--border-primary, #dce5da); border-radius:8px; font-size:13px; margin:6px 0 10px; padding:9px 11px; }
     .person-identity-box.is-unknown { background:#fff8e6; border-color:#f1d9a0; }
     .person-identity-title { font-weight:700; margin-bottom:4px; }
@@ -1702,29 +1703,6 @@
         .case-detail-view .grid > aside { align-self: start; }
     }
 
-    /* Discipline coordinator workspace: a calmer, compact presentation that
-       leaves every existing form, action hook and workflow condition intact. */
-    .discipline-workspace .case-section-nav {
-        gap: 4px;
-        padding: 8px 0 14px;
-        scrollbar-width: thin;
-    }
-
-    .discipline-workspace .case-section-tab {
-        border-color: transparent;
-        border-radius: 7px;
-        color: var(--text-muted, #536052);
-        font-weight: 600;
-        padding: 7px 9px;
-    }
-
-    .discipline-workspace .case-section-tab:hover,
-    .discipline-workspace .case-section-tab.active {
-        background: rgba(26, 157, 0, .1);
-        border-color: rgba(26, 157, 0, .22);
-        color: var(--accent, #157000);
-    }
-
     .discipline-workspace .grid {
         grid-template-columns: minmax(0, 1.85fr) minmax(280px, .85fr);
         gap: 16px;
@@ -1761,6 +1739,22 @@
     }
 
     .discipline-workspace .case-summary-item .value { font-size: 13px; }
+    .coordinator-overview-workspace .status-banner { display: none; }
+    .coordinator-overview-workspace .head-overview-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
+    .coordinator-overview-workspace .head-overview-grid > .panel { margin: 0; min-width: 0; }
+    .coordinator-overview-workspace .head-summary-title { align-items: center; display: flex; justify-content: space-between; margin-bottom: 8px; }
+    .coordinator-overview-workspace .head-summary-title h2 { margin: 0; }
+    .coordinator-overview-workspace .head-last-updated { color: var(--text-muted, #637060); font-size: 11.5px; }
+    .coordinator-overview-workspace .head-overview-grid .case-summary-grid { gap: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .coordinator-overview-workspace .head-overview-grid .case-summary-item { background: transparent; border: 0; border-right: 1px solid var(--border-primary, #e1e9df); border-radius: 0; min-width: 0; padding: 7px 12px; }
+    .coordinator-overview-workspace .head-overview-grid .case-summary-item:nth-child(3n) { border-right: 0; }
+    .coordinator-overview-workspace .head-case-progress-list { display: grid; gap: 7px; }
+    .coordinator-overview-workspace .head-case-progress-step { align-items: center; border: 1px solid transparent; border-radius: 8px; display: grid; gap: 9px; grid-template-columns: 28px minmax(0, 1fr); padding: 7px; }
+    .coordinator-overview-workspace .head-case-progress-step.current { background: var(--surface-accent, #f0f8ee); border-color: var(--border-primary, #b8d8b3); }
+    .coordinator-overview-workspace .head-case-progress-dot { align-items: center; background: var(--surface-secondary, #edf1ec); border-radius: 50%; color: var(--text-muted, #728071); display: flex; height: 28px; justify-content: center; width: 28px; }
+    .coordinator-overview-workspace .head-case-progress-step.done .head-case-progress-dot { background: var(--accent, #1a8c2b); color: var(--text-on-accent, #fff); }
+    .coordinator-overview-workspace .head-case-progress-title { color: var(--text-primary, #273526); font-size: 12px; font-weight: 800; }
+    .coordinator-overview-workspace .head-case-progress-note { color: var(--text-muted, #6a7768); font-size: 10.5px; margin-top: 2px; }
     .discipline-workspace .details-grid { gap: 9px 14px; }
     .discipline-workspace .detail { padding-bottom: 8px; }
     .discipline-workspace .long-case-text { max-height: 12rem; }
@@ -1840,16 +1834,10 @@
     .discipline-workspace .timeline-item { padding-bottom: 13px; }
     .discipline-workspace .update-item { padding: 11px 12px; }
 
-    html[data-theme="dark"] .discipline-workspace .case-section-tab.active,
-    html[data-theme="dark"] .discipline-workspace .case-section-tab:hover {
-        background: rgba(74, 222, 128, .12);
-        border-color: rgba(74, 222, 128, .24);
-        color: #4ade80;
-    }
-
     html[data-theme="dark"] .discipline-workspace .case-summary-item {
         background: var(--surface-secondary) !important;
     }
+    html[data-theme="dark"] .coordinator-overview-workspace .head-overview-grid .case-summary-item { background: transparent !important; }
 
     html[data-theme="dark"] .case-chat-action {
         background: #1f7f32;
@@ -2030,11 +2018,15 @@
         .head-case-details .case-detail-view > .grid { grid-template-columns: minmax(0, 1fr); }
         .head-case-details .case-detail-view > .grid > aside { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .head-case-details .head-overview-grid { grid-template-columns: minmax(0, 1fr); }
+        .coordinator-overview-workspace .head-overview-grid { grid-template-columns: minmax(0, 1fr); }
         .head-case-details #case-actions { grid-column: 1 / -1; }
     }
     @media (max-width: 680px) {
         .head-case-details .case-wrap { padding: 12px; }
         .head-case-details .case-summary-grid { grid-template-columns: 1fr 1fr; }
+        .coordinator-overview-workspace .head-overview-grid .case-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .coordinator-overview-workspace .head-overview-grid .case-summary-item:nth-child(3n) { border-right: 1px solid var(--border-primary, #e1e9df); }
+        .coordinator-overview-workspace .head-overview-grid .case-summary-item:nth-child(2n) { border-right: 0; }
         .head-case-details .case-summary-item:nth-child(4n) { border-right: 1px solid var(--border-primary, #e1e9df); }
         .head-case-details .case-summary-item:nth-child(2n) { border-right: 0; }
         .head-case-details .case-detail-view > .grid > aside { grid-template-columns: 1fr; }
@@ -2045,7 +2037,7 @@
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
 </head>
 
-<body class="{{ $readOnlyDetails ? 'case-readonly-mode' : '' }} {{ $embeddedReformation ? 'reformation-workspace-embed' : '' }} {{ $embeddedCaseActions ? 'case-actions-workspace-embed' : '' }} {{ $isHeadViewer ? 'head-case-details' : '' }}">
+<body class="{{ $readOnlyDetails ? 'case-readonly-mode' : '' }} {{ $embeddedReformation ? 'reformation-workspace-embed' : '' }} {{ $embeddedCaseActions ? 'case-actions-workspace-embed' : '' }} {{ $isHeadViewer ? 'head-case-details' : '' }} {{ in_array($viewerRoleKey, ['coordinator', 'reformation-coordinator'], true) ? 'coordinator-overview-workspace' : '' }}">
     <div class="dashboard-shell">
         @include('layouts.sidebar')
         <div class="case-page app-content">
@@ -2064,7 +2056,6 @@
                     <button class="case-section-tab" type="button" data-case-tab-target="hearings" aria-pressed="false">Hearings</button>
                     <button class="case-section-tab" type="button" data-case-tab-target="timeline" aria-pressed="false">Timeline</button>
                 </nav>
-                <p class="case-tab-empty" data-case-tab-empty role="status" hidden>No details are available for this view.</p>
                 @endif
 
                 <div class="status-banner" id="caseStatusBanner" data-case-tab="overview" data-status="{{ $caseStatusSlug }}"
@@ -2170,18 +2161,6 @@
                 </div>
                 @endif
 
-                @if (!empty($resubmission) && !empty($resubmission['revision_fields']))
-                <div class="revision-banner">
-                    <strong><i class="bi bi-arrow-repeat"></i> Resubmitted after revision</strong>
-                    <div class="revised-parts">
-                        {{ date('M d, Y h:i A', strtotime($resubmission['created_at'])) }}                        &middot; Revised:
-                        @foreach ($resubmission['revision_fields'] as $revisedField)
-                        <span class="chip">{{ $revisionFieldLabels[$revisedField] ?? ucwords(str_replace('_', ' ', $revisedField)) }}</span>
-                        @endforeach
-                    </div>
-                </div>
-                @endif
-
                 @if ($isHeadViewer)
                 @php
                     $headNewest = static function (array $rows, array $fields): ?string {
@@ -2207,11 +2186,25 @@
                 @endphp
                 @endif
 
+                @if (!empty($resubmission))
+                <div class="revision-banner case-overview-revision-banner" data-case-tab="overview">
+                    <strong><i class="bi bi-arrow-repeat"></i> Resubmitted after revision</strong>
+                    <div class="revised-parts">
+                        {{ date('M d, Y h:i A', strtotime($resubmission['created_at'])) }} &middot; Revised:
+                        @forelse (($resubmission['revision_fields'] ?? []) as $revisedField)
+                        <span class="chip">{{ $revisionFieldLabels[$revisedField] ?? ucwords(str_replace('_', ' ', $revisedField)) }}</span>
+                        @empty
+                        <span class="chip">Details updated</span>
+                        @endforelse
+                    </div>
+                </div>
+                @endif
+
                 <div class="grid">
                     <div>
                         <div class="head-overview-grid">
                         <section class="panel case-content-section" id="case-overview" data-case-tab="overview">
-                            @if ($isHeadViewer)
+                            @if ($isHeadViewer || in_array($viewerRoleKey, ['coordinator', 'reformation-coordinator'], true))
                             <div class="head-summary-title">
                                 <h2>Case Summary</h2>
                                 <span class="head-last-updated"><i class="bi bi-clock-history"></i> Last updated {{ $caseUpdatedAt ? date('M d, Y h:i A', strtotime($caseUpdatedAt)) : 'Not recorded' }}</span>
@@ -2220,14 +2213,14 @@
                             <h2>Case Overview</h2>
                             @endif
                             <div class="case-summary-grid">
-                                @if ($isHeadViewer)
+                                @if ($isHeadViewer || in_array($viewerRoleKey, ['coordinator', 'reformation-coordinator'], true))
                                 <div class="case-summary-item"><div class="label">Case Number</div><div class="value">{{ $case['case_number'] }}</div></div>
                                 <div class="case-summary-item"><div class="label">Status</div><div class="value"><span class="status-pill status-{{ status_class($caseStatus) }}">{{ case_status_label($caseStatus) }}</span></div></div>
                                 @endif
                                 <div class="case-summary-item"><div class="label">Classification</div><div class="value">{{ $case['case_classification'] ?: 'Unclassified' }}</div></div>
                                 <div class="case-summary-item"><div class="label">{!! $isReformationCoordinator || !empty($case['assigned_reformation_coordinator_account_id']) ? 'Reformation Coordinator' : 'Discipline Coordinator' !!}</div><div class="value">{{ $isReformationCoordinator || !empty($case['assigned_reformation_coordinator_account_id']) ? person_name($case['reformation_coordinator_first_name'], $case['reformation_coordinator_last_name']) : person_name($case['coordinator_first_name'], $case['coordinator_last_name']) }}</div></div>
                                 <div class="case-summary-item"><div class="label">{!! $isStaffAssisted ? 'Encoded' : 'Submitted' !!}</div><div class="value">{{ date('M d, Y h:i A', strtotime($case['submitted_at'])) }}</div></div>
-                                @if ($isHeadViewer)
+                                @if ($isHeadViewer || in_array($viewerRoleKey, ['coordinator', 'reformation-coordinator'], true))
                                 <div class="case-summary-item"><div class="label">Complainant Type</div><div class="value">{{ other_label($case['complainant_type'] ?? 'Student', $case['complainant_type_other'] ?? null) }}</div></div>
                                 <div class="case-summary-item"><div class="label">Incident Date</div><div class="value">{{ !empty($case['incident_datetime']) ? date('M d, Y h:i A', strtotime($case['incident_datetime'])) : 'Not recorded' }}</div></div>
                                 <div class="case-summary-item"><div class="label">Source</div><div class="value">{{ case_source_label($case) }}</div></div>
@@ -2237,7 +2230,7 @@
                                 @endif
                             </div>
                         </section>
-                        @if ($isHeadViewer)
+                        @if ($isHeadViewer || in_array($viewerRoleKey, ['coordinator', 'reformation-coordinator'], true))
                         <section class="panel case-content-section" id="case-progress" data-case-tab="overview">
                             <h2>Case Progress</h2>
                             <div class="head-case-progress-list" aria-label="Case workflow progress">
@@ -3588,6 +3581,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         </section>
                     </aside>
                 </div>
+                @if (!$embeddedReformation && !$embeddedCaseActions)
+                <p class="case-tab-empty" data-case-tab-empty role="status" hidden>No details are available for this view.</p>
+                @endif
             </main>
         </div>
     </div>

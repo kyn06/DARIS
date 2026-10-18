@@ -1426,7 +1426,7 @@
         })();
     </script>
     @if ($viewerRoleKey === 'coordinator')
-    <script src="{{ asset('js/coordinator-case-actions.js') }}?v=20261018o"></script>
+    <script src="{{ asset('js/coordinator-case-actions.js') }}?v=20261019a"></script>
     @endif
     @if ($viewerRoleKey === 'reformation-coordinator')
     <script src="{{ asset('js/reformation-case-actions.js') }}?v=20261016b"></script>
