@@ -272,9 +272,12 @@
         .draft-status { color:var(--text-muted, #617060); font-size:12px; }
         .draft-status.is-error { color:var(--status-danger-text, #a92c23); }
         .draft-evidence-note { color:var(--text-muted, #657064); font-size:12px; margin:7px 0 0; }
-        .profile-locked-note p { color: var(--text-muted, #536052); font-size: 12px; line-height: 1.4; margin: 0; padding: 0; }
+        .profile-locked-note { margin: 0 0 10px; min-width: 0; width: 100%; }
+        .profile-locked-note p { box-sizing: border-box; color: var(--text-muted, #536052); display: block; font-size: 12px; line-height: 1.4; margin: 0; max-width: 100%; overflow-wrap: normal; padding: 0; white-space: normal; word-break: normal; writing-mode: horizontal-tb; }
         .profile-locked-note a { color: var(--accent, #146d20); font-weight: 700; white-space: nowrap; }
         .profile-locked-note .profile-locked-missing { background: var(--status-warning-bg, #fff4d6); border-color: var(--status-warning-border, #f0d48a); color: var(--status-warning-text, #8a5a00); margin-top: 8px; }
+        .complaint-form .complainant-name-field { margin: 0 0 12px; min-width: 0; width: 100%; }
+        .complaint-form .complainant-name-field input { box-sizing: border-box; max-width: 100%; width: 100%; }
         .field.is-profile-locked input, .field.is-profile-locked select { background: var(--surface-secondary, #f3f6f2) !important; color: var(--text-secondary, #2f4a2c) !important; cursor: not-allowed; }
     </style>
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
@@ -321,22 +324,22 @@
                 </div>
                 <section class="form-section" id="complainantSection" data-wizard-step="1">
                     <div class="complaint-section-heading"><span><i class="bi bi-person-badge"></i></span><div><h2>Complainant Information</h2></div></div>
+                    <div class="profile-locked-note">
+                        <p><i class="bi bi-lock" aria-hidden="true"></i> <span>Account details are read-only.</span> <a href="{{ route('settings.index') }}" data-settings-link>Update in Settings</a>.</p>
+                        @if (!empty($accountProfile['missing']))
+                            <p class="profile-locked-missing" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Missing in Settings: {{ implode(', ', $accountProfile['missing']) }}.</p>
+                        @endif
+                    </div>
+                    <div class="field complainant-name-field">
+                        <label for="complainant_name">Full Name <span class="required">*</span></label>
+                        <input id="complainant_name" name="complainant_name" value="{{ $complainantName }}" required readonly>
+                        {!! field_error_html($fieldErrors, 'complainant_name') !!}
+                    </div>
                     <div class="form-grid">
                         <input id="complainant_type" type="hidden" name="complainant_type" value="{{ $complainantType }}">
-                        <div class="field full profile-locked-note">
-                            <p><i class="bi bi-lock" aria-hidden="true"></i> Account details are read-only. <a href="{{ route('settings.index') }}" data-settings-link>Update in Settings</a>.</p>
-                            @if (!empty($accountProfile['missing']))
-                                <p class="profile-locked-missing" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Missing in Settings: {{ implode(', ', $accountProfile['missing']) }}.</p>
-                            @endif
-                        </div>
                             <x-forms.other-specify class="full" data-complainant-types="Others" name="complainant_type_other" label="Complainant Type" input-id="complainant_type_other"
                                 :value="$old['complainant_type_other'] ?? ''" :shown="$complainantType === 'Others'" placeholder="e.g. Alumni association officer, contractor, visiting researcher" />
                             {!! field_error_html($fieldErrors, 'complainant_type_other') !!}
-                        <div class="field">
-                            <label for="complainant_name">Full Name <span class="required">*</span></label>
-                            <input id="complainant_name" name="complainant_name" value="{{ $complainantName }}" required readonly>
-                            {!! field_error_html($fieldErrors, 'complainant_name') !!}
-                        </div>
                         <div class="field">
                             <label for="complainant_gender">Sex</label>
                             <x-forms.sex-select id="complainant_gender" name="complainant_gender" :value="\App\Helpers\Sex::normalize($complainantGender)" :disabled="true" />

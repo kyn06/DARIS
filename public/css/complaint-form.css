@@ -411,6 +411,7 @@
     .complaint-form .form-grid > .field {
         grid-column: auto;
     }
+
 }
 
 @media (max-width: 760px) {

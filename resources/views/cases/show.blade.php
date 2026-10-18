@@ -1962,6 +1962,15 @@
     }
     .head-case-details .case-detail-view > .grid > div,
     .head-case-details .case-detail-view > .grid > aside { display: grid; gap: 12px; min-width: 0; }
+    .head-case-details .head-overview-grid { display: grid; gap: 12px; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
+    .head-case-details .head-overview-grid > .panel { margin: 0; min-width: 0; }
+    .head-case-details .head-case-progress-list { display: grid; gap: 7px; }
+    .head-case-details .head-case-progress-step { align-items: center; border: 1px solid transparent; border-radius: 8px; display: grid; gap: 9px; grid-template-columns: 28px minmax(0, 1fr); padding: 7px; }
+    .head-case-details .head-case-progress-step.current { background: var(--surface-accent, #f0f8ee); border-color: var(--border-primary, #b8d8b3); }
+    .head-case-details .head-case-progress-dot { align-items: center; background: var(--surface-secondary, #edf1ec); border-radius: 50%; color: var(--text-muted, #728071); display: flex; height: 28px; justify-content: center; width: 28px; }
+    .head-case-details .head-case-progress-step.done .head-case-progress-dot { background: var(--accent, #1a8c2b); color: var(--text-on-accent, #fff); }
+    .head-case-details .head-case-progress-title { color: var(--text-primary, #273526); font-size: 12px; font-weight: 800; }
+    .head-case-details .head-case-progress-note { color: var(--text-muted, #6a7768); font-size: 10.5px; margin-top: 2px; }
     .head-case-details .case-content-section,
     .head-case-details .case-slot > .panel,
     .head-case-details #reformation-records-slot > .panel { margin: 0; }
@@ -2020,6 +2029,7 @@
     @media (max-width: 1050px) {
         .head-case-details .case-detail-view > .grid { grid-template-columns: minmax(0, 1fr); }
         .head-case-details .case-detail-view > .grid > aside { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .head-case-details .head-overview-grid { grid-template-columns: minmax(0, 1fr); }
         .head-case-details #case-actions { grid-column: 1 / -1; }
     }
     @media (max-width: 680px) {
@@ -2042,9 +2052,8 @@
             @include('layouts.topbar', ['pageTitle' => $case['case_number']])
 
             <main class="case-wrap case-detail-view {!! $viewerRoleKey === 'coordinator' ? 'discipline-workspace' : '' !!}">
-                <div style="margin-bottom:14px"><a class="btn btn-secondary"
-                        href="{{ route('cases.index') }}"><i class="bi bi-arrow-left"></i> Back to Case
-                        Management</a></div>
+                <div style="margin-bottom:14px"><a class="btn btn-primary"
+                        href="{{ route('cases.index') }}"><i class="bi bi-arrow-left"></i> Back to Case Management</a></div>
                 @if (!$embeddedReformation && !$embeddedCaseActions)
                 <nav class="case-section-nav" aria-label="Case detail views" data-case-tab-nav>
                     <button class="case-section-tab active" type="button" data-case-tab-target="overview" aria-pressed="true">Overview</button>
@@ -2200,6 +2209,7 @@
 
                 <div class="grid">
                     <div>
+                        <div class="head-overview-grid">
                         <section class="panel case-content-section" id="case-overview" data-case-tab="overview">
                             @if ($isHeadViewer)
                             <div class="head-summary-title">
@@ -2227,6 +2237,21 @@
                                 @endif
                             </div>
                         </section>
+                        @if ($isHeadViewer)
+                        <section class="panel case-content-section" id="case-progress" data-case-tab="overview">
+                            <h2>Case Progress</h2>
+                            <div class="head-case-progress-list" aria-label="Case workflow progress">
+                                @foreach (progress_steps($caseStatus) as $stage)
+                                    @php $stageDone = stage_done($caseStatus, $stage); $stageCurrent = (string) $caseStatus === (string) $stage; @endphp
+                                    <div class="head-case-progress-step {!! $stageDone ? 'done' : '' !!} {!! $stageCurrent ? 'current' : '' !!}" {!! $stageCurrent ? 'aria-current="step"' : '' !!}>
+                                        <span class="head-case-progress-dot">@if ($stageDone)<i class="bi bi-check-lg" aria-hidden="true"></i>@endif</span>
+                                        <span><span class="head-case-progress-title">{{ case_status_label($stage) }}</span><br><span class="head-case-progress-note">{{ $stageCurrent ? 'Current status' : ($stageDone ? 'Completed' : 'Pending') }}</span></span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </section>
+                        @endif
+                        </div>
 
                         @if ($isStaffAssisted)
                         <section class="panel case-content-section intake-panel" id="case-intake" data-case-tab="complaint">
@@ -2391,7 +2416,7 @@
                                     <div class="label">Location</div>
                                     <div class="value">{{ $case['incident_location'] }}</div>
                                 </div>
-                                <details class="respondent-record" style="grid-column:1 / -1">
+                                <details class="respondent-record" open style="grid-column:1 / -1">
                                     <summary>Details</summary>
                                     <div class="respondent-record-body">
                                         <div class="value long-case-text">{!! nl2br(h($case['complaint_details'])) !!}</div>
@@ -2409,7 +2434,7 @@
                                     $rtype = $respondent['respondent_type'] ?? 'Student';
                                     $respondentUnknown = ($respondent['identity_status'] ?? 'known') === 'unknown';
                                 @endphp
-                                <details class="respondent-record">
+                                <details class="respondent-record" open>
                                     <summary>{{ person_display_name($respondent) }} · {{ $respondentUnknown ? 'Identity not known' : other_label($rtype, $respondent['respondent_type_other'] ?? null) }}</summary>
                                     <div class="respondent-record-body">
                                     @include('cases.partials.person-identity', ['person' => $respondent, 'kind' => 'respondent'])
@@ -2603,7 +2628,7 @@
                                         <div class="muted">Address: {{ $witness['address'] }}</div>
                                     @endif
                                     @if (($witness['statement'] ?? '') !== '')
-                                        <details class="respondent-record">
+                                        <details class="respondent-record" open>
                                             <summary>Statement</summary>
                                             <div class="respondent-record-body">
                                                 <div class="value long-case-text">{!! nl2br(e($witness['statement'])) !!}</div>
@@ -2678,7 +2703,7 @@ $statementAttachments = \App\Models\CounterStatement::attachments((int) $stateme
                                         <div class="value">{{ trim($statement['account_first_name'] . ' ' . $statement['account_last_name']) }} ({{ $statement['respondent_account_id'] ?? '-' }})</div>
                                     </div>
                                     @endif
-                                    <details class="respondent-record" style="grid-column:1 / -1">
+                                    <details class="respondent-record" open style="grid-column:1 / -1">
                                         <summary>Statement Content</summary>
                                         <div class="respondent-record-body">
                                             <div class="value long-case-text" style="white-space:pre-wrap">{!! nl2br(h($statement['content'] ?? '')) !!}</div>
@@ -2726,7 +2751,7 @@ $statementAttachments = \App\Models\CounterStatement::attachments((int) $stateme
                                             </div>
                                         </div>
                                         @if (trim((string) ($statement['complaint_response_content'] ?? '')) !== '')
-                                        <details class="respondent-record" style="grid-column:1 / -1">
+                                        <details class="respondent-record" open style="grid-column:1 / -1">
                                             <summary>Complainant Response
                                                 @if (!empty($statement['complaint_response_submitted_at']))
                                                     <span class="badge-status active">Submitted {{ date('M d, Y h:i A', strtotime($statement['complaint_response_submitted_at'])) }}</span>

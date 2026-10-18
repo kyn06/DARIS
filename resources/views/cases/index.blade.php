@@ -41,18 +41,21 @@
     .source-badge { background: var(--surface-secondary, #f2f6f1); border: 1px solid var(--border-primary, #dce5da); border-radius: 999px; color: var(--text-secondary, #123c1b); display: inline-block; font-size: 11.5px; padding: 3px 9px; white-space: nowrap; }
     .source-badge[data-source="staff-assisted"] { background: #fff4d6; border-color: #f1d9a0; color: #7a5200; }
     html[data-theme="dark"] .source-badge[data-source="staff-assisted"] { background: rgba(255, 196, 64, .14); border-color: rgba(255, 196, 64, .35); color: #ffd47a; }
+    .case-filter-row { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; min-width: 0; }
     #caseFilters {
         align-items: center;
         background: none;
         border: none;
         box-shadow: none;
         display: flex;
+        flex: 2 1 460px;
         flex-wrap: wrap;
         gap: 10px;
         justify-content: flex-end;
+        min-width: min(100%, 340px);
         padding: 0;
         position: relative;
-        width: 100%;
+        width: auto;
     }
 
     .status-filter {
@@ -279,9 +282,10 @@
     .case-filter-chips {
         align-items: center;
         display: flex;
-        flex: 1 0 100%;
+        flex: 1 1 280px;
         flex-wrap: wrap;
         gap: 6px;
+        min-width: min(100%, 220px);
         min-height: 0;
     }
 
@@ -319,6 +323,9 @@
     .case-filter-chip button:hover { background: rgba(26, 157, 0, .14); }
 
     @media (max-width: 640px) {
+        #caseFilters,
+        .case-filter-chips { flex-basis: 100%; }
+
         .filters-popover {
             width: calc(100vw - 32px);
         }
@@ -340,6 +347,8 @@
 
         <main class="case-wrap">
             <section class="filter-panel">
+                <div class="case-filter-row">
+                <div class="case-filter-chips" id="caseStatusChips" aria-label="Selected case statuses"></div>
                 <form id="caseFilters" method="GET" action="{{ route('cases.index') }}" data-sicms-validate data-sicms-datefrom="date_from" data-sicms-dateto="date_to">
     <div class="sicms-search sicms-search-grow">
         <i class="bi bi-search sicms-search-icon" aria-hidden="true"></i>
@@ -438,7 +447,7 @@
                         </div>
                     </div>
                 </form>
-                <div class="case-filter-chips" id="caseStatusChips" aria-label="Selected case statuses"></div>
+                </div>
                 @if ($filterError)
                     <div class="filter-error" role="alert">{{ $filterError }}</div>
                 @endif

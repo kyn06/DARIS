@@ -137,7 +137,17 @@ class HearingController extends Controller
             'remarks' => '',
         ];
 
-        $result = ($existingEventId !== '' && preg_match('/^[A-Za-z0-9_\-]{3,}$/', $existingEventId))
+        $hasExistingEvent = $existingEventId !== '' && preg_match('/^[A-Za-z0-9_\-]{3,}$/', $existingEventId);
+        $meetAccessApplied = false;
+        if ($hasExistingEvent && GoogleCalendarService::isGoogleMeetLink($existingLink)) {
+            $access = $service->requireHostFirstMeetAccess($existingLink);
+            if (empty($access['success'])) {
+                return response()->json(['success' => false, 'message' => $access['message']], 409);
+            }
+            $meetAccessApplied = true;
+        }
+
+        $result = $hasExistingEvent
             ? $service->updateEvent($existingEventId, $pseudoHearing)
             : $service->createEvent($pseudoHearing, true);
 
@@ -145,10 +155,23 @@ class HearingController extends Controller
             return response()->json(['success' => false, 'message' => $result['message']], 500);
         }
 
+        $meetLink = trim((string) ($result['hangout_link'] ?? $existingLink));
+        if (GoogleCalendarService::isGoogleMeetLink($meetLink) && !$meetAccessApplied) {
+            $access = $service->requireHostFirstMeetAccess($meetLink);
+            if (empty($access['success'])) {
+                if (!$hasExistingEvent && !empty($result['event_id'])) {
+                    $service->deleteEvent($result['event_id']);
+                }
+                return response()->json(['success' => false, 'message' => $access['message']], 409);
+            }
+            $meetAccessApplied = true;
+        }
+
         return response()->json([
             'success' => true,
             'google_event_id' => $result['event_id'] ?? $existingEventId,
-            'meet_link' => $result['hangout_link'] ?? $existingLink,
+            'meet_link' => $meetLink,
+            'meet_access_restricted' => $meetAccessApplied,
         ]);
     }
 

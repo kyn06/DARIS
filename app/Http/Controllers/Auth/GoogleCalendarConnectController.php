@@ -71,9 +71,9 @@ class GoogleCalendarConnectController extends Controller
             $service->recordOfficeConnector($accountId);
         }
 
-        $message = 'Google Calendar, Gmail, and Drive connected'
+        $message = 'Google connected'
             . (!empty($result['email']) ? ' (' . $result['email'] . ')' : '')
-            . '. New hearings will be added to the calendar automatically, and encrypted backups can be uploaded to Drive.';
+            . '. Calendar, Gmail, and Drive are ready.';
 
         $redirect = redirect()->route('settings.index');
 
@@ -84,7 +84,7 @@ class GoogleCalendarConnectController extends Controller
             if (empty($bind['success'])) {
                 $redirect->with('cal_error', $bind['message']);
             } else {
-                $message .= ' ' . $bind['message'];
+                $message .= ' Google sign-in linked.';
             }
         }
 

@@ -12,7 +12,11 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
+use Throwable;
 
 /**
  * Chat & messaging (every role). One thread per account pair; staff may start
@@ -105,6 +109,20 @@ class MessageController extends Controller
         $receiverId = (int) $request->input('receiver_account_id', 0);
         $message = trim((string) $request->input('message', ''));
         $isAjax = $this->isAjax($request);
+        $uploadValidation = Validator::make($request->all(), [
+            'attachments' => ['sometimes', 'array', 'max:10'],
+            'attachments.*' => ['file', 'max:10240'],
+        ], [
+            'attachments.max' => 'You can attach up to 10 files to one message.',
+            'attachments.*.max' => 'Each attachment must be 10 MB or smaller.',
+        ]);
+        if ($uploadValidation->fails()) {
+            $error = $uploadValidation->errors()->first();
+            return $isAjax
+                ? response()->json(['success' => false, 'message' => $error], 422)
+                : redirect()->back()->withInput()->with('case_errors', [$error]);
+        }
+        $uploadedFiles = array_values(array_filter($request->file('attachments', [])));
 
         if ($complaintId > 0) {
             $case = CaseRecord::findCase($complaintId);
@@ -119,16 +137,46 @@ class MessageController extends Controller
                 ? response()->json(['success' => false, 'readOnly' => true, 'message' => Message::ARCHIVED_READ_ONLY_MESSAGE], 403)
                 : response(Message::ARCHIVED_READ_ONLY_MESSAGE, 403);
         }
-        if ($message === '' || $receiverId <= 0 || !$peer) {
+        if (($message === '' && !$uploadedFiles) || $receiverId <= 0 || !$peer) {
             if ($isAjax) {
-                return response()->json(['success' => false, 'message' => 'Please select a valid recipient and enter a message.'], 422);
+                return response()->json(['success' => false, 'message' => 'Please select a valid recipient and enter a message or attachment.'], 422);
             }
 
             return redirect()->to($complaintId > 0 ? route('cases.show') . '?id=' . $complaintId : route('messages.index'))
-                ->with('case_errors', ['Please select a valid recipient and enter a message.']);
+                ->with('case_errors', ['Please select a valid recipient and enter a message or attachment.']);
         }
 
         $createdMessage = Message::createMessage((int) $user['account_id'], $receiverId, $message);
+        if ($createdMessage && $uploadedFiles) {
+            $storedPaths = [];
+            try {
+                foreach ($uploadedFiles as $file) {
+                    $storedName = bin2hex(random_bytes(24));
+                    $path = $file->storeAs('message-attachments', $storedName, 'local');
+                    if (!$path) {
+                        throw new \RuntimeException('Unable to store an attachment.');
+                    }
+                    $storedPaths[] = $path;
+                    DB::table('message_attachments')->insert([
+                        'message_id' => (int) $createdMessage['message_id'],
+                        'original_filename' => mb_substr($file->getClientOriginalName(), 0, 255),
+                        'file_path' => $path,
+                        'mime_type' => $file->getMimeType() ?: 'application/octet-stream',
+                        'file_size' => (int) $file->getSize(),
+                        'created_at' => now()->format('Y-m-d H:i:s'),
+                    ]);
+                }
+            } catch (Throwable $exception) {
+                foreach ($storedPaths as $path) {
+                    Storage::disk('local')->delete($path);
+                }
+                DB::table('message_attachments')->where('message_id', (int) $createdMessage['message_id'])->delete();
+                DB::table('case_messages')->where('message_id', (int) $createdMessage['message_id'])->delete();
+                report($exception);
+                $error = 'The message could not be sent because an attachment could not be saved.';
+                return $isAjax ? response()->json(['success' => false, 'message' => $error], 500) : response($error, 500);
+            }
+        }
 
         Notification::notifyNewMessage($receiverId, trim($user['first_name'] . ' ' . $user['last_name']),
             'messages/index.php?conversation_id=' . (int) $user['account_id']);
@@ -146,6 +194,32 @@ class MessageController extends Controller
         }
 
         return redirect()->to(route('cases.show') . '?id=' . $complaintId)->with('case_message', 'Message sent.');
+    }
+
+    public function attachment(Request $request, int $attachment): \Symfony\Component\HttpFoundation\Response
+    {
+        $accountId = (int) $request->user()->account_id;
+        $file = DB::table('message_attachments')
+            ->join('case_messages', 'case_messages.message_id', '=', 'message_attachments.message_id')
+            ->where('message_attachments.attachment_id', $attachment)
+            ->where('case_messages.complaint_id', 0)
+            ->where(function ($query) use ($accountId) {
+                $query->where('case_messages.sender_account_id', $accountId)
+                    ->orWhere('case_messages.receiver_account_id', $accountId);
+            })
+            ->first(['message_attachments.file_path', 'message_attachments.original_filename', 'message_attachments.mime_type']);
+
+        if (!$file || !Storage::disk('local')->exists($file->file_path)) {
+            return response('Attachment not found.', 404);
+        }
+
+        $filename = str_replace(["\r", "\n", '"'], ['', '', "'"], basename(str_replace('\\', '/', $file->original_filename)));
+        AuditLog::record($request->user()->getAttributes(), 'Message Attachment Access', 'Downloaded message attachment ' . $filename . '.');
+        return Storage::disk('local')->download($file->file_path, $filename, [
+            'Content-Type' => $file->mime_type ?: 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
     }
 
     public function start(Request $request): JsonResponse|RedirectResponse|Response
