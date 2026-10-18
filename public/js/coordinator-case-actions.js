@@ -70,7 +70,8 @@
         const style = document.createElement('style');
         style.id = 'coordinatorRespondentUpdateStyles';
         style.textContent = `
-            #coordinatorCaseActionHost .coordinator-respondent-update .case-modal { display:flex; flex-direction:column; overflow:hidden; padding:16px; width:min(1280px, calc(100vw - 28px)); }
+            #coordinatorCaseActionHost .coordinator-respondent-update .case-modal { display:flex; flex-direction:column; overflow:hidden; padding:16px; transition:width .2s ease; width:min(720px, calc(100vw - 28px)); }
+            #coordinatorCaseActionHost .coordinator-respondent-update.is-respondent-update .case-modal { width:min(1280px, calc(100vw - 28px)); }
             #coordinatorCaseActionHost .coordinator-respondent-update .action-form { display:flex; flex:1 1 auto; flex-direction:column; min-height:0; }
             #coordinatorCaseActionHost .coordinator-respondent-update .case-modal-body { max-height:none; min-height:0; overflow-y:auto; padding:0 5px 2px 0; }
             #coordinatorCaseActionHost .coordinator-respondent-update .case-update-respondent-grid { display:grid; gap:8px 10px; grid-template-columns:repeat(4, minmax(0, 1fr)); }
@@ -81,9 +82,9 @@
             #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-field label { color:#34443a; display:block; font-size:12px; font-weight:600; margin:0 0 3px; }
             #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-field input, #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-field select, #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-field textarea { box-sizing:border-box; min-height:38px; width:100%; }
             #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-field.is-wide, #coordinatorCaseActionHost .coordinator-respondent-update .student-account-results { grid-column:1 / -1; }
-            #coordinatorCaseActionHost .coordinator-respondent-update .case-modal-actions { align-items:center; background:#fff; border-top:1px solid #e1e9e1; bottom:0; justify-content:flex-start; margin:8px -16px -16px; padding:10px 16px; position:sticky; z-index:2; }
+            #coordinatorCaseActionHost .coordinator-respondent-update .case-modal-actions { align-items:center; background:#fff; border-top:1px solid #e1e9e1; bottom:0; justify-content:flex-end; margin:8px -16px -16px; padding:10px 16px; position:sticky; z-index:2; }
             #coordinatorCaseActionHost .coordinator-respondent-update .case-modal-actions .btn { align-items:center; border-radius:8px; display:inline-flex; gap:7px; justify-content:center; min-height:40px; min-width:132px; padding:0 16px; }
-            #coordinatorCaseActionHost .coordinator-respondent-update .case-modal-actions .btn-assign { background:#16803b; border-color:#16803b; box-shadow:0 2px 5px rgba(23, 107, 56, .24); color:#fff; }
+            #coordinatorCaseActionHost .coordinator-respondent-update .case-modal-actions .btn-assign { background:#16803b; border-color:#16803b; box-shadow:0 2px 5px rgba(23, 107, 56, .24); color:#fff; margin-left:0; }
             #coordinatorCaseActionHost .coordinator-respondent-update .case-modal-actions .btn-assign:hover { background:#0f6830; border-color:#0f6830; }
             html[data-theme="dark"] #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-section { background:var(--surface-secondary, #1c2920); border-color:var(--border-primary, #395142); }
             html[data-theme="dark"] #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-section-title { color:#8fe29d; }
@@ -508,6 +509,7 @@
         const syncUpdateType = () => {
             const isRespondentUpdate = type?.value === 'additional_details';
             const isOther = type?.value === 'other';
+            overlay.classList.toggle('is-respondent-update', isRespondentUpdate);
             if (otherWrap) otherWrap.hidden = !isOther;
             if (other) {
                 other.disabled = !isOther;

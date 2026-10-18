@@ -12,7 +12,7 @@
     <style>
     body {
         align-items: stretch;
-        justify-content: flex-start;
+        justify-content: flex-end;
         background: var(--bg-page, #f5f7f4);
         color: var(--text-primary, #172017);
         padding: 0;
@@ -526,8 +526,11 @@
         flex-direction: column;
         overflow: hidden;
         padding: 16px;
-        width: min(1280px, calc(100vw - 28px));
+        transition: width .2s ease;
+        width: min(720px, calc(100vw - 28px));
     }
+
+    #updateModalOverlay.is-respondent-update .case-modal { width: min(1280px, calc(100vw - 28px)); }
 
     #updateModalOverlay .action-form { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
 
@@ -561,6 +564,7 @@
         border-color: #16803b;
         box-shadow: 0 2px 5px rgba(23, 107, 56, .24);
         color: #fff;
+        margin-left: 0;
     }
 
     #updateModalOverlay .case-modal-actions .btn-assign:hover { background: #0f6830; border-color: #0f6830; }
@@ -4534,6 +4538,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
         const syncUpdateFields = () => {
             const isRespondentUpdate = updateType?.value === 'additional_details';
             const isOtherUpdate = updateType?.value === 'other';
+            document.getElementById('updateModalOverlay')?.classList.toggle('is-respondent-update', isRespondentUpdate);
             if (updateTypeOtherWrap) updateTypeOtherWrap.hidden = !isOtherUpdate;
             if (updateTypeOther) {
                 updateTypeOther.disabled = !isOtherUpdate;
