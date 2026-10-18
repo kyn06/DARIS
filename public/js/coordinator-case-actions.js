@@ -380,6 +380,10 @@
     };
 
     const openDecisionModal = (entry) => {
+        // Decision-modal styling used to be installed only after opening an
+        // Add Case Update form.  Resolve/Escalate can be the first action a
+        // coordinator selects, so install the shared popup styles here too.
+        ensureCoordinatorRespondentUpdateStyles();
         const isResolve = entry.action === 'resolve';
         const fieldName = isResolve ? 'outcome' : 'remarks';
         const fieldId = isResolve ? 'coordinatorResolutionOutcome' : 'coordinatorEscalationReason';
