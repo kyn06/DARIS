@@ -810,7 +810,7 @@
         <section id="analyticsView" {!! !$headAnalyticsOnly && $mode !== 'analytics' ? 'hidden' : '' !!}>
         <section class="report-section" aria-labelledby="case-summary-title">
             <div class="section-heading">
-                <div><h2 id="case-summary-title">Case Summary</h2><p class="section-caption">Overview of cases in the selected period.</p></div>
+                <div><h2 id="case-summary-title">Case Summary</h2></div>
             </div>
             <div class="cards analytics-summary-grid">
             @foreach ([
@@ -834,7 +834,7 @@
 
         <section class="report-section hearing-section" aria-labelledby="hearing-summary-title">
             <div class="section-heading">
-                <div><h2 id="hearing-summary-title">Hearing Summary</h2><p class="section-caption">Current hearing activity for the selected period.</p></div>
+                <div><h2 id="hearing-summary-title">Hearing Summary</h2></div>
             </div>
             <div class="hearing-stats">
                 @foreach ([['Scheduled Hearings', 'scheduled_hearings', 'bi-calendar-event'], ['Hearings Today', 'hearings_today', 'bi-play-circle'], ['Completed Hearings', 'completed_hearings', 'bi-check-circle']] as [$label, $key, $icon])
@@ -848,7 +848,7 @@
 
         <div class="filter-error" id="reportFilterError" {!! empty($errors) ? 'hidden' : '' !!}>{{ implode(' ', $errors) }}</div>
 
-        <div class="section-heading"><div><h2>Case Analytics</h2><p class="section-caption">Distribution and volume of cases.</p></div></div>
+        <div class="section-heading"><div><h2>Case Analytics</h2></div></div>
         <section class="charts analytics-chart-grid" aria-label="Report charts">
             @foreach ([
                 ['casesByMonth', 'Cases by Month', 'Monthly case volume'],
@@ -871,7 +871,7 @@
 
         <section class="report-section sex-disaggregated" aria-labelledby="sex-disaggregated-title">
             <div class="section-heading">
-                <div><h2 id="sex-disaggregated-title"><i class="bi bi-gender-ambiguous"></i> Sex-Disaggregated Data</h2><p class="section-caption">Distribution of complainants and respondents.</p></div>
+                <div style="margin-top: 10px"><h2 id="sex-disaggregated-title"><i class="bi bi-gender-ambiguous"></i> Sex-Disaggregated Data</h2></div>
                 <div class="sex-data-range">Year Range: <span id="sexDataRange">{{ $sexRange }}</span></div>
             </div>
             <div class="charts sex-charts">

@@ -12,25 +12,25 @@
     }
 @endphp
 <div class="case-row-actions">
-    <a class="btn case-view-details" href="{{ $detailsUrl }}" aria-label="View details for {{ $case['case_number'] ?? 'case' }}">
-        <i class="bi bi-eye" aria-hidden="true"></i><span>View Details</span>
-    </a>
-    @if ($actions || $showPendingApprovalNotice || $showCoordinatorActionMenu || $showReformationActionMenu || $showStaffActionMenu)
-        <div class="row-actions-menu">
-            <button class="btn case-actions-trigger" type="button" aria-label="Open actions for {{ $case['case_number'] ?? 'case' }}" aria-haspopup="menu" aria-expanded="false"
-                @if ($showCoordinatorActionMenu || $showReformationActionMenu || $showStaffActionMenu)
-                    data-case-action-source="{{ route('cases.show') }}?id={{ (int) ($case['complaint_id'] ?? 0) }}"
-                @endif
-                @if ($showCoordinatorActionMenu)
-                    data-coordinator-allowed-actions="{{ implode(',', $case['coordinator_allowed_actions'] ?? []) }}"
-                @endif>
-                <span>Actions</span><i class="bi bi-chevron-down" aria-hidden="true"></i>
-            </button>
-            <div class="case-actions-menu" role="menu" aria-label="Case actions"
-                @if ($showCoordinatorActionMenu) data-original-case-actions @endif
-                @if ($showReformationActionMenu) data-reformation-action-menu @endif
-                @if ($showStaffActionMenu) data-staff-action-menu @endif
-                @if ($showStaffActionMenu) data-staff-case-status="{{ $case['status'] ?? '' }}" @endif>
+    <div class="row-actions-menu">
+        <button class="btn case-actions-trigger" type="button" aria-label="Open actions for {{ $case['case_number'] ?? 'case' }}" aria-haspopup="menu" aria-expanded="false"
+            @if ($showCoordinatorActionMenu || $showReformationActionMenu || $showStaffActionMenu)
+                data-case-action-source="{{ route('cases.show') }}?id={{ (int) ($case['complaint_id'] ?? 0) }}"
+            @endif
+            @if ($showCoordinatorActionMenu)
+                data-coordinator-allowed-actions="{{ implode(',', $case['coordinator_allowed_actions'] ?? []) }}"
+            @endif>
+            <span>Actions</span><i class="bi bi-chevron-down" aria-hidden="true"></i>
+        </button>
+        <div class="case-actions-menu" role="menu" aria-label="Case actions"
+            @if ($showCoordinatorActionMenu) data-original-case-actions @endif
+            @if ($showReformationActionMenu) data-reformation-action-menu @endif
+            @if ($showStaffActionMenu) data-staff-action-menu @endif
+            @if ($showStaffActionMenu) data-staff-case-status="{{ $case['status'] ?? '' }}" @endif>
+            <a href="{{ $detailsUrl }}" role="menuitem" aria-label="View details for {{ $case['case_number'] ?? 'case' }}">
+                <i class="bi bi-eye" aria-hidden="true"></i>
+                <span class="case-actions-item-content"><span class="case-actions-item-label">View Details</span></span>
+            </a>
                 @if ($showPendingApprovalNotice)
                     <p class="case-actions-lock-notice" role="status">
                         <i class="bi bi-hourglass-split" aria-hidden="true"></i>
@@ -88,11 +88,6 @@
                         </div>
                     @endforeach
                 @endif
-            </div>
         </div>
-    @else
-        <button class="btn case-actions-trigger" type="button" disabled aria-haspopup="menu" title="No actions are currently available">
-            <span>Actions</span><i class="bi bi-chevron-down" aria-hidden="true"></i>
-        </button>
-    @endif
+    </div>
 </div>
