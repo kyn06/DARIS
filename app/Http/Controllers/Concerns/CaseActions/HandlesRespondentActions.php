@@ -100,6 +100,14 @@ trait HandlesRespondentActions
             session()->put('case_errors', ['Please select a valid respondent.']);
             $this->redirectTo($this->caseRedirect($complaintId));
         }
+        if (!empty($respondent['invitation_verified_at']) || !empty($respondent['linked_account_id'])) {
+            session()->put('case_errors', ['This respondent has already verified their invitation.']);
+            $this->redirectTo($this->caseRedirect($complaintId));
+        }
+        if (empty($respondent['invitation_token']) && empty($respondent['invited_at'])) {
+            session()->put('case_errors', ['No invitation has been sent to this respondent yet. Use Send Invitation first.']);
+            $this->redirectTo($this->caseRedirect($complaintId));
+        }
         $this->sendRespondentInvitation($complaintId, $respondent, (string) ($respondent['email'] ?? ''), $caseLabel, true);
     }
 
@@ -260,8 +268,12 @@ trait HandlesRespondentActions
         $caseLabel = $context->caseLabel;
         $caseStatus = $context->caseStatus;
         $actorAccountId = $context->actorAccountId;
-        if ($caseStatus === 'Submitted') {
-            session()->put('case_errors', ['Assign a coordinator to this case before forwarding it to the respondents.']);
+        if ($caseStatus !== 'Under Investigation') {
+            session()->put('case_errors', ['Case information can only be forwarded while the case is Under Investigation.']);
+            $this->redirectTo($this->caseRedirect($complaintId));
+        }
+        if ($this->roleKey() !== 'coordinator') {
+            session()->put('case_errors', ['Only the assigned Discipline Coordinator can forward case information to respondents.']);
             $this->redirectTo($this->caseRedirect($complaintId));
         }
 

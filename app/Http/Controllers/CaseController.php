@@ -274,8 +274,12 @@ class CaseController extends Controller
         $linkedForwardAccounts = array_values(array_filter($respondentAccounts,
             fn ($account) => !empty($account['linked_account_id']) && !empty($account['invitation_verified_at'])
                 && ($account['account_status'] ?? '') === 'active' && in_array(($account['account_role'] ?? ''), CaseRecord::RESPONDENT_ACCOUNT_ROLES, true)));
-        $emailOnlyForwardAccounts = array_values(array_filter($respondentAccounts,
-            fn ($account) => empty($account['invitation_verified_at']) && trim((string) ($account['email'] ?? '')) !== ''));
+        // A recipient must independently verify their invitation; an email or
+        // pending invitation never grants case access.
+        $canForwardToRespondents = $viewerRoleKey === 'coordinator'
+            && $assignedCoordinator
+            && $caseStatus === 'Under Investigation'
+            && !empty($linkedForwardAccounts);
 
         // Counter-statement submissions are grouped into one timeline entry.
         $history = $viewData['history'];
@@ -379,8 +383,8 @@ class CaseController extends Controller
                 'final_information' => 'Final information (outcome / action taken / remarks)',
             ],
             'linkedForwardAccounts' => $linkedForwardAccounts,
-            'emailOnlyForwardAccounts' => $emailOnlyForwardAccounts,
-            'hasLinkedAccounts' => !empty($linkedForwardAccounts) || !empty($emailOnlyForwardAccounts),
+            'canForwardToRespondents' => $canForwardToRespondents,
+            'hasLinkedAccounts' => !empty($linkedForwardAccounts),
             // Sections with nothing recorded are hidden; the section nav uses the same flags.
             'caseHearings' => $caseHearings,
             'hasRespondents' => !empty($viewData['respondents']),
@@ -2267,6 +2271,16 @@ private function respondentRowForAction($complaintId, $respondentId) {
         $recordedEmail = strtolower(trim((string) ($respondent['email'] ?? '')));
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $email !== $recordedEmail) {
             session()->put('case_errors', ['A valid respondent email address is required before sending the invitation.']);
+            $this->redirectTo($this->caseRedirect($complaintId));
+        }
+
+        if (!empty($respondent['invitation_verified_at']) || !empty($respondent['linked_account_id'])) {
+            session()->put('case_errors', ['This respondent has already verified their invitation.']);
+            $this->redirectTo($this->caseRedirect($complaintId));
+        }
+        if (!$isResend && !empty($respondent['invitation_token'])
+            && !CaseRecord::invitationIsExpired($respondent['invited_at'] ?? '')) {
+            session()->put('case_errors', ['A valid invitation is already pending for this respondent. Use Resend Invitation if a replacement link is needed.']);
             $this->redirectTo($this->caseRedirect($complaintId));
         }
 

@@ -2486,7 +2486,42 @@
                                     @endphp
                                     @if ($canInviteRespondent && $inviteAccount && !$hideUnlinkedForHead)
                                     <div class="respondent-account-panel">
-                                        @if (empty($inviteAccount['invitation_verified_at']))
+                                        @if (!empty($inviteAccount['invitation_verified_at']) && !empty($inviteAccount['linked_account_id']))
+                                        <div class="respondent-account-copy">
+                                            <span class="respondent-account-badge is-active"><i class="bi bi-patch-check"></i> Invitation verified</span>
+                                            <span>Linked DARIS account: {{ $inviteAccount['account_email'] }}.
+                                                @if (!empty($inviteAccount['released_at']))
+                                                    Case information forwarded on {{ date('M d, Y h:i A', strtotime((string) $inviteAccount['released_at'])) }}.
+                                                @else
+                                                    The case has not been forwarded to this respondent yet, so they cannot view it.
+                                                @endif
+                                            </span>
+                                        </div>
+                                        @elseif (!empty($inviteAccount['invitation_token']) || !empty($inviteAccount['invited_at']))
+                                        @php
+                                            $invitedTs = !empty($inviteAccount['invited_at']) ? strtotime((string) $inviteAccount['invited_at']) : false;
+                                            $inviteExpiresTs = $invitedTs !== false ? $invitedTs + \App\Models\CaseRecord::INVITATION_VALID_HOURS * 3600 : false;
+                                            $inviteExpired = $invitedTs === false || empty($inviteAccount['invitation_token'])
+                                                || \App\Models\CaseRecord::invitationIsExpired((string) $inviteAccount['invited_at']);
+                                        @endphp
+                                        <div class="respondent-account-copy">
+                                            @if ($inviteExpired)
+                                                <span class="respondent-account-badge is-expired"><i class="bi bi-clock-history"></i> Invitation expired</span>
+                                                <span>The respondent has not verified the invitation. Send a replacement link.</span>
+                                            @else
+                                                <span class="respondent-account-badge is-pending"><i class="bi bi-hourglass-split"></i> Pending acceptance</span>
+                                                <span>The invitation expires {{ date('M d, Y h:i A', $inviteExpiresTs) }}.</span>
+                                            @endif
+                                        </div>
+                                        <form class="action-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
+                                            @darisCsrf
+                                            <input type="hidden" name="case_action" value="resend_respondent_invite">
+                                            <input type="hidden" name="respondent_id" value="{!! (int) $respondent['respondent_id'] !!}">
+                                            <button class="btn btn-secondary" type="submit" data-swal-confirm="A new invitation link will be emailed to {{ $respondent['email'] }}. Any earlier link will stop working.">
+                                                <i class="bi bi-envelope-arrow-up"></i> Resend Invitation
+                                            </button>
+                                        </form>
+                                        @else
                                         @php $accountMatch = $respondentAccountMatches[(int) $respondent['respondent_id']] ?? null; @endphp
                                         <div class="respondent-account-copy">
                                             <span class="respondent-account-badge is-none"><i class="bi bi-person-dash"></i> No linked DARIS account</span>
@@ -2513,48 +2548,6 @@
                                                 <i class="bi bi-envelope-plus"></i> Send Invitation
                                             </button>
                                             @endunless
-                                        </div>
-                                        @elseif (!empty($inviteAccount['account_pending_activation']) && ($inviteAccount['account_status'] ?? '') !== 'active')
-                                        @php
-                                            $invitedTs = !empty($inviteAccount['invited_at']) ? strtotime((string) $inviteAccount['invited_at']) : false;
-                                            $inviteExpiresTs = $invitedTs !== false ? $invitedTs + \App\Models\CaseRecord::INVITATION_VALID_HOURS * 3600 : false;
-                                            $inviteExpired = $invitedTs === false || empty($inviteAccount['invitation_token'])
-                                                || \App\Models\CaseRecord::invitationIsExpired((string) $inviteAccount['invited_at']);
-                                        @endphp
-                                        <div class="respondent-account-copy">
-                                            @if ($invitedTs === false || empty($inviteAccount['invitation_token']))
-                                                <span class="respondent-account-badge is-expired"><i class="bi bi-envelope-x"></i> Not activated</span>
-                                                <span>No valid activation link has been sent to {{ $inviteAccount['account_email'] }}.</span>
-                                            @elseif ($inviteExpired)
-                                                <span class="respondent-account-badge is-expired"><i class="bi bi-clock-history"></i> Invitation expired</span>
-                                                <span>The link sent to {{ $inviteAccount['account_email'] }} expired on {{ date('M d, Y h:i A', $inviteExpiresTs) }}. The respondent has not activated their account.</span>
-                                            @else
-                                                <span class="respondent-account-badge is-pending"><i class="bi bi-hourglass-split"></i> Pending activation</span>
-                                                <span>The link sent to {{ $inviteAccount['account_email'] }} expires {{ date('M d, Y h:i A', $inviteExpiresTs) }}.</span>
-                                            @endif
-                                        </div>
-                                        <form method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}">
-                                            @darisCsrf
-                                            <input type="hidden" name="case_action" value="resend_respondent_invite">
-                                            <input type="hidden" name="respondent_id" value="{!! (int) $respondent['respondent_id'] !!}">
-                                            <button class="btn btn-secondary" type="submit" data-swal-confirm="A new activation link will be emailed to {{ $inviteAccount['account_email'] }}. Any earlier link will stop working.">
-                                                <i class="bi bi-envelope-arrow-up"></i> Resend Invitation
-                                            </button>
-                                        </form>
-                                        @else
-                                        <div class="respondent-account-copy">
-                                            @if (($inviteAccount['account_status'] ?? '') === 'active')
-                                            <span class="respondent-account-badge is-active"><i class="bi bi-person-check"></i> Account active</span>
-                                            @else
-                                            <span class="respondent-account-badge is-none"><i class="bi bi-person-slash"></i> Account disabled</span>
-                                            @endif
-                                            <span>Linked DARIS account: {{ $inviteAccount['account_email'] }}.
-                                                @if (!empty($inviteAccount['released_at']))
-                                                    Case information forwarded on {{ date('M d, Y h:i A', strtotime((string) $inviteAccount['released_at'])) }}.
-                                                @else
-                                                    The case has not been forwarded to this respondent yet, so they cannot view it.
-                                                @endif
-                                            </span>
                                         </div>
                                         @endif
                                     </div>
@@ -3501,14 +3494,13 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                         data-sicms-processing-label="Starting Investigation..."><i class="bi bi-play-fill"></i> Start Investigation</button>
                                 </form>
                                 @else
-                                @php $investigationNotStarted = \App\Models\CaseRecord::investigationNotStarted($caseStatus); @endphp
                                 <button type="button" class="btn btn-primary" id="openUpdateModal"
                                     {!! in_array($caseStatus, ['Rejected', 'Escalated', 'Archived'], true) ? 'disabled title="This case is ' . strtolower($caseStatus) . ' and can no longer be updated."' : '' !!}><i class="bi bi-plus-circle"></i> Add Case Update</button>
                                 <button type="button"
                                 class="btn btn-primary"
                                 id="openForwardModal"
                                 style="width:100%"
-                                {!! ($caseLocked || !$hasLinkedAccounts || $investigationNotStarted) ? 'disabled title="' . ($caseLocked ? 'This case is closed.' : ($caseStatus === \App\Models\CaseRecord::STATUS_SUBMITTED ? 'Verify the complaint (assign a discipline coordinator) before forwarding it to respondents.' : ($investigationNotStarted ? 'Available once the assigned discipline coordinator starts the investigation.' : 'Add a respondent with an email, or link a respondent account, before forwarding.'))) . '"' : '' !!}>
+                                {!! !$canForwardToRespondents ? 'disabled title="Forwarding is available only to the assigned Discipline Coordinator while this case is Under Investigation and a respondent has verified an active Student account."' : '' !!}>
                                 <i class="bi bi-send"></i> Forward
                             </button>
                                 @endif
@@ -4307,7 +4299,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
     </div>
     @endif
 
-    @if ($canManageRespondentAccounts)
+    @if ($canForwardToRespondents)
     <div class="case-modal-overlay" id="forwardModalOverlay">
         <div class="case-modal forward-modal" role="dialog" aria-modal="true" aria-labelledby="forwardModalTitle">
             <div class="case-modal-header">
@@ -4335,20 +4327,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         </span>
                     </label>
                     @endforeach
-                    @foreach ($emailOnlyForwardAccounts as $ra)
-                    <label class="forward-respondent-card">
-                        <span>
-                            <strong>{{ strtoupper($ra['full_name']) }}</strong>
-                            <span class="forward-respondent-meta">@if (!empty($ra['student_no'])){{ $ra['student_no'] }} &middot; @endif<a href="mailto:{{ $ra['email'] }}">{{ $ra['email'] }}</a></span>
-                            <span class="forward-respondent-meta"><em>Invitation verification required before case information can be forwarded</em></span>
-                        </span>
-                    </label>
-                    @endforeach
                     </div>
-                    @if (empty($linkedForwardAccounts) && empty($emailOnlyForwardAccounts))
-                    <p class="forward-note">No respondents with an email or linked account are on this case yet.</p>
-                    @elseif (!empty($emailOnlyForwardAccounts))
-                    <p class="forward-note">Use Send Invitation in the Respondents section. The student must verify their Student account before they can be selected here.</p>
+                    @if (count($linkedForwardAccounts) === 1)
+                    <p class="forward-note">This verified respondent will receive the case.</p>
                     @else
                     <p class="forward-note">Only selected respondent(s) will receive the case.</p>
                     @endif
