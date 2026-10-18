@@ -431,6 +431,12 @@
     .chart-breakdown-copy { color: #536052; font-size: 10.5px; line-height: 1.25; min-width: 0; }
     .chart-breakdown-copy strong { color: #263326; font-weight: 700; }
     .chart-breakdown-empty { color: #71806e; font-size: 11px; }
+    html[data-theme="dark"] .chart-breakdown-copy { color: #c5d8c8; }
+    html[data-theme="dark"] .chart-breakdown-copy strong { color: #f0fbf2; }
+    html[data-theme="dark"] .chart-breakdown-empty { color: #b9cfbc; }
+    html[data-theme="dark"] .chart-breakdown {
+        scrollbar-color: rgba(90, 216, 124, .55) transparent;
+    }
     .chart-box.has-breakdown .dashboard-chart-empty { grid-column: 1 / -1; }
     .main-panel .sex-charts-grid { align-items: stretch; grid-auto-rows: 292px; }
     .main-panel .sex-charts-grid > .panel { align-self: stretch; display: flex; flex-direction: column; grid-row: 1; height: 100%; margin: 0 !important; min-height: 0; padding: 14px; position: relative; top: 0; transform: none !important; }
@@ -1312,9 +1318,9 @@ $isHero = $card['key'] === 'total_cases';
             @if ($canViewAnalytics)
             @if ($isCoordinator)
             <section class="panel" style="margin-top:18px;margin-bottom:18px">
-                <div class="section-title"><i class="bi bi-folder-check"></i> My Assigned Cases</div>
+                <div class="section-title"><i class="bi bi-folder-check"></i> My Assigned Cases Requiring Action</div>
                 <div class="hearing-table-wrap">
-                    <table data-page-size="10">
+                    <table data-page-size="5">
                         <thead>
                             <tr>
                                 <th>Case Number</th>
@@ -1327,10 +1333,10 @@ $isHero = $card['key'] === 'total_cases';
                             </tr>
                         </thead>
                         <tbody id="coordinatorCaseRows">
-                            @if (empty($coordinatorAssignedCases))<tr>
-                                <td colspan="7">No assigned cases match the selected filters.</td>
+                            @if (empty($coordinatorAssignedActionCases))<tr>
+                                <td colspan="7">No assigned cases currently require your action.</td>
                             </tr>@endif
-                            @foreach ($coordinatorAssignedCases as $row)
+                            @foreach ($coordinatorAssignedActionCases as $row)
                             <tr>
                                 <td>
                                     {{ $row['case_number'] }}
@@ -1609,10 +1615,13 @@ $profileGateMode = 'popup';
     };
     const dashboardSexColors = { Male: '#1A9D00', Female: '#4338ca', Other: '#e0a800', Unspecified: '#7c8b78' };
     const dashboardCharts = {};
+    const isDarkDashboardTheme = () => document.documentElement.dataset.theme === 'dark';
+    const dashboardChartTextColor = () => isDarkDashboardTheme() ? '#c5d8c8' : '#6b7a67';
+    const dashboardChartGridColor = () => isDarkDashboardTheme() ? 'rgba(200, 225, 204, .26)' : 'rgba(128, 151, 132, .34)';
 
     Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
     Chart.defaults.font.size = 12;
-    Chart.defaults.color = '#6b7a67';
+    Chart.defaults.color = dashboardChartTextColor();
 
     const chartTooltipStyle = {
         backgroundColor: '#123c1b',
@@ -1637,10 +1646,10 @@ $profileGateMode = 'popup';
             ctx.save();
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillStyle = '#123c1b';
+            ctx.fillStyle = isDarkDashboardTheme() ? '#f0fbf2' : '#123c1b';
             ctx.font = '800 26px ' + Chart.defaults.font.family;
             ctx.fillText(String(total), centerX, centerY - 8);
-            ctx.fillStyle = '#6b7a67';
+            ctx.fillStyle = isDarkDashboardTheme() ? '#b9cfbc' : '#6b7a67';
             ctx.font = '600 11px ' + Chart.defaults.font.family;
             ctx.fillText(centerLabel, centerX, centerY + 14);
             ctx.restore();
@@ -1662,7 +1671,7 @@ $profileGateMode = 'popup';
             meta.data.forEach((bar, index) => {
                 const value = +chart.data.datasets[0].data[index];
                 if (!value) return;
-                ctx.fillStyle = '#40513d';
+                ctx.fillStyle = isDarkDashboardTheme() ? '#8de39a' : '#40513d';
                 const x = horizontal ? (bar.x + 10) : bar.x;
                 const y = horizontal ? bar.y : (bar.y - 7);
                 if (horizontal) ctx.textAlign = 'left';
@@ -1785,11 +1794,12 @@ $profileGateMode = 'popup';
                         },
                         ticks: options.rotateLabels
                             ? {
+                                color: dashboardChartTextColor(),
                                 maxRotation: options.rotateLabels,
                                 minRotation: options.rotateLabels,
                                 autoSkip: false
                             }
-                            : {}
+                            : { color: dashboardChartTextColor() }
                     },
                     [valueAxisKey]: {
                         beginAtZero: true,
@@ -1797,10 +1807,11 @@ $profileGateMode = 'popup';
                             display: false
                         },
                         grid: {
-                            color: 'rgba(219, 231, 216, .55)',
+                            color: dashboardChartGridColor(),
                             drawTicks: false
                         },
                         ticks: {
+                            color: dashboardChartTextColor(),
                             precision: 0,
                             padding: 8
                         }
@@ -2008,6 +2019,12 @@ $profileGateMode = 'popup';
                                     Schedule Hearing
                                 </a>
                                 @endif
+                                @if ($isReformationCoordinator)
+                                <a href="{{ route('cases.show') }}?id=${+item.complaint_id}#reformation-work">
+                                    <i class="bi bi-arrow-repeat"></i>
+                                    Reformation Work
+                                </a>
+                                @endif
                             </div>
                         </details>
                     </div>
@@ -2017,7 +2034,7 @@ $profileGateMode = 'popup';
             `
             <tr>
                 <td colspan="7">
-                    No assigned cases match the selected filters.
+                    No assigned cases currently require your action.
                 </td>
             </tr>
         `;

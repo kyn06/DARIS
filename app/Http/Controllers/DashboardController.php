@@ -137,6 +137,18 @@ class DashboardController extends Controller
         $coordinatorAssignedCount = count($coordinatorAssignedCases);
         $hasCoordinatorAssignedCases = $coordinatorAssignedCount > 0;
 
+        // The dashboard list is an action queue, not a history of every case
+        // assigned to the coordinator. Keep the complete set above for the
+        // existing summary cards, but display only the active work that this
+        // role can currently progress.
+        $coordinatorActionStatuses = $isDisciplineCoordinator
+            ? ['Verified', 'Under Investigation']
+            : ($isReformationCoordinator ? ['For Reformation', 'Reformation in Progress'] : []);
+        $coordinatorAssignedActionCases = array_slice(array_values(array_filter(
+            $coordinatorAssignedCases,
+            fn (array $case) => in_array($case['status'] ?? '', $coordinatorActionStatuses, true)
+        )), 0, 5);
+
         $upcomingHearings = [];
         $todaysHearings = 0;
         if ($canViewHearings) {
@@ -204,14 +216,15 @@ class DashboardController extends Controller
             ['label' => 'Submit Complaint', 'href' => route('complaints.create'), 'icon' => 'bi-send-plus', 'roles' => ['student', 'employee', 'private-individual']],
             ['label' => 'My Cases', 'href' => route('complaints.my_cases'), 'icon' => 'bi-folder-check', 'roles' => ['student', 'employee', 'private-individual']],
             ['label' => 'Create User', 'href' => route('accounts.index'), 'icon' => 'bi-person-plus', 'roles' => ['sysad']],
-            ['label' => 'Assign to Discipline Coordinator', 'href' => route('cases.index'), 'icon' => 'bi-person-check', 'roles' => ['admin', 'head-of-sdru', 'sdru-head']],
+            ['label' => 'View Cases', 'href' => route('cases.index'), 'icon' => 'bi-folder2-open', 'roles' => ['admin', 'head-of-sdru', 'sdru-head']],
             ['label' => 'View Cases', 'href' => route('cases.index'), 'icon' => 'bi-folder2-open', 'roles' => ['sdr-staff', 'sdru-staff']],
             ['label' => 'Add Migrated Case', 'href' => route('legacy_cases.create'), 'icon' => 'bi-file-earmark-plus', 'roles' => ['sdr-staff', 'sdru-staff']],
             ['label' => 'Generate Report', 'href' => route('reports.index'), 'icon' => 'bi-file-earmark-bar-graph', 'roles' => ['admin', 'head-of-sdru', 'sdru-head']],
             ['label' => 'Generate Reports', 'href' => route('reports.index'), 'icon' => 'bi-file-earmark-bar-graph', 'roles' => ['sdr-staff', 'sdru-staff']],
             ['label' => 'Schedule Hearing', 'href' => route('hearings.index'), 'icon' => 'bi-calendar-plus', 'roles' => ['admin', 'sdr-staff', 'sdru-staff', 'coordinator', 'head-of-sdru', 'sdru-head']],
             ['label' => 'View Assigned Cases', 'href' => route('cases.index'), 'icon' => 'bi-folder-check', 'roles' => ['coordinator', 'reformation-coordinator']],
-            ['label' => 'Chat', 'href' => route('messages.index'), 'icon' => 'bi-chat-dots', 'roles' => ['sdr-staff', 'sdru-staff', 'coordinator', 'reformation-coordinator']],
+            ['label' => 'Audit Logs', 'href' => route('audit_logs.index'), 'icon' => 'bi-shield-check', 'roles' => ['head-of-sdru', 'sdru-head']],
+            ['label' => 'Chat', 'href' => route('messages.index'), 'icon' => 'bi-chat-dots', 'roles' => ['sdr-staff', 'sdru-staff', 'coordinator', 'reformation-coordinator', 'head-of-sdru', 'sdru-head']],
             ['label' => 'Notifications', 'href' => route('notifications.index'), 'icon' => 'bi-bell', 'roles' => ['coordinator', 'reformation-coordinator']],
             ['label' => 'Cases Involving Me', 'href' => route('student.involving_me'), 'icon' => 'bi-shield-shaded', 'roles' => ['student', 'employee', 'private-individual']],
         ];
@@ -256,7 +269,7 @@ class DashboardController extends Controller
                 'stats' => array_column($statCards, 'value', 'key'),
                 'charts' => $chartData,
                 'rows' => $rows,
-                'assignedCases' => $coordinatorAssignedCases,
+                'assignedCases' => $coordinatorAssignedActionCases,
                 'filters' => $filters,
                 'filterError' => $filterError,
             ], 200, [], JSON_UNESCAPED_SLASHES);
@@ -269,7 +282,7 @@ class DashboardController extends Controller
             'studentCases', 'studentForwardedCases', 'respondentCases', 'respondentRequiredAction',
             'respondentSummary', 'respondentUpcomingHearings', 'filters', 'filterErrors', 'filterError',
             'reportData', 'summary', 'chartData', 'rows', 'options', 'today', 'newComplaintsToday',
-            'coordinatorAssignedCases', 'coordinatorAssignedCount', 'upcomingHearings', 'todaysHearings',
+            'coordinatorAssignedCases', 'coordinatorAssignedActionCases', 'coordinatorAssignedCount', 'upcomingHearings', 'todaysHearings',
             'unreadNotificationCount', 'recentNotifications', 'recentActivities', 'quickActions', 'statCards', 'sysadOverview'
         ));
     }
