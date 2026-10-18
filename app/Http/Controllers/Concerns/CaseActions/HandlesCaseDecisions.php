@@ -214,12 +214,11 @@ trait HandlesCaseDecisions
             && empty($case['reformation_decision'])
             && !$approvalExecution
             && in_array($this->roleKey(), ['head-of-sdru', 'sdru-head'], true)) {
-            $message = 'Record the reformation decision before archiving this resolved case.';
-            if ($isAjax && !$approvalExecution) {
-                $this->jsonExit(['success' => false, 'errors' => [$message]], 422);
-            }
-            session()->put('case_errors', [$message]);
-            $this->redirectTo($this->caseRedirect($complaintId));
+            // For a resolved case, choosing Archive is the Head's decision not
+            // to refer the case to reformation. Record that decision before
+            // moving it to Archived Cases so both resolved-case paths remain
+            // available: archive now, or assign a reformation coordinator.
+            CaseRecord::markNoReformation($complaintId, $remarks, $caseActorAccountId);
         }
 
         CaseRecord::updateStatus($complaintId, 'Archived', $remarks, $caseActorAccountId);

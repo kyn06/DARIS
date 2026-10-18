@@ -459,16 +459,175 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .case-update-respondent-grid {
+    #updateModalOverlay .case-update-respondent-grid {
         display: grid;
-        gap: 8px;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        margin: 8px 0 12px;
+        gap: 8px 10px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        margin: 0;
     }
 
+    .respondent-update-form {
+        display: grid;
+        gap: 8px;
+        grid-template-columns: 1fr;
+        margin-top: 6px;
+    }
+
+    .respondent-update-section {
+        border: 1px solid #dce8dc;
+        border-radius: 7px;
+        background: #fcfefc;
+        padding: 8px 10px 10px;
+    }
+
+    .respondent-update-section-title {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0 0 6px;
+        color: #176b38;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    .respondent-update-section-title i { font-size: 15px; }
+
+    .respondent-update-field {
+        min-width: 0;
+    }
+
+    .respondent-update-field label {
+        display: block;
+        margin: 0 0 3px;
+        color: #34443a;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .respondent-update-field input,
+    .respondent-update-field select,
+    .respondent-update-field textarea,
     .case-update-respondent-grid input,
     .case-update-respondent-grid select {
         min-width: 0;
+        width: 100%;
+        min-height: 38px;
+        box-sizing: border-box;
+    }
+
+    .respondent-update-field textarea { min-height: 62px; }
+
+    .respondent-update-field.is-wide { grid-column: 1 / -1; }
+
+    #respondentUpdateFields .student-account-results { grid-column: 1 / -1; }
+
+    #updateModalOverlay .case-modal {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        padding: 16px;
+        width: min(1280px, calc(100vw - 28px));
+    }
+
+    #updateModalOverlay .action-form { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+
+    #updateModalOverlay .case-modal-body { max-height: none; min-height: 0; overflow-y: auto; padding: 0 5px 2px 0; }
+
+    #updateModalOverlay .case-modal-actions {
+        align-items: center;
+        background: #fff;
+        border-top: 1px solid #e1e9e1;
+        bottom: 0;
+        margin: 8px -16px -16px;
+        padding: 10px 16px;
+        position: sticky;
+        justify-content: flex-start;
+        z-index: 2;
+    }
+
+    #updateModalOverlay .case-modal-actions .btn {
+        align-items: center;
+        border-radius: 8px;
+        display: inline-flex;
+        gap: 7px;
+        justify-content: center;
+        min-height: 40px;
+        min-width: 132px;
+        padding: 0 16px;
+    }
+
+    #updateModalOverlay .case-modal-actions .btn-assign {
+        background: #16803b;
+        border-color: #16803b;
+        box-shadow: 0 2px 5px rgba(23, 107, 56, .24);
+        color: #fff;
+    }
+
+    #updateModalOverlay .case-modal-actions .btn-assign:hover { background: #0f6830; border-color: #0f6830; }
+
+    @media (max-width: 980px) {
+        #updateModalOverlay .case-update-respondent-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 640px) {
+        #updateModalOverlay .case-modal { width: calc(100vw - 18px); }
+
+        #updateModalOverlay .case-update-respondent-grid { grid-template-columns: 1fr; }
+
+        #updateModalOverlay .case-modal-actions .btn { flex: 1 1 0; min-width: 0; }
+    }
+
+    html[data-theme="dark"] .respondent-update-section {
+        background: var(--surface-secondary, #1c2920);
+        border-color: var(--border-primary, #395142);
+    }
+
+    html[data-theme="dark"] .respondent-update-section-title { color: #8fe29d; }
+
+    html[data-theme="dark"] .respondent-update-field label { color: var(--text-primary, #edf6ee); }
+
+    html[data-theme="dark"] #respondentUpdateFields input,
+    html[data-theme="dark"] #respondentUpdateFields select,
+    html[data-theme="dark"] #respondentUpdateFields textarea {
+        background: var(--surface-primary, #162119);
+        border-color: var(--border-primary, #395142);
+        color: var(--text-primary, #edf6ee);
+    }
+
+    html[data-theme="dark"] #respondentUpdateFields select:disabled {
+        background: var(--surface-secondary, #1c2920);
+        color: var(--text-muted, #aab9ad);
+    }
+
+    html[data-theme="dark"] #updateModalOverlay .case-modal-actions {
+        background: var(--surface-primary, #162119);
+        border-top-color: var(--border-primary, #395142);
+    }
+
+    html[data-theme="dark"] #updateModalOverlay .case-modal-actions .btn-secondary {
+        background: var(--surface-secondary, #1c2920);
+        border-color: var(--border-primary, #395142);
+        color: var(--text-primary, #edf6ee);
+    }
+
+    html[data-theme="dark"] #updateModalOverlay .case-modal-actions .btn-assign {
+        background: #24934b;
+        border-color: #38b761;
+        color: #fff;
+    }
+
+    html[data-theme="dark"] #updateModalOverlay .case-modal-actions .btn-secondary:hover,
+    html[data-theme="dark"] #respondentUpdateFields input:hover,
+    html[data-theme="dark"] #respondentUpdateFields select:hover {
+        border-color: #61c879;
+    }
+
+    #updateModalOverlay .case-modal-actions .btn:focus-visible,
+    #respondentUpdateFields input:focus-visible,
+    #respondentUpdateFields select:focus-visible,
+    #respondentUpdateFields textarea:focus-visible {
+        outline: 2px solid #42a85b;
+        outline-offset: 2px;
     }
 
     .student-number-row {
@@ -1747,7 +1906,7 @@
     .case-actions-workspace-embed #app-sidebar,
     .case-actions-workspace-embed .case-page > .app-topbar-container,
     .case-actions-workspace-embed .case-section-nav,
-    .case-actions-workspace-embed .case-detail-view > :not(#case-actions):not(#respondents):not(#witnesses):not(#case-intake) {
+    .case-actions-workspace-embed .case-detail-view > :not(#case-actions):not(#respondents):not(#witnesses):not(#case-intake):not(#updateModalOverlay) {
         display: none !important;
     }
     .case-actions-workspace-embed .case-page { min-height: 0; width: 100%; }
@@ -3353,16 +3512,20 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
 
                             <div class="case-action-group">
                                 <h3 class="case-action-label">{!! $viewerRoleKey === 'coordinator' ? 'Decision' : 'Case Outcome' !!}</h3>
-                                <form class="action-form" method="POST"
-                                    action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
-                                    @darisCsrf
-                                    <div class="outcome-field">
-                                        <label class="case-modal-label" for="caseOutcome">Resolution outcome / reason</label>
-                                        <textarea name="outcome" id="caseOutcome" required placeholder="Explain why this case is being resolved and record the final outcome."></textarea>
-                                    </div>
-                                    <div class="button-row two">
+                                <div class="button-row two">
+                                    <form class="action-form" method="POST"
+                                        action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
+                                        @darisCsrf
+                                        <div class="outcome-field">
+                                            <label class="case-modal-label" for="caseOutcome">Resolution outcome / reason</label>
+                                            <textarea name="outcome" id="caseOutcome" required placeholder="Explain why this case is being resolved and record the final outcome."></textarea>
+                                        </div>
                                         <button class="btn btn-resolve" type="submit" name="case_action" value="{!! $caseStatus === 'Resolved' ? 'reopen' : 'resolve' !!}"
                                             {!! ($caseStatus === 'Under Investigation') ? 'data-swal-confirm="Mark this case as resolved?"' : (($caseStatus === 'Resolved') ? 'data-swal-confirm="Unresolve this case? Its status will return to Under Investigation."' : 'disabled title="Available once the case is Under Investigation."') !!}><i class="bi {!! $caseStatus === 'Resolved' ? 'bi-arrow-counterclockwise' : 'bi-check-lg' !!}"></i> {!! $caseStatus === 'Resolved' ? 'Unresolve Case' : 'Mark as Resolved' !!}</button>
+                                    </form>
+                                    <form class="action-form" method="POST"
+                                        action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
+                                        @darisCsrf
                                         @if ($caseStatus === 'Archived')
                                             <button class="btn btn-archive" type="submit" name="case_action" value="unarchive"
                                                 data-swal-confirm="Unarchive this case? Its previous status will be restored."><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Unarchive Case</button>
@@ -3370,8 +3533,8 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                             <button class="btn btn-archive" type="submit" name="case_action" value="archive"
                                                 {!! in_array($caseStatus, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true) ? 'data-swal-confirm="Archive this case? It will be moved to Archived Cases."' : 'disabled title="Available once the case is Resolved, Escalated, or Rejected."' !!}><i class="bi bi-archive" aria-hidden="true"></i> Archive Case</button>
                                         @endif
-                                    </div>
-                                </form>
+                                    </form>
+                                </div>
                                 <form class="action-form" method="POST"
                                     action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
                                     @darisCsrf
@@ -3980,11 +4143,12 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                     </div>
                     <div id="respondentUpdateFields" hidden>
                     @if (!empty($respondents))
-                    <label class="case-modal-label" for="respondentId">Respondent</label>
-                    <select id="respondentId" name="respondent_id">
-                        <option value="">Select respondent</option>
-                        @foreach ($respondents as $respondent)
-                        <option value="{!! (int) $respondent['respondent_id'] !!}" data-respondent="{{ json_encode([
+                    <div class="respondent-update-field">
+                        <label for="respondentId"><i class="bi bi-person-check"></i> Respondent to update <span class="required">*</span></label>
+                        <select id="respondentId" name="respondent_id">
+                            <option value="">Select respondent</option>
+                            @foreach ($respondents as $respondent)
+                            <option value="{!! (int) $respondent['respondent_id'] !!}" data-respondent="{{ json_encode([
                             'respondent_id' => (int) $respondent['respondent_id'],
                             'respondent_type' => (string) ($respondent['respondent_type'] ?? ''),
                             'respondent_type_other' => (string) ($respondent['respondent_type_other'] ?? ''),
@@ -4002,34 +4166,46 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                             'email' => (string) ($respondent['email'] ?? ''),
                             'address' => (string) ($respondent['address'] ?? ''),
                             'details' => (string) ($respondent['details'] ?? ''),
-                        ], $jsonEncodeFlags) }}">{{ person_display_name($respondent) }} ({{ ($respondent['identity_status'] ?? 'known') === 'unknown' ? 'identity not known; enter their details to identify them' : $respondent['respondent_type'] }})</option>
-                        @endforeach
-                    </select>
+                            ], $jsonEncodeFlags) }}">{{ person_display_name($respondent) }} ({{ ($respondent['identity_status'] ?? 'known') === 'unknown' ? 'identity not known; enter their details to identify them' : $respondent['respondent_type'] }})</option>
+                            @endforeach
+                        </select>
+                    </div>
                     @endif
-                    <div class="case-update-respondent-grid">
+                    <div class="respondent-update-form">
                         <input type="hidden" name="respondent_linked_account_id" value="">
-                        <select name="respondent_type"><option value="">Respondent Type *</option><option>Student</option><option>Employee</option><option>Private Individual</option><option>Other</option></select>
-                        <x-forms.other-specify for="[name=respondent_type]" values="Other" name="respondent_type_other" input-id="updateRespondentTypeOther" label="Respondent Type" placeholder="e.g. Contractor, visitor from another school" />
-                        <input name="respondent_name" placeholder="Full Name *">
-                        <input name="respondent_email" type="email" placeholder="CLSU Email">
-                        <div class="update-respondent-field" data-update-respondent-types="Student">
-                            <div class="student-number-row">
-                                <input name="respondent_student_no" placeholder="Student Number">
-                                <button type="button" class="btn btn-secondary btn-find-student" data-find-student>Find</button>
+                        <section class="respondent-update-section">
+                            <h4 class="respondent-update-section-title"><i class="bi bi-person-vcard"></i> Basic Information</h4>
+                            <div class="case-update-respondent-grid">
+                                <div class="respondent-update-field"><label for="updateRespondentType">Respondent type <span class="required">*</span></label><select id="updateRespondentType" name="respondent_type"><option value="">Select type</option><option>Student</option><option>Employee</option><option>Private Individual</option><option>Other</option></select></div>
+                                <div class="respondent-update-field"><label for="updateRespondentName">Full name <span class="required">*</span></label><input id="updateRespondentName" name="respondent_name" placeholder="Enter full name"></div>
+                                <div class="respondent-update-field"><label for="updateRespondentAge">Age <span class="muted">Optional</span></label><input id="updateRespondentAge" name="respondent_age" type="number" min="1" max="120" placeholder="Enter age"></div>
+                                <div class="respondent-update-field"><label>Sex <span class="muted">Optional</span></label><x-forms.sex-select name="respondent_gender" placeholder="Select sex" aria-label="Respondent sex" /></div>
+                                <div class="respondent-update-field is-wide"><x-forms.other-specify for="[name=respondent_type]" values="Other" name="respondent_type_other" input-id="updateRespondentTypeOther" label="Specify respondent type" placeholder="e.g. Contractor, visitor from another school" /></div>
                             </div>
-                        </div>
-                        <div class="student-account-results" data-update-respondent-types="Student" data-student-results></div>
-                        <div class="update-respondent-field" data-update-respondent-types="Employee">
-                            <input name="respondent_employee_no" placeholder="Employee Number *">
-                        </div>
-                        <input name="respondent_age" type="number" min="1" max="120" placeholder="Age (Optional)">
-                        <x-forms.sex-select name="respondent_gender" placeholder="Sex (Optional)" aria-label="Respondent sex" />
-                        <div class="update-respondent-field" data-update-respondent-types="Student"><input name="respondent_college" placeholder="College (Optional)"></div>
-                        <div class="update-respondent-field" data-update-respondent-types="Student"><input name="respondent_course" placeholder="Course / Program (Optional)"></div>
-                        <div class="update-respondent-field" data-update-respondent-types="Student"><x-forms.year-section-input name="respondent_section" aria-label="Respondent year and section (optional)" /></div>
-                        <input name="respondent_contact" placeholder="Contact Number (Optional)">
-                        <input name="respondent_address" placeholder="Address (Optional)">
-                        <textarea name="respondent_details" rows="2" placeholder="Other Details (Optional)"></textarea>
+                        </section>
+                        <section class="respondent-update-section">
+                            <h4 class="respondent-update-section-title"><i class="bi bi-telephone"></i> Contact Information</h4>
+                            <div class="case-update-respondent-grid">
+                                <div class="respondent-update-field"><label for="updateRespondentEmail">Email address <span class="muted">Optional</span></label><input id="updateRespondentEmail" name="respondent_email" type="email" placeholder="name@example.com"></div>
+                                <div class="respondent-update-field"><label for="updateRespondentContact">Contact number <span class="muted">Optional</span></label><input id="updateRespondentContact" name="respondent_contact" placeholder="Enter contact number"></div>
+                                <div class="respondent-update-field"><label for="updateRespondentAddress">Address <span class="muted">Optional</span></label><input id="updateRespondentAddress" name="respondent_address" placeholder="Enter address"></div>
+                            </div>
+                        </section>
+                        <section class="respondent-update-section">
+                            <h4 class="respondent-update-section-title"><i class="bi bi-person-workspace"></i> <span data-respondent-info-title>Student / Employee Information</span></h4>
+                            <div class="case-update-respondent-grid">
+                                <div class="respondent-update-field update-respondent-field" data-update-respondent-types="Student"><label for="updateRespondentStudentNo">Student number</label><div class="student-number-row"><input id="updateRespondentStudentNo" name="respondent_student_no" placeholder="Student number"><button type="button" class="btn btn-secondary btn-find-student" data-find-student>Find</button></div></div>
+                                <div class="respondent-update-field update-respondent-field" data-update-respondent-types="Employee"><label for="updateRespondentEmployeeNo">Employee number <span class="required">*</span></label><input id="updateRespondentEmployeeNo" name="respondent_employee_no" placeholder="Employee number"></div>
+                                <div class="student-account-results" data-update-respondent-types="Student" data-student-results></div>
+                                <div class="respondent-update-field update-respondent-field" data-update-respondent-types="Student"><label for="updateRespondentCollege">College <span class="muted">Optional</span></label><select id="updateRespondentCollege" name="respondent_college" data-respondent-college data-searchable data-search-placeholder="Search CLSU colleges"><option value="">Select college</option>@foreach (\App\Helpers\Colleges::all() as $collegeOption)<option value="{{ $collegeOption }}">{{ $collegeOption }}</option>@endforeach</select></div>
+                                <div class="respondent-update-field update-respondent-field" data-update-respondent-types="Student"><label for="updateRespondentCourse">Course / program <span class="muted">Optional</span></label><select id="updateRespondentCourse" name="respondent_course" data-respondent-course data-searchable data-search-placeholder="Search programs" data-programs-by-college="{{ json_encode(\App\Helpers\Courses::byCollege(), $jsonEncodeFlags) }}"><option value="">Select a college first</option></select></div>
+                                <div class="respondent-update-field update-respondent-field" data-update-respondent-types="Student"><label>Year and section <span class="muted">Optional</span></label><x-forms.year-section-input name="respondent_section" aria-label="Respondent year and section (optional)" /></div>
+                                <div class="respondent-update-field update-respondent-field" data-update-respondent-types="Employee"><label for="updateRespondentPosition">Position <span class="muted">Optional</span></label><input id="updateRespondentPosition" name="respondent_position" placeholder="Position"></div>
+                                <div class="respondent-update-field update-respondent-field" data-update-respondent-types="Employee"><label for="updateRespondentDepartment">College / office / department <span class="muted">Optional</span></label><x-forms.affiliation-select id="updateRespondentDepartment" name="respondent_department" :value="''" /></div>
+                                <div class="respondent-update-field update-respondent-field" data-update-respondent-types="Private Individual,Other"><label for="updateRespondentAffiliation">Affiliation <span class="muted">Optional</span></label><input id="updateRespondentAffiliation" name="respondent_affiliation" placeholder="Organization or affiliation"></div>
+                                <div class="respondent-update-field is-wide"><label for="updateRespondentDetails">Other details <span class="muted">Optional</span></label><textarea id="updateRespondentDetails" name="respondent_details" rows="2" placeholder="Add any relevant details"></textarea></div>
+                            </div>
+                        </section>
                     </div>
                     </div>
                     <div id="standardCaseUpdateFields">
@@ -4038,13 +4214,16 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                         placeholder="Enter additional details, evidence notes, clarifications, investigation remarks, or administrative information for this case."></textarea>
                     </div>
                     <div id="caseUpdateAttachmentWrap">
-                    <x-forms.upload-input id="caseUpdateAttachments" name="attachments[]" label="Attach Evidence (optional)" :multiple="true" />
+                        <section class="respondent-update-section">
+                            <h4 class="respondent-update-section-title"><i class="bi bi-paperclip"></i> Supporting Evidence <span class="muted">Optional</span></h4>
+                            <x-forms.upload-input id="caseUpdateAttachments" name="attachments[]" label="Supporting files" :multiple="true" />
+                        </section>
                     </div>
                 </div>
                 <div class="case-modal-actions">
-                    <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+                    <button type="button" class="btn btn-secondary" data-close-modal><i class="bi bi-x-lg" aria-hidden="true"></i> Cancel</button>
                     <button class="btn btn-assign" type="submit" name="case_action" value="case_update" data-direct-case-action data-swal-confirm="Add this case update?" data-sicms-processing-label="Saving Case Update..." data-sicms-processing-modal="true"
-                        id="submitCaseUpdate"><i class="bi bi-plus-circle"></i> <span id="submitCaseUpdateLabel">Add Case Update</span></button>
+                        id="submitCaseUpdate"><i class="bi bi-check2-circle"></i> <span id="submitCaseUpdateLabel">Add Case Update</span></button>
                 </div>
             </form>
         </div>
@@ -4316,8 +4495,29 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
         let respondentId = document.getElementById('respondentId');
         let respondentType = document.querySelector('[name="respondent_type"]');
         let detailsField = document.getElementById('caseUpdateDetails');
+        let respondentCollege = document.querySelector('[data-respondent-college]');
+        let respondentCourse = document.querySelector('[data-respondent-course]');
+        let respondentInfoTitle = document.querySelector('[data-respondent-info-title]');
+        const syncRespondentPrograms = (selectedCourse = '') => {
+            if (!respondentCourse) return;
+            let programsByCollege = {};
+            try { programsByCollege = JSON.parse(respondentCourse.dataset.programsByCollege || '{}'); } catch (error) {}
+            const courses = programsByCollege[respondentCollege?.value || ''] || [];
+            respondentCourse.replaceChildren(new Option(courses.length ? 'Select course / program' : 'Select a college first', ''));
+            courses.forEach(course => respondentCourse.add(new Option(course, course, false, course === selectedCourse)));
+            if (selectedCourse && !courses.includes(selectedCourse)) {
+                // Keep an existing stored value selectable while it is being reviewed.
+                respondentCourse.add(new Option(selectedCourse, selectedCourse, true, true));
+            }
+            respondentCourse.disabled = !courses.length && !selectedCourse;
+        };
         const syncRespondentTypeFields = () => {
             const selectedType = respondentType?.value || '';
+            if (respondentInfoTitle) {
+                respondentInfoTitle.textContent = selectedType === 'Student'
+                    ? 'Student Information'
+                    : (selectedType === 'Employee' ? 'Employee Information' : 'Student / Employee Information');
+            }
             document.querySelectorAll('[data-update-respondent-types]').forEach(field => {
                 const allowedTypes = field.dataset.updateRespondentTypes.split(',');
                 field.hidden = !allowedTypes.includes(selectedType);
@@ -4328,7 +4528,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             window.DARISOtherSpecify?.syncAll(document.getElementById('updateModalOverlay') || document);
         };
         respondentType?.addEventListener('change', syncRespondentTypeFields);
+        respondentCollege?.addEventListener('change', () => syncRespondentPrograms());
         syncRespondentTypeFields();
+        syncRespondentPrograms(respondentCourse?.value || '');
         const syncUpdateFields = () => {
             const isRespondentUpdate = updateType?.value === 'additional_details';
             const isOtherUpdate = updateType?.value === 'other';
@@ -4345,7 +4547,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             const submitButton = document.getElementById('submitCaseUpdate');
             const submitLabel = document.getElementById('submitCaseUpdateLabel');
             if (submitButton && submitLabel) {
-                submitLabel.textContent = isRespondentUpdate ? 'Submit Respondent Details' : 'Add Case Update';
+                submitLabel.textContent = isRespondentUpdate ? 'Save Changes' : 'Add Case Update';
                 submitButton.dataset.swalConfirm = isRespondentUpdate
                     ? {!! json_encode('Update this respondent\'s details? They will be applied immediately.', $jsonEncodeFlags) !!}
                     : {!! json_encode(in_array($viewerRoleKey, ['head-of-sdru', 'sdru-head'], true)
@@ -4384,7 +4586,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             if (respondentType) respondentType.value = '';
             syncRespondentTypeFields();
             Object.keys(respondentFieldMap).forEach(name => setRespondentField(name, ''));
-            setRespondentField('respondent_course', '');
+            syncRespondentPrograms();
             setRespondentField('respondent_section', '');
         let linkedAccountField = document.querySelector('[name="respondent_linked_account_id"]');
             if (linkedAccountField) linkedAccountField.value = '';
@@ -4408,7 +4610,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             syncRespondentTypeFields();
             Object.entries(respondentFieldMap).forEach(([name, key]) => setRespondentField(name, data[key]));
             const { course, section } = splitCourseYear(data.course_year);
-            setRespondentField('respondent_course', course);
+            syncRespondentPrograms(course);
             setRespondentField('respondent_section', section);
         };
         respondentId?.addEventListener('change', () => {
@@ -4455,7 +4657,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                     setRespondentField('respondent_name', account.full_name || '');
                     setRespondentField('respondent_student_no', account.student_number);
                     setRespondentField('respondent_college', account.college);
-                    setRespondentField('respondent_course', account.course);
+                    syncRespondentPrograms(account.course);
                     setRespondentField('respondent_section', account.section);
                     setRespondentField('respondent_contact', account.phone_number);
                     setRespondentField('respondent_email', account.email);
@@ -4538,6 +4740,9 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             respondentId = document.getElementById('respondentId');
             respondentType = modal.querySelector('[name="respondent_type"]');
             detailsField = document.getElementById('caseUpdateDetails');
+            respondentCollege = modal.querySelector('[data-respondent-college]');
+            respondentCourse = modal.querySelector('[data-respondent-course]');
+            respondentInfoTitle = modal.querySelector('[data-respondent-info-title]');
             studentLookupBtn = modal.querySelector('[data-find-student]');
             studentResultsBox = modal.querySelector('[data-student-results]');
             studentNumberField = modal.querySelector('[name="respondent_student_no"]');
@@ -4545,6 +4750,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
 
             updateType?.addEventListener('change', syncUpdateFields);
             respondentType?.addEventListener('change', syncRespondentTypeFields);
+            respondentCollege?.addEventListener('change', () => syncRespondentPrograms());
             respondentId?.addEventListener('change', () => {
                 if (linkedAccountField) linkedAccountField.value = '';
                 if (studentResultsBox) studentResultsBox.innerHTML = '';
@@ -4554,6 +4760,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 if (linkedAccountField) linkedAccountField.value = '';
                 if (studentResultsBox) studentResultsBox.innerHTML = '';
             });
+            syncRespondentPrograms(respondentCourse?.value || '');
             studentLookupBtn?.addEventListener('click', async () => {
                 const query = (studentNumberField?.value || '').trim();
                 if (!studentResultsBox) return;

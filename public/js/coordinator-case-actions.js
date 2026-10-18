@@ -32,7 +32,7 @@
         if (document.getElementById('coordinatorCaseActionStyles')) return;
         const style = document.createElement('style');
         style.id = 'coordinatorCaseActionStyles';
-        const relevant = /case-modal|forward-|respondent-account|case-update-|student-number|student-account|find-student|create-account-note|revision-field|upload-input|upload-field|person-identity|required/;
+        const relevant = /case-modal|forward-|respondent-account|case-update-|respondent-update-|student-number|student-account|find-student|create-account-note|revision-field|upload-input|upload-field|person-identity|required/;
         const rules = [];
         const collectRules = (cssRules) => {
             for (const rule of Array.from(cssRules || [])) {
@@ -58,6 +58,57 @@
             }
         }
         style.textContent = rules.join('\n');
+        document.head.appendChild(style);
+    };
+
+    // The coordinator opens a cloned modal in #coordinatorCaseActionHost,
+    // unlike Staff, which opens the source case page in an iframe.  Give the
+    // clone an explicit layout contract instead of depending on CSS-rule
+    // extraction from the fetched document.
+    const ensureCoordinatorRespondentUpdateStyles = () => {
+        if (document.getElementById('coordinatorRespondentUpdateStyles')) return;
+        const style = document.createElement('style');
+        style.id = 'coordinatorRespondentUpdateStyles';
+        style.textContent = `
+            #coordinatorCaseActionHost .coordinator-respondent-update .case-modal { display:flex; flex-direction:column; overflow:hidden; padding:16px; width:min(1280px, calc(100vw - 28px)); }
+            #coordinatorCaseActionHost .coordinator-respondent-update .action-form { display:flex; flex:1 1 auto; flex-direction:column; min-height:0; }
+            #coordinatorCaseActionHost .coordinator-respondent-update .case-modal-body { max-height:none; min-height:0; overflow-y:auto; padding:0 5px 2px 0; }
+            #coordinatorCaseActionHost .coordinator-respondent-update .case-update-respondent-grid { display:grid; gap:8px 10px; grid-template-columns:repeat(4, minmax(0, 1fr)); }
+            #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-form { display:grid; gap:8px; grid-template-columns:1fr; margin-top:6px; }
+            #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-section { background:#fcfefc; border:1px solid #dce8dc; border-radius:7px; padding:8px 10px 10px; }
+            #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-section-title { align-items:center; color:#176b38; display:flex; font-size:13px; font-weight:700; gap:6px; margin:0 0 6px; }
+            #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-field { min-width:0; }
+            #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-field label { color:#34443a; display:block; font-size:12px; font-weight:600; margin:0 0 3px; }
+            #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-field input, #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-field select, #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-field textarea { box-sizing:border-box; min-height:38px; width:100%; }
+            #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-field.is-wide, #coordinatorCaseActionHost .coordinator-respondent-update .student-account-results { grid-column:1 / -1; }
+            #coordinatorCaseActionHost .coordinator-respondent-update .case-modal-actions { align-items:center; background:#fff; border-top:1px solid #e1e9e1; bottom:0; justify-content:flex-start; margin:8px -16px -16px; padding:10px 16px; position:sticky; z-index:2; }
+            #coordinatorCaseActionHost .coordinator-respondent-update .case-modal-actions .btn { align-items:center; border-radius:8px; display:inline-flex; gap:7px; justify-content:center; min-height:40px; min-width:132px; padding:0 16px; }
+            #coordinatorCaseActionHost .coordinator-respondent-update .case-modal-actions .btn-assign { background:#16803b; border-color:#16803b; box-shadow:0 2px 5px rgba(23, 107, 56, .24); color:#fff; }
+            #coordinatorCaseActionHost .coordinator-respondent-update .case-modal-actions .btn-assign:hover { background:#0f6830; border-color:#0f6830; }
+            html[data-theme="dark"] #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-section { background:var(--surface-secondary, #1c2920); border-color:var(--border-primary, #395142); }
+            html[data-theme="dark"] #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-section-title { color:#8fe29d; }
+            html[data-theme="dark"] #coordinatorCaseActionHost .coordinator-respondent-update .respondent-update-field label { color:var(--text-primary, #edf6ee); }
+            html[data-theme="dark"] #coordinatorCaseActionHost .coordinator-respondent-update .case-modal-actions { background:var(--surface-primary, #162119); border-color:var(--border-primary, #395142); }
+            html[data-theme="dark"] #coordinatorCaseActionHost .coordinator-respondent-update .case-modal-actions .btn-assign { background:#24934b; border-color:#38b761; color:#fff; }
+            #coordinatorCaseActionHost .case-decision-modal .case-modal-actions { align-items:center; display:flex; gap:10px; justify-content:flex-end; margin-top:18px; }
+            #coordinatorCaseActionHost .case-decision-modal .case-modal-actions .btn { align-items:center; border-radius:8px; display:inline-flex; font-weight:700; gap:7px; justify-content:center; min-height:40px; padding:0 16px; transition:background-color .15s ease, border-color .15s ease, box-shadow .15s ease; }
+            #coordinatorCaseActionHost .case-decision-modal .case-modal-actions .btn-secondary { background:transparent; border:1px solid #9fb5a2; color:#31503a; }
+            #coordinatorCaseActionHost .case-decision-modal .case-modal-actions .btn-secondary:hover { background:#edf6ee; border-color:#4c8b5b; }
+            #coordinatorCaseActionHost .case-decision-modal .case-modal-actions .btn-resolve { background:#16803b; border-color:#16803b; box-shadow:0 2px 5px rgba(23,107,56,.22); color:#fff; }
+            #coordinatorCaseActionHost .case-decision-modal .case-modal-actions .btn-resolve:hover { background:#0f6830; border-color:#0f6830; }
+            #coordinatorCaseActionHost .case-decision-modal .case-modal-actions .btn-escalate { background:#d97706; border-color:#d97706; box-shadow:0 2px 5px rgba(180,83,9,.22); color:#fff; }
+            #coordinatorCaseActionHost .case-decision-modal .case-modal-actions .btn-escalate:hover { background:#b45309; border-color:#b45309; }
+            #coordinatorCaseActionHost .case-decision-modal .case-modal-actions .btn:focus-visible { outline:3px solid rgba(26,157,0,.3); outline-offset:2px; }
+            #coordinatorCaseActionHost .case-decision-modal .case-modal-actions .btn-escalate:focus-visible { outline-color:rgba(217,119,6,.38); }
+            #coordinatorCaseActionHost .case-decision-modal .case-modal-actions .btn:disabled { cursor:not-allowed; opacity:.62; }
+            html[data-theme="dark"] #coordinatorCaseActionHost .case-decision-modal .case-modal-actions .btn-secondary { border-color:#587060; color:#dce9df; }
+            html[data-theme="dark"] #coordinatorCaseActionHost .case-decision-modal .case-modal-actions .btn-secondary:hover { background:#26392b; border-color:#73c784; }
+            html[data-theme="dark"] #coordinatorCaseActionHost .case-decision-modal .case-modal-actions .btn-resolve { background:#24934b; border-color:#38b761; }
+            html[data-theme="dark"] #coordinatorCaseActionHost .case-decision-modal .case-modal-actions .btn-escalate { background:#d98216; border-color:#f1a23b; }
+            @media (max-width:480px) { #coordinatorCaseActionHost .case-decision-modal .case-modal-actions .btn { flex:1 1 0; min-width:0; padding:0 10px; } }
+            @media (max-width:980px) { #coordinatorCaseActionHost .coordinator-respondent-update .case-update-respondent-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+            @media (max-width:640px) { #coordinatorCaseActionHost .coordinator-respondent-update .case-modal { width:calc(100vw - 18px); } #coordinatorCaseActionHost .coordinator-respondent-update .case-update-respondent-grid { grid-template-columns:1fr; } #coordinatorCaseActionHost .coordinator-respondent-update .case-modal-actions .btn { flex:1 1 0; min-width:0; } }
+        `;
         document.head.appendChild(style);
     };
 
@@ -189,16 +240,6 @@
                 item.setAttribute('role', 'menuitem');
                 item.className = 'case-actions-menu-item';
                 item.dataset.originalActionIndex = String(entries.indexOf(entry));
-                if (entry.action === 'resolve' || entry.action === 'escalate') {
-                    // These decisions need a required explanation. Bind them
-                    // directly so the floating Actions menu cannot swallow the
-                    // click before the decision dialog is opened.
-                    item.addEventListener('click', (event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        openDecisionModal(entry);
-                    });
-                }
                 const icon = entry.trigger?.querySelector('i, .bi') || entry.submitter?.querySelector('i, .bi');
                 if (icon) {
                     const iconCopy = document.createElement('i');
@@ -277,6 +318,10 @@
         if (!source) throw new Error('The original case form is not available for this action.');
         const overlay = source.cloneNode(true);
         overlay.hidden = false;
+        if (entry.modal === 'updateModalOverlay') {
+            overlay.classList.add('coordinator-respondent-update');
+            ensureCoordinatorRespondentUpdateStyles();
+        }
 
         const form = overlay.querySelector('form');
         const trigger = entry.trigger;
@@ -342,7 +387,7 @@
             : 'Explain why this case is being escalated.';
 
         const overlay = document.createElement('div');
-        overlay.className = 'case-modal-overlay case-action-modal-overlay';
+        overlay.className = 'case-modal-overlay case-action-modal-overlay case-decision-modal';
         overlay.hidden = true;
         const dialog = document.createElement('section');
         dialog.className = 'case-modal';
@@ -385,7 +430,7 @@
         cancel.type = 'button';
         cancel.className = 'btn btn-secondary';
         cancel.setAttribute('data-coordinator-close-modal', '');
-        cancel.textContent = 'Cancel';
+        cancel.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i> Cancel';
         const submit = document.createElement('button');
         submit.type = 'submit';
         submit.className = isResolve ? 'btn btn-resolve' : 'btn btn-escalate';
@@ -394,7 +439,9 @@
         submit.dataset.swalConfirm = isResolve
             ? 'Submit this resolution for Head SDRU approval?'
             : 'Submit this escalation for Head SDRU approval?';
-        submit.textContent = isResolve ? 'Submit Resolution' : 'Submit Escalation';
+        submit.innerHTML = isResolve
+            ? '<i class="bi bi-check2-circle" aria-hidden="true"></i> Submit Resolution'
+            : '<i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Confirm Escalation';
         actions.append(cancel, submit);
         form.append(body, actions);
         dialog.append(header, form);
@@ -425,9 +472,30 @@
         const findButton = form?.querySelector('[data-find-student]');
         const submitLabel = form?.querySelector('#submitCaseUpdateLabel');
         const submitButton = form?.querySelector('#submitCaseUpdate');
+        const respondentCollege = form?.querySelector('[data-respondent-college]');
+        const respondentCourse = form?.querySelector('[data-respondent-course]');
+        const respondentInfoTitle = form?.querySelector('[data-respondent-info-title]');
+        let programsByCollege = {};
+        try { programsByCollege = JSON.parse(respondentCourse?.dataset.programsByCollege || '{}'); } catch { programsByCollege = {}; }
+        const syncPrograms = (selectedCourse = '') => {
+            if (!respondentCourse) return;
+            const courses = programsByCollege[respondentCollege?.value || ''] || [];
+            respondentCourse.replaceChildren(new Option(courses.length ? 'Select course / program' : 'Select a college first', ''));
+            courses.forEach((course) => respondentCourse.add(new Option(course, course, false, course === selectedCourse)));
+            if (selectedCourse && !courses.includes(selectedCourse)) {
+                // Preserve a legacy value already saved on this respondent.
+                respondentCourse.add(new Option(selectedCourse, selectedCourse, true, true));
+            }
+            respondentCourse.disabled = !courses.length && !selectedCourse;
+        };
 
         const syncRespondentType = () => {
             const selected = respondentType?.value || '';
+            if (respondentInfoTitle) {
+                respondentInfoTitle.textContent = selected === 'Student'
+                    ? 'Student Information'
+                    : (selected === 'Employee' ? 'Employee Information' : 'Student / Employee Information');
+            }
             form.querySelectorAll('[data-update-respondent-types]').forEach((field) => {
                 field.hidden = !field.dataset.updateRespondentTypes.split(',').includes(selected);
                 if (field.hidden) {
@@ -450,7 +518,7 @@
             if (standardFields) standardFields.hidden = isRespondentUpdate;
             if (respondentId) respondentId.required = isRespondentUpdate;
             if (details) details.required = !isRespondentUpdate;
-            if (submitLabel) submitLabel.textContent = isRespondentUpdate ? 'Submit Respondent Details' : 'Add Case Update';
+            if (submitLabel) submitLabel.textContent = isRespondentUpdate ? 'Save Changes' : 'Add Case Update';
             if (submitButton) submitButton.dataset.swalConfirm = isRespondentUpdate
                 ? 'Update this respondent’s details? They will be applied immediately.'
                 : 'Submit this case update for head approval?';
@@ -465,6 +533,7 @@
             ]) setValue(form, name, '');
             if (linkedAccount) linkedAccount.value = '';
             if (studentResults) studentResults.replaceChildren();
+            syncPrograms();
             syncRespondentType();
         };
         const fillRespondent = () => {
@@ -499,7 +568,7 @@
             syncRespondentType();
             for (const [name, key] of Object.entries(fields)) setValue(form, name, respondent[key]);
             const [course = '', section = ''] = String(respondent.course_year || '').split('|').map((part) => part.trim());
-            setValue(form, 'respondent_course', course);
+            syncPrograms(course);
             setValue(form, 'respondent_section', section);
         };
         const renderStudentResults = (accounts) => {
@@ -530,7 +599,7 @@
                     setValue(form, 'respondent_name', account.full_name);
                     setValue(form, 'respondent_student_no', account.student_number);
                     setValue(form, 'respondent_college', account.college);
-                    setValue(form, 'respondent_course', account.course);
+                    syncPrograms(account.course);
                     setValue(form, 'respondent_section', account.section);
                     setValue(form, 'respondent_contact', account.phone_number);
                     setValue(form, 'respondent_email', account.email);
@@ -550,6 +619,7 @@
 
         type?.addEventListener('change', syncUpdateType);
         respondentType?.addEventListener('change', syncRespondentType);
+        respondentCollege?.addEventListener('change', () => syncPrograms());
         respondentId?.addEventListener('change', () => {
             if (linkedAccount) linkedAccount.value = '';
             studentResults?.replaceChildren();
@@ -588,6 +658,7 @@
             }
         });
         syncRespondentType();
+        syncPrograms(respondentCourse?.value || '');
         syncUpdateType();
         fillRespondent();
     };
@@ -654,6 +725,19 @@
         }
     };
 
+    // Archive/unarchive share the on-page outcome form with Resolve.  Build a
+    // small action-only form so that Resolve's required outcome field cannot
+    // block an archive request from the coordinator Actions menu.
+    const submitSimpleAction = (entry) => {
+        const form = document.createElement('form');
+        form.method = entry.form.method || 'POST';
+        form.action = entry.form.action;
+        entry.form.querySelectorAll('input[type="hidden"]').forEach((input) => form.append(input.cloneNode(true)));
+        const submitter = entry.submitter.cloneNode(true);
+        form.append(submitter);
+        void submitAction(form, submitter);
+    };
+
     // Capture menu-item clicks before the floating Actions-menu handler moves
     // the menu back into its table row. Resolve/Escalate (and every other
     // coordinator action with fields) can then reliably open its form popup.
@@ -686,6 +770,11 @@
         if (!entry || !sourceDocument) return;
         try {
             if (entry.kind === 'modal') cloneOriginalModal(entry, sourceDocument);
+            else if (entry.action === 'resolve' || entry.action === 'escalate') {
+                openDecisionModal(entry);
+            } else if (entry.action === 'archive' || entry.action === 'unarchive') {
+                submitSimpleAction(entry);
+            }
             else {
                 const hasInputs = [...entry.form.querySelectorAll('input, select, textarea')].some((field) =>
                     !['hidden', 'submit', 'button'].includes(field.type) && !field.disabled && field.getClientRects().length
