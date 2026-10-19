@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
-    <link rel="stylesheet" href="{{ asset('css/sysad-security.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('css/sysad-security.css') }}?v=6">
 </head>
 <body>
     <div class="dashboard-shell">
@@ -56,30 +56,6 @@
                                                 <td>{{ $roleRow['count'] }}</td>
                                             </tr>
                                         @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        </section>
-
-                        <section class="security-panel" id="sign-in-activity" aria-labelledby="securityActivityHeading">
-                            <header class="security-panel-heading">
-                                <span class="security-panel-icon"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
-                                <div><h2 id="securityActivityHeading">Recent Successful Sign-ins</h2><p>Latest sign-ins recorded by the application.</p></div>
-                            </header>
-                            <div class="security-table-wrap">
-                                <table class="security-table security-signin-table">
-                                    <thead><tr><th>User</th><th>Role</th><th>IP Address</th><th>Date and Time</th></tr></thead>
-                                    <tbody>
-                                        @forelse ($recentSignIns as $signIn)
-                                            <tr>
-                                                <td>{{ $signIn['user_name'] ?: 'Unknown user' }}</td>
-                                                <td>{{ ucwords(str_replace(['-', '_'], ' ', $signIn['user_role'] ?? '')) }}</td>
-                                                <td>{{ $signIn['ip_address'] ?: 'Unavailable' }}</td>
-                                                <td>{{ !empty($signIn['created_at']) ? date('M d, Y h:i A', strtotime($signIn['created_at'])) : 'Unavailable' }}</td>
-                                            </tr>
-                                        @empty
-                                            <tr><td colspan="4" class="security-table-empty">No successful sign-ins have been recorded yet.</td></tr>
-                                        @endforelse
                                     </tbody>
                                 </table>
                             </div>
@@ -147,6 +123,30 @@
 
                     </div>
                 </div>
+
+                <section class="security-panel" id="sign-in-activity" aria-labelledby="securityActivityHeading">
+                    <header class="security-panel-heading">
+                        <span class="security-panel-icon"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
+                        <div><h2 id="securityActivityHeading">Recent Successful Sign-ins</h2><p>Latest sign-ins recorded by the application.</p></div>
+                    </header>
+                    <div class="security-table-wrap">
+                        <table class="security-table security-signin-table">
+                            <thead><tr><th>User</th><th>Role</th><th>IP Address</th><th>Date and Time</th></tr></thead>
+                            <tbody>
+                                @forelse ($recentSignIns as $signIn)
+                                    <tr>
+                                        <td>{{ $signIn['user_name'] ?: 'Unknown user' }}</td>
+                                        <td>{{ ucwords(str_replace(['-', '_'], ' ', $signIn['user_role'] ?? '')) }}</td>
+                                        <td>{{ $signIn['ip_address'] ?: 'Unavailable' }}</td>
+                                        <td>{{ !empty($signIn['created_at']) ? date('M d, Y h:i A', strtotime($signIn['created_at'])) : 'Unavailable' }}</td>
+                                    </tr>
+                                @empty
+                                    <tr><td colspan="4" class="security-table-empty">No successful sign-ins have been recorded yet.</td></tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
 
                 <section class="security-panel security-sessions-panel" id="sessions" aria-labelledby="securitySessionsHeading">
                     <header class="security-panel-heading">

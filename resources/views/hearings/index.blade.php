@@ -203,7 +203,7 @@ for ($calDay = 1; $calDay <= $calDaysInMonth; $calDay++):
     </script>
     <script>
         @if ($message)
-        window.addEventListener('load', () => {
+        document.addEventListener('DOMContentLoaded', () => {
             const message = {!! json_encode((string) $message) !!};
             const title = message.toLowerCase().includes('cancel') ? 'Hearing Cancelled'
                 : message.toLowerCase().includes('complet') ? 'Hearing Completed'
@@ -212,7 +212,7 @@ for ($calDay = 1; $calDay <= $calDaysInMonth; $calDay++):
             (window.DARISAlert?.toast('success', title, message) || Swal.fire({ toast: true, position: 'top', icon: 'success', title, text: message, timer: 4800, showConfirmButton: false, showCloseButton: true, backdrop: false }));
         }, { once: true });
         @elseif (!empty($errors))
-        window.addEventListener('load', () => {
+        document.addEventListener('DOMContentLoaded', () => {
             const text = {!! json_encode(implode(' ', array_map('strval', $errors))) !!};
             (window.DARISAlert?.toast('error', 'Unable to Update Hearing', text, { timer: 7000 }) || Swal.fire({ toast: true, position: 'top', icon: 'error', title: 'Unable to Update Hearing', text, timer: 7000, showConfirmButton: false, showCloseButton: true, backdrop: false }));
         }, { once: true });

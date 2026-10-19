@@ -10,14 +10,18 @@
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
     <link rel="stylesheet" href="{{ asset('css/accounts.css') }}?v=restore-20260930f">
     <link rel="stylesheet" href="{{ asset('css/settings.css') }}?v=20261020a">
-    <link rel="stylesheet" href="{{ asset('css/sysad-backup.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/sysad-backup.css') }}?v=3">
 </head>
 <body>
     <div class="dashboard-shell">
         @include('layouts.sidebar')
 
         <div class="app-content">
-            @include('layouts.topbar')
+            @include('layouts.topbar', [
+                'pageTitle' => 'Backup & Recovery',
+                'pageBreadcrumb' => 'System / Backup & Recovery',
+                'pageDescription' => 'Create encrypted backups and restore the system from a stored backup.',
+            ])
 
             <main class="backup-recovery-page">
                 <section class="backup-summary-grid" aria-label="Backup system overview">

@@ -6,6 +6,8 @@
     $pageDescription = $pageDescription ?? null;
 @endphp
 @include('layouts.theme-init')
+{{-- Success banners are shown as SweetAlert toasts by system.js. --}}
+<style>.alert.alert-success:not([data-inline-alert]) { display: none !important; }</style>
 <div class="app-topbar-container">
     <header class="app-topbar{{ $hidePageTitle ? ' app-topbar-titleless' : '' }}">
         <button class="sidebar-toggle" type="button" aria-label="Toggle navigation" aria-controls="app-sidebar" aria-expanded="false">
@@ -82,7 +84,7 @@ window.SICMS_NOTIFY = {
     api: @json(route('api.notifications'))
 };
 </script>
-<script src="{{ asset('js/system.js') }}?v=20261020a" defer></script>
+<script src="{{ asset('js/system.js') }}?v=20261020d" defer></script>
 <script src="{{ asset('js/other-specify.js') }}?v=2" defer></script>
 <script src="{{ asset('js/evidence-field.js') }}?v=3" defer></script>
 <script src="{{ asset('js/year-section.js') }}?v=1" defer></script>

@@ -104,8 +104,10 @@ body {
     color: var(--sicms-green-800, #075a2d);
 }
 
+/* Role Access and Authentication share a row and stretch to equal height;
+   the sign-in and session tables follow at full width. */
 .security-content-grid {
-    align-items: start;
+    align-items: stretch;
     display: grid;
     gap: 12px;
     grid-template-columns: minmax(0, 1.2fr) minmax(340px, .8fr);
@@ -115,6 +117,24 @@ body {
     display: grid;
     gap: 12px;
     min-width: 0;
+}
+
+.security-content-column > .security-panel:only-child {
+    height: 100%;
+}
+
+/* Role Access: let the table rows grow to fill the stretched panel. */
+#access-control {
+    display: flex;
+    flex-direction: column;
+}
+
+#access-control .security-table-wrap {
+    flex: 1;
+}
+
+#access-control .security-role-table {
+    height: 100%;
 }
 
 .security-panel {
@@ -648,6 +668,120 @@ body {
 
 .security-save-button:hover {
     background: #067531;
+}
+
+/* Dark mode */
+html[data-theme="dark"] .security-summary-card,
+html[data-theme="dark"] .security-panel,
+html[data-theme="dark"] .security-section-nav {
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .25);
+}
+
+html[data-theme="dark"] .security-summary-icon {
+    background: rgba(90, 216, 124, .12);
+    border-color: rgba(131, 230, 154, .24);
+    color: #83e69a;
+}
+
+html[data-theme="dark"] .security-summary-icon.is-muted {
+    background: rgba(255, 107, 107, .12);
+    border-color: rgba(255, 138, 128, .28);
+    color: #ff8a80;
+}
+
+html[data-theme="dark"] .security-panel-icon {
+    background: #1f2c24;
+    border-color: #34463a;
+    color: #c5d8c8;
+}
+
+html[data-theme="dark"] .security-setting-icon {
+    background: #1f2c24;
+    border-color: #34463a;
+    color: #c5d8c8;
+}
+
+html[data-theme="dark"] .security-setting-icon.google-mark {
+    color: #8ab4f8;
+}
+
+html[data-theme="dark"] .security-panel-action {
+    background: rgba(90, 216, 124, .12);
+    border-color: rgba(131, 230, 154, .28);
+    color: #9fe0aa;
+}
+
+html[data-theme="dark"] .security-panel-action:hover {
+    background: rgba(90, 216, 124, .2);
+    color: #c4f0cb;
+}
+
+html[data-theme="dark"] .security-section-nav a:hover,
+html[data-theme="dark"] .security-section-nav a:focus-visible {
+    border-bottom-color: #5ad87c;
+    color: #9fe0aa;
+}
+
+html[data-theme="dark"] .security-role-status {
+    background: #26342b;
+    color: #c5d8c8;
+}
+
+html[data-theme="dark"] .security-role-status.is-active {
+    background: rgba(90, 216, 124, .16);
+    color: #83e69a;
+}
+
+html[data-theme="dark"] .security-state {
+    color: #a9b8ad;
+}
+
+html[data-theme="dark"] .security-state.is-on {
+    color: #83e69a;
+}
+
+html[data-theme="dark"] .security-state.is-off {
+    color: #f0b46b;
+}
+
+html[data-theme="dark"] .security-panel-note i,
+html[data-theme="dark"] .security-policy-list i {
+    color: #83e69a;
+}
+
+html[data-theme="dark"] .security-inline-callout {
+    background: #142a38;
+    border-color: #25465d;
+    color: #b8dcf6;
+}
+
+html[data-theme="dark"] .security-form-alert.is-success {
+    background: #16301f;
+    border-color: #2f6b3d;
+    color: #9fe0aa;
+}
+
+html[data-theme="dark"] .security-form-alert.is-error {
+    background: #3a1d1b;
+    border-color: #6b2f2a;
+    color: #ffb4ae;
+}
+
+html[data-theme="dark"] .security-switch > span {
+    background: #4a5650;
+}
+
+html[data-theme="dark"] .security-switch input:checked + span {
+    background: #1fa34a;
+}
+
+html[data-theme="dark"] .security-domain-field input,
+html[data-theme="dark"] .security-lockout-fields input,
+html[data-theme="dark"] .security-lockout-fields select {
+    background: var(--input-bg, #111b17);
+    border-color: var(--input-border, #2d3a31);
+    color: var(--text-primary, #e8f1ea);
+    color-scheme: dark;
 }
 
 @media (max-width: 700px) {

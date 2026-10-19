@@ -221,7 +221,7 @@ $scheduledHearings = array_values(array_filter($hearings, fn($hearing) => ($hear
 </div>
 @if ($complaintResponseInfo && strpos((string) $complaintResponseInfo, 'submitted') !== false)
 <script>
-window.addEventListener('load', function () {
+document.addEventListener('DOMContentLoaded', function () {
     window.DARISAlert?.toast('success', 'Response Submitted', 'Your response has been added to the case successfully.');
 }, { once: true });
 </script>

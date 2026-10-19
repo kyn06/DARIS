@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
-    <link rel="stylesheet" href="{{ asset('css/users.css') }}?v=6">
+    <link rel="stylesheet" href="{{ asset('css/users.css') }}?v=9">
 </head>
 
 <body>

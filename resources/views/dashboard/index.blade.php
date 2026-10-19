@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="{{ asset('css/accounts.css') }}?v=2">
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
-    <link rel="stylesheet" href="{{ asset('css/sysad-dashboard.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('css/sysad-dashboard.css') }}?v=3">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
     #dashboardFilters {
@@ -895,7 +895,7 @@
             @unless ($roleKey === 'sysad')
             {{-- One-time confirmation from the previous page, e.g. a verified case invitation. --}}
             @if (session('success'))
-            <div class="alert alert-success" role="status" style="margin:16px 0 0"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> {{ session('success') }}</div>
+            <div class="alert alert-success" role="status" hidden><i class="bi bi-check-circle-fill" aria-hidden="true"></i> {{ session('success') }}</div>
             @endif
 
             @if ($isRespondent)
@@ -2206,7 +2206,7 @@ $profileGateMode = 'popup';
 
     </script>
     <script>window.SICMS_NOTIFY = { csrf: @json(csrf_token()), api: @json(route('api.notifications')) };</script>
-    <script src="{{ asset('js/system.js') }}?v=20261020a" defer></script>
+    <script src="{{ asset('js/system.js') }}?v=20261020d" defer></script>
 </body>
 
 </html>

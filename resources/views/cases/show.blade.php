@@ -860,6 +860,28 @@
         min-height: 52px;
     }
 
+    .approval-form textarea.is-invalid,
+    .approval-form textarea.is-invalid:focus,
+    html[data-theme="dark"] .approval-form textarea.is-invalid,
+    html[data-theme="dark"] .approval-form textarea.is-invalid:focus {
+        border-color: #d93025 !important;
+        box-shadow: 0 0 0 3px rgba(217, 48, 37, .18) !important;
+    }
+
+    .approval-remarks-error {
+        color: #c62828;
+        font-size: 12.5px;
+        font-weight: 600;
+    }
+
+    .approval-remarks-error[hidden] {
+        display: none;
+    }
+
+    html[data-theme="dark"] .approval-remarks-error {
+        color: #ff8a80;
+    }
+
     .approval-actions {
         display: flex;
         flex-wrap: wrap;
@@ -2177,8 +2199,11 @@
         gap: 0;
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .head-case-details .case-summary-item { border: 0; border-right: 1px solid var(--border-primary, #e1e9df); border-radius: 0; min-width: 0; padding: 7px 12px; }
-    .head-case-details .case-summary-item:nth-child(4n) { border-right: 0; }
+    /* Transparent cells: the panel's own gradient background shows through
+       evenly, instead of white cells over it (which left the empty last cell
+       and the lower rows looking half-tinted). */
+    .head-case-details .case-summary-item { background: transparent !important; border: 0; border-right: 1px solid var(--border-primary, #e1e9df); border-radius: 0; min-width: 0; padding: 7px 12px; }
+    .head-case-details .case-summary-item:nth-child(3n) { border-right: 0; }
     .head-case-details .head-summary-title { align-items: center; display: flex; justify-content: space-between; margin-bottom: 8px; }
     .head-case-details .head-summary-title h2 { margin: 0; }
     .head-case-details .head-last-updated { color: var(--text-muted, #637060); font-size: 11.5px; }
@@ -2235,7 +2260,7 @@
         .coordinator-overview-workspace .head-overview-grid .case-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .coordinator-overview-workspace .head-overview-grid .case-summary-item:nth-child(3n) { border-right: 1px solid var(--border-primary, #e1e9df); }
         .coordinator-overview-workspace .head-overview-grid .case-summary-item:nth-child(2n) { border-right: 0; }
-        .head-case-details .case-summary-item:nth-child(4n) { border-right: 1px solid var(--border-primary, #e1e9df); }
+        .head-case-details .case-summary-item:nth-child(3n) { border-right: 1px solid var(--border-primary, #e1e9df); }
         .head-case-details .case-summary-item:nth-child(2n) { border-right: 0; }
         .head-case-details .case-detail-view > .grid > aside { grid-template-columns: 1fr; }
         .head-case-details .head-parties-layout { grid-template-columns: 1fr; }
@@ -2299,7 +2324,8 @@
                         @endif
                         <form class="action-form approval-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-no-ajax="true">
                             @darisCsrf
-                            <textarea name="review_remarks" placeholder="{{ in_array($pendingApproval['action_type'] ?? '', ['reformation_report_submit', \App\Models\ReformationParticipant::REPORT_REVIEW_ACTION], true) ? 'Official remarks (required when returning for revision)' : 'Optional review note' }}"></textarea>
+                            <textarea name="review_remarks" placeholder="{{ in_array($pendingApproval['action_type'] ?? '', ['reformation_report_submit', \App\Models\ReformationParticipant::REPORT_REVIEW_ACTION], true) ? 'Official remarks (required when returning for revision)' : 'Review note (required when rejecting)' }}" aria-describedby="approvalRemarksError"></textarea>
+                            <div class="approval-remarks-error" id="approvalRemarksError" role="alert" hidden><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Please provide the reason for rejection.</div>
                             <div class="approval-actions">
                                 <input type="hidden" name="approval_id" value="{!! (int) $pendingApproval['approval_id'] !!}">
                                 <input type="hidden" name="case_action" value="approval_decision">
@@ -5190,6 +5216,34 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 }
             }
 
+            // Returning / rejecting an approval request requires review remarks
+            // (enforced by the server too): flag the note field inline instead
+            // of submitting. The error clears as soon as the note is typed.
+            if (action === 'approval_decision') {
+                const reviewRemarks = button.form?.querySelector('[name="review_remarks"]');
+                const remarksError = button.form?.querySelector('.approval-remarks-error');
+                const clearRemarksError = () => {
+                    reviewRemarks?.classList.remove('is-invalid');
+                    reviewRemarks?.removeAttribute('aria-invalid');
+                    if (remarksError) remarksError.hidden = true;
+                };
+                clearRemarksError();
+                if (button.value === 'reject' && reviewRemarks && !reviewRemarks.value.trim()) {
+                    reviewRemarks.classList.add('is-invalid');
+                    reviewRemarks.setAttribute('aria-invalid', 'true');
+                    if (remarksError) remarksError.hidden = false;
+                    if (!reviewRemarks.dataset.remarksWired) {
+                        reviewRemarks.dataset.remarksWired = 'true';
+                        reviewRemarks.addEventListener('input', () => {
+                            if (reviewRemarks.value.trim()) clearRemarksError();
+                        });
+                    }
+                    reviewRemarks.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+                    window.setTimeout(() => reviewRemarks.focus(), 180);
+                    return;
+                }
+            }
+
             if (action === 'return') {
                 const selectedAreas = button.form?.querySelectorAll('[name="revision_fields[]"]:checked') || [];
                 const instructions = button.form?.querySelector('[name="remarks"]');
@@ -5509,7 +5563,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
         });
 
         @if ($message)
-        window.addEventListener('load', () => {
+        document.addEventListener('DOMContentLoaded', () => {
             const message = {!! json_encode((string) $message, $jsonEncodeFlags) !!};
             const messageKey = message.toLowerCase();
             const classificationAwaitingApproval = message === 'Case classification updated successfully! The changes are now awaiting approval from the Head of SDRU.';
@@ -5540,7 +5594,7 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             (window.DARISAlert?.toast('success', title, detail) || Swal.fire({ toast: true, position: 'top', icon: 'success', title, text: detail, timer: 4800, showConfirmButton: false, showCloseButton: true, backdrop: false }));
         }, { once: true });
         @elseif (!empty($errors))
-        window.addEventListener('load', () => {
+        document.addEventListener('DOMContentLoaded', () => {
             const text = {!! json_encode(implode(' ', array_map('strval', $errors)), $jsonEncodeFlags) !!};
             (window.DARISAlert?.toast('error', 'Unable to Update Case', text, { timer: 7000 }) || Swal.fire({ toast: true, position: 'top', icon: 'error', title: 'Unable to Update Case', text, timer: 7000, showConfirmButton: false, showCloseButton: true, backdrop: false }));
         }, { once: true });

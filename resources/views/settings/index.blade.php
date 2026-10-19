@@ -692,9 +692,12 @@
         @endphp
 
         <script>
+        // Block-scoped: AJAX form posts re-render this page with document.write,
+        // which keeps the window's globals, so a top-level const would be redeclared.
+        {
             const settingsFlash = @json($settingsFlash);
 
-            window.addEventListener('load', () => {
+            document.addEventListener('DOMContentLoaded', () => {
                 if (settingsFlash.profileSuccess) {
                     window.DARISAlert?.toast('success', 'Changes Saved', 'Your account settings have been updated successfully.');
                 }
@@ -729,6 +732,7 @@
                     });
                 });
             });
+        }
         </script>
     </body>
 

@@ -378,3 +378,164 @@
     cursor: wait;
     opacity: 0.65;
 }
+
+/* Directory tables fit their panel: no horizontal scrolling at any width.
+   Columns: Name, Email, Role, Status, Created, Active, Password. */
+.user-directory-panel .table-wrap {
+    overflow-x: visible;
+}
+
+.user-directory-panel table {
+    min-width: 0 !important;
+    table-layout: fixed;
+    width: 100%;
+}
+
+.user-directory-panel th:nth-child(1) { width: 18%; }
+.user-directory-panel th:nth-child(2) { width: 26%; }
+.user-directory-panel th:nth-child(3) { width: 13%; }
+.user-directory-panel th:nth-child(4) { width: 9%; }
+.user-directory-panel th:nth-child(5) { width: 12%; }
+.user-directory-panel th:nth-child(6) { width: 8%; }
+.user-directory-panel th:nth-child(7) { width: 14%; }
+
+.user-directory-panel td {
+    font-size: 13px;
+}
+
+.user-directory-panel th,
+.user-directory-panel td {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+}
+
+.user-directory-panel td:nth-child(2) {
+    overflow-wrap: anywhere;
+}
+
+.user-directory-panel td:nth-child(5) {
+    white-space: nowrap;
+}
+
+.user-directory-panel .user-identity {
+    max-width: 100%;
+}
+
+.user-directory-panel .user-identity strong {
+    width: auto;
+}
+
+.user-directory-panel .role-badge {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.user-directory-panel .btn-send-reset {
+    font-size: 12px;
+    justify-content: center;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Tight desktop / landscape tablet: shorter button label. */
+@media (max-width: 1400px) {
+    .user-directory-panel .btn-send-reset {
+        font-size: 0;
+        gap: 0;
+    }
+
+    .user-directory-panel .btn-send-reset i {
+        font-size: 14px;
+        margin-right: 5px;
+    }
+
+    .user-directory-panel .btn-send-reset::after {
+        content: "Reset link";
+        font-size: 12px;
+    }
+}
+
+/* Tablet and phone: each account becomes a labelled card. */
+@media (max-width: 1180px) {
+    .user-directory-panel table,
+    .user-directory-panel tbody,
+    .user-directory-panel tr,
+    .user-directory-panel td {
+        display: block;
+        width: 100%;
+    }
+
+    .user-directory-panel thead {
+        display: none;
+    }
+
+    .user-directory-panel tbody tr {
+        border: 1px solid var(--border-primary, var(--sicms-line));
+        border-radius: 10px;
+        margin-bottom: 10px;
+        padding: 6px 4px;
+    }
+
+    .user-directory-panel tbody td {
+        align-items: center;
+        border: 0 !important;
+        display: grid;
+        gap: 10px;
+        grid-template-columns: 92px minmax(0, 1fr);
+        padding: 6px 10px !important;
+        white-space: normal;
+    }
+
+    .user-directory-panel tbody td[colspan] {
+        display: block;
+    }
+
+    .user-directory-panel tbody td::before {
+        color: var(--text-muted, var(--sicms-muted));
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: .03em;
+        text-transform: uppercase;
+    }
+
+    .user-directory-panel tbody td[colspan]::before { content: none; }
+    .user-directory-panel tbody td:nth-child(1)::before { content: "Name"; }
+    .user-directory-panel tbody td:nth-child(2)::before { content: "Email"; }
+    .user-directory-panel tbody td:nth-child(3)::before { content: "Role"; }
+    .user-directory-panel tbody td:nth-child(4)::before { content: "Status"; }
+    .user-directory-panel tbody td:nth-child(5)::before { content: "Created"; }
+    .user-directory-panel tbody td:nth-child(6)::before { content: "Active"; }
+    .user-directory-panel tbody td:nth-child(7)::before { content: "Password"; }
+
+    .user-directory-panel tbody td > * {
+        justify-self: start;
+    }
+
+    .user-directory-panel .btn-send-reset {
+        font-size: 12px;
+        gap: 6px;
+    }
+
+    .user-directory-panel .btn-send-reset::after {
+        content: none;
+    }
+
+    .user-directory-panel .btn-send-reset i {
+        margin-right: 0;
+    }
+}
+
+/* Landscape tablet: two fields per row inside each card. */
+@media (min-width: 641px) and (max-width: 1180px) {
+    .user-directory-panel tbody tr {
+        column-gap: 12px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .user-directory-panel tbody td[colspan] {
+        grid-column: 1 / -1;
+    }
+}

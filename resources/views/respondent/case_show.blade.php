@@ -394,6 +394,6 @@ $counterInfoText = is_array($counterInfo) ? implode(' ', $counterInfo) : (string
     @endif
 })();
 </script>
-<script src="{{ asset('js/system.js') }}?v=20261020a" defer></script>
+<script src="{{ asset('js/system.js') }}?v=20261020d" defer></script>
 </body>
 </html>

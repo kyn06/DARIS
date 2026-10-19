@@ -539,6 +539,7 @@
         fire: fireDarAlert,
         confirm: confirmImportantAction,
         toast: async (icon, title, text, options = {}) => {
+            window.__darisLastToastAt = Date.now();
             const Swal = await ensureSweetAlert();
             if (!Swal) throw new Error('SweetAlert2 did not load.');
             return Swal.fire({
@@ -578,15 +579,42 @@
         closeProcessing: () => window.Swal?.close(),
     };
 
-    try {
-        const pendingToast = JSON.parse(sessionStorage.getItem('daris-pending-toast') || 'null');
-        if (pendingToast?.title) {
-            sessionStorage.removeItem('daris-pending-toast');
-            window.setTimeout(() => window.DARISAlert.toast(pendingToast.icon || 'success', pendingToast.title, pendingToast.text || ''), 80);
-        }
-    } catch (error) {
+    // Announces the result of the request that produced this page, once, as
+    // soon as the DOM is ready (not on window load, which waits for every
+    // image and CDN file). Pages that fire their own (more specific) flash
+    // toast do it from DOMContentLoaded listeners registered before this one,
+    // so they run first; if one did, nothing else is shown. Otherwise the toast an
+    // AJAX form queued before re-rendering is replayed, and failing that the
+    // page's inline success banner is shown as a toast. Success banners stay in
+    // the HTML (AJAX handlers read them from responses) but are hidden by CSS
+    // and removed here. Mark a banner with data-inline-alert to keep it inline.
+    const documentStartedAt = Date.now();
+    const announcePageResult = () => {
+        let pendingToast = null;
+        try {
+            pendingToast = JSON.parse(sessionStorage.getItem('daris-pending-toast') || 'null');
+        } catch (error) {}
         sessionStorage.removeItem('daris-pending-toast');
+
+        const banners = Array.from(document.querySelectorAll('.alert.alert-success:not([data-inline-alert])'));
+        const bannerText = banners.map((banner) => banner.textContent.replace(/\s+/g, ' ').trim()).find(Boolean);
+        banners.forEach((banner) => banner.remove());
+
+        if ((window.__darisLastToastAt || 0) >= documentStartedAt || window.Swal?.isVisible()) return;
+        if (pendingToast?.title) {
+            window.DARISAlert.toast(pendingToast.icon || 'success', pendingToast.title, pendingToast.text || '');
+        } else if (bannerText) {
+            window.DARISAlert.toast('success', banners[0].dataset.swalTitle || 'Success', bannerText);
+        }
+    };
+    // Fetch SweetAlert now if this page has something to announce, so the toast
+    // is not held up by the CDN request.
+    if (sessionStorage.getItem('daris-pending-toast') || document.querySelector('.alert.alert-success:not([data-inline-alert])')) {
+        ensureSweetAlert().catch(() => {});
     }
+    const scheduleAnnouncement = () => window.setTimeout(announcePageResult, 0);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', scheduleAnnouncement, { once: true });
+    else scheduleAnnouncement();
 
     const setProcessingState = (form, submitter) => {
         const label = submitter?.dataset.sicmsProcessingLabel || form.dataset.sicmsProcessingLabel;
@@ -865,6 +893,7 @@
             }
             renderAjaxDocument(html, response.url);
         } catch (error) {
+            sessionStorage.removeItem('daris-pending-toast');
             window.DARISAlert?.closeProcessing?.();
             window.DARISAlert?.toast('error', 'Unable to Complete Action', error.message || 'The request could not be completed. Please try again.', { timer: 7000 });
             controls.forEach(control => { control.disabled = false; });

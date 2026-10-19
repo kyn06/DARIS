@@ -234,7 +234,7 @@
                         @endif
                     </div>
                 @elseif ($approvalNotice)
-                    <div class="alert alert-success">Approved by the SDRU head on {{ date('M d, Y h:i A', strtotime($approvalNotice['reviewed_at'])) }}.</div>
+                    <div class="alert alert-success" data-inline-alert>Approved by the SDRU head on {{ date('M d, Y h:i A', strtotime($approvalNotice['reviewed_at'])) }}.</div>
                 @endif
 
                 @if ($canApprove && $creationApproval && ($creationApproval['status'] ?? '') === 'Pending')

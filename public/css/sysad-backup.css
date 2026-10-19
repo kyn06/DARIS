@@ -565,3 +565,42 @@ html[data-theme="dark"] .backup-card-icon {
     border-color: #3a4c3e;
     color: #b9d9c2;
 }
+
+html[data-theme="dark"] .backup-summary-icon {
+    background: rgba(90, 216, 124, .12);
+    border-color: rgba(131, 230, 154, .24);
+    color: #83e69a;
+}
+
+html[data-theme="dark"] .backup-includes-list > li > i {
+    background: #1f2c24;
+    border-color: #34463a;
+    color: #c5d8c8;
+}
+
+html[data-theme="dark"] .backup-summary-status.is-good,
+html[data-theme="dark"] .backup-status-pill {
+    color: #83e69a;
+}
+
+html[data-theme="dark"] .backup-included-icons {
+    color: #c5d8c8;
+}
+
+html[data-theme="dark"] .backup-refresh:hover,
+html[data-theme="dark"] .backup-download-button:hover {
+    background: rgba(90, 216, 124, .12);
+    color: #9fe0aa;
+}
+
+html[data-theme="dark"] .backup-search {
+    background: var(--input-bg, #111b17);
+    border-color: var(--input-border, #2d3a31);
+}
+
+html[data-theme="dark"] .backup-search input {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
