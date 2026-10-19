@@ -779,6 +779,9 @@
                 const flash = parsed.querySelector('.alert-success, .alert-error, .alert-danger');
                 if (flash?.textContent.trim()) {
                     const action = submitter?.value || '';
+                    const workflowAction = submitter?.dataset.swalAction
+                        || form.querySelector('[name="case_action"]')?.value
+                        || action;
                     const successTitles = {
                         classify: 'Classification Saved', reject: 'Complaint Rejected', return: 'Returned for Revision',
                         assign: 'Coordinator Assigned', assign_reformation: 'Coordinator Assigned', resolve: 'Case Resolved',
@@ -792,6 +795,18 @@
                     const isError = flash.matches('.alert-error, .alert-danger');
                     successTitle = submitter?.dataset.sicmsSuccessTitle || form.dataset.sicmsSuccessTitle || successTitles[action] || (isError ? 'Unable to Complete Action' : 'Changes Saved');
                     successMessage = flash.textContent.trim();
+                    if (!isError && workflowAction === 'approval_decision') {
+                        const updatedStatus = parsed.querySelector('#caseStatusPill')?.textContent.trim();
+                        if (action === 'approve') {
+                            successTitle = 'Status Updated';
+                            successMessage = updatedStatus
+                                ? `The action was approved successfully. The case is now ${updatedStatus}.`
+                                : 'The action was approved and the case status was updated successfully.';
+                        } else if (action === 'reject') {
+                            successTitle = 'Action Returned';
+                            successMessage = 'The requested action was not approved and has been returned with your feedback.';
+                        }
+                    }
                     if (!form.dataset.ajaxTarget) {
                         sessionStorage.setItem('daris-pending-toast', JSON.stringify({
                             icon: isError ? 'error' : 'success',
@@ -836,7 +851,12 @@
                         message: notificationMessage
                     }, window.location.origin);
                 } else if (!embeddedStaff) {
-                    window.DARISAlert?.toast('success', notificationTitle, notificationMessage);
+                    // Let SweetAlert finish closing the processing dialog before
+                    // opening the result toast. Opening both in the same tick can
+                    // cause the new toast to be dismissed with the old dialog.
+                    window.setTimeout(() => {
+                        window.DARISAlert?.toast('success', notificationTitle, notificationMessage);
+                    }, 180);
                 }
                 document.dispatchEvent(new CustomEvent('daris:ajax-success', {
                     detail: { action: submitter?.value || '', form, title: notificationTitle, message: notificationMessage }

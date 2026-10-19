@@ -2141,21 +2141,21 @@
                         @else
                         <div class="approval-summary">{{ \App\Models\CaseApproval::description($pendingApproval) }}</div>
                         @endif
-                        <form class="action-form approval-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
+                        <form class="action-form approval-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-no-ajax="true">
                             @darisCsrf
                             <textarea name="review_remarks" placeholder="{{ in_array($pendingApproval['action_type'] ?? '', ['reformation_report_submit', \App\Models\ReformationParticipant::REPORT_REVIEW_ACTION], true) ? 'Official remarks (required when returning for revision)' : 'Optional review note' }}"></textarea>
                             <div class="approval-actions">
                                 <input type="hidden" name="approval_id" value="{!! (int) $pendingApproval['approval_id'] !!}">
                                 <input type="hidden" name="case_action" value="approval_decision">
                                 @if ($isParticipantReview)
-                                <button class="btn btn-resolve" type="submit" name="approval_decision" value="approve" data-swal-action="approval_decision" data-swal-confirm="Approve this participant's final report? Other participants are not affected; the case is completed only when every participant's report is approved."><i class="bi bi-check-lg"></i> Approve Report</button>
-                                <button class="btn btn-reject" type="submit" name="approval_decision" value="reject" data-swal-action="approval_decision" data-swal-confirm="Return this participant's report for revision? Only this participant's report is returned."><i class="bi bi-arrow-return-left"></i> Return for Revision</button>
+                                <button class="btn btn-resolve" type="submit" name="approval_decision" value="approve" data-swal-action="approval_decision" data-swal-confirm="Approve this participant's final report? Other participants are not affected; the case is completed only when every participant's report is approved." data-confirm-title="Approve Final Report?" data-confirm-button="Yes, Approve Report" data-sicms-success-title="Report Approved"><i class="bi bi-check-lg"></i> Approve Report</button>
+                                <button class="btn btn-reject" type="submit" name="approval_decision" value="reject" data-swal-action="approval_decision" data-swal-confirm="Return this participant's report for revision? Only this participant's report is returned." data-confirm-title="Return Final Report?" data-confirm-button="Yes, Return for Revision" data-sicms-success-title="Report Returned"><i class="bi bi-arrow-return-left"></i> Return for Revision</button>
                                 @elseif (($pendingApproval['action_type'] ?? '') === 'reformation_report_submit')
-                                <button class="btn btn-resolve" type="submit" name="approval_decision" value="approve" data-swal-action="approval_decision" data-swal-confirm="Approve the Reformation Report? The case becomes Reformation Completed and is archived automatically {{ \App\Models\CaseRecord::REFORMATION_AUTO_ARCHIVE_DAYS }} days later."><i class="bi bi-check-lg"></i> Approve Report</button>
-                                <button class="btn btn-reject" type="submit" name="approval_decision" value="reject" data-swal-action="approval_decision" data-swal-confirm="Return the Reformation Report for revision? The case stays in progress so the coordinator can revise and forward it again."><i class="bi bi-arrow-return-left"></i> Return for Revision</button>
+                                <button class="btn btn-resolve" type="submit" name="approval_decision" value="approve" data-swal-action="approval_decision" data-swal-confirm="Approve the Reformation Report? The case becomes Reformation Completed and is archived automatically {{ \App\Models\CaseRecord::REFORMATION_AUTO_ARCHIVE_DAYS }} days later." data-confirm-title="Approve Reformation Report?" data-confirm-button="Yes, Approve Report" data-sicms-success-title="Report Approved"><i class="bi bi-check-lg"></i> Approve Report</button>
+                                <button class="btn btn-reject" type="submit" name="approval_decision" value="reject" data-swal-action="approval_decision" data-swal-confirm="Return the Reformation Report for revision? The case stays in progress so the coordinator can revise and forward it again." data-confirm-title="Return Reformation Report?" data-confirm-button="Yes, Return for Revision" data-sicms-success-title="Report Returned"><i class="bi bi-arrow-return-left"></i> Return for Revision</button>
                                 @else
-                                <button class="btn btn-resolve" type="submit" name="approval_decision" value="approve" data-swal-action="approval_decision" data-swal-confirm="Approve this coordinator action? It will be applied to the case now."><i class="bi bi-check-lg"></i> Approve Action</button>
-                                <button class="btn btn-reject" type="submit" name="approval_decision" value="reject" data-swal-action="approval_decision" data-swal-confirm="Reject this coordinator action? It will not be applied to the case."><i class="bi bi-x-lg"></i> Reject Action</button>
+                                <button class="btn btn-resolve" type="submit" name="approval_decision" value="approve" data-swal-action="approval_decision" data-swal-confirm="Approve this coordinator action? It will be applied to the case immediately." data-confirm-title="Approve This Action?" data-confirm-button="Yes, Approve Action" data-sicms-success-title="Action Approved"><i class="bi bi-check-lg"></i> Approve Action</button>
+                                <button class="btn btn-reject" type="submit" name="approval_decision" value="reject" data-swal-action="approval_decision" data-swal-confirm="Reject this coordinator action? It will not be applied to the case." data-confirm-title="Reject This Action?" data-confirm-button="Yes, Reject Action" data-sicms-success-title="Action Rejected"><i class="bi bi-x-lg"></i> Reject Action</button>
                                 @endif
                             </div>
                         </form>
@@ -2202,7 +2202,7 @@
 
 
                 @if ($message)
-                <div class="alert alert-success">{{ $message }}</div>
+                <div class="alert alert-success" @if (in_array($message, ['Approved action executed successfully.', 'Approval request rejected. No case action was executed.', 'Reformation Report returned for revision. The coordinator can revise and forward it again.'], true)) hidden data-swal-flash @endif>{{ $message }}</div>
                 @endif
 
                 @if (!empty($errors))
@@ -5348,7 +5348,12 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
             const message = {!! json_encode((string) $message, $jsonEncodeFlags) !!};
             const messageKey = message.toLowerCase();
             const classificationAwaitingApproval = message === 'Case classification updated successfully! The changes are now awaiting approval from the Head of SDRU.';
-            const title = classificationAwaitingApproval ? 'Case Classification Updated'
+            const approvalCompleted = message === 'Approved action executed successfully.';
+            const approvalReturned = message === 'Approval request rejected. No case action was executed.'
+                || message.startsWith('Reformation Report returned for revision.');
+            const title = approvalCompleted ? 'Status Updated'
+                : approvalReturned ? 'Action Returned'
+                : classificationAwaitingApproval ? 'Case Classification Updated'
                 : messageKey.includes('classification') ? 'Classification Saved'
                 : messageKey.includes('rejected') ? 'Complaint Rejected'
                 : messageKey.includes('revision') ? 'Returned for Revision'
@@ -5359,7 +5364,10 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 : messageKey.includes('archiv') ? 'Case Record Updated'
                 : messageKey.includes('report') ? 'Report Saved'
                 : 'Case Updated';
-            const detail = classificationAwaitingApproval ? message
+            const detail = approvalCompleted
+                ? {!! json_encode('The action was approved successfully. The case is now ' . case_status_label($caseStatus) . '.', $jsonEncodeFlags) !!}
+                : approvalReturned ? 'The requested action was not approved and has been returned with your feedback.'
+                : classificationAwaitingApproval ? message
                 : messageKey.includes('classification')
                 ? {!! json_encode('Classification has been set to “' . (string) ($case['case_classification'] ?? '') . '”.', $jsonEncodeFlags) !!}                : messageKey.includes('rejected') ? 'The complaint has been rejected successfully.'
                 : messageKey.includes('revision') ? 'The complaint has been returned with the revision instructions.'

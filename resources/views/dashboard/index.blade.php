@@ -2199,7 +2199,7 @@ $profileGateMode = 'popup';
 
     </script>
     <script>window.SICMS_NOTIFY = { csrf: @json(csrf_token()), api: @json(route('api.notifications')) };</script>
-    <script src="{{ asset('js/system.js') }}?v=20261013a" defer></script>
+    <script src="{{ asset('js/system.js') }}?v=20261020a" defer></script>
 </body>
 
 </html>
