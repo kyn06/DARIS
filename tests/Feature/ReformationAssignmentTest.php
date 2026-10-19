@@ -270,11 +270,12 @@ class ReformationAssignmentTest extends TestCase
         DB::table('reformation_reports')->insert(['complaint_id' => $this->caseId, 'coordinator_account_id' => $this->a['reformer']->account_id, 'report_title' => 'Final report',
             'original_filename' => 'report.pdf', 'stored_filename' => 'report-test.pdf', 'file_path' => 'storage/evidence/report-test-missing.pdf', 'mime_type' => 'application/pdf', 'file_size' => 10]);
         $page = $this->actingAs($this->a['reformer'])->get(route('cases.show') . '?id=' . $this->caseId)->assertOk();
-        // Head Review lists each participant's status and names what is still pending; the button stays disabled.
+        // Head Review lists each participant's status and names what is still pending; Forward is not shown
+        // until every participant has completed their sessions.
         $page->assertSeeInOrder(['Respondent &ndash; Rudy Respondent', 'Ongoing', 'Final Reformation Report', 'Uploaded'], false)
             ->assertSee('Forward to Head opens once every requirement is met. Pending: Rudy Respondent (Respondent) has not completed reformation (currently Ongoing).')
-            ->assertDontSee('value="reformation_closure"', false);
-        $this->assertMatchesRegularExpression('/value="reformation_report_submit"\s+disabled title="Pending: Rudy Respondent \(Respondent\) has not completed reformation \(currently Ongoing\)\."/', $page->getContent());
+            ->assertDontSee('value="reformation_closure"', false)
+            ->assertDontSee('value="reformation_report_submit"', false);
         $this->act($this->a['reformer'], ['case_action' => 'reformation_report_submit']);
         $this->assertStringContainsString('Not yet completed: Rudy Respondent (respondent, Ongoing)', implode(' ', (array) session('case_errors')));
         $this->assertSame(0, DB::table('case_approvals')->where('complaint_id', $this->caseId)->where('action_type', 'reformation_report_submit')->count());
@@ -376,7 +377,10 @@ class ReformationAssignmentTest extends TestCase
         $html = $this->actingAs($this->a['reformer'])->get(route('cases.show') . '?id=' . $this->caseId)->assertOk()->getContent();
         $this->assertStringContainsString('Final Report &amp; Forward', $html);
         $this->assertStringContainsString('data-swal-confirm="Forward the final report of Carla Complainant to the SDRU Head?', $html);
-        $this->assertMatchesRegularExpression('/data-participant-forward="' . $respondent . '".*?disabled title="Pending: the participant completes their reformation \(currently Ongoing\); final report not uploaded\./s', $html);
+        // The unfinished respondent's block names what is pending and has no Forward button yet.
+        $this->assertMatchesRegularExpression('/data-participant-forward="' . $respondent . '".*?Forward opens once: the participant completes their reformation \(currently Ongoing\); final report not uploaded\./s', $html);
+        preg_match('/data-participant-forward="' . $respondent . '"(.*?)(data-participant-forward=|<\/section>)/s', $html, $respondentBlock);
+        $this->assertStringNotContainsString('data-reformation-forward', $respondentBlock[1] ?? '');
         // The case-level forward is not used for two participants.
         $this->act($this->a['reformer'], ['case_action' => 'reformation_report_submit']);
         $this->assertStringContainsString('forwarded to the SDRU Head separately', implode(' ', (array) session('case_errors')));
@@ -1013,7 +1017,7 @@ class ReformationAssignmentTest extends TestCase
         $this->act($this->a['reformer'], ['case_action' => 'reformation_start']);
         $participant = (int) DB::table('reformation_participants')->where('complaint_id', $this->caseId)->value('participant_id');
         $page = $this->actingAs($this->a['reformer'])->get(route('cases.show') . '?id=' . $this->caseId)->assertOk();
-        $page->assertSee('<div id="nextSessionFields" data-next-session-statuses="Pending,Ongoing" hidden>', false)
+        $page->assertSee('<div class="session-field" id="nextSessionFields" data-next-session-statuses="Pending,Ongoing" hidden>', false)
             ->assertSee('<input id="nextSessionDate" type="date" name="next_session_date" disabled>', false);
 
         $session = ['case_action' => 'reformation_activity', 'participant_id' => $participant, 'activity_name' => 'Counseling Session', 'progress_date' => date('Y-m-d'),

@@ -141,7 +141,8 @@
         .archive-results-heading h2 { font-size: 16px; }
         .archive-results-count { color: var(--text-muted, #637060); font-size: 12px; }
         .archive-table-wrap { max-width: 100%; overflow-x: auto; }
-        .archive-table { min-width: 1120px; table-layout: fixed; width: 100%; }
+        /* Fits a laptop-width card without sideways scrolling; narrower screens still scroll the wrapper. */
+        .archive-table { min-width: 940px; table-layout: fixed; width: 100%; }
         .archive-table th,
         .archive-table td { font-size: 12px; padding: 9px 8px; vertical-align: middle; }
         .archive-table th { line-height: 1.3; overflow-wrap: normal; white-space: normal; }
@@ -166,6 +167,30 @@
         }
         .archive-table .source-badge,
         .archive-table .status { font-size: 10.5px; padding: 3px 7px; }
+        /* Source pills: one color per source; long labels ("Staff-Assisted · Walk-in") wrap inside
+           their own column instead of running into the status column. */
+        .archive-table td .source-badge {
+            border: 1px solid transparent;
+            border-radius: 999px;
+            display: inline-block;
+            font-weight: 700;
+            line-height: 1.35;
+            max-width: 100%;
+            white-space: normal;
+        }
+        .archive-table .source-badge[data-source="online"] { background: #e6f6e3; border-color: #bfe3b8; color: #1f7a12; }
+        .archive-table .source-badge[data-source="staff-assisted"] { background: #fff4d6; border-color: #f1d9a0; color: #7a5200; }
+        .archive-table .source-badge[data-source="legacy"] { background: #eaf1f8; border-color: #c8d7e5; color: #315d7d; }
+        html[data-theme="dark"] .archive-table .source-badge[data-source="online"] { background: rgba(84, 184, 72, .16); border-color: rgba(84, 184, 72, .34); color: #d6f5cf; }
+        html[data-theme="dark"] .archive-table .source-badge[data-source="staff-assisted"] { background: rgba(255, 196, 64, .14); border-color: rgba(255, 196, 64, .35); color: #ffd47a; }
+        html[data-theme="dark"] .archive-table .source-badge[data-source="legacy"] { background: rgba(88, 163, 255, .16); border-color: rgba(88, 163, 255, .34); color: #d7ebff; }
+        /* Long statuses ("Reformation Completed") wrap inside their own column. */
+        .archive-table td .status { display: inline-block; line-height: 1.35; max-width: 100%; text-align: center; white-space: normal; }
+        .archive-table td.case-actions-cell { white-space: normal; }
+        .archive-table .archive-actions.btn { font-size: 11.5px; gap: 5px; max-width: 100%; min-height: 32px; padding: 6px 10px !important; }
+        .archive-status-unavailable { color: var(--text-muted, #637060); font-size: 11.5px; font-style: italic; }
+        .archive-pagination .sicms-page-button { align-items: center; display: inline-flex; justify-content: center; min-width: 36px; text-decoration: none; }
+        .archive-pagination .sicms-page-button.is-disabled { cursor: not-allowed; opacity: .45; pointer-events: none; }
         .archive-actions { display: inline-flex; white-space: nowrap; }
         .archive-actions .btn { font-size: 11px; min-height: 32px; padding: 6px 8px !important; }
         .archive-table mark.search-match {
@@ -288,15 +313,16 @@
                         <span class="archive-results-count">{{ number_format($cases->total()) }} {{ \Illuminate\Support\Str::plural('case', $cases->total()) }}</span>
                     </div>
                     <div class="archive-table-wrap">
-                        <table class="archive-table">
+                        {{-- Server-side pagination below; opt out of system.js's client-side pager. --}}
+                        <table class="archive-table" data-no-pagination="true">
                             <colgroup>
+                                <col style="width: 15%">
+                                <col style="width: 12%">
                                 <col style="width: 13%">
-                                <col style="width: 13%">
-                                <col style="width: 16%">
                                 <col style="width: 11%">
-                                <col style="width: 9%">
+                                <col style="width: 13%">
                                 <col style="width: 12%">
-                                <col style="width: 12%">
+                                <col style="width: 10%">
                                 <col style="width: 14%">
                             </colgroup>
                             <thead>
@@ -332,7 +358,7 @@
                                         <td><span class="source-badge" data-source="{{ source_slug($case) }}">{{ case_source_label($case) }}</span></td>
                                         <td>
                                             @if ($originalStatus !== '')
-                                                <span class="status status-{{ status_class($originalStatus) }}">{{ case_status_label($originalStatus) }}</span>
+                                                <span class="status status-{{ status_class($originalStatus) }}" @if (($case['case_source'] ?? '') === 'Legacy') title="From the migrated case record" @endif>{{ case_status_label($originalStatus) }}</span>
                                             @else
                                                 <span class="archive-status-unavailable" title="No pre-archive status is recorded for this case.">Not recorded</span>
                                             @endif
@@ -357,9 +383,37 @@
                         </table>
                     </div>
                     @if ($cases->hasPages())
-                        <nav class="archive-pagination" aria-label="Archived cases pagination">
-                            <p>Showing {{ $cases->firstItem() }}–{{ $cases->lastItem() }} of {{ number_format($cases->total()) }} cases</p>
-                            {{ $cases->links() }}
+                        @php
+                            // Same pager look as Case Management (system.css .sicms-pagination); real links so the AJAX handler below can follow them.
+                            $current = $cases->currentPage();
+                            $last = $cases->lastPage();
+                            $window = range(max(1, $current - 2), min($last, $current + 2));
+                        @endphp
+                        <nav class="archive-pagination sicms-pagination" aria-label="Archived cases pagination">
+                            <p class="sicms-page-info">Showing {{ $cases->firstItem() }}–{{ $cases->lastItem() }} of {{ number_format($cases->total()) }} cases</p>
+                            <div class="sicms-page-controls">
+                                @if ($current > 1)
+                                    <a class="sicms-page-button" href="{{ $cases->url(1) }}">First</a>
+                                    <a class="sicms-page-button" href="{{ $cases->previousPageUrl() }}" rel="prev">Previous</a>
+                                @else
+                                    <span class="sicms-page-button is-disabled" aria-disabled="true">First</span>
+                                    <span class="sicms-page-button is-disabled" aria-disabled="true">Previous</span>
+                                @endif
+                                @foreach ($window as $page)
+                                    @if ($page === $current)
+                                        <span class="sicms-page-button active" aria-current="page">{{ $page }}</span>
+                                    @else
+                                        <a class="sicms-page-button" href="{{ $cases->url($page) }}" aria-label="Page {{ $page }}">{{ $page }}</a>
+                                    @endif
+                                @endforeach
+                                @if ($current < $last)
+                                    <a class="sicms-page-button" href="{{ $cases->nextPageUrl() }}" rel="next">Next</a>
+                                    <a class="sicms-page-button" href="{{ $cases->url($last) }}">Last</a>
+                                @else
+                                    <span class="sicms-page-button is-disabled" aria-disabled="true">Next</span>
+                                    <span class="sicms-page-button is-disabled" aria-disabled="true">Last</span>
+                                @endif
+                            </div>
                         </nav>
                     @elseif ($cases->total() > 0)
                         <div class="archive-pagination"><p>Showing all {{ number_format($cases->total()) }} cases</p></div>

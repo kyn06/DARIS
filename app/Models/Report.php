@@ -68,6 +68,7 @@ class Report extends Model {
         $sql = "SELECT c.complaint_id, c.case_number, c.submitted_by_account_id,
                        c.complainant_name, c.complainant_type, c.complainant_type_other, c.complainant_gender, c.complainant_college, c.case_classification,
                        c.status, c.assigned_coordinator_account_id, c.submitted_at, c.updated_at,
+                       COALESCE(c.original_case_date, DATE(c.submitted_at)) AS case_date,
                        (SELECT GROUP_CONCAT(IF(TRIM(r.full_name) = '', 'Unidentified respondent', r.full_name) ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names,
                        (SELECT GROUP_CONCAT(COALESCE(r.gender, '') ORDER BY r.respondent_id SEPARATOR '|') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_genders,
                        COALESCE((SELECT MAX(ch.created_at) FROM case_history ch WHERE ch.complaint_id = c.complaint_id AND ch.action = 'Assigned Coordinator' AND ch.assigned_coordinator_account_id = c.assigned_coordinator_account_id), c.updated_at) AS assigned_at,

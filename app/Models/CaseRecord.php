@@ -340,10 +340,18 @@ class CaseRecord extends Model
         $orderBy = " ORDER BY $sortColumn $direction, c.complaint_id DESC";
         $select = 'SELECT ' . self::CASE_COLUMNS . ",
                        $archiveDate AS archive_date,
-                       (SELECT ch.previous_status FROM case_history ch
-                        WHERE ch.complaint_id = c.complaint_id AND ch.new_status = 'Archived'
-                          AND ch.previous_status IS NOT NULL AND ch.previous_status <> 'Archived'
-                        ORDER BY ch.created_at DESC, ch.history_id DESC LIMIT 1) AS original_status,
+                       COALESCE(
+                           (SELECT ch.previous_status FROM case_history ch
+                            WHERE ch.complaint_id = c.complaint_id AND ch.new_status = 'Archived'
+                              AND ch.previous_status IS NOT NULL AND ch.previous_status <> 'Archived'
+                            ORDER BY ch.created_at DESC, ch.history_id DESC LIMIT 1),
+                           -- Migrated cases arrive already archived (no transition into Archived):
+                           -- a recorded resolution means the case was resolved before archiving.
+                           CASE WHEN c.case_source = 'Legacy' THEN
+                               IF(c.resolution_date IS NOT NULL OR NULLIF(TRIM(c.legacy_outcome), '') IS NOT NULL OR NULLIF(TRIM(c.action_taken), '') IS NOT NULL,
+                                  'Resolved', 'Archived')
+                           END
+                       ) AS original_status,
                        (SELECT GROUP_CONCAT(IF(TRIM(r.full_name) = '', 'Unidentified respondent', r.full_name) ORDER BY r.respondent_id SEPARATOR ', ') FROM complaint_respondents r WHERE r.complaint_id = c.complaint_id) AS respondent_names
                 " . self::CASE_JOINS . $where . $orderBy;
         $search = trim((string) ($filters['search'] ?? ''));
