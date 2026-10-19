@@ -216,6 +216,7 @@
         box-shadow: 0 4px 16px rgba(18, 60, 27, .06);
         overflow: hidden;
         transition: transform .18s ease, box-shadow .18s ease;
+        max-height: 100%;
     }
 
     .main-panel .panel:hover {
@@ -514,6 +515,10 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    .main-panel .charts-grid .panel + .panel {
+        margin-top: 0 !important;
+    }
+
     .main-panel .case-overview-grid > .panel,
     .main-panel .coordinator-charts-grid .case-distribution-grid > .panel {
         display: flex;
@@ -624,7 +629,6 @@
     .stats-actions-row {
         display: flex;
         gap: 18px;
-        margin-bottom: 18px;
     }
 
     .stats-actions-row>.stats-col {
@@ -836,13 +840,6 @@
             <div class="sysad-overview">
 
                 <section class="sysad-overview-grid" aria-label="System overview">
-                    <a class="sysad-overview-card" href="{{ route('accounts.index') }}">
-                        <div class="sysad-overview-card-top"><i class="bi bi-people" aria-hidden="true"></i><i class="bi bi-arrow-up-right" aria-hidden="true"></i></div>
-                        <strong class="sysad-overview-value">{{ $sysadOverview['totalUsers'] ?? '—' }}</strong>
-                        <span class="sysad-overview-label">Total Users</span>
-                        <span class="sysad-overview-detail">All registered accounts</span>
-                    </a>
-
                     <a class="sysad-overview-card" href="{{ route('accounts.index', ['status' => 'active']) }}">
                         <div class="sysad-overview-card-top"><i class="bi bi-shield-check" aria-hidden="true"></i><span class="sysad-status-dot is-healthy" aria-hidden="true"></span></div>
                         <strong class="sysad-overview-value">{{ $sysadOverview['activeUsers'] ?? '—' }}</strong>
@@ -1294,7 +1291,7 @@ $gated = $profileIncomplete && in_array($action['label'], ['Submit Complaint', '
                         @php
 $isHero = $card['key'] === 'total_cases';
 @endphp
-                        <div class="col-12 col-sm-6 {!! $isCoordinator ? 'col-xl-4' : 'col-xl-4 col-xxl-3' !!}">
+                        <div class="col-12 col-sm-6 col-xl-4">
                             <article
                                 class="sicms-card sicms-stat h-100 accent-{{ $card['accent'] }}{!! $isHero ? ' stat-hero' : '' !!}"
                                 data-stat-card="{{ $card['key'] }}">
@@ -1463,10 +1460,26 @@ $isHero = $card['key'] === 'total_cases';
                     @if ($canViewAnalytics)
                     <div class="case-overview-grid chart-wide">
                         <article class="panel">
-                            <div class="section-title"><i class="bi bi-bar-chart"></i> Cases Filed per Month</div>
+                            <div class="section-title"><i class="bi bi-bar-chart"></i> Cases per Month</div>
                             <div class="section-subtitle">Filings for the last 12 months</div>
                             <div class="chart-box"><canvas id="casesByMonth"></canvas></div>
                         </article>
+                        <article class="panel">
+                            <div class="dashboard-chart-heading">
+                                <div class="section-title"><i class="bi bi-pie-chart"></i> Cases by Status</div>
+                                <details class="chart-legend" data-chart-legend="casesByStatus">
+                                    <summary>Legend</summary>
+                                    <div class="chart-legend-popover" role="region" aria-label="Case status legend">
+                                        <div class="chart-breakdown" data-chart-breakdown="casesByStatus"></div>
+                                    </div>
+                                </details>
+                            </div>
+                            <div class="section-subtitle">Distribution by workflow status</div>
+                            <div class="chart-box"><canvas id="casesByStatus"></canvas></div>
+                        </article>
+                    </div>
+                    @if ($isCoordinator)
+                    <div class="case-distribution-grid chart-wide">
                         <article class="panel">
                             <div class="dashboard-chart-heading">
                                 <div class="section-title"><i class="bi bi-bar-chart"></i> Cases by Classification</div>
@@ -1479,21 +1492,6 @@ $isHero = $card['key'] === 'total_cases';
                             </div>
                             <div class="section-subtitle">Classification of filed cases</div>
                             <div class="chart-box"><canvas id="casesByClassification"></canvas></div>
-                        </article>
-                    </div>
-                    @if ($isCoordinator)
-                    <div class="case-distribution-grid chart-wide">
-                        <article class="panel">
-                            <div class="dashboard-chart-heading">
-                                <div class="section-title"><i class="bi bi-pie-chart"></i> Cases by Status</div>
-                                <details class="chart-legend" data-chart-legend="casesByStatus">
-                                    <summary>Legend</summary>
-                                    <div class="chart-legend-popover" role="region" aria-label="Case status legend">
-                                        <div class="chart-breakdown" data-chart-breakdown="casesByStatus"></div>
-                                    </div>
-                                </details>
-                            </div>
-                            <div class="chart-box"><canvas id="casesByStatus"></canvas></div>
                         </article>
                         <article class="panel">
                             <div class="dashboard-chart-heading">
@@ -1511,15 +1509,16 @@ $isHero = $card['key'] === 'total_cases';
                     @else
                     <article class="panel">
                         <div class="dashboard-chart-heading">
-                            <div class="section-title"><i class="bi bi-pie-chart"></i> Cases by Status</div>
-                            <details class="chart-legend" data-chart-legend="casesByStatus">
+                            <div class="section-title"><i class="bi bi-bar-chart"></i> Cases by Classification</div>
+                            <details class="chart-legend" data-chart-legend="casesByClassification">
                                 <summary>Legend</summary>
-                                <div class="chart-legend-popover" role="region" aria-label="Case status legend">
-                                    <div class="chart-breakdown" data-chart-breakdown="casesByStatus"></div>
+                                <div class="chart-legend-popover" role="region" aria-label="Case classification legend">
+                                    <div class="chart-breakdown" data-chart-breakdown="casesByClassification"></div>
                                 </div>
                             </details>
                         </div>
-                        <div class="chart-box"><canvas id="casesByStatus"></canvas></div>
+                        <div class="section-subtitle">Classification of filed cases</div>
+                        <div class="chart-box"><canvas id="casesByClassification"></canvas></div>
                     </article>
                     <article class="panel">
                         <div class="dashboard-chart-heading">

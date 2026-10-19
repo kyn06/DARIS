@@ -11,7 +11,7 @@
     <style>
         body { align-items: stretch; background: var(--bg-page, #f5f7f4); color: var(--text-primary, #172017); display: block; justify-content: flex-start; padding: 0; }
         .track-wrap { max-width: 100%; margin: 0 auto; padding: 24px; }
-        .track-intro { align-items: center; display: flex; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+        .track-intro { align-items: center; display: flex; justify-content: flex-end; gap: 16px; margin-bottom: 20px; }
         .track-intro h1 { color: var(--text-primary, #172017); font-size: 24px; margin: 0 0 4px; }
         .track-intro p { color: var(--text-muted, #637060); font-size: 13px; margin: 0; }
         .filter-panel { background: var(--surface-primary, #fff); border: 1px solid var(--border-primary, #dce5da); border-radius: 8px; display: grid; grid-template-columns: minmax(220px, 1fr) 190px 150px auto; gap: 12px; padding: 16px; margin-bottom: 18px; }
@@ -33,7 +33,7 @@
         .status-escalated { background: var(--status-warning-bg, #fdeee3); color: var(--status-warning-text, #c2410c); }
         .status-rejected { background: var(--status-danger-bg, #fff0ef); color: var(--status-danger-text, #a92c23); }
         .status-archived { background: var(--status-muted-bg, #edf0ed); color: var(--status-muted-text, #59635a); }
-        .row-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+        .row-actions { display: flex; flex-wrap: wrap; gap: 7px;}
         .row-actions .btn { padding: 7px 10px; font-size: 12px; }
         .empty-state { padding: 52px 20px; text-align: center; }
         .empty-state i { color: var(--text-muted, #8eaa8a); font-size: 38px; }
@@ -56,7 +56,6 @@
         <main class="track-wrap">
             @if ($successMessage)<div class="alert alert-success" role="status">{{ $successMessage }}</div>@endif
             <header class="track-intro">
-                <div><h1>My Complaints</h1><p>Monitor the current status of complaints you have submitted.</p></div>
                 <div class="row-actions">
                     <a class="btn btn-secondary" href="{{ route('complaints.link') }}" title="Track a complaint you filed in person, by letter, or by email at the SDRU office"><i class="bi bi-link-45deg"></i> Link a Complaint</a>
                     <a class="btn btn-primary" href="{{ route('complaints.create') }}"><i class="bi bi-plus-lg"></i> Submit Complaint</a>

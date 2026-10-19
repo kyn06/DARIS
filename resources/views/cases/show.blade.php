@@ -2894,10 +2894,7 @@ $scheduledHearings = array_values(array_filter($caseHearings, fn($h) => ($h['sta
 
                         @if (!$isReformationCoordinator)
                         <section class="panel case-content-section" id="case-updates" data-case-tab="updates">
-                            <h2><i class="bi bi-journal-plus"></i> {!! $viewerRoleKey === 'coordinator' ? 'Investigation Updates' : 'Case Updates' !!}</h2>
-                            <p class="muted" style="margin:-8px 0 14px"><i class="bi bi-shield-lock"></i> Internal SDRU
-                                records added by staff, coordinators, or the SDRU head. They are not shown to the
-                                complainant and never change the case status.</p>
+                            <h2><i class="bi bi-journal-plus"></i> {!! $viewerRoleKey === 'coordinator' ? 'Investigation Updates' : 'Case Updates' !!}</h2> 
                             <div class="update-list">
                                 <div class="update-item original">
                                     <div class="update-stage update-stage-original">Original Complaint</div>

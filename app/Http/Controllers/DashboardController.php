@@ -186,9 +186,8 @@ class DashboardController extends Controller
 
             $storageHealthy = is_dir(storage_path('app')) && is_writable(storage_path('app'));
             $applicationHealthy = !app()->isDownForMaintenance();
-            $totalUsers = $activeUsers = $inactiveUsers = null;
+            $activeUsers = $inactiveUsers = null;
             try {
-                $totalUsers = User::query()->count();
                 $activeUsers = User::query()->where('status', 'active')->count();
                 $inactiveUsers = User::query()->where('status', 'inactive')->count();
             } catch (Throwable) {
@@ -196,7 +195,6 @@ class DashboardController extends Controller
 
             $lastBackup = BackupService::listLocalBackups(1)[0] ?? null;
             $sysadOverview = [
-                'totalUsers' => $totalUsers,
                 'activeUsers' => $activeUsers,
                 'inactiveUsers' => $inactiveUsers,
                 'lastBackup' => $lastBackup,
@@ -242,9 +240,7 @@ class DashboardController extends Controller
             ['key' => 'pending_cases', 'label' => 'Pending Reviews', 'value' => $summary['pending_cases'], 'icon' => 'bi-hourglass-split', 'accent' => 'amber', 'trend' => 'Needs SDRU action'],
             ['key' => 'resolved_cases', 'label' => 'Resolved Cases', 'value' => $summary['resolved_cases'], 'icon' => 'bi-check2-circle', 'accent' => 'teal', 'trend' => 'Completed case work'],
             ['key' => 'scheduled_hearings', 'label' => 'Scheduled Hearings', 'value' => $summary['scheduled_hearings'], 'icon' => 'bi-calendar-week', 'accent' => 'indigo', 'trend' => 'Upcoming schedule'],
-            ['key' => 'todays_hearings', 'label' => "Today's Hearings", 'value' => $todaysHearings, 'icon' => 'bi-calendar-day', 'accent' => 'violet', 'trend' => 'Remaining today'],
             ['key' => 'new_complaints_today', 'label' => 'New Complaints Today', 'value' => $newComplaintsToday, 'icon' => 'bi-inbox', 'accent' => 'rose', 'trend' => 'Based on report results'],
-            ['key' => 'total_students', 'label' => 'Registered Students', 'value' => $summary['total_students'], 'icon' => 'bi-mortarboard', 'accent' => 'green', 'trend' => 'Student accounts'],
         ];
 
         if ($isReformationCoordinator) {

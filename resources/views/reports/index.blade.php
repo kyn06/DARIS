@@ -899,11 +899,11 @@
                 <article class="panel analytics-chart-card">
                     <div class="chart-card-heading">
                         <h2>{{ $title }}</h2>
-                        @if ($key === 'casesByClassification')
-                            <details class="chart-legend" data-chart-legend="casesByClassification">
+                        @if (in_array($key, ['casesByClassification', 'casesByCollege', 'casesByStatus'], true))
+                            <details class="chart-legend" data-chart-legend="{{ $key }}">
                                 <summary>Legend</summary>
-                                <div class="chart-legend-popover" role="region" aria-label="Case classification legend">
-                                    <div class="chart-breakdown" data-chart-breakdown="casesByClassification"></div>
+                                <div class="chart-legend-popover" role="region" aria-label="{{ $key === 'casesByCollege' ? 'Cases by college legend' : ($key === 'casesByStatus' ? 'Cases by status legend' : 'Case classification legend') }}">
+                                    <div class="chart-breakdown" data-chart-breakdown="{{ $key }}"></div>
                                 </div>
                             </details>
                         @endif
@@ -1340,8 +1340,8 @@
             const emptyState = document.querySelector(`[data-chart-empty="${id}"]`);
             document.querySelector(`[data-chart-breakdown="${id}"]`)?.replaceChildren();
             const hasData = displayData.values.some((value) => Number(value) > 0);
-            if (id === 'casesByClassification') {
-                const legend = document.querySelector('[data-chart-legend="casesByClassification"]');
+            if (id === 'casesByClassification' || id === 'casesByStatus' || id === 'casesByCollege') {
+                const legend = document.querySelector(`[data-chart-legend="${id}"]`);
                 if (legend) {
                     legend.hidden = !hasData;
                     if (!hasData) legend.open = false;
@@ -1439,7 +1439,7 @@
                 if (isDoughnut) config.options.cutout = '62%';
 
                 chartInstances[id] = new Chart(canvas, config);
-                if (isDoughnut) renderReportBreakdown(id, displayData, colors);
+                if (isDoughnut || id === 'casesByStatus' || id === 'casesByCollege') renderReportBreakdown(id, displayData, colors);
             } catch (error) {
                 console.error(`Unable to render chart ${id}:`, error);
             }

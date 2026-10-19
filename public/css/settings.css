@@ -392,6 +392,109 @@
 
 }
 
+/* Keep the three account controls together in one card. */
+.settings-account-card {
+    align-items: stretch;
+    background: var(--surface-primary, #fbfdfb);
+    border: 1px solid var(--border-primary, #bfd0bc);
+    border-radius: 12px;
+    box-shadow: var(--sicms-shadow, 0 4px 16px rgba(18, 60, 27, 0.07));
+    display: grid;
+    grid-template-columns: minmax(190px, .8fr) minmax(380px, 1.65fr) minmax(250px, 1fr);
+    margin-top: 24px;
+    overflow: hidden;
+}
+
+.settings-account-card > .settings-account-column {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    min-width: 0;
+    padding: 20px;
+}
+
+.settings-account-card > .settings-account-column + .settings-account-column {
+    border-left: 1px solid var(--border-primary, #bfd0bc);
+}
+
+.settings-account-picture .settings-avatar-section {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 0;
+}
+
+.settings-account-picture .settings-avatar-info {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.settings-account-picture-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 16px;
+}
+
+.settings-account-picture-actions form {
+    margin: 0;
+}
+
+.settings-account-card .settings-profile-form,
+.settings-account-card .settings-password-form {
+    flex: 1;
+}
+
+.settings-account-card .settings-actions {
+    justify-content: flex-end;
+    margin-top: auto;
+}
+
+.settings-account-password .settings-field-row {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.settings-account-personal .settings-contact-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 1180px) {
+    .settings-account-card {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .settings-account-card > .settings-account-column + .settings-account-column {
+        border-left: 0;
+        border-top: 1px solid var(--border-primary, #bfd0bc);
+    }
+
+    .settings-account-picture .settings-avatar-section {
+        align-items: center;
+        flex-direction: row;
+    }
+
+    .settings-account-password .settings-field-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 720px) {
+    .settings-account-card > .settings-account-column {
+        padding: 16px;
+    }
+
+    .settings-account-password .settings-field-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 
 
 .settings-group-header {
@@ -864,6 +967,14 @@
 
 .settings-profile-form .settings-student-row {
     grid-template-columns: minmax(135px, .62fr) minmax(220px, 1.15fr) minmax(250px, 1.35fr) minmax(125px, .58fr);
+}
+
+.settings-account-card .settings-profile-form .settings-student-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.settings-account-card .settings-profile-form .settings-student-row > .settings-field {
+    min-width: 0;
 }
 
 .settings-profile-form .settings-field-row {

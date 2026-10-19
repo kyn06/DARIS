@@ -10,7 +10,7 @@
         <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
         <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
         <link rel="stylesheet" href="{{ asset('css/accounts.css') }}?v=restore-20260930f">
-        <link rel="stylesheet" href="{{ asset('css/settings.css') }}?v=20261016g">
+        <link rel="stylesheet" href="{{ asset('css/settings.css') }}?v=20261019a">
         <link rel="stylesheet" href="{{ asset('css/searchable-select.css') }}?v=20261016a">
         <script src="{{ asset('js/searchable-select.js') }}?v=20261016a" defer></script>
     </head>
@@ -43,7 +43,8 @@
                             </div>
                         @endif
 
-                        <div class="settings-group">
+                        <div class="settings-account-card">
+                        <div class="settings-group settings-account-column settings-account-picture">
                             <div class="settings-group-header">
                                 <h3 class="settings-group-title"><i class="bi bi-person-circle"></i> Profile Picture</h3>
                                 <p class="settings-group-desc">Upload a photo and crop it to frame your profile picture.</p>
@@ -64,17 +65,19 @@
                                 </div>
                             </div>
 
-                            <label class="btn btn-primary" style="cursor:pointer;width:fit-content;" for="settings-profile-pic-input">
-                                <i class="bi bi-camera"></i> {!! !empty($user['profile_pic']) ? 'Change Photo' : 'Upload Photo' !!}
-                            </label>
+                            <div class="settings-account-picture-actions">
+                                <label class="btn btn-primary" style="cursor:pointer;width:fit-content;" for="settings-profile-pic-input">
+                                    <i class="bi bi-camera"></i> {!! !empty($user['profile_pic']) ? 'Change Photo' : 'Upload Photo' !!}
+                                </label>
 
-                            @if (!empty($user['profile_pic']))
-                                <form method="POST" action="{{ route('settings.index') }}" data-no-ajax="true" style="display:inline-block;margin-left:8px;">
-                                    {!! \App\Helpers\Security::csrfField() !!}
-                                    <input type="hidden" name="action" value="remove_profile_pic">
-                                    <button class="btn btn-remove" type="submit" style="background:#eef1ee;color:#3f4c3e"><i class="bi bi-trash"></i> Remove Photo</button>
-                                </form>
-                            @endif
+                                @if (!empty($user['profile_pic']))
+                                    <form method="POST" action="{{ route('settings.index') }}" data-no-ajax="true">
+                                        {!! \App\Helpers\Security::csrfField() !!}
+                                        <input type="hidden" name="action" value="remove_profile_pic">
+                                        <button class="btn btn-remove" type="submit" style="background:#eef1ee;color:#3f4c3e"><i class="bi bi-trash"></i> Remove Photo</button>
+                                    </form>
+                                @endif
+                            </div>
 
                             <input type="file" id="settings-profile-pic-input" accept="image/jpeg,image/png,image/webp" style="display:none;">
 
@@ -101,7 +104,7 @@
                             </form>
                         </div>
 
-                        <div class="settings-group">
+                        <div class="settings-group settings-account-column settings-account-personal">
                             <div class="settings-group-header">
                                 <h3 class="settings-group-title"><i class="bi bi-person"></i> Personal Information</h3>
                                 <p class="settings-group-desc">Update your personal details and contact information.</p>
@@ -260,7 +263,7 @@
                             </form>
                         </div>
 
-                        <div class="settings-group">
+                        <div class="settings-group settings-account-column settings-account-password">
                             <div class="settings-group-header">
                                 <h3 class="settings-group-title"><i class="bi bi-shield-lock"></i> Change Password</h3>
                                 <p class="settings-group-desc">
@@ -364,6 +367,7 @@
                                     <button type="submit" class="btn btn-primary" data-sicms-processing-label="Saving Changes..." data-sicms-processing-modal="true"><i class="bi bi-check2"></i> Confirm</button>
                                 </div>
                             </form>
+                        </div>
                         </div>
 
                         @if ($isStaffView)

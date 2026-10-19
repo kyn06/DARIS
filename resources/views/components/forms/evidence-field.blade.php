@@ -33,7 +33,7 @@
 @endonce
 <div class="evidence-field" data-evidence-field @if ($docTypes) data-evidence-doc-types @endif>
     <div class="field evidence-files">
-        <label for="{{ $id }}">{{ $label }} <span class="optional">(optional)</span></label>
+        <label for="{{ $id }}">{{ $label }}</label>
         <p class="evidence-limits" id="{{ $limitsId }}">
             <i class="bi bi-info-circle" aria-hidden="true"></i>
             <span>Allowed file types: <strong>{{ \App\Services\FileUploadService::typesLabel() }}</strong>.
