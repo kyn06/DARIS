@@ -254,19 +254,39 @@ th {
 
 .case-actions-menu.is-floating { display: grid; position: fixed; z-index: 2050; }
 
+/* View Details is always first; divide it from the action sections below. */
+.case-actions-menu > a:first-child + .case-actions-group,
 .case-actions-group + .case-actions-group {
     border-top: 1px solid var(--border-primary, #e4ece2);
-    margin-top: 4px;
-    padding-top: 5px;
+    margin-top: 5px;
+    padding-top: 6px;
 }
 
 .case-actions-group-title {
+    align-items: center;
     color: var(--text-muted, #667264);
+    display: flex;
     font-size: 10px;
     font-weight: 800;
+    gap: 8px;
     letter-spacing: .055em;
     padding: 5px 9px 4px;
     text-transform: uppercase;
+}
+
+.case-actions-group-title::after {
+    background: var(--border-primary, #e4ece2);
+    content: "";
+    flex: 1 1 auto;
+    height: 1px;
+}
+
+.case-actions-menu button[role="menuitem"].is-danger,
+.case-actions-menu button[role="menuitem"].is-danger i { color: var(--danger, #b42318); }
+
+.case-actions-menu button[role="menuitem"].is-danger:hover {
+    background: color-mix(in srgb, var(--danger, #b42318) 10%, transparent);
+    color: var(--danger, #b42318);
 }
 
 .case-actions-menu a,

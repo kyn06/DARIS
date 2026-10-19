@@ -51,7 +51,7 @@
                             @endif
                             @foreach ($groupActions as $action)
                                 @if (!empty($action['case_action']))
-                                <button type="button" role="menuitem" class="case-actions-menu-item"
+                                <button type="button" role="menuitem" class="case-actions-menu-item @if ($action['case_action'] === 'reject') is-danger @endif"
                                     @if (!empty($action['table_action']))
                                         data-coordinator-case-action="{{ $action['case_action'] }}"
                                     @else
@@ -67,7 +67,12 @@
                                         data-reformation-candidates="{{ json_encode($action['reformation_candidates'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) }}"
                                     @endif>
                                     <i class="bi {{ $action['icon'] }}" aria-hidden="true"></i>
-                                    <span class="case-actions-item-content"><span class="case-actions-item-label">{{ $action['label'] }}</span></span>
+                                    <span class="case-actions-item-content">
+                                        <span class="case-actions-item-label">{{ $action['label'] }}</span>
+                                        @if (!empty($action['description']))
+                                            <small>{{ $action['description'] }}</small>
+                                        @endif
+                                    </span>
                                 </button>
                                 @else
                                 <a href="{{ $action['url'] }}" role="menuitem" @if (!empty($action['recommended'])) class="is-recommended" @endif

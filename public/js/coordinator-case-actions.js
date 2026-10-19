@@ -22,6 +22,27 @@
         'escalate',
         'withdraw_escalation'
     ]);
+    const actionGuides = {
+        start_investigation: 'Begin investigating this verified case.',
+        case_update: 'Record a progress note on the case.',
+        classify: 'Review or correct the offense classification.',
+        create_respondent_account: 'Create a portal account for the respondent.',
+        link_respondent_account: 'Link the respondent to an existing account.',
+        resend_respondent_invite: 'Send the account invitation email again.',
+        forward_to_respondents: 'Share the complaint with the respondents.',
+        forward_case_to_respondent: 'Share the complaint with this respondent.',
+        confirm_forward_case_to_respondent: 'Confirm sending the complaint to this respondent.',
+        cancel_forward_case_to_respondent: 'Cancel the pending forward to this respondent.',
+        request_counter_revision: 'Ask the respondent to revise their statement.',
+        proceed_counter_statement: 'Accept the counter-statement and continue.',
+        forward_counter_statement: 'Share the counter-statement with the complainant.',
+        resolve: 'Send a resolution to the Head for approval.',
+        reopen: 'Reopen the case for further investigation.',
+        escalate: 'Send an escalation request to the Head.',
+        withdraw_escalation: 'Cancel the escalation and continue the case.',
+        archive: 'Close the case and move it to the archive.',
+        unarchive: 'Restore the case to the active case list.'
+    };
     const menus = new WeakMap();
     const host = document.createElement('div');
     host.id = 'coordinatorCaseActionHost';
@@ -249,10 +270,18 @@
                     iconCopy.setAttribute('aria-hidden', 'true');
                     item.appendChild(iconCopy);
                 }
+                const content = document.createElement('span');
+                content.className = 'case-actions-item-content';
                 const label = document.createElement('span');
                 label.className = 'case-actions-item-label';
                 label.textContent = entry.label;
-                item.appendChild(label);
+                content.appendChild(label);
+                if (actionGuides[entry.action]) {
+                    const guide = document.createElement('small');
+                    guide.textContent = actionGuides[entry.action];
+                    content.appendChild(guide);
+                }
+                item.appendChild(content);
                 group.appendChild(item);
             }
             menu.appendChild(group);

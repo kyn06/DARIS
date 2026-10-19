@@ -603,18 +603,18 @@ class CaseController extends Controller
         if ($isSdruHead) {
             return match ($status) {
                 CaseRecord::STATUS_SUBMITTED => [
-                    $action('Reject Complaint', 'bi-x-circle', '', 'Verification', '', false, false, 'reject', 'reject'),
-                    $action('Return for Revision', 'bi-arrow-return-left', '', 'Verification', '', false, false, 'return', 'return'),
-                    $action('Update Classification', 'bi-tags', '', 'Verification', '', false, false, 'classify', 'classification'),
-                    $action('Verify & Assign Coordinator', 'bi-person-check', '', 'Verification', '', false, false, 'assign', 'assignment'),
+                    $action('Verify & Assign Coordinator', 'bi-person-check', '', 'Verification', 'Confirm the complaint and assign a discipline coordinator.', false, false, 'assign', 'assignment'),
+                    $action('Update Classification', 'bi-tags', '', 'Verification', 'Review or correct the offense classification.', false, false, 'classify', 'classification'),
+                    $action('Return for Revision', 'bi-arrow-return-left', '', 'Return or Reject', 'Send back to the complainant for corrections.', false, false, 'return', 'return'),
+                    $action('Reject Complaint', 'bi-x-circle', '', 'Return or Reject', 'Decline the complaint with a stated reason.', false, false, 'reject', 'reject'),
                 ],
                 'Resolved' => [
-                    $action('Archive Case', 'bi-archive', '', 'Case Processing', '', false, false, 'archive'),
-                    $action('Unresolve Case', 'bi-arrow-counterclockwise', '', 'Case Processing', '', false, false, 'reopen'),
-                    $action('Assign Reformation Coordinator', 'bi-arrow-repeat', '', 'Reformation', '', false, false, 'assign_reformation', 'reformation'),
+                    $action('Assign Reformation Coordinator', 'bi-arrow-repeat', '', 'Reformation', 'Choose participants and a coordinator for reformation.', false, false, 'assign_reformation', 'reformation'),
+                    $action('Unresolve Case', 'bi-arrow-counterclockwise', '', 'Case Processing', 'Reopen the case for further investigation.', false, false, 'reopen'),
+                    $action('Archive Case', 'bi-archive', '', 'Case Processing', 'Close the case and move it to the archive.', false, false, 'archive'),
                 ],
                 'Rejected', 'Escalated' => [
-                    $action('Archive Case', 'bi-archive', '', 'Case Processing', '', false, false, 'archive'),
+                    $action('Archive Case', 'bi-archive', '', 'Case Processing', 'Close the case and move it to the archive.', false, false, 'archive'),
                 ],
                 default => [],
             };
@@ -640,22 +640,22 @@ class CaseController extends Controller
             return $reviewActions;
         }
         if ($status === 'Archived') {
-            return $isHead ? [$action('Return to Active Cases', 'bi-arrow-counterclockwise', 'unarchive')] : [];
+            return $isHead ? [$action('Return to Active Cases', 'bi-arrow-counterclockwise', 'unarchive', 'Case Processing', 'Restore the case to the active case list.')] : [];
         }
 
         $actions = [];
         $closed = in_array($status, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Awaiting Reformation Approval', 'Reformation Completed', 'Escalated', 'Rejected'], true);
         if ($isHead) {
             if ($status === CaseRecord::STATUS_SUBMITTED && empty($case['assigned_coordinator_account_id'])) {
-                $actions[] = $action('Verify & Assign Coordinator', 'bi-person-check', 'assign');
+                $actions[] = $action('Verify & Assign Coordinator', 'bi-person-check', 'assign', 'Case Processing', 'Confirm the complaint and assign a discipline coordinator.');
             } elseif (empty($case['assigned_coordinator_account_id']) && !$closed) {
-                $actions[] = $action('Assign Discipline Coordinator', 'bi-person-plus', 'assign');
+                $actions[] = $action('Assign Discipline Coordinator', 'bi-person-plus', 'assign', 'Case Processing', 'Choose who will handle this case.');
             }
-            if (!$closed) $actions[] = $action('Save Classification', 'bi-tags', 'classification');
-            if ($status === 'Under Investigation') $actions[] = $action('Mark as Resolved', 'bi-check2-circle', 'resolve');
-            if ($status === 'Resolved') $actions[] = $action('Assign Reformation Coordinator', 'bi-arrow-repeat', 'reformation');
+            if (!$closed) $actions[] = $action('Save Classification', 'bi-tags', 'classification', 'Case Processing', 'Review or correct the offense classification.');
+            if ($status === 'Under Investigation') $actions[] = $action('Mark as Resolved', 'bi-check2-circle', 'resolve', 'Case Processing', 'Close the investigation with a resolution.');
+            if ($status === 'Resolved') $actions[] = $action('Assign Reformation Coordinator', 'bi-arrow-repeat', 'reformation', 'Case Processing', 'Choose participants and a coordinator for reformation.');
             if (in_array($status, ['Resolved', 'For Reformation', 'Reformation in Progress', 'Reformation Completed', 'Escalated', 'Rejected'], true)) {
-                $actions[] = $action('Archive Case', 'bi-archive', 'archive');
+                $actions[] = $action('Archive Case', 'bi-archive', 'archive', 'Case Processing', 'Close the case and move it to the archive.');
             }
         } elseif ($role === 'reformation-coordinator' && $assignedReformation) {
             if ($status === 'For Reformation') {
