@@ -288,6 +288,13 @@
         color: #8a9a86;
     }
 
+    html[data-theme="dark"] .main-panel .activity-item { border-bottom-color: rgba(131, 230, 154, .14); }
+    html[data-theme="dark"] .main-panel .activity-check {
+        background: rgba(90, 216, 124, .14);
+        box-shadow: inset 0 0 0 1px rgba(131, 230, 154, .22);
+        color: #83e69a;
+    }
+
     .main-panel table th {
         color: #40513d;
         font-size: 11.5px;

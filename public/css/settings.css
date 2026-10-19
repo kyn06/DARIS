@@ -1597,3 +1597,258 @@ html[data-theme="dark"] .restore-cancel {
 html[data-theme="dark"] .restore-cancel:hover {
     color: #a1e7bc;
 }
+
+/* ---- Settings dark theme ---------------------------------------------------------------------
+   Settings is shared by every account type. Keep its cards and controls on a
+   consistent three-level surface system instead of inheriting light defaults. */
+
+html[data-theme="dark"] .settings-panel {
+    background: #121b17 !important;
+    border-color: #34443a !important;
+}
+
+html[data-theme="dark"] .settings-panel .panel-heading {
+    border-color: #304036 !important;
+}
+
+html[data-theme="dark"] .panel-heading-title,
+html[data-theme="dark"] .settings-avatar-name,
+html[data-theme="dark"] .settings-group-title,
+html[data-theme="dark"] .settings-section-title,
+html[data-theme="dark"] .integrations-page-header h2,
+html[data-theme="dark"] .google-brand-copy h3,
+html[data-theme="dark"] .google-signin-title,
+html[data-theme="dark"] .settings-device-info strong,
+html[data-theme="dark"] .settings-cal-state {
+    color: #edf6ee !important;
+}
+
+html[data-theme="dark"] .panel-heading-description,
+html[data-theme="dark"] .settings-avatar-email,
+html[data-theme="dark"] .settings-group-desc,
+html[data-theme="dark"] .settings-section-description,
+html[data-theme="dark"] .settings-field-note,
+html[data-theme="dark"] .settings-field .settings-hint,
+html[data-theme="dark"] .integrations-page-header p,
+html[data-theme="dark"] .google-account-email,
+html[data-theme="dark"] .google-connection-row .settings-field-note,
+html[data-theme="dark"] .google-signin-row .settings-field-note,
+html[data-theme="dark"] .settings-device-info span {
+    color: #a8b7aa !important;
+}
+
+html[data-theme="dark"] .settings-account-card,
+html[data-theme="dark"] .settings-group,
+html[data-theme="dark"] .settings-cal-connect,
+html[data-theme="dark"] .google-integration-card,
+html[data-theme="dark"] .system-backup-card,
+html[data-theme="dark"] .system-restore-card {
+    background: #18231d !important;
+    border-color: #394a40 !important;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .2) !important;
+}
+
+html[data-theme="dark"] .settings-account-card > .settings-account-column {
+    background: transparent !important;
+}
+
+html[data-theme="dark"] .settings-account-card > .settings-account-column + .settings-account-column,
+html[data-theme="dark"] .settings-divider,
+html[data-theme="dark"] .settings-section-header,
+html[data-theme="dark"] .settings-actions,
+html[data-theme="dark"] .google-connection-row,
+html[data-theme="dark"] .google-signin-form,
+html[data-theme="dark"] .google-account-settings .google-service-form + .google-service-form {
+    border-color: #34463b !important;
+}
+
+html[data-theme="dark"] .settings-group-title .bi,
+html[data-theme="dark"] .settings-section-title .bi,
+html[data-theme="dark"] .settings-cal-state strong,
+html[data-theme="dark"] .google-diagnostics-link {
+    color: #78d98b !important;
+}
+
+html[data-theme="dark"] .settings-avatar {
+    background: #294536 !important;
+    border: 1px solid #456653;
+    color: #dcf9e2 !important;
+    box-shadow: 0 0 0 4px rgba(69, 182, 90, .08);
+}
+
+html[data-theme="dark"] .settings-avatar-role {
+    background: rgba(69, 182, 90, .13) !important;
+    border: 1px solid rgba(102, 211, 124, .22);
+    color: #a8ebb5 !important;
+}
+
+html[data-theme="dark"] .settings-field label {
+    color: #dce9de !important;
+}
+
+html[data-theme="dark"] .settings-field input,
+html[data-theme="dark"] .settings-field select,
+html[data-theme="dark"] .settings-field textarea,
+html[data-theme="dark"] .settings-field .searchable-select-trigger,
+html[data-theme="dark"] .settings-field .searchable-select-search {
+    background: #101914 !important;
+    border-color: #405247 !important;
+    color: #edf6ee !important;
+    color-scheme: dark;
+}
+
+html[data-theme="dark"] .settings-field input:hover:not(:disabled),
+html[data-theme="dark"] .settings-field select:hover:not(:disabled),
+html[data-theme="dark"] .settings-field textarea:hover:not(:disabled) {
+    border-color: #53685a !important;
+}
+
+html[data-theme="dark"] .settings-field input:focus,
+html[data-theme="dark"] .settings-field select:focus,
+html[data-theme="dark"] .settings-field textarea:focus,
+html[data-theme="dark"] .settings-field .searchable-select-trigger:focus {
+    border-color: #4fc064 !important;
+    box-shadow: 0 0 0 3px rgba(79, 192, 100, .15) !important;
+    outline: 0;
+}
+
+html[data-theme="dark"] .settings-field input:disabled,
+html[data-theme="dark"] .settings-field select:disabled,
+html[data-theme="dark"] .settings-field textarea:disabled {
+    background: #1a231e !important;
+    border-color: #303e35 !important;
+    color: #829087 !important;
+    opacity: 1;
+}
+
+html[data-theme="dark"] .settings-field input::placeholder,
+html[data-theme="dark"] .settings-field textarea::placeholder {
+    color: #7f9083 !important;
+}
+
+html[data-theme="dark"] .settings-field .password-toggle {
+    color: #a5b7a8 !important;
+}
+
+html[data-theme="dark"] .settings-field .password-toggle:hover {
+    color: #81df93 !important;
+}
+
+html[data-theme="dark"] .settings-account-picture-actions .btn-remove {
+    background: #2b2021 !important;
+    border: 1px solid #684044 !important;
+    color: #ffb9b9 !important;
+}
+
+html[data-theme="dark"] .settings-account-picture-actions .btn-remove:hover {
+    background: #3a2527 !important;
+    border-color: #8a5055 !important;
+}
+
+html[data-theme="dark"] .settings-device-row {
+    background: #111a15 !important;
+    border-color: #36483c !important;
+}
+
+html[data-theme="dark"] .settings-device-row:hover {
+    background: #16221b !important;
+    border-color: #47604f !important;
+}
+
+html[data-theme="dark"] .settings-device-icon {
+    background: #263d30 !important;
+    border: 1px solid #3e5d49;
+    color: #8ee29e !important;
+}
+
+html[data-theme="dark"] .settings-device-info .settings-device-current {
+    color: #7dde90 !important;
+}
+
+html[data-theme="dark"] .google-brand-icon {
+    background: #263a2e !important;
+    border: 1px solid #3c5846;
+    color: #8ee29e !important;
+}
+
+html[data-theme="dark"] .google-status-pill {
+    background: #222d27 !important;
+    border: 1px solid #3b4a41;
+    color: #bdc9bf !important;
+}
+
+html[data-theme="dark"] .google-status-pill.is-connected {
+    background: rgba(69, 182, 90, .13) !important;
+    border-color: rgba(102, 211, 124, .25);
+    color: #a8ebb5 !important;
+}
+
+html[data-theme="dark"] .google-service-chip {
+    background: #151f1a !important;
+    border-color: #35453b !important;
+    color: #a7b5aa !important;
+}
+
+html[data-theme="dark"] .google-service-chip.is-active {
+    background: #20382a !important;
+    border-color: #3c6849 !important;
+    color: #b4efbf !important;
+}
+
+html[data-theme="dark"] .cal-status-dot {
+    background: #65746a !important;
+}
+
+html[data-theme="dark"] .cal-status-dot.connected {
+    background: #5fd174 !important;
+    box-shadow: 0 0 0 3px rgba(95, 209, 116, .15) !important;
+}
+
+html[data-theme="dark"] .crop-modal {
+    background: rgba(2, 8, 5, .78) !important;
+    backdrop-filter: blur(4px);
+}
+
+html[data-theme="dark"] .crop-modal-card {
+    background: #18231d !important;
+    border-color: #405247 !important;
+    color: #edf6ee;
+}
+
+html[data-theme="dark"] .crop-modal-header,
+html[data-theme="dark"] .crop-modal-actions {
+    border-color: #34463b !important;
+}
+
+html[data-theme="dark"] .crop-modal-body {
+    background: #0d1511 !important;
+}
+
+html[data-theme="dark"] .crop-modal-close {
+    color: #b3c1b6 !important;
+}
+
+html[data-theme="dark"] .crop-modal-close:hover {
+    color: #fff !important;
+}
+
+html[data-theme="dark"] .cropper-bg {
+    background-image: linear-gradient(45deg, #1c2922 25%, transparent 25%),
+        linear-gradient(-45deg, #1c2922 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1c2922 75%),
+        linear-gradient(-45deg, transparent 75%, #1c2922 75%) !important;
+}
+
+html[data-theme="dark"] .settings-archive-section {
+    background: rgba(255, 181, 71, .07) !important;
+    border-color: rgba(240, 199, 108, .26) !important;
+}
+
+html[data-theme="dark"] .settings-archive-action {
+    color: #f0d89a !important;
+}
+
+html[data-theme="dark"] .settings-panel ::selection {
+    background: rgba(75, 190, 96, .36);
+    color: #fff;
+}

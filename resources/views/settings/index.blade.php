@@ -10,7 +10,7 @@
         <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
         <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
         <link rel="stylesheet" href="{{ asset('css/accounts.css') }}?v=restore-20260930f">
-        <link rel="stylesheet" href="{{ asset('css/settings.css') }}?v=20261019a">
+        <link rel="stylesheet" href="{{ asset('css/settings.css') }}?v=20261020a">
         <link rel="stylesheet" href="{{ asset('css/searchable-select.css') }}?v=20261016a">
         <script src="{{ asset('js/searchable-select.js') }}?v=20261016a" defer></script>
     </head>

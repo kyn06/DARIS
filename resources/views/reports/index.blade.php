@@ -198,6 +198,26 @@
             position: relative;
         }
 
+        /* Report filters stay open while their AJAX request runs. The shared
+           loading class fades ordinary forms, which made this floating panel
+           translucent and exposed the dashboard underneath during updates. */
+        .filters-host.sicms-ajax-loading {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .filters-host.sicms-ajax-loading .filters-toggle-btn {
+            cursor: progress;
+        }
+
+        .filters-host.sicms-ajax-loading .filters-toggle-btn > i {
+            animation: report-filter-loading .75s linear infinite;
+        }
+
+        @keyframes report-filter-loading {
+            to { transform: rotate(360deg); }
+        }
+
         .filters-toggle-btn {
             align-items: center;
             background: #fff;
@@ -1721,7 +1741,8 @@
             const requestParams = new URLSearchParams(params);
             requestParams.set('ajax', '1');
             reportRequest?.abort();
-            reportRequest = new AbortController();
+            const activeRequest = new AbortController();
+            reportRequest = activeRequest;
             reportForm.setAttribute('aria-busy', 'true');
             reportForm.classList.add('sicms-ajax-loading');
             reportFilterError.hidden = true;
@@ -1729,9 +1750,10 @@
                 const response = await fetch(`${reportForm.action}?${requestParams.toString()}`, {
                     cache: 'no-store',
                     headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                    signal: reportRequest.signal,
+                    signal: activeRequest.signal,
                 });
                 const data = await response.json();
+                if (reportRequest !== activeRequest) return;
                 if (!response.ok || !data.success) throw new Error((data.errors || [data.message || 'Unable to update report.']).join(' '));
                 if (data.mode === 'yearly') {
                     yearlyData = data.yearly || yearlyData;
@@ -1756,9 +1778,13 @@
                 reportFilterError.textContent = error.message || 'Unable to update the report. Please try again.';
                 reportFilterError.hidden = false;
             } finally {
-                reportForm.removeAttribute('aria-busy');
-                reportForm.classList.remove('sicms-ajax-loading');
-                updateReportFilterButton();
+                // An older request may finish its abort after a newer filter
+                // request has started. Only the latest request owns the UI.
+                if (reportRequest === activeRequest) {
+                    reportForm.removeAttribute('aria-busy');
+                    reportForm.classList.remove('sicms-ajax-loading');
+                    updateReportFilterButton();
+                }
             }
         };
 

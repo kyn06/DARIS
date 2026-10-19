@@ -801,12 +801,12 @@
     }
 
     .approval-panel {
-        background: linear-gradient(135deg, #fffdf5 0%, #ffffff 72%);
+        background: #fff;
         border: 1px solid #ead9a5;
-        border-left: 5px solid #b57600;
-        box-shadow: 0 5px 18px rgba(104, 77, 14, .08);
+        border-left: 3px solid #b57600;
+        box-shadow: none;
         margin: 0 0 16px;
-        padding: 14px 16px 16px;
+        padding: 16px;
     }
 
     .approval-heading {
@@ -818,13 +818,13 @@
 
     .approval-heading-icon {
         align-items: center;
-        background: #fff1c7;
-        border-radius: 10px;
+        background: transparent;
+        border-radius: 0;
         color: #966500;
         display: inline-flex;
-        flex: 0 0 38px;
-        font-size: 18px;
-        height: 38px;
+        flex: 0 0 24px;
+        font-size: 17px;
+        height: 28px;
         justify-content: center;
     }
 
@@ -836,7 +836,7 @@
         color: #6a614c;
         font-size: 13px;
         line-height: 1.55;
-        margin: 0 0 9px 50px;
+        margin: 8px 0 10px;
     }
 
     .approval-summary {
@@ -846,13 +846,13 @@
         color: #283126;
         font-size: 13px;
         line-height: 1.55;
-        margin: 0 0 10px 50px;
+        margin: 0 0 10px;
         padding: 9px 12px;
     }
 
     .approval-form {
         gap: 8px;
-        margin: 0 0 0 50px;
+        margin: 0;
     }
 
     .approval-form textarea {
@@ -861,9 +861,10 @@
     }
 
     .approval-actions {
-        display: grid;
+        display: flex;
+        flex-wrap: wrap;
         gap: 8px;
-        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+        justify-content: flex-end;
     }
 
     .approval-actions .btn {
@@ -872,6 +873,8 @@
         gap: 7px;
         justify-content: center;
         min-height: 42px;
+        min-width: 170px;
+        width: auto;
     }
 
     .btn-escalate {
@@ -990,6 +993,154 @@
         padding: 10px 12px;
         width: 100%;
         resize: vertical;
+    }
+
+    /* Head approval and resolution surfaces need stronger semantic contrast in
+       dark mode: amber for pending review, green for approval/outcome, and red
+       for rejection without falling back to the generic dark button style. */
+    html[data-theme="dark"] .approval-panel {
+        background: #18211b !important;
+        border-color: #39463d !important;
+        border-left-color: #c89a3d !important;
+        box-shadow: none !important;
+    }
+
+    html[data-theme="dark"] .approval-panel-blocked {
+        background: linear-gradient(135deg, #29201b 0%, #1b211c 72%) !important;
+        border-color: #66463a !important;
+        border-left-color: #d97955 !important;
+    }
+
+    html[data-theme="dark"] .approval-heading-icon {
+        background: transparent !important;
+        border: 0;
+        color: #f0c76c !important;
+    }
+
+    html[data-theme="dark"] .approval-panel-blocked .approval-heading-icon {
+        background: rgba(217, 121, 85, .14) !important;
+        border-color: rgba(255, 158, 122, .25);
+        color: #ffb092 !important;
+    }
+
+    html[data-theme="dark"] .approval-heading h2 {
+        color: #fff7e4 !important;
+    }
+
+    html[data-theme="dark"] .approval-intro {
+        color: #d8ccb0 !important;
+    }
+
+    html[data-theme="dark"] .approval-intro strong {
+        color: #ffe5a4 !important;
+    }
+
+    html[data-theme="dark"] .approval-summary {
+        background: #121a16 !important;
+        border-color: #3d4a41 !important;
+        color: #edf3e9 !important;
+    }
+
+    html[data-theme="dark"] .approval-form textarea,
+    html[data-theme="dark"] .outcome-field textarea {
+        background: #101914 !important;
+        border-color: #45574b !important;
+        color: #edf6ee !important;
+        color-scheme: dark;
+    }
+
+    html[data-theme="dark"] .approval-form textarea::placeholder,
+    html[data-theme="dark"] .outcome-field textarea::placeholder {
+        color: #89998c !important;
+    }
+
+    html[data-theme="dark"] .approval-form textarea:focus,
+    html[data-theme="dark"] .outcome-field textarea:focus {
+        border-color: #5cc46f !important;
+        box-shadow: 0 0 0 3px rgba(92, 196, 111, .16) !important;
+        outline: 0;
+    }
+
+    html[data-theme="dark"] .approval-actions .btn-resolve,
+    html[data-theme="dark"] .case-action-group .btn-resolve {
+        background: #218c37 !important;
+        border: 1px solid #42b357 !important;
+        color: #f4fff5 !important;
+        box-shadow: none !important;
+    }
+
+    html[data-theme="dark"] .approval-actions .btn-resolve:hover:not(:disabled),
+    html[data-theme="dark"] .case-action-group .btn-resolve:hover:not(:disabled) {
+        background: #2da844 !important;
+        border-color: #62d276 !important;
+    }
+
+    html[data-theme="dark"] .approval-actions .btn-reject {
+        background: #8f3034 !important;
+        border: 1px solid #c15a5f !important;
+        color: #fff3f3 !important;
+        box-shadow: none !important;
+    }
+
+    html[data-theme="dark"] .approval-actions .btn-reject:hover:not(:disabled) {
+        background: #aa3d42 !important;
+        border-color: #df7378 !important;
+    }
+
+    html[data-theme="dark"] .approval-actions .btn:focus-visible,
+    html[data-theme="dark"] .case-action-group .btn-resolve:focus-visible {
+        outline: 3px solid rgba(126, 224, 145, .34) !important;
+        outline-offset: 2px;
+    }
+
+    html[data-theme="dark"] .approval-actions .btn-reject:focus-visible {
+        outline-color: rgba(255, 151, 151, .36) !important;
+    }
+
+    html[data-theme="dark"] .approval-actions .btn:disabled,
+    html[data-theme="dark"] .case-action-group .btn-resolve:disabled {
+        background: #27322c !important;
+        border-color: #3b4940 !important;
+        box-shadow: none !important;
+        color: #859289 !important;
+        opacity: 1;
+    }
+
+    html[data-theme="dark"] .participant-review .detail,
+    html[data-theme="dark"] .participant-review-session,
+    html[data-theme="dark"] .participant-review .reformation-report-item {
+        background: #131d18 !important;
+        border-color: #38493e !important;
+    }
+
+    html[data-theme="dark"] .participant-review-title,
+    html[data-theme="dark"] .participant-review .value,
+    html[data-theme="dark"] .participant-review-session strong,
+    html[data-theme="dark"] .participant-review .reformation-report-name strong {
+        color: #edf6ee !important;
+    }
+
+    html[data-theme="dark"] .case-outcome-panel {
+        background: #17231c !important;
+        border-color: #355e41 !important;
+        border-left-color: #45ad59 !important;
+        box-shadow: none !important;
+    }
+
+    html[data-theme="dark"] .case-outcome-panel h2 {
+        color: #a8ebb5 !important;
+    }
+
+    html[data-theme="dark"] .case-outcome-meta {
+        color: #9fb1a2 !important;
+    }
+
+    html[data-theme="dark"] .case-outcome-text {
+        color: #eef8f0 !important;
+    }
+
+    html[data-theme="dark"] .outcome-field label {
+        color: #dbe8dd !important;
     }
 
     .case-action-group {
@@ -1746,6 +1897,11 @@
     }
 
     @media (max-width: 700px) {
+        .approval-actions .btn {
+            flex: 1 1 100%;
+            width: 100%;
+        }
+
         .grid {
             grid-template-columns: 1fr;
         }
@@ -5098,6 +5254,15 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                 config.icon = 'warning';
                 config.confirmButtonText = 'Yes, Reject Complaint';
                 config.confirmButtonColor = '#c0392b';
+            } else if (action === 'approval_decision') {
+                const approving = button.value === 'approve';
+                config.icon = approving ? 'question' : 'warning';
+                config.confirmButtonText = button.dataset.confirmButton || (approving ? 'Yes, Approve Action' : 'Yes, Return Action');
+                if (!approving) {
+                    config.customClass = {
+                        confirmButton: 'dar-is-swal-button dar-is-swal-danger'
+                    };
+                }
             } else if (action === 'archive') {
                 config.icon = 'warning';
                 config.confirmButtonText = 'Yes, archive';
