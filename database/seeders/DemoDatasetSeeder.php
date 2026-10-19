@@ -32,7 +32,7 @@ use RuntimeException;
  */
 class DemoDatasetSeeder extends Seeder
 {
-    private const DATABASE = 'daris_demo';
+    private const DATABASE = 'daris1';
     private const DOMAIN = 'demo.daris.local';
     private const TRACK = 'demo_dataset_rows';
     private const SEED = 20261019;

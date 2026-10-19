@@ -643,7 +643,8 @@ html[data-theme="dark"] .form-wrap .btn-create-account:hover { background: rgba(
     @if ($termsRequired)
         @include('auth.partials.terms-modal', ['user' => $termsUser, 'errorMessage' => $termsError])
     @else
-    <form class="form-wrap" action="{{ route('auth.login') }}" method="POST" data-inline-validate data-password-form>
+    <form class="form-wrap" action="{{ request()->getBaseUrl() . request()->getPathInfo() }}" method="POST" data-inline-validate data-password-form>
+        @csrf
         @darisCsrf
 
         @if ($successMessage)

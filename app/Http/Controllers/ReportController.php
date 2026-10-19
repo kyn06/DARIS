@@ -118,7 +118,7 @@ class ReportController extends Controller
 
             if (!empty($this->get['export'])) {
                 if (!Security::validateCsrfToken($this->get['csrf_token'] ?? '')) {
-                    $this->deny(403, 'Invalid or missing CSRF token.');
+                    $this->deny(403, 'Your session expired or this report page is outdated. Refresh the page and try the export again.');
                 }
 
                 $this->exportYearly($this->get['export'], $filters, $data);
@@ -143,7 +143,7 @@ class ReportController extends Controller
 
         if (!empty($this->get['export'])) {
             if (!Security::validateCsrfToken($this->get['csrf_token'] ?? '')) {
-                $this->deny(403, 'Invalid or missing CSRF token.');
+                $this->deny(403, 'Your session expired or this report page is outdated. Refresh the page and try the export again.');
             }
 
             $columns = $this->selectedPdfColumns($this->get);

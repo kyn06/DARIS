@@ -321,6 +321,23 @@
         .chart-breakdown-dot { border-radius: 50%; height: 8px; width: 8px; }
         .chart-breakdown-copy { color: #596756; font-size: 9.5px; line-height: 1.25; min-width: 0; }
         .chart-breakdown-copy strong { color: #263326; font-weight: 700; }
+        .chart-card-heading { align-items: flex-start; display: flex; gap: 8px; justify-content: space-between; position: relative; }
+        .chart-card-heading h2 { margin-bottom: 0; min-width: 0; }
+        .chart-legend { flex: none; margin-left: auto; position: relative; z-index: 5; }
+        .chart-legend > summary { align-items: center; border-radius: 6px; color: #176d25; cursor: pointer; display: inline-flex; font-size: 11px; font-weight: 700; justify-content: center; list-style: none; min-height: 44px; min-width: 52px; padding: 0 8px; text-decoration: underline; text-underline-offset: 2px; }
+        .chart-legend > summary::-webkit-details-marker { display: none; }
+        .chart-legend > summary:focus-visible { outline: 2px solid #1a9d00; outline-offset: 2px; }
+        .chart-legend-popover { background: var(--surface-primary, #fff); border: 1px solid var(--border-primary, #dce5da); border-radius: 10px; box-shadow: 0 12px 28px rgba(18, 60, 27, .18); display: none; max-height: min(330px, 55vh); overflow: auto; padding: 12px; position: absolute; right: 0; top: calc(100% + 4px); width: min(360px, calc(100vw - 36px)); }
+        .chart-legend:hover .chart-legend-popover,
+        .chart-legend[open] .chart-legend-popover { display: block; }
+        .chart-legend .chart-breakdown { align-content: start; grid-template-columns: 1fr; }
+        .chart-legend .chart-breakdown-row { align-items: start; }
+        .chart-legend .chart-breakdown-copy { font-size: 11px; overflow-wrap: anywhere; }
+        .analytics-chart-card:has(.chart-legend:hover),
+        .analytics-chart-card:focus-within { position: relative; z-index: 6; }
+        html[data-theme="dark"] .chart-legend > summary { color: #83e69a; }
+        html[data-theme="dark"] .chart-legend > summary:focus-visible { outline-color: #83e69a; }
+        html[data-theme="dark"] .chart-legend-popover { background: #17251a; border-color: rgba(131, 230, 154, .28); }
         .analytics-chart-card.is-scroll-chart .chart-box { overflow-x: hidden; overflow-y: auto; padding-right: 5px; scrollbar-color: #bfd7bc transparent; scrollbar-width: thin; }
         .analytics-chart-card.is-scroll-chart .chart-visual { flex: none; min-height: 220px; width: 100%; }
 
@@ -645,6 +662,8 @@
         body.report-print-view .wrap .panel, body.report-print-view .wrap .card { box-shadow: none !important; transform: none !important; }
         body.report-print-view .panel { padding: 12px 14px; }
         body.report-print-view .table-wrap { overflow: visible !important; }
+        body.report-print-view .chart-legend > summary { display: none; }
+        body.report-print-view .chart-legend-popover { border: 0; box-shadow: none; display: block; max-height: none; overflow: visible; padding: 0; position: static; width: auto; }
         body.report-print-view table,
         body.report-print-view #yearlyView .table-wrap table,
         body.report-print-view #yearlyStatusTable, body.report-print-view #yearlyClassificationTable,
@@ -878,10 +897,20 @@
                 ['casesByCoordinator', 'Cases by Coordinator', 'Distribution of assigned cases'],
             ] as [$key, $title, $subtitle])
                 <article class="panel analytics-chart-card">
-                    <h2>{{ $title }}</h2><p class="chart-subtitle">{{ $subtitle }}</p>
-                    <div class="chart-box{{ in_array($key, ['casesByClassification'], true) ? ' has-breakdown' : '' }}">
+                    <div class="chart-card-heading">
+                        <h2>{{ $title }}</h2>
+                        @if ($key === 'casesByClassification')
+                            <details class="chart-legend" data-chart-legend="casesByClassification">
+                                <summary>Legend</summary>
+                                <div class="chart-legend-popover" role="region" aria-label="Case classification legend">
+                                    <div class="chart-breakdown" data-chart-breakdown="casesByClassification"></div>
+                                </div>
+                            </details>
+                        @endif
+                    </div>
+                    <p class="chart-subtitle">{{ $subtitle }}</p>
+                    <div class="chart-box">
                         <div class="chart-visual"><canvas id="{{ $key }}"></canvas></div>
-                        @if (in_array($key, ['casesByClassification'], true))<div class="chart-breakdown" data-chart-breakdown="{{ $key }}"></div>@endif
                         <div class="chart-empty" data-chart-empty="{{ $key }}">No records found for the selected filters.</div>
                     </div>
                 </article>
@@ -1311,6 +1340,13 @@
             const emptyState = document.querySelector(`[data-chart-empty="${id}"]`);
             document.querySelector(`[data-chart-breakdown="${id}"]`)?.replaceChildren();
             const hasData = displayData.values.some((value) => Number(value) > 0);
+            if (id === 'casesByClassification') {
+                const legend = document.querySelector('[data-chart-legend="casesByClassification"]');
+                if (legend) {
+                    legend.hidden = !hasData;
+                    if (!hasData) legend.open = false;
+                }
+            }
             canvas.hidden = !hasData;
             if (emptyState) emptyState.style.display = hasData ? 'none' : 'flex';
 

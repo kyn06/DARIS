@@ -44,6 +44,6 @@ return Application::configure(basePath: dirname(__DIR__))
                 return response()->json(['success' => false, 'message' => $message], 403);
             }
 
-            return response('Invalid or missing CSRF token.', 403);
+            return response($message, 403);
         });
     })->create();

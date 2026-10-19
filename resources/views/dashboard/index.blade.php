@@ -431,6 +431,24 @@
     .chart-breakdown-copy { color: #536052; font-size: 10.5px; line-height: 1.25; min-width: 0; }
     .chart-breakdown-copy strong { color: #263326; font-weight: 700; }
     .chart-breakdown-empty { color: #71806e; font-size: 11px; }
+    .dashboard-chart-heading { align-items: center; display: flex; gap: 8px; justify-content: space-between; position: relative; }
+    .dashboard-chart-heading .section-title { margin-bottom: 0; min-width: 0; }
+    .chart-legend { flex: none; margin-left: auto; position: relative; z-index: 5; }
+    .chart-legend > summary { align-items: center; border-radius: 6px; color: #176d25; cursor: pointer; display: inline-flex; font-size: 11px; font-weight: 700; justify-content: center; list-style: none; min-height: 44px; min-width: 52px; padding: 0 8px; text-decoration: underline; text-underline-offset: 2px; }
+    .chart-legend > summary::-webkit-details-marker { display: none; }
+    .chart-legend > summary:focus-visible { outline: 2px solid #1a9d00; outline-offset: 2px; }
+    .chart-legend-popover { background: var(--surface-primary, #fff); border: 1px solid var(--border-primary, #dce5da); border-radius: 10px; box-shadow: 0 12px 28px rgba(18, 60, 27, .18); display: none; max-height: min(330px, 55vh); overflow: auto; padding: 12px; position: absolute; right: 0; top: calc(100% + 4px); width: min(360px, calc(100vw - 36px)); }
+    .chart-legend:hover .chart-legend-popover,
+    .chart-legend[open] .chart-legend-popover { display: block; }
+    .chart-legend .chart-breakdown { align-content: start; grid-template-columns: 1fr; }
+    .chart-legend .chart-breakdown-row { align-items: start; }
+    .chart-legend .chart-breakdown-copy { font-size: 11px; overflow-wrap: anywhere; }
+    .main-panel .panel:has(.chart-legend) { overflow: visible; }
+    .main-panel .panel:has(.chart-legend:hover),
+    .main-panel .panel:has(.chart-legend[open]) { position: relative; z-index: 6; }
+    html[data-theme="dark"] .chart-legend > summary { color: #83e69a; }
+    html[data-theme="dark"] .chart-legend > summary:focus-visible { outline-color: #83e69a; }
+    html[data-theme="dark"] .chart-legend-popover { background: #17251a; border-color: rgba(131, 230, 154, .28); }
     html[data-theme="dark"] .chart-breakdown-copy { color: #c5d8c8; }
     html[data-theme="dark"] .chart-breakdown-copy strong { color: #f0fbf2; }
     html[data-theme="dark"] .chart-breakdown-empty { color: #b9cfbc; }
@@ -1450,7 +1468,15 @@ $isHero = $card['key'] === 'total_cases';
                             <div class="chart-box"><canvas id="casesByMonth"></canvas></div>
                         </article>
                         <article class="panel">
-                            <div class="section-title"><i class="bi bi-bar-chart"></i> Cases by Classification</div>
+                            <div class="dashboard-chart-heading">
+                                <div class="section-title"><i class="bi bi-bar-chart"></i> Cases by Classification</div>
+                                <details class="chart-legend" data-chart-legend="casesByClassification">
+                                    <summary>Legend</summary>
+                                    <div class="chart-legend-popover" role="region" aria-label="Case classification legend">
+                                        <div class="chart-breakdown" data-chart-breakdown="casesByClassification"></div>
+                                    </div>
+                                </details>
+                            </div>
                             <div class="section-subtitle">Classification of filed cases</div>
                             <div class="chart-box"><canvas id="casesByClassification"></canvas></div>
                         </article>
@@ -1458,21 +1484,53 @@ $isHero = $card['key'] === 'total_cases';
                     @if ($isCoordinator)
                     <div class="case-distribution-grid chart-wide">
                         <article class="panel">
-                            <div class="section-title"><i class="bi bi-pie-chart"></i> Cases by Status</div>
-                            <div class="chart-box has-breakdown"><div class="chart-visual"><canvas id="casesByStatus"></canvas></div><div class="chart-breakdown" data-chart-breakdown="casesByStatus"></div></div>
+                            <div class="dashboard-chart-heading">
+                                <div class="section-title"><i class="bi bi-pie-chart"></i> Cases by Status</div>
+                                <details class="chart-legend" data-chart-legend="casesByStatus">
+                                    <summary>Legend</summary>
+                                    <div class="chart-legend-popover" role="region" aria-label="Case status legend">
+                                        <div class="chart-breakdown" data-chart-breakdown="casesByStatus"></div>
+                                    </div>
+                                </details>
+                            </div>
+                            <div class="chart-box"><canvas id="casesByStatus"></canvas></div>
                         </article>
                         <article class="panel">
-                            <div class="section-title"><i class="bi bi-building"></i> Cases by College</div>
+                            <div class="dashboard-chart-heading">
+                                <div class="section-title"><i class="bi bi-building"></i> Cases by College</div>
+                                <details class="chart-legend" data-chart-legend="casesByCollege">
+                                    <summary>Legend</summary>
+                                    <div class="chart-legend-popover" role="region" aria-label="College legend">
+                                        <div class="chart-breakdown" data-chart-breakdown="casesByCollege"></div>
+                                    </div>
+                                </details>
+                            </div>
                             <div class="chart-box"><canvas id="casesByCollege"></canvas></div>
                         </article>
                     </div>
                     @else
                     <article class="panel">
-                        <div class="section-title"><i class="bi bi-pie-chart"></i> Cases by Status</div>
-                        <div class="chart-box has-breakdown"><div class="chart-visual"><canvas id="casesByStatus"></canvas></div><div class="chart-breakdown" data-chart-breakdown="casesByStatus"></div></div>
+                        <div class="dashboard-chart-heading">
+                            <div class="section-title"><i class="bi bi-pie-chart"></i> Cases by Status</div>
+                            <details class="chart-legend" data-chart-legend="casesByStatus">
+                                <summary>Legend</summary>
+                                <div class="chart-legend-popover" role="region" aria-label="Case status legend">
+                                    <div class="chart-breakdown" data-chart-breakdown="casesByStatus"></div>
+                                </div>
+                            </details>
+                        </div>
+                        <div class="chart-box"><canvas id="casesByStatus"></canvas></div>
                     </article>
                     <article class="panel">
-                        <div class="section-title"><i class="bi bi-building"></i> Cases by College</div>
+                        <div class="dashboard-chart-heading">
+                            <div class="section-title"><i class="bi bi-building"></i> Cases by College</div>
+                            <details class="chart-legend" data-chart-legend="casesByCollege">
+                                <summary>Legend</summary>
+                                <div class="chart-legend-popover" role="region" aria-label="College legend">
+                                    <div class="chart-breakdown" data-chart-breakdown="casesByCollege"></div>
+                                </div>
+                            </details>
+                        </div>
                         <div class="chart-box"><canvas id="casesByCollege"></canvas></div>
                     </article>
                     @endif
@@ -1706,8 +1764,16 @@ $profileGateMode = 'popup';
         delete dashboardCharts[id];
         box.querySelector('.dashboard-chart-empty')?.remove();
         box.querySelector('[data-chart-breakdown]')?.replaceChildren();
+        document.querySelector(`[data-chart-breakdown="${id}"]`)?.replaceChildren();
 
         const hasData = data.labels.length > 0 && data.values.some(value => Number(value) > 0);
+        if (['casesByClassification', 'casesByStatus', 'casesByCollege'].includes(id)) {
+            const legend = document.querySelector(`[data-chart-legend="${id}"]`);
+            if (legend) {
+                legend.hidden = !hasData;
+                if (!hasData) legend.open = false;
+            }
+        }
         if (!hasData) {
             canvas.hidden = true;
             const empty = document.createElement('div');
@@ -1792,7 +1858,9 @@ $profileGateMode = 'popup';
                         border: {
                             display: false
                         },
-                        ticks: options.rotateLabels
+                        ticks: (options.hideCategoryLabels || ['casesByClassification', 'casesByCollege'].includes(id))
+                            ? { display: false }
+                            : options.rotateLabels
                             ? {
                                 color: dashboardChartTextColor(),
                                 maxRotation: options.rotateLabels,
@@ -1831,7 +1899,7 @@ $profileGateMode = 'popup';
         if (options.showValues) config.options.showValues = true;
 
         dashboardCharts[id] = new Chart(canvas, config);
-        if (type === 'doughnut') renderDashboardBreakdown(id, data, colors);
+        if (type === 'doughnut' || ['casesByClassification', 'casesByCollege'].includes(id)) renderDashboardBreakdown(id, data, colors);
     }
 
     function renderDashboardBreakdown(id, data, colors) {
