@@ -164,10 +164,64 @@
     min-width: 250px;
 }
 
+/* Case Activity Approval fits its panel: no forced table width, so no horizontal scrollbar. */
+.audit-approval-panel .table-wrap {
+    overflow-x: visible;
+}
+
+.audit-approval-panel table {
+    min-width: 0;
+    table-layout: auto;
+    width: 100%;
+}
+
 .audit-approval-panel th:first-child,
 .audit-approval-panel td:first-child {
-    max-width: 600px;
-    width: 600px;
+    max-width: none;
+    width: auto;
+}
+
+.audit-approval-panel td {
+    vertical-align: middle;
+}
+
+.audit-approval-panel td:last-child {
+    text-align: right;
+}
+
+@media (max-width: 860px) {
+    .audit-approval-panel thead {
+        display: none;
+    }
+
+    .audit-approval-panel table,
+    .audit-approval-panel tbody,
+    .audit-approval-panel tr,
+    .audit-approval-panel td {
+        box-sizing: border-box;
+        display: block;
+        min-width: 0;
+        width: 100%;
+    }
+
+    .audit-approval-panel tr {
+        border-bottom: 1px solid var(--sicms-line, #e3ebe1);
+        padding: 10px 0;
+    }
+
+    .audit-approval-panel td {
+        border: 0 !important;
+        padding: 4px 2px !important;
+        text-align: left !important;
+        white-space: normal !important;
+    }
+
+    .audit-approval-panel td[data-label]::before {
+        color: var(--sicms-muted, #667264);
+        content: attr(data-label) ": ";
+        font-size: 11px;
+        font-weight: 700;
+    }
 }
 
 .audit-approval-details {

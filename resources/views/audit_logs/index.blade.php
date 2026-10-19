@@ -181,7 +181,7 @@
         @media (max-width: 520px) { .pdf-columns-grid { grid-template-columns: 1fr; } .pdf-columns-actions .btn:last-child { width: 100%; } }
     </style>
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
-    <link rel="stylesheet" href="{{ asset('css/audit-logs.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('css/audit-logs.css') }}?v=4">
 </head>
 
 <body>
@@ -256,9 +256,9 @@ $approvalDetails = \App\Models\CaseApproval::description($approval);
 @endphp
                     <tr>
                         <td><strong>{{ $approval['action_label'] }}</strong><div class="muted">Case {{ $approval['case_number'] }} · {{ $approval['complainant_name'] }}</div><div class="audit-approval-details" title="{{ $approvalDetails }}">{{ $approvalDetails }}</div></td>
-                        <td>{{ date('M d, Y', strtotime($approval['created_at'])) }}</td>
-                        <td>{{ trim($approval['requester_first_name'] . ' ' . $approval['requester_last_name']) }}</td>
-                        <td><span class="audit-role">Pending</span></td>
+                        <td data-label="Date">{{ date('M d, Y', strtotime($approval['created_at'])) }}</td>
+                        <td data-label="Performed By">{{ trim($approval['requester_first_name'] . ' ' . $approval['requester_last_name']) }}</td>
+                        <td data-label="Status"><span class="audit-role">Pending</span></td>
                         <td><a class="btn btn-primary" href="{{ ($approval['action_type'] ?? '') === 'legacy_case_create' ? route('legacy_cases.show') : route('cases.show') }}?id={{ (int) $approval['complaint_id'] }}&amp;approval_id={{ (int) $approval['approval_id'] }}#case-status">View</a></td>
                     </tr>
                     @endforeach
