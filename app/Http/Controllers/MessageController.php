@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\CaseRecord;
 use App\Models\Message;
 use App\Models\Notification;
+use App\Services\AttachmentWatermarkService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -215,6 +216,26 @@ class MessageController extends Controller
 
         $filename = str_replace(["\r", "\n", '"'], ['', '', "'"], basename(str_replace('\\', '/', $file->original_filename)));
         AuditLog::record($request->user()->getAttributes(), 'Message Attachment Access', 'Downloaded message attachment ' . $filename . '.');
+
+        if (in_array($file->mime_type, ['image/jpeg', 'image/png', 'application/pdf'], true)) {
+            $contents = Storage::disk('local')->get($file->file_path);
+            $stamped = AttachmentWatermarkService::stamp($contents, $file->mime_type, $request->user()->getAttributes());
+            if ($stamped === null) {
+                return response('This file could not be watermarked for download. Please contact the SDRU office.', 422, [
+                    'Cache-Control' => 'private, no-store, max-age=0',
+                    'X-Content-Type-Options' => 'nosniff',
+                ]);
+            }
+
+            return response($stamped, 200, [
+                'Content-Type' => $file->mime_type,
+                'Content-Length' => (string) strlen($stamped),
+                'Content-Disposition' => 'attachment; filename="' . addcslashes($filename, '"\\') . '"',
+                'X-Content-Type-Options' => 'nosniff',
+                'Cache-Control' => 'private, no-store, max-age=0',
+            ]);
+        }
+
         return Storage::disk('local')->download($file->file_path, $filename, [
             'Content-Type' => $file->mime_type ?: 'application/octet-stream',
             'X-Content-Type-Options' => 'nosniff',

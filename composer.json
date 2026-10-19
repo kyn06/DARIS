@@ -13,7 +13,8 @@
         "geoip2/geoip2": "3.0",
         "laravel/framework": "^12.0",
         "laravel/tinker": "^2.10.1",
-        "setasign/fpdf": "1.8.6"
+        "setasign/fpdf": "1.8.6",
+        "setasign/fpdi": "^2.6.8"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",

@@ -11,6 +11,7 @@ use App\Models\LegacyCase;
 use App\Models\ReformationReport;
 use App\Services\FileUploadService;
 use App\Services\GoogleDriveService;
+use App\Services\AttachmentWatermarkService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -20,8 +21,8 @@ use App\Models\SubmissionVersion;
 
 /**
  * Serves case evidence and reformation reports after a per-file access check.
- * Every access is audited; inline JPG/PNG evidence is stamped with the viewer's
- * name and the time (when the GD extension is available).
+ * Every access is audited; JPG/PNG responses and downloaded PDFs are stamped
+ * with the viewer's name and the time.
  */
 class AttachmentController extends Controller
 {
@@ -52,14 +53,7 @@ class AttachmentController extends Controller
             }
             AuditLog::record($user, 'Attachment Access', ucfirst($disposition) . ' access to ' . $filename . ' for ' . $file['case_number'] . '.');
 
-            if ($disposition === 'inline' && in_array($file['mime_type'], ['image/jpeg', 'image/png'], true)) {
-                $stamped = $this->stampedImage($user, $contents, $file['mime_type']);
-                if ($stamped !== null) {
-                    return $this->fileResponse($stamped, $file['mime_type'], $filename, $disposition);
-                }
-            }
-
-            return $this->fileResponse($contents, $file['mime_type'], $filename, $disposition);
+            return $this->attachmentResponse($contents, $file['mime_type'], $filename, $disposition, $user);
         }
 
         $absolutePath = $this->evidencePath((string) $file['file_path']);
@@ -69,14 +63,7 @@ class AttachmentController extends Controller
 
         AuditLog::record($user, 'Attachment Access', ucfirst($disposition) . ' access to ' . $filename . ' for ' . $file['case_number'] . '.');
 
-        if ($disposition === 'inline' && in_array($file['mime_type'], ['image/jpeg', 'image/png'], true)) {
-            $stamped = $this->stampedImage($user, (string) @file_get_contents($absolutePath), $file['mime_type']);
-            if ($stamped !== null) {
-                return $this->fileResponse($stamped, $file['mime_type'], $filename, $disposition);
-            }
-        }
-
-        return $this->fileResponse((string) file_get_contents($absolutePath), $file['mime_type'], $filename, $disposition);
+        return $this->attachmentResponse((string) file_get_contents($absolutePath), $file['mime_type'], $filename, $disposition, $user);
     }
 
     public function reformationReport(Request $request): Response
@@ -97,7 +84,7 @@ class AttachmentController extends Controller
         $filename = preg_replace('/[^A-Za-z0-9._ -]/', '_', basename($report['original_filename'])) ?: 'attachment';
         AuditLog::record($user, 'Report Access', ucfirst($disposition) . ' access to ' . $filename . ' for ' . $report['case_number'] . '.');
 
-        return $this->fileResponse((string) file_get_contents($absolutePath), $report['mime_type'], $filename, $disposition);
+        return $this->attachmentResponse((string) file_get_contents($absolutePath), $report['mime_type'], $filename, $disposition, $user);
     }
 
     /**
@@ -146,61 +133,27 @@ class AttachmentController extends Controller
         ]);
     }
 
-    /** JPG/PNG with a "Viewed by <name> (<id>) | <time>" strip, or null when it cannot be stamped. */
-    private function stampedImage(array $user, string $contents, string $mimeType): ?string
+    private function attachmentResponse(string $contents, string $mimeType, string $filename, string $disposition, array $user): Response
     {
-        if (!function_exists('imagecreatefromstring') || !function_exists('imagecreatetruecolor')) {
-            return null;
+        $isImage = in_array($mimeType, ['image/jpeg', 'image/png'], true);
+        $isPdfDownload = $mimeType === 'application/pdf' && $disposition === 'attachment';
+        if (!$isImage && !$isPdfDownload) {
+            return $this->fileResponse($contents, $mimeType, $filename, $disposition);
         }
 
-        $source = $contents === '' ? false : @imagecreatefromstring($contents);
-        if ($source === false) {
-            return null;
+        $stamped = AttachmentWatermarkService::stamp($contents, $mimeType, $user);
+        if ($stamped !== null) {
+            return $this->fileResponse($stamped, $mimeType, $filename, $disposition);
         }
 
-        $width = (int) imagesx($source);
-        $height = (int) imagesy($source);
-        if ($width < 80 || $height < 80) {
-            imagedestroy($source);
-            return null;
+        if ($disposition === 'attachment') {
+            return response('This file could not be watermarked for download. Please contact the SDRU office.', 422, [
+                'Cache-Control' => 'private, no-store, max-age=0',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
         }
 
-        $image = imagecreatetruecolor($width, $height);
-        if (!$image) {
-            imagedestroy($source);
-            return null;
-        }
-        imagecopy($image, $source, 0, 0, 0, 0, $width, $height);
-        imagedestroy($source);
-
-        $name = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? ''));
-        if ($name === '') {
-            $name = (string) ($user['email'] ?? 'User');
-        }
-        $stamp = sprintf('Viewed by %s (%s) | %s | DARIS', $name, (string) ($user['account_id'] ?? '-'), now()->format('M d, Y h:i A'));
-
-        $maxTextWidth = $width - 16;
-        $font = 5;
-        while ($font > 2 && imagefontwidth($font) * strlen($stamp) > $maxTextWidth) {
-            $font--;
-        }
-        while (strlen($stamp) > 3 && imagefontwidth($font) * strlen($stamp) > $maxTextWidth) {
-            $stamp = substr($stamp, 0, -4) . '...';
-        }
-
-        $stripHeight = max(imagefontheight($font) + 8, (int) round($height * 0.05));
-        imagefilledrectangle($image, 0, $height - $stripHeight, $width, $height, (int) imagecolorallocate($image, 236, 241, 235));
-        $textColor = (int) imagecolorallocate($image, 35, 48, 36);
-        $x = max(8, (int) (($width - imagefontwidth($font) * strlen($stamp)) / 2));
-        $y = $height - $stripHeight + max(3, (int) (($stripHeight - imagefontheight($font)) / 2));
-        imagestring($image, $font, $x, $y, $stamp, $textColor);
-
-        ob_start();
-        $encoded = $mimeType === 'image/png' ? @imagepng($image) : @imagejpeg($image, null, 90);
-        imagedestroy($image);
-        $data = (string) ob_get_clean();
-
-        return $encoded && $data !== '' ? $data : null;
+        return $this->fileResponse($contents, $mimeType, $filename, $disposition);
     }
 
     private function canAccess(array $user, array $file): bool
