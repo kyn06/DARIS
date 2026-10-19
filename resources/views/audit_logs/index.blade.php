@@ -181,7 +181,7 @@
         @media (max-width: 520px) { .pdf-columns-grid { grid-template-columns: 1fr; } .pdf-columns-actions .btn:last-child { width: 100%; } }
     </style>
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
-    <link rel="stylesheet" href="{{ asset('css/audit-logs.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('css/audit-logs.css') }}?v=5">
 </head>
 
 <body>
@@ -368,7 +368,7 @@ $approvalDetails = \App\Models\CaseApproval::description($approval);
                             <tr>
                                 <td class="audit-time"><strong>{{ date('M d, Y', strtotime($log['created_at'])) }}</strong><span>{{ date('h:i A', strtotime($log['created_at'])) }}</span></td>
                                 <td><div class="audit-user"><strong>{{ $log['user_name'] }}</strong></div></td>
-                                <td><span class="audit-role">{{ ucwords(str_replace(['-', '_'], ' ', $log['user_role'])) }}</span></td>
+                                <td><span class="audit-role role-{{ \Illuminate\Support\Str::slug((string) $log['user_role']) }}">{{ ucwords(str_replace(['-', '_'], ' ', $log['user_role'])) }}</span></td>
                                 <td><span class="audit-action"><i class="bi bi-activity"></i>{{ $log['action'] }}</span></td>
                                 <td class="audit-description">{{ $log['description'] }}</td>
                                 <td><span class="audit-device" title="{{ $log['user_agent'] }}">{{ $log['user_agent'] }}</span></td>
@@ -571,7 +571,7 @@ $start = max(1, $pagination['currentPage'] - 2);
 
                 const roleCell = document.createElement('td');
                 const role = document.createElement('span');
-                role.className = 'audit-role';
+                role.className = 'audit-role role-' + String(log.user_role || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
                 appendAuditHighlight(role, String(log.user_role || '').replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()));
                 roleCell.appendChild(role);
                 row.appendChild(roleCell);

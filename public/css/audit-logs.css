@@ -154,6 +154,33 @@
     color: var(--text-secondary, #435241);
 }
 
+/* Each role has its own badge color in the Activity History. */
+.audit-role.role-head-of-sdru,
+.audit-role.role-sdru-head,
+.audit-role.role-admin { background: #e3f4e1; color: #146b1f; }
+.audit-role.role-coordinator { background: #e8f1fb; color: #1d5fa8; }
+.audit-role.role-reformation-coordinator { background: #f2eafd; color: #6841a5; }
+.audit-role.role-sdru-staff,
+.audit-role.role-sdr-staff { background: #e0f3f8; color: #0b667e; }
+.audit-role.role-student { background: #fff4d6; color: #754b00; }
+.audit-role.role-private-individual { background: #fcebf5; color: #9c2367; }
+.audit-role.role-respondent { background: #fdeee3; color: #b5470f; }
+.audit-role.role-sysad { background: #fff0ef; color: #a92c23; }
+.audit-role.role-system { background: #eef1ee; color: #536052; }
+
+html[data-theme="dark"] .audit-role.role-head-of-sdru,
+html[data-theme="dark"] .audit-role.role-sdru-head,
+html[data-theme="dark"] .audit-role.role-admin { background: rgba(84, 184, 72, .18); color: #d2f5cb; }
+html[data-theme="dark"] .audit-role.role-coordinator { background: rgba(88, 163, 255, .18); color: #d7ebff; }
+html[data-theme="dark"] .audit-role.role-reformation-coordinator { background: rgba(141, 99, 196, .2); color: #e6d2ff; }
+html[data-theme="dark"] .audit-role.role-sdru-staff,
+html[data-theme="dark"] .audit-role.role-sdr-staff { background: rgba(40, 160, 200, .2); color: #c4ecf8; }
+html[data-theme="dark"] .audit-role.role-student { background: rgba(242, 190, 90, .18); color: #ffe2b0; }
+html[data-theme="dark"] .audit-role.role-private-individual { background: rgba(226, 92, 165, .18); color: #ffd3ec; }
+html[data-theme="dark"] .audit-role.role-respondent { background: rgba(230, 120, 50, .2); color: #ffdcc4; }
+html[data-theme="dark"] .audit-role.role-sysad { background: rgba(242, 96, 85, .18); color: #ffd7d4; }
+html[data-theme="dark"] .audit-role.role-system { background: rgba(255, 255, 255, .08); color: #cdd6cd; }
+
 .audit-action {
     background: var(--surface-soft, #eaf1f8);
     color: var(--info, #315d7d);
