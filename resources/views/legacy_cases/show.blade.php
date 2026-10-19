@@ -216,7 +216,7 @@
 
             <main class="case-wrap case-detail-view">
                 <div style="margin-bottom:14px">
-                    <a class="btn btn-secondary" href="{{ route('cases.index') }}"><i class="bi bi-arrow-left"></i> Back to Case Management</a>
+                    <a class="btn btn-secondary" href="{{ $caseBackUrl ?? route('cases.index') }}"><i class="bi bi-arrow-left"></i> {{ $caseBackLabel ?? 'Back to Case Management' }}</a>
                     @if ($canEdit && (!$awaitingApproval || ($case['migration_review_status'] ?? '') === 'Returned for Revision'))
                         <a class="btn btn-primary" href="{{ route('legacy_cases.edit') }}?id={!! (int) $case['complaint_id'] !!}"><i class="bi bi-pencil"></i> Edit Migrated Case</a>
                     @endif

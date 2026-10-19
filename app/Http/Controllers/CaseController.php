@@ -14,6 +14,7 @@ use App\Http\Controllers\Concerns\CaseActions\HandlesCaseDecisions;
 use App\Http\Controllers\Concerns\CaseActions\HandlesReformationActions;
 use App\Http\Controllers\Concerns\CaseActions\HandlesRespondentActions;
 use App\Http\Controllers\Concerns\HandlesLegacyRequest;
+use App\Http\Controllers\Concerns\RemembersBackLink;
 use App\Http\Middleware\RequireRole;
 use App\Models\AuditLog;
 use App\Models\CaseApproval;
@@ -54,6 +55,7 @@ class CaseController extends Controller
     use HandlesCaseDecisions;
     use HandlesReformationActions;
     use HandlesRespondentActions;
+    use RemembersBackLink;
 
     /** case_action => the method that performs it (see the Concerns\CaseActions traits). */
     private const CASE_ACTION_HANDLERS = [
@@ -144,7 +146,19 @@ class CaseController extends Controller
                 && role_key($this->user['role'] ?? '') === 'reformation-coordinator',
             'embeddedCaseActions' => $request->boolean('embed_case_actions')
                 && in_array(role_key($this->user['role'] ?? ''), ['sdr-staff', 'sdru-staff', 'coordinator'], true),
-        ]);
+        ] + $this->caseBackLink($request, $complaintId));
+    }
+
+    /** Back button on the case page: see RemembersBackLink. */
+    private function caseBackLink(Request $request, int $complaintId): array
+    {
+        [$url, $label] = $this->rememberedBackLink(
+            $request,
+            'case_back_url.' . $complaintId,
+            '#/cases/(show|reformation_record\.php|versions\.php)$#'
+        );
+
+        return ['caseBackUrl' => $url, 'caseBackLabel' => $label];
     }
 
     /** Complete reformation session history for the assigned Reformation Coordinator. */
@@ -179,7 +193,44 @@ class CaseController extends Controller
             'attachmentUrl' => route('complaints.attachment'),
             'totalSessions' => count($reformationRecords),
             'pageTitle' => 'Complete Session History — ' . ($case['case_number'] ?? 'Case'),
-        ]);
+        ] + $this->reformationRecordBackLink($request, $complaintId));
+    }
+
+    /**
+     * "Back" on the session history returns to the page it was opened from
+     * (Case Management, the case page, ...), falling back to Case Management.
+     * Only same-host referrers are trusted.
+     */
+    private function reformationRecordBackLink(Request $request, int $complaintId): array
+    {
+        $fallback = ['backUrl' => route('cases.index'), 'backLabel' => 'Back to Case Management'];
+        // An explicit local return path (set by the embedded workspace) wins.
+        $return = (string) $request->query('return', '');
+        if ($return !== '' && str_starts_with($return, '/') && !str_starts_with($return, '//')) {
+            $returnPath = rtrim((string) parse_url($return, PHP_URL_PATH), '/');
+            return ['backUrl' => $return, 'backLabel' => str_ends_with($returnPath, '/cases') ? 'Back to Case Management' : 'Back'];
+        }
+        $referer = (string) $request->headers->get('referer', '');
+        $parts = $referer !== '' ? parse_url($referer) : false;
+        if (!$parts || ($parts['host'] ?? '') !== $request->getHost()) {
+            return $fallback;
+        }
+
+        $path = rtrim((string) ($parts['path'] ?? ''), '/');
+        parse_str((string) ($parts['query'] ?? ''), $query);
+        if (str_ends_with($path, '/cases/reformation_record.php')) {
+            return $fallback;
+        }
+        if (str_ends_with($path, '/cases/show')) {
+            // Never send the full page back into an embedded workspace view.
+            unset($query['embed_reformation'], $query['embed_case_actions']);
+            return ['backUrl' => route('cases.show', $query ?: ['id' => $complaintId]), 'backLabel' => 'Back to Case Details'];
+        }
+        if (str_ends_with($path, '/cases')) {
+            return ['backUrl' => $referer, 'backLabel' => 'Back to Case Management'];
+        }
+
+        return ['backUrl' => $referer, 'backLabel' => 'Back'];
     }
 
     /** Every case-page form action (the posted case_action selects it). */

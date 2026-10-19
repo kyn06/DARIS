@@ -11,6 +11,7 @@ use App\Helpers\Sex;
 use App\Helpers\PersonName;
 use App\Helpers\PhoneNumber;
 use App\Http\Controllers\Concerns\HandlesLegacyRequest;
+use App\Http\Controllers\Concerns\RemembersBackLink;
 use App\Models\AuditLog;
 use App\Models\CaseApproval;
 use App\Models\CaseRecord;
@@ -30,6 +31,7 @@ use Throwable;
 class LegacyCaseController extends Controller
 {
     use HandlesLegacyRequest;
+    use RemembersBackLink;
 
     private $classifications = [
         'Cyberbullying',
@@ -100,10 +102,14 @@ class LegacyCaseController extends Controller
     public function show(Request $request): View
     {
         $this->boot($request);
-        $viewData = $this->showData((int) ($this->get['id'] ?? 0));
+        $complaintId = (int) ($this->get['id'] ?? 0);
+        $viewData = $this->showData($complaintId);
         $this->clearFlash();
+        [$backUrl, $backLabel] = $this->rememberedBackLink($request, 'legacy_case_back_url.' . $complaintId, '#/legacy-cases/(show|edit)(\.php)?$#');
 
         return view('legacy_cases.show', $viewData + [
+            'caseBackUrl' => $backUrl,
+            'caseBackLabel' => $backLabel,
             'readOnlyDetails' => $request->boolean('readonly'),
             'canApprove' => $viewData['canApprove'] ?? false,
             'creationApproval' => $viewData['creationApproval'] ?? null,

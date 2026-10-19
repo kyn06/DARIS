@@ -2127,6 +2127,14 @@
         padding: 0;
     }
     html:has(body.reformation-workspace-embed) { background: transparent !important; }
+    /* The embedded workspaces sit over Case Management in a transparent frame;
+       out-rank the global dark-mode page background so the list stays visible
+       (dimmed) behind the modal instead of a solid dark page. */
+    html[data-theme="dark"] body.reformation-workspace-embed,
+    html[data-theme="dark"] body.case-actions-workspace-embed {
+        background: transparent !important;
+        background-image: none !important;
+    }
     .reformation-workspace-embed .dashboard-shell {
         display: none !important;
     }
@@ -2278,7 +2286,7 @@
 
             <main class="case-wrap case-detail-view {!! $viewerRoleKey === 'coordinator' ? 'discipline-workspace' : '' !!}">
                 <div style="margin-bottom:14px"><a class="btn btn-primary"
-                        href="{{ route('cases.index') }}"><i class="bi bi-arrow-left"></i> Back to Case Management</a></div>
+                        href="{{ $caseBackUrl ?? route('cases.index') }}"><i class="bi bi-arrow-left"></i> {{ $caseBackLabel ?? 'Back to Case Management' }}</a></div>
                 @if (!$embeddedReformation && !$embeddedCaseActions)
                 <nav class="case-section-nav" aria-label="Case detail views" data-case-tab-nav>
                     <button class="case-section-tab active" type="button" data-case-tab-target="overview" aria-pressed="true">Overview</button>
@@ -3303,7 +3311,7 @@ $totalSessions = count($reformationRecords);
                                     <h2>Reformation Actions</h2>
                                 </div>
                                 @if ($isReformationCoordinator && (int) $totalSessions > 0)
-                                <a class="btn btn-primary" href="{{ route('cases.reformation_record') }}?id={!! (int) $complaintId !!}"><i class="bi bi-list-nested"></i> View All Sessions ({!! (int) $totalSessions !!})</a>
+                                <a class="btn btn-primary" href="{{ route('cases.reformation_record', $embeddedReformation ? ['id' => (int) $complaintId, 'return' => parse_url(route('cases.index'), PHP_URL_PATH)] : ['id' => (int) $complaintId]) }}"@if ($embeddedReformation) target="_top"@endif><i class="bi bi-list-nested"></i> View All Sessions ({!! (int) $totalSessions !!})</a>
                                 @endif
                             </div>
                             <div class="reformation-action-body">

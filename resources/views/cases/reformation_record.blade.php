@@ -43,7 +43,7 @@
             <main class="record-wrap">
                 <div class="record-hero">
                     <div>
-                        <a class="record-back" href="{{ route('cases.show') }}?id={!! (int) $complaintId !!}"><i class="bi bi-arrow-left"></i> Back to View Case</a>
+                        <a class="record-back" href="{{ $backUrl }}"><i class="bi bi-arrow-left"></i> {{ $backLabel }}</a>
                         <h1><i class="bi bi-journal-text"></i> Complete Session History — {{ $case['case_number'] }}</h1>
                         <p>Complete chronological timeline and attendance log of all reformation sessions.</p>
                     </div>
