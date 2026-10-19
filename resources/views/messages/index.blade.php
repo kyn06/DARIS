@@ -129,7 +129,7 @@
         /* Responsive layout (split pane, tablet, single-view mobile) lives in css/messages.css. */
     </style>
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
-    <link rel="stylesheet" href="{{ asset('css/messages.css') }}?v=20261007b">
+    <link rel="stylesheet" href="{{ asset('css/messages.css') }}?v=20261020a">
 </head>
 
 <body>

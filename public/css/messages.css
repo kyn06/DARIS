@@ -427,6 +427,270 @@
     background: var(--surface-accent, #eef2ec);
 }
 
+/* ---- Messages dark theme --------------------------------------------------------------------- */
+
+html[data-theme="dark"] .messages-content {
+    background: #0d1511 !important;
+}
+
+html[data-theme="dark"] .messenger-shell {
+    background: #111a15 !important;
+    border-color: #34443a !important;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, .32);
+}
+
+html[data-theme="dark"] .conversation-sidebar,
+html[data-theme="dark"] .sidebar-top,
+html[data-theme="dark"] .chat-header,
+html[data-theme="dark"] .composer {
+    background: #17221c !important;
+    border-color: #304036 !important;
+}
+
+html[data-theme="dark"] .chat,
+html[data-theme="dark"] .chat-body {
+    background: #0f1713 !important;
+}
+
+html[data-theme="dark"] .conversation-card {
+    background: transparent !important;
+    color: #edf6ee !important;
+}
+
+html[data-theme="dark"] .conversation-card:hover {
+    background: #1c2a22 !important;
+}
+
+html[data-theme="dark"] .conversation-card.active {
+    background: #20382b !important;
+    border-left-color: #56c66a !important;
+}
+
+html[data-theme="dark"] .conversation-card.active .name {
+    color: #f5fff6 !important;
+}
+
+html[data-theme="dark"] .conversation-card.has-unread:not(.active) {
+    background: rgba(43, 184, 60, .07) !important;
+}
+
+html[data-theme="dark"] .conversation-card.has-unread .preview {
+    color: #dbe9dd !important;
+}
+
+html[data-theme="dark"] .conversation-card .unread-label {
+    background: rgba(255, 103, 103, .14);
+    border: 1px solid rgba(255, 141, 141, .24);
+    color: #ffb8b8;
+}
+
+html[data-theme="dark"] .conversation-card .unread-dot {
+    background: #ff7777;
+    box-shadow: 0 0 0 3px rgba(255, 119, 119, .12);
+}
+
+html[data-theme="dark"] .avatar {
+    background: #294536;
+    border: 1px solid #3d624c;
+    color: #d9f8df;
+}
+
+html[data-theme="dark"] .avatar.has-photo {
+    border-color: #3d5347;
+}
+
+html[data-theme="dark"] .conversation-filter-btn,
+html[data-theme="dark"] .thread-info-btn,
+html[data-theme="dark"] .new-conversation-btn,
+html[data-theme="dark"] .chat-back-btn,
+html[data-theme="dark"] .attachment-btn,
+html[data-theme="dark"] .modal-cancel {
+    background: #1c2a22 !important;
+    border-color: #34483b !important;
+    color: #dce9de !important;
+}
+
+html[data-theme="dark"] .conversation-filter-btn:hover,
+html[data-theme="dark"] .thread-info-btn:hover:not(:disabled),
+html[data-theme="dark"] .new-conversation-btn:hover,
+html[data-theme="dark"] .chat-back-btn:hover,
+html[data-theme="dark"] .attachment-btn:hover:not(:disabled),
+html[data-theme="dark"] .modal-cancel:hover {
+    background: #263a2e !important;
+    color: #f3fff5 !important;
+}
+
+html[data-theme="dark"] .conversation-filter-btn.active {
+    background: #258d38 !important;
+    border-color: #39aa50 !important;
+    color: #fff !important;
+}
+
+html[data-theme="dark"] .sicms-search,
+html[data-theme="dark"] .message-input {
+    background: #0f1813 !important;
+    border-color: #3a4c40 !important;
+    color: #edf6ee !important;
+}
+
+html[data-theme="dark"] .sicms-search:focus-within,
+html[data-theme="dark"] .message-input:focus {
+    border-color: #45b65a !important;
+    box-shadow: 0 0 0 3px rgba(69, 182, 90, .16) !important;
+    outline: 0;
+}
+
+html[data-theme="dark"] .candidate-popover-overlay,
+html[data-theme="dark"] .modal-overlay {
+    background: rgba(2, 8, 5, .76) !important;
+    backdrop-filter: blur(3px);
+}
+
+html[data-theme="dark"] .candidate-popover,
+html[data-theme="dark"] .thread-info-panel,
+html[data-theme="dark"] .conversation-menu,
+html[data-theme="dark"] .modal-box {
+    background: #1a261f !important;
+    border: 1px solid #3a4c40 !important;
+    box-shadow: 0 20px 52px rgba(0, 0, 0, .52) !important;
+}
+
+html[data-theme="dark"] .popover-header,
+html[data-theme="dark"] .candidate-list,
+html[data-theme="dark"] .candidate-item,
+html[data-theme="dark"] .thread-info-head,
+html[data-theme="dark"] .info-section,
+html[data-theme="dark"] .info-case {
+    border-color: #304036 !important;
+}
+
+html[data-theme="dark"] .candidate-item:hover,
+html[data-theme="dark"] .conversation-menu-delete:hover {
+    background: #24352a !important;
+}
+
+html[data-theme="dark"] .popover-close {
+    color: #a8b7aa;
+}
+
+html[data-theme="dark"] .popover-close:hover,
+html[data-theme="dark"] .conversation-menu-delete {
+    color: #ffaaaa !important;
+}
+
+html[data-theme="dark"] .candidate-empty,
+html[data-theme="dark"] .empty-state,
+html[data-theme="dark"] .chat-empty,
+html[data-theme="dark"] .chat-empty span {
+    color: #9fb0a2 !important;
+}
+
+html[data-theme="dark"] .chat-empty i {
+    background: #20382b;
+    border: 1px solid #345c42;
+    color: #78d68a;
+}
+
+html[data-theme="dark"] .date-separator {
+    color: #91a394;
+}
+
+html[data-theme="dark"] .date-separator::before,
+html[data-theme="dark"] .date-separator::after {
+    background: #2d3e33;
+}
+
+html[data-theme="dark"] .message-bubble {
+    background: #1c2922 !important;
+    border-color: #34463a !important;
+    color: #edf6ee !important;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, .2);
+}
+
+html[data-theme="dark"] .message-row.outgoing .message-bubble {
+    background: #1d432b !important;
+    border-color: #367b47 !important;
+    color: #f1fff3 !important;
+}
+
+html[data-theme="dark"] .message-time,
+html[data-theme="dark"] .message-receipt {
+    color: #9aac9d !important;
+}
+
+html[data-theme="dark"] .message-receipt.is-read {
+    color: #75dc89 !important;
+}
+
+html[data-theme="dark"] .message-attachment {
+    background: #121c17 !important;
+    border-color: #3a4b40 !important;
+    color: #e8f4ea !important;
+}
+
+html[data-theme="dark"] .message-row.outgoing .message-attachment {
+    background: rgba(8, 19, 12, .42) !important;
+}
+
+html[data-theme="dark"] .message-attachment > i:first-child,
+html[data-theme="dark"] .message-attachment-download {
+    color: #7dde90 !important;
+}
+
+html[data-theme="dark"] .message-attachment-details small,
+html[data-theme="dark"] .attachment-preview,
+html[data-theme="dark"] .recipient-note {
+    color: #a8b7aa !important;
+}
+
+html[data-theme="dark"] .recipient-note.recipient-error {
+    color: #ffaaaa !important;
+}
+
+html[data-theme="dark"] .info-section-title {
+    background: #142019 !important;
+    color: #b8c8bb !important;
+}
+
+html[data-theme="dark"] .info-case-number {
+    color: #79dc8b !important;
+}
+
+html[data-theme="dark"] .info-grid em {
+    color: #9cad9f !important;
+}
+
+html[data-theme="dark"] .send-btn {
+    background: #269b3a !important;
+    color: #fff !important;
+    box-shadow: 0 5px 14px rgba(20, 130, 43, .24);
+}
+
+html[data-theme="dark"] .send-btn:hover:not(:disabled) {
+    background: #31b647 !important;
+}
+
+html[data-theme="dark"] .send-btn:disabled,
+html[data-theme="dark"] .attachment-btn:disabled,
+html[data-theme="dark"] .thread-info-btn:disabled {
+    opacity: .38;
+}
+
+html[data-theme="dark"] .modal-confirm {
+    background: #b93e3e;
+}
+
+html[data-theme="dark"] .modal-confirm:hover {
+    background: #d14b4b;
+}
+
+html[data-theme="dark"] .conversation-list,
+html[data-theme="dark"] .chat-body,
+html[data-theme="dark"] .candidate-list,
+html[data-theme="dark"] .thread-info-panel {
+    scrollbar-color: #405448 #111a15;
+}
+
 /* ---- Small tablet: keep the split pane with a narrower list ------------------------------------ */
 
 @media (max-width: 1100px) {
