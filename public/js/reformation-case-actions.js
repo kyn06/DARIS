@@ -55,7 +55,12 @@
         const seen = new Set();
         return [...panel.querySelectorAll('button, a[href]')]
             .filter((element) => {
-                if (element.matches(':disabled') || element.getAttribute('aria-disabled') === 'true' || isUnavailable(element, panel)) return false;
+                if (isUnavailable(element, panel)) return false;
+                // Uploaded reports are viewed from View Details, not the Actions menu.
+                if (element.closest('.reformation-reports')) return false;
+                // A blocked Forward stays listed (disabled) so the coordinator sees what is pending.
+                const disabled = element.matches(':disabled') || element.getAttribute('aria-disabled') === 'true';
+                if (disabled && !element.hasAttribute('data-reformation-forward')) return false;
                 if (element.tagName === 'A' && element.getAttribute('href').startsWith('#')) return false;
                 return true;
             })
@@ -64,12 +69,16 @@
                 const label = controlLabel(element);
                 if (!label || seen.has(selector)) return null;
                 seen.add(selector);
+                const disabled = element.matches(':disabled');
                 return {
                     selector,
+                    action: element.getAttribute('value') || '',
                     label,
+                    disabled,
                     group: controlGroup(element),
                     icon: element.querySelector('.action-icon i, i.bi')?.className || 'bi bi-arrow-right-circle',
-                    description: element.querySelector('.action-copy small')?.textContent.trim() || '',
+                    description: (disabled && element.getAttribute('title'))
+                        || element.querySelector('.action-copy small')?.textContent.trim() || '',
                     href: element.tagName === 'A' ? element.getAttribute('href') : '',
                     target: element.getAttribute('target') || ''
                 };
@@ -109,6 +118,7 @@
                 item.type = 'button';
                 item.className = 'case-actions-menu-item';
                 item.setAttribute('role', 'menuitem');
+                item.disabled = control.disabled;
                 item.dataset.reformationSourceTrigger = control.selector;
                 item.dataset.reformationSourceUrl = menu.dataset.reformationSourceUrl || '';
                 if (control.href) item.dataset.reformationSourceHref = control.href;
@@ -144,7 +154,12 @@
         menu.dataset.reformationSourceUrl = sourceUrl.toString();
         try {
             const sourceDocument = await fetchSourceDocument(sourceUrl);
-            addMenuControls(menu, collectControls(sourceDocument));
+            let controls = collectControls(sourceDocument);
+            // Before the work begins, starting it is the only step offered here.
+            if (menu.dataset.reformationCaseStatus === 'For Reformation') {
+                controls = controls.filter((control) => control.action === 'reformation_start');
+            }
+            addMenuControls(menu, controls);
             menu.dataset.reformationLoaded = 'true';
         } catch (error) {
             const loading = menu.querySelector('.case-actions-loading');

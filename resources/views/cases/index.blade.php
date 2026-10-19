@@ -8,8 +8,8 @@
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
-    <link rel="stylesheet" href="{{ asset('css/cases.css') }}?v=20261019a">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
+    <link rel="stylesheet" href="{{ asset('css/cases.css') }}?v=20261019b">
     <style>
     .case-list-section { min-width: 0; scroll-margin-top: 58px; }
     .case-table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
@@ -1426,10 +1426,10 @@
         })();
     </script>
     @if ($viewerRoleKey === 'coordinator')
-    <script src="{{ asset('js/coordinator-case-actions.js') }}?v=20261019a"></script>
+    <script src="{{ asset('js/coordinator-case-actions.js') }}?v=20261019b"></script>
     @endif
     @if ($viewerRoleKey === 'reformation-coordinator')
-    <script src="{{ asset('js/reformation-case-actions.js') }}?v=20261016b"></script>
+    <script src="{{ asset('js/reformation-case-actions.js') }}?v=20261019a"></script>
     @endif
     @if (in_array($viewerRoleKey, ['sdr-staff', 'sdru-staff'], true))
     <script src="{{ asset('js/staff-case-actions.js') }}?v=20261018f"></script>

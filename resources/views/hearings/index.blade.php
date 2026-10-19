@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
     <link rel="stylesheet" href="{{ asset('css/hearings.css') }}?v=20261016d">
     <style>
         body { align-items: stretch; justify-content: flex-start; background: var(--bg-page, #f5f7f4); color: var(--text-primary, #172017); padding: 0; }

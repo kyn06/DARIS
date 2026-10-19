@@ -669,17 +669,6 @@ class CaseController extends Controller
                     true
                 );
             }
-            if ($status === 'Reformation in Progress') {
-                $actions[] = $action(
-                    'Manage Reformation',
-                    'bi-journal-plus',
-                    'reformation',
-                    'Reformation Management',
-                    'Open the assigned reformation workspace.',
-                    true,
-                    true
-                );
-            }
         } elseif (in_array($role, ['sdr-staff', 'sdru-staff'], true) && !$closed) {
             $actions[] = $action('Update Case Classification', 'bi-pencil-square', 'classification');
             $actions[] = $action('Add Case Update', 'bi-plus-circle', 'update');

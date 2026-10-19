@@ -655,7 +655,7 @@
         body.report-print-view tr { break-inside: avoid; }
         body.report-print-view .section-heading, body.report-print-view .panel h2, body.report-print-view .section-heading h2 { break-after: avoid; page-break-after: avoid; }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
 </head>
 
 @php $headAnalyticsOnly = true; @endphp
@@ -849,12 +849,12 @@
             @foreach ([
                 ['Total Cases', 'total_cases', 'bi-files', '#1a8c2b', '#edf8ed'],
                 ['Pending Verification', 'pending_verification_cases', 'bi-clock-history', '#b87900', '#fff7df'],
-                ['Verified', 'verified_cases', 'bi-patch-check', '#3265a8', '#eef4ff'],
-                ['Under Investigation', 'under_investigation_cases', 'bi-search', '#276b57', '#eaf7f2'],
-                ['Returned for Revision', 'returned_for_revision_cases', 'bi-arrow-counterclockwise', '#b87900', '#fff7df'],
+                ['Verified', 'verified_cases', 'bi-patch-check', '#4136a6', '#ecebfd'],
+                ['Under Investigation', 'under_investigation_cases', 'bi-search', '#1d5fa8', '#e8f1fb'],
+                ['Returned for Revision', 'returned_for_revision_cases', 'bi-arrow-counterclockwise', '#9c2367', '#fcebf5'],
                 ['Rejected', 'rejected_cases', 'bi-x-lg', '#bd3e38', '#fff0ef'],
-                ['Resolved', 'resolved_cases', 'bi-check-circle', '#16865f', '#eaf8f2'],
-                ['Escalated', 'escalated_cases', 'bi-arrow-up-right-circle', '#a14f23', '#fff2e9'],
+                ['Resolved', 'resolved_cases', 'bi-check-circle', '#1f7a12', '#e6f6e3'],
+                ['Escalated', 'escalated_cases', 'bi-arrow-up-right-circle', '#b5470f', '#fdeee3'],
                 ['Archived', 'archived_cases', 'bi-archive', '#66756a', '#f0f3f0'],
             ] as [$label, $key, $icon, $color, $soft])
                 <article class="card analytics-kpi" style="--kpi-color:{{ $color }};--kpi-soft:{{ $soft }}">
@@ -1206,16 +1206,16 @@
             Submitted: '#d49a16',
             'Pending Verification': '#d49a16',
             'Complaint Submitted': '#d49a16',
-            Verified: '#4776c5',
-            'Under Investigation': '#3265a8',
-            'Returned for Revision': '#d49a16',
+            Verified: '#5b4fd1',
+            'Under Investigation': '#2f6fbf',
+            'Returned for Revision': '#c2407f',
             Rejected: '#d6534b',
-            Resolved: '#1f916f',
+            Resolved: '#3f9a2e',
             'For Reformation': '#8055be',
-            'Reformation in Progress': '#18877e',
-            'Awaiting Reformation Approval': '#ce7c22',
-            'Reformation Completed': '#138467',
-            Escalated: '#cf5525',
+            'Reformation in Progress': '#1688a8',
+            'Awaiting Reformation Approval': '#8a9a1c',
+            'Reformation Completed': '#0e7a57',
+            Escalated: '#e0702a',
             Archived: '#718078'
         };
 

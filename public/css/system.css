@@ -706,23 +706,30 @@ tbody tr:hover {
     color: #315d7d !important;
 }
 
-/* Case statuses use the same slug class on tables, dashboards and tracking views. */
+/* Case statuses use the same slug class on tables, dashboards and tracking views.
+ * Each case status has its own hue (red, orange, amber, olive, green, emerald, cyan,
+ * blue, indigo, purple, magenta, gray) so no two read as the same badge. */
 .status.status-submitted,
 .status-pill.status-submitted,
 .status.status-pending-verification,
-.status-pill.status-pending-verification,
-.status.status-returned-for-revision,
-.status-pill.status-returned-for-revision {
+.status-pill.status-pending-verification {
     background: #fff4d6 !important;
     border-color: #efd28b !important;
     color: #754b00 !important;
 }
 
+.status.status-returned-for-revision,
+.status-pill.status-returned-for-revision {
+    background: #fcebf5 !important;
+    border-color: #f0c0dc !important;
+    color: #9c2367 !important;
+}
+
 .status.status-verified,
 .status-pill.status-verified {
-    background: #eaf1ff !important;
-    border-color: #c6d6f5 !important;
-    color: #244f9e !important;
+    background: #ecebfd !important;
+    border-color: #cdc9f4 !important;
+    color: #4136a6 !important;
 }
 
 .status.status-under-investigation,
@@ -744,16 +751,21 @@ tbody tr:hover {
 }
 
 .status.status-resolved,
-.status-pill.status-resolved,
+.status-pill.status-resolved {
+    background: #e6f6e3 !important;
+    border-color: #bfe3b8 !important;
+    color: #1f7a12 !important;
+}
+
 .status.status-reformation-completed,
 .status-pill.status-reformation-completed,
 .status.status-completed,
 .status-pill.status-completed,
 .status.status-active,
 .status-pill.status-active {
-    background: #e4f5f0 !important;
-    border-color: #b9e3d7 !important;
-    color: #116554 !important;
+    background: #dcf3ea !important;
+    border-color: #a7dcc5 !important;
+    color: #0b6146 !important;
 }
 
 .status.status-for-reformation,
@@ -765,23 +777,23 @@ tbody tr:hover {
 
 .status.status-reformation-in-progress,
 .status-pill.status-reformation-in-progress {
-    background: #e0f2f0 !important;
-    border-color: #b6dfda !important;
-    color: #0f6d63 !important;
+    background: #e0f3f8 !important;
+    border-color: #b0dbe8 !important;
+    color: #0b667e !important;
 }
 
 .status.status-awaiting-reformation-approval,
 .status-pill.status-awaiting-reformation-approval {
-    background: #fff0df !important;
-    border-color: #f1cfaa !important;
-    color: #99520b !important;
+    background: #f2f6dc !important;
+    border-color: #dbe3a8 !important;
+    color: #5a6a0c !important;
 }
 
 .status.status-escalated,
 .status-pill.status-escalated {
     background: #fdeee3 !important;
     border-color: #f1c9ad !important;
-    color: #a53b12 !important;
+    color: #b5470f !important;
 }
 
 .status.status-archived,
@@ -1643,19 +1655,24 @@ html[data-theme="dark"] .status-pill[data-status="rejected"] {
 html[data-theme="dark"] .status.status-submitted,
 html[data-theme="dark"] .status-pill.status-submitted,
 html[data-theme="dark"] .status.status-pending-verification,
-html[data-theme="dark"] .status-pill.status-pending-verification,
-html[data-theme="dark"] .status.status-returned-for-revision,
-html[data-theme="dark"] .status-pill.status-returned-for-revision {
+html[data-theme="dark"] .status-pill.status-pending-verification {
     background: rgba(242, 190, 90, .16) !important;
     border-color: rgba(242, 190, 90, .32) !important;
     color: #ffe2b0 !important;
 }
 
+html[data-theme="dark"] .status.status-returned-for-revision,
+html[data-theme="dark"] .status-pill.status-returned-for-revision {
+    background: rgba(226, 92, 165, .16) !important;
+    border-color: rgba(226, 92, 165, .34) !important;
+    color: #ffd3ec !important;
+}
+
 html[data-theme="dark"] .status.status-verified,
 html[data-theme="dark"] .status-pill.status-verified {
-    background: rgba(109, 154, 242, .17) !important;
-    border-color: rgba(109, 154, 242, .34) !important;
-    color: #dce8ff !important;
+    background: rgba(129, 118, 240, .18) !important;
+    border-color: rgba(129, 118, 240, .36) !important;
+    color: #e0dcff !important;
 }
 
 html[data-theme="dark"] .status.status-under-investigation,
@@ -1677,16 +1694,21 @@ html[data-theme="dark"] .status-pill.status-cancelled {
 }
 
 html[data-theme="dark"] .status.status-resolved,
-html[data-theme="dark"] .status-pill.status-resolved,
+html[data-theme="dark"] .status-pill.status-resolved {
+    background: rgba(84, 184, 72, .16) !important;
+    border-color: rgba(84, 184, 72, .34) !important;
+    color: #d6f5cf !important;
+}
+
 html[data-theme="dark"] .status.status-reformation-completed,
 html[data-theme="dark"] .status-pill.status-reformation-completed,
 html[data-theme="dark"] .status.status-completed,
 html[data-theme="dark"] .status-pill.status-completed,
 html[data-theme="dark"] .status.status-active,
 html[data-theme="dark"] .status-pill.status-active {
-    background: rgba(31, 110, 62, .18) !important;
-    border-color: rgba(75, 168, 114, .34) !important;
-    color: #d6f8df !important;
+    background: rgba(40, 170, 125, .18) !important;
+    border-color: rgba(40, 170, 125, .36) !important;
+    color: #c3f2df !important;
 }
 
 html[data-theme="dark"] .status.status-for-reformation,
@@ -1698,18 +1720,23 @@ html[data-theme="dark"] .status-pill.status-for-reformation {
 
 html[data-theme="dark"] .status.status-reformation-in-progress,
 html[data-theme="dark"] .status-pill.status-reformation-in-progress {
-    background: rgba(23, 122, 122, .2) !important;
-    border-color: rgba(65, 164, 157, .34) !important;
-    color: #b6f0ea !important;
+    background: rgba(40, 160, 200, .18) !important;
+    border-color: rgba(40, 160, 200, .36) !important;
+    color: #c4ecf8 !important;
 }
 
 html[data-theme="dark"] .status.status-awaiting-reformation-approval,
-html[data-theme="dark"] .status-pill.status-awaiting-reformation-approval,
+html[data-theme="dark"] .status-pill.status-awaiting-reformation-approval {
+    background: rgba(170, 190, 60, .17) !important;
+    border-color: rgba(170, 190, 60, .34) !important;
+    color: #ecf3c0 !important;
+}
+
 html[data-theme="dark"] .status.status-escalated,
 html[data-theme="dark"] .status-pill.status-escalated {
-    background: rgba(193, 105, 38, .18) !important;
-    border-color: rgba(220, 141, 83, .34) !important;
-    color: #ffdfc7 !important;
+    background: rgba(230, 120, 50, .18) !important;
+    border-color: rgba(230, 120, 50, .36) !important;
+    color: #ffdcc4 !important;
 }
 
 html[data-theme="dark"] .status.status-archived,

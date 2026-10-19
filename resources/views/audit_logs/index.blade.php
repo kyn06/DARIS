@@ -180,7 +180,7 @@
         .pdf-columns-tools { display: flex; gap: 8px; margin-top: 14px; }
         @media (max-width: 520px) { .pdf-columns-grid { grid-template-columns: 1fr; } .pdf-columns-actions .btn:last-child { width: 100%; } }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
     <link rel="stylesheet" href="{{ asset('css/audit-logs.css') }}?v=3">
 </head>
 

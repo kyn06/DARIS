@@ -24,17 +24,24 @@
             return;
         }
         const menu = current.menu;
+        const viewportRoom = window.innerHeight - EDGE * 2;
+        menu.style.maxHeight = viewportRoom + 'px';
         const width = menu.offsetWidth;
         const height = menu.offsetHeight;
         // Right edges aligned with the button (as before), kept inside the viewport.
         const left = Math.min(Math.max(EDGE, rect.right - width), window.innerWidth - width - EDGE);
-        let top = rect.bottom + GAP;
         const roomBelow = window.innerHeight - rect.bottom - GAP - EDGE;
         const roomAbove = rect.top - GAP - EDGE;
+        let top = rect.bottom + GAP;
         let placement = 'below';
-        if (height > roomBelow && roomAbove > roomBelow) {
-            top = Math.max(EDGE, rect.top - GAP - height);
+        if (height > roomBelow && height <= roomAbove) {
+            top = rect.top - GAP - height;
             placement = 'above';
+        } else if (height > roomBelow) {
+            // Fits neither side of the button: keep the whole menu on screen (it may cover the button).
+            // It only scrolls inside itself when it is taller than the window.
+            top = Math.max(EDGE, window.innerHeight - EDGE - height);
+            placement = 'viewport';
         }
         menu.style.left = Math.round(left) + 'px';
         menu.style.top = Math.round(top) + 'px';
@@ -50,15 +57,19 @@
         menu.after(placeholder);
         document.body.appendChild(menu);
         menu.classList.add('is-floating');
-        current = { container, trigger, menu, placeholder };
+        // Role menus fill in after opening (fetched actions); re-place the menu whenever its size changes.
+        const observer = 'ResizeObserver' in window ? new ResizeObserver(() => position()) : null;
+        observer?.observe(menu);
+        current = { container, trigger, menu, placeholder, observer };
         container.classList.add('is-open');
         trigger.setAttribute('aria-expanded', 'true');
         position();
     }
 
     function restore(entry) {
+        entry.observer?.disconnect();
         entry.menu.classList.remove('is-floating');
-        entry.menu.style.left = entry.menu.style.top = '';
+        entry.menu.style.left = entry.menu.style.top = entry.menu.style.maxHeight = '';
         delete entry.menu.dataset.placement;
         if (entry.placeholder.parentNode) entry.placeholder.replaceWith(entry.menu);
         else entry.menu.remove(); // the row was re-rendered (filter/pagination): drop the stale menu

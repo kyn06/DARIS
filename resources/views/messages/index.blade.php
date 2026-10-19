@@ -128,7 +128,7 @@
         html[data-theme="dark"] .archived-chat-notice { background: rgba(255, 180, 40, 0.12); border-color: rgba(255, 194, 77, 0.35); color: #ffd98a; }
         /* Responsive layout (split pane, tablet, single-view mobile) lives in css/messages.css. */
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
     <link rel="stylesheet" href="{{ asset('css/messages.css') }}?v=20261007b">
 </head>
 

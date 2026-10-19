@@ -218,7 +218,8 @@ class ReformationAssignmentTest extends TestCase
         $this->assertSame('Reformation in Progress', $this->caseStatus(), json_encode(session('case_errors')));
         $inProgressCases = $this->actingAs($this->a['reformer'])->getJson(route('cases.index') . '?ajax=1')->assertOk()->json('cases');
         $inProgressRow = collect($inProgressCases)->firstWhere('complaint_id', $this->caseId);
-        $this->assertSame(['Manage Reformation'], array_column($inProgressRow['list_actions'], 'label'));
+        // The workspace actions load into the menu; no separate link back to the same case page.
+        $this->assertSame([], array_column($inProgressRow['list_actions'], 'label'));
         $this->assertTrue($inProgressRow['reformation_action_menu']);
         // Starting the case does not start anyone's own reformation: the participant stays Pending until their first session.
         $this->assertSame('Assigned', DB::table('reformation_participants')->where('complaint_id', $this->caseId)->value('status'));

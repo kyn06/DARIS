@@ -24,7 +24,7 @@
         </button>
         <div class="case-actions-menu" role="menu" aria-label="Case actions"
             @if ($showCoordinatorActionMenu) data-original-case-actions @endif
-            @if ($showReformationActionMenu) data-reformation-action-menu @endif
+            @if ($showReformationActionMenu) data-reformation-action-menu data-reformation-case-status="{{ $case['status'] ?? '' }}" @endif
             @if ($showStaffActionMenu) data-staff-action-menu @endif
             @if ($showStaffActionMenu) data-staff-case-status="{{ $case['status'] ?? '' }}" @endif>
             <a href="{{ $detailsUrl }}" role="menuitem" aria-label="View details for {{ $case['case_number'] ?? 'case' }}">

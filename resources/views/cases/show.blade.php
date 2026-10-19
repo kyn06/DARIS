@@ -1580,6 +1580,58 @@
         margin-top: 16px;
     }
 
+    /* Add Reformation Session: wide multi-column form; only the body scrolls, the footer stays in view. */
+    .session-modal { display: flex; flex-direction: column; overflow: hidden; padding: 18px 20px 0; width: min(960px, 100%); }
+    .session-modal .case-modal-header { margin-bottom: 12px; }
+    .session-modal .action-form { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+    .session-modal .case-modal-body { gap: 12px; min-height: 0; overflow-y: auto; padding: 2px 2px 14px; }
+    .session-modal .session-row { display: grid; gap: 12px 14px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+    .session-modal .session-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .session-modal [hidden] { display: none !important; }
+    .session-modal .case-modal-label { color: var(--text-primary, #263d2b); margin: 0; }
+    .session-modal .case-modal-body select,
+    .session-modal .case-modal-body input[type="date"],
+    .session-modal .case-modal-body input[type="text"] {
+        border: 1px solid #b9c7b7; border-radius: 8px; box-sizing: border-box; font: inherit; font-size: 14px;
+        height: 40px; padding: 0 11px; width: 100%;
+    }
+    .session-modal #reformationActivityNameInput { margin-top: 6px; }
+    .session-modal .case-modal-body textarea { min-height: 84px; padding: 9px 11px; }
+    .session-modal .session-field-note { font-size: 12px; margin: 2px 0 0; }
+    .session-modal .session-upload {
+        background: var(--surface-secondary, #f7faf6); border: 1px dashed var(--border-primary, #c9d8c6);
+        border-radius: 9px; padding: 10px 12px;
+    }
+    .session-modal .session-upload .upload-limits { font-size: 11.5px !important; margin: 0 0 4px !important; }
+    .session-modal .session-upload input[type="file"] { font-size: 13px; width: 100%; }
+    .session-modal .case-modal-actions {
+        background: var(--surface-primary, #fff); border-top: 1px solid var(--border-primary, #e1e9e1);
+        flex: 0 0 auto; margin: 0 -20px; padding: 12px 20px;
+    }
+    .session-modal .case-modal-actions .btn {
+        align-items: center; border-radius: 8px; display: inline-flex; font-weight: 700; gap: 7px;
+        justify-content: center; min-height: 40px; min-width: 140px; padding: 0 16px;
+    }
+    .session-modal .case-modal-actions .btn-assign { background: #16803b; border-color: #16803b; box-shadow: 0 2px 5px rgba(23, 107, 56, .24); color: #fff; margin-left: 0; }
+    .session-modal .case-modal-actions .btn-assign:hover:not(:disabled) { background: #0f6830; border-color: #0f6830; }
+    .session-modal .case-modal-actions .btn-assign:disabled { cursor: not-allowed; opacity: .55; }
+    html[data-theme="dark"] .session-modal .case-modal-body select,
+    html[data-theme="dark"] .session-modal .case-modal-body input[type="date"],
+    html[data-theme="dark"] .session-modal .case-modal-body input[type="text"],
+    html[data-theme="dark"] .session-modal .case-modal-body textarea {
+        background: var(--surface-primary, #162119); border-color: var(--border-primary, #395142); color: var(--text-primary, #edf6ee); color-scheme: dark;
+    }
+    html[data-theme="dark"] .session-modal .case-modal-label { color: var(--text-primary, #edf6ee); }
+    html[data-theme="dark"] .session-modal .session-upload { background: var(--surface-secondary, #1c2920); border-color: var(--border-primary, #395142); }
+    html[data-theme="dark"] .session-modal .case-modal-actions { background: var(--sicms-surface, #162119); border-top-color: var(--border-primary, #395142); }
+    html[data-theme="dark"] .session-modal .case-modal-actions .btn-assign { background: #24934b; border-color: #38b761; }
+    @media (max-width: 640px) {
+        .session-modal { padding: 14px 14px 0; width: calc(100vw - 18px); }
+        .session-modal .session-row { grid-template-columns: 1fr; }
+        .session-modal .case-modal-actions { margin: 0 -14px; padding: 10px 14px; }
+        .session-modal .case-modal-actions .btn { flex: 1 1 0; min-width: 0; }
+    }
+
     .btn-resolve:disabled,
     .btn-archive:disabled {
         cursor: not-allowed;
@@ -2034,7 +2086,7 @@
         .head-case-details .head-parties-layout > #witnesses { grid-column: auto; }
     }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
 </head>
 
 <body class="{{ $readOnlyDetails ? 'case-readonly-mode' : '' }} {{ $embeddedReformation ? 'reformation-workspace-embed' : '' }} {{ $embeddedCaseActions ? 'case-actions-workspace-embed' : '' }} {{ $isHeadViewer ? 'head-case-details' : '' }} {{ in_array($viewerRoleKey, ['coordinator', 'reformation-coordinator'], true) ? 'coordinator-overview-workspace' : '' }}">
@@ -3071,7 +3123,7 @@ $totalSessions = count($reformationRecords);
                                 <div>
                                     <h2>Reformation Actions</h2>
                                 </div>
-                                @if ($isReformationCoordinator)
+                                @if ($isReformationCoordinator && (int) $totalSessions > 0)
                                 <a class="btn btn-primary" href="{{ route('cases.reformation_record') }}?id={!! (int) $complaintId !!}"><i class="bi bi-list-nested"></i> View All Sessions ({!! (int) $totalSessions !!})</a>
                                 @endif
                             </div>
@@ -3296,16 +3348,19 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 @elseif ($fpBlockers)
                                 <p class="muted reformation-pending-note" data-participants-pending>Forward opens once: {{ implode('; ', $fpBlockers) }}.</p>
                                 @endif
+                                {{-- Forward appears once this participant has completed their sessions and their final report is uploaded. --}}
+                                @if ($fpReports && ($fp['status'] ?? '') === \App\Models\ReformationParticipant::STATUS_COMPLETED)
                                 <form class="action-form reformation-submit-form" method="POST" action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
                                     @darisCsrf
                                     <input type="hidden" name="participant_id" value="{{ $fpId }}">
-                                    <button class="btn reformation-quick-action" type="submit" name="case_action" value="{{ \App\Models\ReformationParticipant::REPORT_REVIEW_ACTION }}"
+                                    <button class="btn reformation-quick-action" type="submit" name="case_action" value="{{ \App\Models\ReformationParticipant::REPORT_REVIEW_ACTION }}" data-reformation-forward
                                         {!! $fpCanForward ? 'data-swal-confirm="Forward the final report of ' . e($fp['full_name']) . ' to the SDRU Head? Other participants are not affected."' : 'disabled title="' . e($fpBlockers ? 'Pending: ' . implode('; ', $fpBlockers) . '.' : 'Not available.') . '"' !!}>
                                         <span class="action-icon"><i class="bi bi-send-check"></i></span>
                                         <span class="action-copy"><strong>{{ $fpReview['state'] === 'Returned' ? 'Forward Revised Report' : 'Forward to Head' }}</strong><small>The Head approves or returns this participant's report only.</small></span>
                                         <i class="bi bi-chevron-right"></i>
                                     </button>
                                 </form>
+                                @endif
                                 @endif
                             </div>
                             @endforeach
@@ -3340,16 +3395,19 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                                 <i class="bi bi-hourglass-split" aria-hidden="true"></i> Forward to Head opens once every requirement is met. Pending: {{ implode('; ', $forwardBlockers) }}.
                             </p>
                             @endif
+                            {{-- Forward appears once every participant has completed their sessions and the final report is uploaded. --}}
+                            @if ($hasReformationReport && !$pendingParticipants)
                             <form class="action-form reformation-submit-form" method="POST"
                                 action="{{ route('cases.show') }}?id={!! (int) $case['complaint_id'] !!}" data-ajax-target="{{ $caseRefreshTargets }}">
                                 @darisCsrf
-                                <button class="btn reformation-quick-action" type="submit" name="case_action" value="reformation_report_submit"
+                                <button class="btn reformation-quick-action" type="submit" name="case_action" value="reformation_report_submit" data-reformation-forward
                                     {!! $canForwardReport ? 'data-swal-confirm="Forward the Reformation Report to the SDRU Head? The case will be Awaiting Reformation Approval until the Head decides."' : 'disabled title="' . e($forwardBlockers ? 'Pending: ' . implode('; ', $forwardBlockers) . '.' : 'Forwarding requires an active reformation case without a pending review.') . '"' !!}>
                                     <span class="action-icon"><i class="bi bi-send-check"></i></span>
                                     <span class="action-copy"><strong>Forward Report to SDRU Head</strong><small>The Head approves it to complete the reformation, or returns it for revision.</small></span>
                                     <i class="bi bi-chevron-right"></i>
                                 </button>
                             </form>
+                            @endif
                             @endif
                             </div>
                             @endif
@@ -3908,11 +3966,11 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
     </div>
 
     <div class="case-modal-overlay" id="reformationActivityModalOverlay">
-        <div class="case-modal" role="dialog" aria-modal="true" aria-labelledby="reformationActivityModalTitle">
+        <div class="case-modal session-modal" role="dialog" aria-modal="true" aria-labelledby="reformationActivityModalTitle">
             <div class="case-modal-header">
                 <div>
                     <h3 id="reformationActivityModalTitle"><i class="bi bi-journal-text"></i> Add Reformation Session</h3>
-                    <p>Use this after each intervention or meeting. Record the date, attendees, activity performed, progress or observations, and the next scheduled step.</p>
+                    <p>Record what happened after each intervention or meeting.</p>
                 </div>
                 <button class="case-modal-close" type="button" data-close-modal aria-label="Close">&times;</button>
             </div>
@@ -3925,20 +3983,25 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                          $sessionChoices = array_map(fn ($p) => $p + ['accepts_sessions' => \App\Models\ReformationParticipant::acceptsSessions($p, $sessionReviewStates[(int) $p['participant_id']]['state'] ?? '')], $reformationParticipants);
                          $noSessionParticipant = $sessionChoices && !array_filter(array_column($sessionChoices, 'accepts_sessions'));
                      @endphp
+                     {{-- Row 1: who and what. Row 2: when, attendance, progress (+ next session). Rows 3–4: notes and files, full width. --}}
+                     <div class="session-row">
                      @if (!empty($reformationParticipants))
+                     <div class="session-field">
                      <label class="case-modal-label" for="reformationParticipant">Participant</label>
-                     <select id="reformationParticipant" name="participant_id" required style="margin-bottom:8px;" @disabled($noSessionParticipant)>
+                     <select id="reformationParticipant" name="participant_id" required @disabled($noSessionParticipant)>
                          <option value="">Select the participant this session is for</option>
                          @foreach ($sessionChoices as $participant)
                          <option value="{{ (int) $participant['participant_id'] }}" @disabled(!$participant['accepts_sessions'])>{{ $participant['full_name'] }} ({{ ucfirst($participant['participant_role']) }}) — {{ \App\Models\ReformationParticipant::statusLabel($participant['status']) }}{{ $participant['accepts_sessions'] ? '' : ' (no new sessions)' }}</option>
                          @endforeach
                      </select>
                      @if ($noSessionParticipant)
-                     <p class="muted" role="status" style="font-size:12px;margin:-2px 0 10px">All assigned participants have completed their reformation.</p>
+                     <p class="muted session-field-note" role="status">All assigned participants have completed their reformation.</p>
                      @endif
+                     </div>
                      @endif
+                     <div class="session-field">
                      <label class="case-modal-label" for="reformationActivityNameSelect">Activity / Intervention Type</label>
-                     <select id="reformationActivityNameSelect" class="form-control" style="margin-bottom:8px;" onchange="if(this.value==='Other'){document.getElementById('reformationActivityNameInput').hidden=false;document.getElementById('reformationActivityNameInput').required=true;document.getElementById('reformationActivityNameInput').value='';}else{document.getElementById('reformationActivityNameInput').hidden=true;document.getElementById('reformationActivityNameInput').required=false;document.getElementById('reformationActivityNameInput').value=this.value;}">
+                     <select id="reformationActivityNameSelect" class="form-control" onchange="if(this.value==='Other'){document.getElementById('reformationActivityNameInput').hidden=false;document.getElementById('reformationActivityNameInput').required=true;document.getElementById('reformationActivityNameInput').value='';}else{document.getElementById('reformationActivityNameInput').hidden=true;document.getElementById('reformationActivityNameInput').required=false;document.getElementById('reformationActivityNameInput').value=this.value;}">
                          <option value="">Select intervention type</option>
                          <option value="Counseling Session">Counseling Session</option>
                          <option value="Behavioral Check-in">Behavioral Check-in</option>
@@ -3947,11 +4010,16 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                          <option value="Guidance Session">Guidance Session</option>
                          <option value="Other">Other (specify)</option>
                      </select>
-                     <input id="reformationActivityNameInput" type="text" name="activity_name" required placeholder="Specify activity or intervention type" maxlength="120" style="margin-bottom:8px;" hidden>
+                     <input id="reformationActivityNameInput" type="text" name="activity_name" required placeholder="Specify activity or intervention type" maxlength="120" hidden>
+                     </div>
+                     </div>
 
-                     <label class="case-modal-label" for="progressDate">Session / Activity Date</label>
+                     <div class="session-row">
+                     <div class="session-field">
+                     <label class="case-modal-label" for="progressDate">Session Date</label>
                      <input id="progressDate" type="date" name="progress_date" value="{{ date('Y-m-d') }}" required>
-
+                     </div>
+                     <div class="session-field">
                      <label class="case-modal-label" for="attendanceSelect">Attendance</label>
                      <select id="attendanceSelect" name="attendance" required>
                          <option value="Attended">Attended</option>
@@ -3959,7 +4027,8 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                          <option value="Excused">Excused</option>
                          <option value="Rescheduled">Rescheduled</option>
                      </select>
-
+                     </div>
+                     <div class="session-field">
                      <label class="case-modal-label" for="progressStatus">Progress Status</label>
                      <select id="progressStatus" name="progress_status" required>
                          <option value="">Select progress status</option>
@@ -3967,21 +4036,26 @@ $latestReportReview = \App\Models\CaseApproval::findLatestForCaseAction($complai
                          <option value="Ongoing">Ongoing</option>
                          <option value="Completed">Completed</option>
                      </select>
-
-                     <label class="case-modal-label" for="progressRemarks">Session Notes / What Happened</label>
-                     <textarea id="progressRemarks" name="remarks" required placeholder="Document observations, respondent participation, agreements, recommendations, or next steps."></textarea>
-
+                     </div>
                      {{-- Only when another session is needed (Pending/Ongoing); hidden, cleared and disabled (not submitted) otherwise. --}}
-                     <div id="nextSessionFields" data-next-session-statuses="Pending,Ongoing" hidden>
-                         <label class="case-modal-label" for="nextSessionDate">Schedule Next Session (optional)</label>
+                     <div class="session-field" id="nextSessionFields" data-next-session-statuses="Pending,Ongoing" hidden>
+                         <label class="case-modal-label" for="nextSessionDate">Next Session (optional)</label>
                          <input id="nextSessionDate" type="date" name="next_session_date" disabled>
                      </div>
+                     </div>
 
+                     <div class="session-field">
+                     <label class="case-modal-label" for="progressRemarks">Session Notes / What Happened</label>
+                     <textarea id="progressRemarks" name="remarks" rows="3" required placeholder="Observations, participation, agreements, recommendations, or next steps."></textarea>
+                     </div>
+
+                     <div class="session-field session-upload">
                      <x-forms.upload-input id="progressAttachments" name="progress_attachments[]" label="Supporting Attachments (optional)" :multiple="true" />
+                     </div>
                  </div>
                  <div class="case-modal-actions">
-                     <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
-                      <button class="btn btn-assign" type="submit" name="case_action" value="reformation_activity" data-direct-case-action data-swal-confirm="Record this reformation session?" data-sicms-processing-label="Saving Reformation Session..." data-sicms-processing-modal="true" {!! !empty($noSessionParticipant) ? 'disabled title="All assigned participants have completed their reformation."' : '' !!}>Record Session</button>
+                     <button type="button" class="btn btn-secondary" data-close-modal><i class="bi bi-x-lg" aria-hidden="true"></i> Cancel</button>
+                      <button class="btn btn-assign" type="submit" name="case_action" value="reformation_activity" data-direct-case-action data-swal-confirm="Record this reformation session?" data-sicms-processing-label="Saving Reformation Session..." data-sicms-processing-modal="true" {!! !empty($noSessionParticipant) ? 'disabled title="All assigned participants have completed their reformation."' : '' !!}><i class="bi bi-journal-check" aria-hidden="true"></i> Record Session</button>
                  </div>
             </form>
         </div>

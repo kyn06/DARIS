@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
     <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
     <link rel="stylesheet" href="{{ asset('css/accounts.css') }}?v=2">
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
     <link rel="stylesheet" href="{{ asset('css/sysad-dashboard.css') }}?v=2">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <style>
@@ -1601,16 +1601,16 @@ $profileGateMode = 'popup';
         'Submitted': '#d49a16',
         'Pending Verification': '#d49a16',
         'Complaint Submitted': '#d49a16',
-        'Verified': '#4776c5',
-        'Under Investigation': '#3265a8',
-        'Returned for Revision': '#d49a16',
+        'Verified': '#5b4fd1',
+        'Under Investigation': '#2f6fbf',
+        'Returned for Revision': '#c2407f',
         'Rejected': '#d6534b',
-        'Resolved': '#1f916f',
+        'Resolved': '#3f9a2e',
         'For Reformation': '#8055be',
-        'Reformation in Progress': '#18877e',
-        'Awaiting Reformation Approval': '#ce7c22',
-        'Reformation Completed': '#138467',
-        'Escalated': '#cf5525',
+        'Reformation in Progress': '#1688a8',
+        'Awaiting Reformation Approval': '#8a9a1c',
+        'Reformation Completed': '#0e7a57',
+        'Escalated': '#e0702a',
         'Archived': '#718078'
     };
     const dashboardSexColors = { Male: '#1A9D00', Female: '#4338ca', Other: '#e0a800', Unspecified: '#7c8b78' };

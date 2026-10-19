@@ -205,7 +205,7 @@
         .case-tab-empty { background:var(--surface-primary, #fff); border:1px solid var(--border-primary, #dce5da); border-radius:10px; color:var(--text-muted, #637162); margin:0 0 16px; padding:20px; text-align:center; }
         .readonly-notice { background:var(--surface-accent, #eef8ec); border:1px solid var(--border-primary, #dce5da); border-radius:8px; color:var(--text-secondary, #123c1b); font-size:12.5px; margin-bottom:14px; padding:9px 12px; }
     </style>
-    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261018a">
+    <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
 </head>
 
 <body class="{{ $readOnlyDetails ? 'legacy-readonly-mode' : '' }}">
