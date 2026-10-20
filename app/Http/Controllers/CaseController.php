@@ -314,9 +314,6 @@ class CaseController extends Controller
             // The Add Reformation Session participant list shows each participant's current status; refresh it after every action.
             $caseRefreshTargets .= ',#reformationActivityModalOverlay';
         }
-        if ($canManageRespondentAccounts) {
-            $caseRefreshTargets .= ',#forwardModalOverlay';
-        }
         if ($isReformationCoordinator) {
             // Rendered outside the (hover-animated) panel; refreshed so participant statuses stay current.
             $caseRefreshTargets .= ',#reformationPdfModalOverlay,#reformationReportModalOverlay';
@@ -331,6 +328,12 @@ class CaseController extends Controller
             && $assignedCoordinator
             && $caseStatus === 'Under Investigation'
             && !empty($linkedForwardAccounts);
+        // Refresh the Forward modal only where it is rendered (same condition as
+        // the view): the AJAX refresh needs every listed section to exist, and a
+        // missing one forces a full-page re-render.
+        if ($canForwardToRespondents) {
+            $caseRefreshTargets .= ',#forwardModalOverlay';
+        }
 
         // Counter-statement submissions are grouped into one timeline entry.
         $history = $viewData['history'];

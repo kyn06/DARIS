@@ -647,8 +647,17 @@
         // replayed pending toast. This flag lets them stand down.
         window.__sicmsAjaxRendered = true;
         document.open();
-        document.write(html);
-        document.close();
+        try {
+            document.write(html);
+            document.close();
+        } catch (error) {
+            // An inline script failed while re-running in this window (for
+            // example a top-level const declared twice). Load the page for real
+            // instead of leaving a half-written document; the pending toast
+            // replays from sessionStorage.
+            try { document.close(); } catch (closeError) {}
+            window.location.replace(url);
+        }
     };
 
     const refreshAjaxPage = async (url = window.location.href) => {
@@ -662,12 +671,16 @@
         const selectors = String(selectorList || '').split(',').map((selector) => selector.trim()).filter(Boolean);
         if (!selectors.length) return false;
         const replacements = [];
+        let mismatched = false;
         selectors.forEach((selector) => {
             const current = document.querySelector(selector);
             const incoming = parsed.querySelector(selector);
             if (current && incoming) replacements.push([current, incoming]);
+            // A section present on only one side can't be swapped in place.
+            // One absent on both sides (never shown to this viewer) is skipped.
+            else if (current || incoming) mismatched = true;
         });
-        if (replacements.length !== selectors.length) return false;
+        if (mismatched || !replacements.length) return false;
         replacements.forEach(([current, incoming]) => current.replaceWith(incoming));
         document.querySelectorAll('form[data-sicms-validate]').forEach(wireValidation);
         return true;
@@ -889,6 +902,20 @@
                 document.dispatchEvent(new CustomEvent('daris:ajax-success', {
                     detail: { action: submitter?.value || '', form, title: notificationTitle, message: notificationMessage }
                 }));
+                return;
+            }
+            // Inside the (invisible) Reformation workspace a full re-render would
+            // leave the overlay frame open over Case Management. Report success to
+            // the parent instead; it closes the workspace and refreshes the list.
+            if (document.body.classList.contains('reformation-workspace-embed') && window.parent !== window) {
+                sessionStorage.removeItem('daris-pending-toast');
+                window.DARISAlert?.closeProcessing?.();
+                window.parent.postMessage({
+                    type: 'daris:reformation-action-success',
+                    caseId: document.querySelector('#caseStatusBanner')?.dataset.caseId || '',
+                    title: successTitle || 'Reformation Update Saved',
+                    message: successMessage || 'The case has been updated.'
+                }, window.location.origin);
                 return;
             }
             renderAjaxDocument(html, response.url);
