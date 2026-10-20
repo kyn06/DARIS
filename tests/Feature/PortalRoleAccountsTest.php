@@ -52,7 +52,7 @@ class PortalRoleAccountsTest extends TestCase
 
         if ($role === 'student') {
             $fields += [
-                'student_number' => '26-' . random_int(10000, 99999), 'college' => $college,
+                'student_number' => '26-' . random_int(1000, 9999), 'college' => $college,
                 'course' => Courses::forCollege($college)[0], 'section' => '4-2',
             ];
         }

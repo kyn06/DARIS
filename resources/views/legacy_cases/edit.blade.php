@@ -157,7 +157,7 @@
                         </div>
                         <div class="field"><label>Email</label><input name="complainant_email" value="{!! val($case, $old, 'complainant_email') !!}"></div>
                         <div class="field"><label>Contact Number</label><input name="complainant_contact" value="{!! val($case, $old, 'complainant_contact') !!}"></div>
-                        <div class="field complainant-student"><label>Student Number</label><input name="complainant_student_no" value="{!! val($case, $old, 'complainant_student_no') !!}"></div>
+                        <div class="field complainant-student"><label>Student Number</label><input name="complainant_student_no" value="{!! val($case, $old, 'complainant_student_no') !!}" {!! \App\Helpers\StudentNumber::inputAttributes($case['complainant_student_no'] ?? '') !!}></div>
                         <div class="field complainant-student">
                             <label>College</label>
                             <select name="complainant_college">

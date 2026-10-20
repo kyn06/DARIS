@@ -38,7 +38,7 @@ class OtherSpecifyTest extends TestCase
                 'first_name' => 'Other', 'last_name' => ucfirst($key), 'address' => 'Test', 'role' => $role, 'status' => 'active',
                 'email' => 'os-test-' . $key . '-' . bin2hex(random_bytes(3)) . '@example.test', 'gender' => 'Female', 'phone_number' => '09170000000',
                 'birthday' => '2004-01-01',
-                'student_number' => $role === 'student' ? '26-' . random_int(10000, 99999) : null,
+                'student_number' => $role === 'student' ? '26-' . random_int(1000, 9999) : null,
                 'college' => $role === 'student' ? Colleges::all()[0] : null,
                 'course' => $role === 'student' ? Courses::forCollege(Colleges::all()[0])[0] : null,
                 'section' => $role === 'student' ? '4-2' : null,

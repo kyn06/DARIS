@@ -48,7 +48,7 @@ class FormStandardizationTest extends TestCase
         $id = DB::table('accounts')->insertGetId($extra + [
             'first_name' => 'Form', 'last_name' => ucfirst($key), 'address' => 'Test', 'role' => $role, 'status' => 'active',
             'email' => 'fs-test-' . $key . '-' . bin2hex(random_bytes(3)) . '@example.test', 'gender' => 'Female',
-            'phone_number' => '09170000000', 'student_number' => $role === 'student' ? '26-' . random_int(10000, 99999) : null,
+            'phone_number' => '09170000000', 'student_number' => $role === 'student' ? '26-' . random_int(1000, 9999) : null,
             'college' => $role === 'student' ? Colleges::all()[0] : null, 'course' => $role === 'student' ? Courses::forCollege(Colleges::all()[0])[0] : null,
             'section' => $role === 'student' ? '4-2' : null, 'birthday' => '2004-01-01',
         ]);
@@ -63,7 +63,7 @@ class FormStandardizationTest extends TestCase
             'submission_token' => session('complaint_submission_token'),
             'complainant_type' => 'Student', 'complainant_age' => '20', 'complainant_gender' => 'Female',
             'complainant_name' => 'Form Student', 'complainant_email' => $this->accounts['student']->email,
-            'complainant_student_no' => '26-11111', 'complainant_college' => $this->college, 'complainant_course' => $this->course,
+            'complainant_student_no' => '26-1111', 'complainant_college' => $this->college, 'complainant_course' => $this->course,
             'complainant_section' => 'bsit 4-2', 'complainant_contact' => '09181234567',
             'incident_datetime' => date('Y-m-d', strtotime('-1 day')) . 'T10:00', 'incident_location' => 'Library',
             'complaint_details' => 'Standardization test.', 'has_evidence' => 'no',
@@ -75,7 +75,7 @@ class FormStandardizationTest extends TestCase
             'respondent_name' => ['n2' => 'Ella Employee', 'n3' => 'Sam Student'],
             'respondent_gender' => ['n2' => 'Female', 'n3' => 'Male'],
             'respondent_employee_no' => ['n2' => 'EMP-7'],
-            'respondent_student_no' => ['n3' => '26-22222'],
+            'respondent_student_no' => ['n3' => '26-2222'],
             'respondent_college' => ['n3' => $this->college], 'respondent_course' => ['n3' => $this->course], 'respondent_section' => ['n3' => 'dvm 6-1'],
             'witness_mode' => 'unknown',
             'witness_identity' => ['w1' => 'unknown'],
@@ -112,7 +112,7 @@ class FormStandardizationTest extends TestCase
         $this->assertSame('Male', $unknown['gender'], 'Observed sex is stored as the sex.');
         $this->assertSame('EMP-7', $employee['employee_no']);
         $this->assertSame('', (string) $employee['student_no']);
-        $this->assertSame('26-22222', $student['student_no'], 'The student number stays with the student even though the employee came first.');
+        $this->assertSame('26-2222', $student['student_no'], 'The student number stays with the student even though the employee came first.');
         $this->assertSame($this->course . ' | DVM 6-1', $student['course_year']);
         $this->assertSame('Sixth Year', $student['year_level']);
 

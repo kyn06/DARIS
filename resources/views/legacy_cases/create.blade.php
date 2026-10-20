@@ -154,7 +154,7 @@
                         </div>
                         <div class="field complainant-student">
                             <label>Student Number</label>
-                            <input name="complainant_student_no" value="{{ ov($old, 'complainant_student_no') }}">
+                            <input name="complainant_student_no" value="{{ ov($old, 'complainant_student_no') }}" {!! \App\Helpers\StudentNumber::inputAttributes() !!}>
                         </div>
                         <div class="field complainant-student">
                             <label>College</label>

@@ -179,7 +179,7 @@
                                         <div class="settings-field-row settings-student-row">
                                             <div class="settings-field settings-field-short">
                                                 <label for="student_number">Student Number <span class="required">*</span></label>
-                                                <input type="text" id="student_number" name="student_number" value="{{ $old['student_number'] ?? '' }}" maxlength="50" placeholder="e.g. 12-3456" required>
+                                                <input type="text" id="student_number" name="student_number" value="{{ $old['student_number'] ?? '' }}" {!! \App\Helpers\StudentNumber::inputAttributes($old['student_number'] ?? '') !!} required>
                                                 {!! field_error_html($fieldErrors, 'student_number') !!}
                                             </div>
 

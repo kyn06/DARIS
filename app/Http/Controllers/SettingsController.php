@@ -473,7 +473,8 @@ class SettingsController extends Controller
 
         if ($isStudent) {
             if ($studentNumber === '') $fieldErrors['student_number'][] = 'Student number is required.';
-            elseif (strlen($studentNumber) > 50) $fieldErrors['student_number'][] = 'Student number must be 50 characters or fewer.';
+            // A number saved before the format rule existed is accepted only while it is left unchanged.
+            elseif (!\App\Helpers\StudentNumber::isAcceptable($studentNumber, $user['student_number'] ?? null)) $fieldErrors['student_number'][] = \App\Helpers\StudentNumber::ERROR_MESSAGE;
 
             if ($college === '') $fieldErrors['college'][] = 'College is required.';
             elseif (!Colleges::contains($college)) $fieldErrors['college'][] = 'Please select a valid college.';

@@ -43,7 +43,7 @@ class InvestigationWorkflowTest extends TestCase
             $this->a[$key] = User::findOrFail(DB::table('accounts')->insertGetId([
                 'first_name' => 'Inv', 'last_name' => ucfirst(str_replace('_', '', $key)), 'address' => 'Test', 'role' => $role, 'status' => 'active',
                 'email' => 'iw-test-' . $key . '-' . bin2hex(random_bytes(3)) . '@example.test', 'gender' => 'Female', 'phone_number' => '09170000000',
-                'student_number' => $role === 'student' ? '26-' . random_int(10000, 99999) : null, 'birthday' => '2004-01-01',
+                'student_number' => $role === 'student' ? '26-' . random_int(1000, 9999) : null, 'birthday' => '2004-01-01',
                 'college' => $role === 'student' ? $this->college : null, 'course' => $role === 'student' ? $this->course : null, 'section' => $role === 'student' ? '4-2' : null,
             ]));
         }
@@ -56,7 +56,7 @@ class InvestigationWorkflowTest extends TestCase
             'submission_token' => session('complaint_submission_token'),
             'complainant_type' => 'Student', 'complainant_age' => '20', 'complainant_gender' => 'Female',
             'complainant_name' => 'Inv Student', 'complainant_email' => $this->a['student']->email,
-            'complainant_student_no' => '26-11111', 'complainant_college' => $this->college, 'complainant_course' => $this->course,
+            'complainant_student_no' => '26-1111', 'complainant_college' => $this->college, 'complainant_course' => $this->course,
             'complainant_section' => '4-2', 'complainant_contact' => '09181234567',
             'incident_datetime' => date('Y-m-d', strtotime('-1 day')) . 'T10:00', 'incident_location' => 'Library',
             'complaint_details' => 'Investigation workflow test.', 'has_evidence' => 'no',

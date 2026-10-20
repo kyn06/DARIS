@@ -352,6 +352,10 @@ trait HandlesCaseDecisions
         if ($age !== '' && ComplaintIntake::personAge($age) === null) $errors[] = 'Please enter a valid witness age (1 to 120).';
         if ($contact === null) $errors[] = PhoneNumber::ERROR_MESSAGE;
         if ($section !== '' && !Courses::isValidSection($section)) $errors[] = 'Witness Year & Section: ' . Courses::SECTION_ERROR;
+        $witnessStudentNumber = trim((string) ($this->post['witness_student_no'] ?? ''));
+        if ($type === 'Student' && $witnessStudentNumber !== '' && !\App\Helpers\StudentNumber::isValid($witnessStudentNumber)) {
+            $errors[] = 'Witness student number: ' . \App\Helpers\StudentNumber::ERROR_MESSAGE;
+        }
         $witnessEmployeeNumber = trim((string) ($this->post['witness_employee_no'] ?? ''));
         if ($type === 'Employee' && $witnessEmployeeNumber !== '' && !\App\Helpers\EmployeeNumber::isValid($witnessEmployeeNumber)) {
             $errors[] = 'Witness employee number: ' . \App\Helpers\EmployeeNumber::ERROR_MESSAGE;

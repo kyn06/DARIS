@@ -234,7 +234,7 @@
                             </div>
                             <div class="field" data-complainant-types="Student" {!! type_field_hidden('Student', $complainantType) !!}>
                                 <label for="complainant_student_no">Student Number <span class="required">*</span></label>
-                                <input id="complainant_student_no" name="complainant_student_no" value="{!! old_value($old, 'complainant_student_no') !!}" required {!! type_field_disabled('Student', $complainantType) !!}>
+                                <input id="complainant_student_no" name="complainant_student_no" value="{!! old_value($old, 'complainant_student_no') !!}" {!! \App\Helpers\StudentNumber::inputAttributes() !!} required {!! type_field_disabled('Student', $complainantType) !!}>
                                 {!! field_error_html($fieldErrors, 'complainant_student_no') !!}
                             </div>
                             <div class="field">

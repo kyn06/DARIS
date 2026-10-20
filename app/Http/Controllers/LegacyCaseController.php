@@ -6,6 +6,7 @@ use App\Helpers\Affiliations;
 use App\Helpers\Colleges;
 use App\Helpers\Courses;
 use App\Helpers\EmployeeNumber;
+use App\Helpers\StudentNumber;
 use App\Helpers\EvidenceLinks;
 use App\Helpers\OtherOption;
 use App\Helpers\Sex;
@@ -905,6 +906,11 @@ class LegacyCaseController extends Controller
             && trim((string) ($post['complainant_department'] ?? '')) !== '') {
             $errors[] = 'Please select the complainant\'s college, office, or department from the list.';
         }
+        $complainantStudentNumber = trim((string) ($post['complainant_student_no'] ?? ''));
+        if ($complainantType === 'Student' && $complainantStudentNumber !== ''
+            && !StudentNumber::isAcceptable($complainantStudentNumber, $storedCase['complainant_student_no'] ?? null)) {
+            $errors[] = 'Complainant student number: ' . StudentNumber::ERROR_MESSAGE;
+        }
         $complainantEmployeeNumber = trim((string) ($post['complainant_employee_no'] ?? ''));
         if ($complainantType === 'Employee' && $complainantEmployeeNumber !== ''
             && !EmployeeNumber::isAcceptable($complainantEmployeeNumber, $storedCase['complainant_employee_no'] ?? null)) {
@@ -941,11 +947,21 @@ class LegacyCaseController extends Controller
 
             return 'Please select a college, office, or department from the list for each employee ' . $noun . '.';
         };
-        // Employee numbers already recorded on this case may be kept unchanged.
+        // Employee and student numbers already recorded on this case may be kept unchanged.
         $storedEmployeeNumbers = $storedComplaintId > 0 ? array_map('trim', array_merge(
             DB::table('complaint_respondents')->where('complaint_id', $storedComplaintId)->whereNotNull('employee_no')->pluck('employee_no')->all(),
             DB::table('complaint_witnesses')->where('complaint_id', $storedComplaintId)->whereNotNull('employee_no')->pluck('employee_no')->all()
         )) : [];
+        $storedStudentNumbers = $storedComplaintId > 0 ? array_map('trim', array_merge(
+            DB::table('complaint_respondents')->where('complaint_id', $storedComplaintId)->whereNotNull('student_no')->pluck('student_no')->all(),
+            DB::table('complaint_witnesses')->where('complaint_id', $storedComplaintId)->whereNotNull('student_no')->pluck('student_no')->all()
+        )) : [];
+        $studentNumberError = function ($number, string $noun) use ($storedStudentNumbers) {
+            $number = trim((string) $number);
+            if ($number === '' || StudentNumber::isValid($number) || in_array($number, $storedStudentNumbers, true)) return null;
+
+            return 'Student number for each student ' . $noun . ': ' . StudentNumber::ERROR_MESSAGE;
+        };
         $employeeNumberError = function ($number, string $noun) use ($storedEmployeeNumbers) {
             $number = trim((string) $number);
             if ($number === '' || EmployeeNumber::isValid($number) || in_array($number, $storedEmployeeNumbers, true)) return null;
@@ -964,6 +980,7 @@ class LegacyCaseController extends Controller
             if ($error = OtherOption::error($type, $post['respondent_type_other'][$index] ?? '', 'Respondent Type', $stored)) $errors[] = $error;
             if ($type === 'Employee' && ($error = $departmentError($post['respondent_department'][$index] ?? '', 'respondent'))) $errors[] = $error;
             if ($type === 'Employee' && ($error = $employeeNumberError($post['respondent_employee_no'][$index] ?? '', 'respondent'))) $errors[] = $error;
+            if ($type === 'Student' && ($error = $studentNumberError($post['respondent_student_no'][$index] ?? '', 'respondent'))) $errors[] = $error;
             if (!PhoneNumber::isValid($post['respondent_contact'][$index] ?? '')) $errors[] = PhoneNumber::ERROR_MESSAGE;
         }
 
@@ -978,6 +995,7 @@ class LegacyCaseController extends Controller
             if ($error = OtherOption::error($type, $post['witness_type_other'][$index] ?? '', 'Person Type', $stored)) $errors[] = $error;
             if ($type === 'Employee' && ($error = $departmentError($post['witness_department'][$index] ?? '', 'witness'))) $errors[] = $error;
             if ($type === 'Employee' && ($error = $employeeNumberError($post['witness_employee_no'][$index] ?? '', 'witness'))) $errors[] = $error;
+            if ($type === 'Student' && ($error = $studentNumberError($post['witness_student_no'][$index] ?? '', 'witness'))) $errors[] = $error;
             if (!PhoneNumber::isValid($post['witness_contact'][$index] ?? '')) $errors[] = PhoneNumber::ERROR_MESSAGE;
         }
 

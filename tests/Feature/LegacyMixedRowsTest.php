@@ -51,7 +51,7 @@ class LegacyMixedRowsTest extends TestCase
             'respondent_name' => ['a' => 'Emma Employee', 'b' => 'Sam Student', 'c' => 'Pia Private', 'd' => 'Otto Other'],
             'respondent_gender' => ['a' => 'Female', 'b' => 'Male', 'c' => 'Female', 'd' => 'Male'],
             'respondent_employee_no' => ['a' => 'EMP-1'], 'respondent_department' => ['a' => 'Office of Admissions'], 'respondent_position' => ['a' => 'Clerk'],
-            'respondent_student_no' => ['b' => 'STU-2'], 'respondent_college' => ['b' => $this->college], 'respondent_course' => ['b' => $this->course],
+            'respondent_student_no' => ['b' => '26-0002'], 'respondent_college' => ['b' => $this->college], 'respondent_course' => ['b' => $this->course],
             'respondent_section' => ['b' => 'bsit 4-2'],
             'respondent_affiliation' => ['c' => 'Parents association', 'd' => 'Public market'],
             'respondent_type_other' => ['d' => 'Ambulant vendor'],
@@ -61,7 +61,7 @@ class LegacyMixedRowsTest extends TestCase
             'witness_type' => ['x' => 'Employee', 'y' => 'Student'],
             'witness_name' => ['x' => 'Wes Worker', 'y' => 'Wanda Student'],
             'witness_employee_no' => ['x' => 'EMP-9'], 'witness_position' => ['x' => 'Guard'],
-            'witness_student_no' => ['y' => 'STU-8'], 'witness_college' => ['y' => $this->college], 'witness_course' => ['y' => $this->course],
+            'witness_student_no' => ['y' => '26-0008'], 'witness_college' => ['y' => $this->college], 'witness_course' => ['y' => $this->course],
             'witness_section' => ['y' => '3a'],
             'witness_statement' => ['x' => 'Saw it.', 'y' => 'Heard it.'],
         ];
@@ -92,7 +92,7 @@ class LegacyMixedRowsTest extends TestCase
 
         $this->assertSame(['EMP-1', 'Office of Admissions', 'Clerk'], [$respondents['Emma Employee']['employee_no'], $respondents['Emma Employee']['office_department'], $respondents['Emma Employee']['position']]);
         $this->assertNull($respondents['Emma Employee']['student_no']);
-        $this->assertSame('STU-2', $respondents['Sam Student']['student_no'], 'The student number belongs to the student, not the employee listed before them.');
+        $this->assertSame('26-0002', $respondents['Sam Student']['student_no'], 'The student number belongs to the student, not the employee listed before them.');
         $this->assertSame($this->course . ' | BSIT 4-2', $respondents['Sam Student']['course_year']);
         $this->assertNull($respondents['Sam Student']['employee_no']);
         $this->assertSame('Parents association', $respondents['Pia Private']['affiliation']);
@@ -101,7 +101,7 @@ class LegacyMixedRowsTest extends TestCase
 
         $witnesses = $this->byName(CaseRecord::getWitnesses($case['complaint_id']));
         $this->assertSame(['EMP-9', 'Guard', null], [$witnesses['Wes Worker']['employee_no'], $witnesses['Wes Worker']['position'], $witnesses['Wes Worker']['student_no']]);
-        $this->assertSame(['STU-8', $this->course . ' | 3-A'], [$witnesses['Wanda Student']['student_no'], $witnesses['Wanda Student']['course_year']]);
+        $this->assertSame(['26-0008', $this->course . ' | 3-A'], [$witnesses['Wanda Student']['student_no'], $witnesses['Wanda Student']['course_year']]);
     }
 
     public function test_edit_shows_every_stored_detail_and_saving_keeps_them(): void
@@ -110,7 +110,7 @@ class LegacyMixedRowsTest extends TestCase
         DB::table('complaints')->where('complaint_id', $case['complaint_id'])->update(['migration_review_status' => LegacyCase::REVIEW_RETURNED]);
 
         $edit = $this->get(route('legacy_cases.edit') . '?id=' . $case['complaint_id'])->assertOk();
-        foreach (['EMP-1', 'Office of Admissions', 'STU-2', 'BSIT 4-2', 'Parents association', 'Ambulant vendor', 'EMP-9', 'Guard', 'STU-8', '3-A'] as $value) {
+        foreach (['EMP-1', 'Office of Admissions', '26-0002', 'BSIT 4-2', 'Parents association', 'Ambulant vendor', 'EMP-9', 'Guard', '26-0008', '3-A'] as $value) {
             $edit->assertSee($value);
         }
         // The department is a list choice: the stored one is the selected option.
@@ -126,12 +126,12 @@ class LegacyMixedRowsTest extends TestCase
             'respondent_type' => ['s0' => 'Employee', 's1' => 'Student', 's3' => 'Other', 'n1' => 'Employee'],
             'respondent_name' => ['s0' => 'Emma Employee', 's1' => 'Sam Student', 's3' => 'Otto Other', 'n1' => 'Ned New'],
             'respondent_employee_no' => ['s0' => 'EMP-1', 'n1' => 'EMP-2026'], 'respondent_department' => ['s0' => 'Office of Admissions'], 'respondent_position' => ['s0' => 'Clerk'],
-            'respondent_student_no' => ['s1' => 'STU-2'], 'respondent_college' => ['s1' => $this->college], 'respondent_course' => ['s1' => $this->course],
+            'respondent_student_no' => ['s1' => '26-0002'], 'respondent_college' => ['s1' => $this->college], 'respondent_course' => ['s1' => $this->course],
             'respondent_section' => ['s1' => 'BSIT 4-2'], 'respondent_affiliation' => ['s3' => 'Public market'], 'respondent_type_other' => ['s3' => 'Ambulant vendor'],
             'has_witnesses' => 'yes',
             'witness_type' => ['s0' => 'Employee', 's1' => 'Student'], 'witness_name' => ['s0' => 'Wes Worker', 's1' => 'Wanda Student'],
             'witness_employee_no' => ['s0' => 'EMP-9'], 'witness_position' => ['s0' => 'Guard'],
-            'witness_student_no' => ['s1' => 'STU-8'], 'witness_college' => ['s1' => $this->college], 'witness_course' => ['s1' => $this->course], 'witness_section' => ['s1' => '3-A'],
+            'witness_student_no' => ['s1' => '26-0008'], 'witness_college' => ['s1' => $this->college], 'witness_course' => ['s1' => $this->course], 'witness_section' => ['s1' => '3-A'],
             'witness_statement' => ['s0' => 'Saw it.', 's1' => 'Heard it (edited).'],
         ];
         $this->post(route('legacy_cases.index'), ['legacy_action' => 'update', 'complaint_id' => $case['complaint_id'], 'case_number' => $case['case_number'],
@@ -144,10 +144,10 @@ class LegacyMixedRowsTest extends TestCase
         sort($names);
         $this->assertSame(['Emma Employee', 'Ned New', 'Otto Other', 'Sam Student'], $names, 'Pia was removed and Ned added.');
         $this->assertSame('EMP-2026', $respondents['Ned New']['employee_no']);
-        $this->assertSame('STU-2', $respondents['Sam Student']['student_no']);
+        $this->assertSame('26-0002', $respondents['Sam Student']['student_no']);
         $this->assertSame('Ambulant vendor', $respondents['Otto Other']['respondent_type_other']);
         $witnesses = $this->byName(CaseRecord::getWitnesses($case['complaint_id']));
-        $this->assertSame(['STU-8', $this->course . ' | 3-A', 'Heard it (edited).'], [$witnesses['Wanda Student']['student_no'], $witnesses['Wanda Student']['course_year'], $witnesses['Wanda Student']['statement']]);
+        $this->assertSame(['26-0008', $this->course . ' | 3-A', 'Heard it (edited).'], [$witnesses['Wanda Student']['student_no'], $witnesses['Wanda Student']['course_year'], $witnesses['Wanda Student']['statement']]);
         $this->assertSame(['EMP-9', 'Guard'], [$witnesses['Wes Worker']['employee_no'], $witnesses['Wes Worker']['position']], 'Witness details the old edit form did not show are kept.');
     }
 
@@ -160,7 +160,7 @@ class LegacyMixedRowsTest extends TestCase
             'case_classification' => 'Other', 'custom_classification' => 'x', 'complainant_name' => 'Carla'] + $people);
         $this->assertNotEmpty(session('legacy_case_errors'));
         $page = $this->get(route('legacy_cases.create'))->assertOk();
-        $page->assertSee('name="respondent_student_no[b]" value="STU-2"', false);
+        $page->assertSee('name="respondent_student_no[b]" value="26-0002"', false);
         $page->assertSee('name="respondent_employee_no[a]" value="EMP-1"', false);
         $page->assertSee('name="respondent_type_other[d]" value="Ambulant vendor"', false);
         // The restored rows stay visible and are submitted again: the yes/no answers are restored too.
@@ -171,9 +171,9 @@ class LegacyMixedRowsTest extends TestCase
         // An older draft saved as plain lists still restores row by row.
         DB::table('legacy_case_drafts')->where('account_id', $this->staff->account_id)->delete();
         DB::table('legacy_case_drafts')->insert(['account_id' => $this->staff->account_id, 'version' => 1, 'payload' => json_encode([
-            'respondent_type' => ['Student'], 'respondent_name' => ['Listy Student'], 'respondent_student_no' => ['STU-LIST'],
+            'respondent_type' => ['Student'], 'respondent_name' => ['Listy Student'], 'respondent_student_no' => ['26-0100'],
         ])]);
-        $this->get(route('legacy_cases.create'))->assertOk()->assertSee('name="respondent_student_no[0]" value="STU-LIST"', false)
+        $this->get(route('legacy_cases.create'))->assertOk()->assertSee('name="respondent_student_no[0]" value="26-0100"', false)
             ->assertSee('name="has_respondents" value="yes" checked', false)
             ->assertSee('name="has_witnesses" value="no" checked', false);
 
@@ -196,10 +196,10 @@ class LegacyMixedRowsTest extends TestCase
             'case_classification' => 'Other', 'custom_classification' => 'Mixed rows test', 'complainant_name' => 'Carla Complainant',
             'complainant_type' => 'Private Individual', 'status' => 'Resolved', 'has_evidence' => 'no', 'has_hearings' => 'no',
             'has_respondents' => 'yes', 'respondent_type' => ['s0' => 'Employee'], 'respondent_name' => ['s0' => 'Emma Employee'],
-            'has_witnesses' => 'yes', 'witness_type' => ['n1' => 'Student'], 'witness_name' => ['n1' => 'Nora New'], 'witness_student_no' => ['n1' => 'STU-N']]);
+            'has_witnesses' => 'yes', 'witness_type' => ['n1' => 'Student'], 'witness_name' => ['n1' => 'Nora New'], 'witness_student_no' => ['n1' => '26-0101']]);
         $this->assertNotEmpty(session('legacy_case_errors'));
         $this->get(route('legacy_cases.edit') . '?id=' . $case['complaint_id'])->assertOk()
-            ->assertSee('name="witness_student_no[n1]" value="STU-N"', false)
+            ->assertSee('name="witness_student_no[n1]" value="26-0101"', false)
             ->assertSee('name="has_witnesses" value="yes" checked', false);
     }
 }

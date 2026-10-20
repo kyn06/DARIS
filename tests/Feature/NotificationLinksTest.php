@@ -38,7 +38,7 @@ class NotificationLinksTest extends TestCase
         return User::findOrFail(DB::table('accounts')->insertGetId([
             'first_name' => 'Notify', 'last_name' => ucfirst($role), 'address' => 'Test', 'role' => $role, 'status' => 'active',
             'email' => 'nl-test-' . $role . '-' . bin2hex(random_bytes(3)) . '@example.test', 'gender' => 'Female', 'phone_number' => '09170000000',
-            'student_number' => $role === 'student' ? '26-' . random_int(10000, 99999) : null, 'birthday' => '2004-01-01',
+            'student_number' => $role === 'student' ? '26-' . random_int(1000, 9999) : null, 'birthday' => '2004-01-01',
             'college' => $role === 'student' ? $college : null, 'course' => $role === 'student' ? Courses::forCollege($college)[0] : null, 'section' => $role === 'student' ? '4-2' : null,
         ]));
     }

@@ -146,6 +146,9 @@ class ApiController extends Controller
         if ($studentNo === '') {
             return response()->json(['success' => false, 'message' => 'Enter a student number to search.'], 422);
         }
+        if (!\App\Helpers\StudentNumber::isValid($studentNo)) {
+            return response()->json(['success' => false, 'message' => \App\Helpers\StudentNumber::ERROR_MESSAGE], 422);
+        }
 
         try {
             $results = array_map(static function (array $account): array {

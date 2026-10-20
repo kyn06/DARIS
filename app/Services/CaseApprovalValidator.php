@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Helpers\Courses;
 use App\Helpers\OtherOption;
 use App\Helpers\Sex;
+use App\Helpers\StudentNumber;
 use App\Models\ReformationParticipant;
 use Illuminate\Support\Facades\DB;
 
@@ -261,6 +262,10 @@ class CaseApprovalValidator {
         }
         if ($respType === 'Employee' && !EmployeeNumber::isAcceptable($input['respondent_employee_no'] ?? '', $existing['employee_no'] ?? null)) {
             return 'Respondent employee number: ' . EmployeeNumber::ERROR_MESSAGE;
+        }
+        $respStudentNo = trim((string) ($input['respondent_student_no'] ?? ''));
+        if ($respType === 'Student' && $respStudentNo !== '' && !StudentNumber::isAcceptable($respStudentNo, $existing['student_no'] ?? null)) {
+            return 'Respondent student number: ' . StudentNumber::ERROR_MESSAGE;
         }
         if (!empty($input['respondent_contact']) && !PhoneNumber::isValid($input['respondent_contact'])) {
             return PhoneNumber::ERROR_MESSAGE;

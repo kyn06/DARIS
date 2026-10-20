@@ -41,7 +41,7 @@ class StudentProfileComplaintTest extends TestCase
         $id = DB::table('accounts')->insertGetId([
             'first_name' => 'Sofia', 'last_name' => 'Settings', 'address' => 'Science City of Muñoz', 'role' => 'student', 'status' => 'active',
             'email' => 'sp-test-' . bin2hex(random_bytes(3)) . '@example.test', 'gender' => 'Female', 'phone_number' => '09171234567',
-            'student_number' => '26-55555', 'college' => $this->college, 'course' => $this->course, 'section' => '4-BSIT2',
+            'student_number' => '26-5555', 'college' => $this->college, 'course' => $this->course, 'section' => '4-BSIT2',
             'birthday' => date('Y-m-d', strtotime('-20 years -10 days')),
         ]);
         $this->student = User::findOrFail($id);
@@ -51,7 +51,7 @@ class StudentProfileComplaintTest extends TestCase
     {
         return array_replace([
             'action' => 'update_profile', 'first_name' => 'Sofia', 'last_name' => 'Settings', 'phone_number' => '09171234567', 'gender' => 'Female',
-            'address' => 'Science City of Muñoz', 'student_number' => '26-55555', 'college' => $this->college, 'course' => $this->course,
+            'address' => 'Science City of Muñoz', 'student_number' => '26-5555', 'college' => $this->college, 'course' => $this->course,
             'section' => '4-BSIT2', 'birthday' => $this->student->birthday,
         ], $overrides);
     }
@@ -62,7 +62,7 @@ class StudentProfileComplaintTest extends TestCase
             'submission_token' => session('complaint_submission_token'), 'complainant_type' => 'Student',
             'incident_datetime' => date('Y-m-d', strtotime('-1 day')) . 'T09:00', 'incident_location' => 'Library', 'complaint_details' => 'Profile lock test.',
             'respondent_identity' => ['n1' => 'known'], 'respondent_type' => ['n1' => 'Student'], 'respondent_name' => ['n1' => 'Rafael Respondent'],
-            'respondent_student_no' => ['n1' => '26-99999'], 'respondent_college' => ['n1' => $this->otherCollege], 'respondent_course' => ['n1' => $this->otherCourse],
+            'respondent_student_no' => ['n1' => '26-9999'], 'respondent_college' => ['n1' => $this->otherCollege], 'respondent_course' => ['n1' => $this->otherCourse],
             'respondent_section' => ['n1' => '2-b'], 'witness_mode' => 'none', 'has_evidence' => 'no',
         ], $overrides);
     }
@@ -99,11 +99,11 @@ class StudentProfileComplaintTest extends TestCase
     {
         // An older draft with different complainant details does not override Settings.
         DB::table('complaint_drafts')->insert(['account_id' => $this->student->account_id, 'version' => 1, 'submission_token' => 'x',
-            'payload' => json_encode(['complainant_type' => 'Student', 'complainant_student_no' => '99-00000', 'complainant_section' => '1-1', 'complaint_details' => 'Kept draft text'])]);
+            'payload' => json_encode(['complainant_type' => 'Student', 'complainant_student_no' => '99-0000', 'complainant_section' => '1-1', 'complaint_details' => 'Kept draft text'])]);
         $page = $this->actingAs($this->student)->get(route('complaints.create') . '?draft=continue')->assertOk();
         $page->assertSee('Your details below come from your Settings')->assertSee('Update in Settings')
             ->assertSee('href="' . route('settings.index') . '" data-settings-link', false)
-            ->assertSee('value="26-55555"', false)->assertDontSee('value="99-00000"', false)
+            ->assertSee('value="26-5555"', false)->assertDontSee('value="99-0000"', false)
             ->assertSee('value="4-BSIT2"', false)->assertSee('"complainant_age":"20"', false)
             ->assertSee('Kept draft text');
     }
@@ -112,20 +112,20 @@ class StudentProfileComplaintTest extends TestCase
     {
         $this->actingAs($this->student)->get(route('complaints.create'))->assertOk();
         $this->post(route('complaints.create'), $this->complaintPayload([
-            'complainant_name' => 'Someone Else', 'complainant_gender' => 'Male', 'complainant_age' => '45', 'complainant_student_no' => '11-11111',
+            'complainant_name' => 'Someone Else', 'complainant_gender' => 'Male', 'complainant_age' => '45', 'complainant_student_no' => '11-1111',
             'complainant_email' => 'spoof@example.test', 'complainant_contact' => '09998887777', 'complainant_college' => $this->otherCollege,
             'complainant_course' => $this->otherCourse, 'complainant_section' => '1-1', 'complainant_course_year' => 'Fake | 1-1',
         ]))->assertRedirect(route('complaints.create'));
         $this->assertStringContainsString('Case Number', (string) session('complaint_success'), json_encode(session('complaint_errors')) . json_encode(session('complaint_field_errors')));
 
         $case = $this->latestComplaint();
-        $this->assertSame(['Sofia Settings', 'Female', 20, '26-55555', $this->student->email, '09171234567', $this->college, $this->course, '4-BSIT2', 'Fourth Year'],
+        $this->assertSame(['Sofia Settings', 'Female', 20, '26-5555', $this->student->email, '09171234567', $this->college, $this->course, '4-BSIT2', 'Fourth Year'],
             [$case['complainant_name'], $case['complainant_gender'], (int) $case['complainant_age'], $case['complainant_student_no'], $case['complainant_email'],
                 $case['complainant_contact'], $case['complainant_college'], $case['complainant_course'], $case['complainant_section'], $case['complainant_year_level']]);
 
         // Respondent details stay exactly as entered.
         $respondent = (array) DB::table('complaint_respondents')->where('complaint_id', $case['complaint_id'])->first();
-        $this->assertSame(['Rafael Respondent', '26-99999', $this->otherCollege, $this->otherCourse . ' | 2-B'],
+        $this->assertSame(['Rafael Respondent', '26-9999', $this->otherCollege, $this->otherCourse . ' | 2-B'],
             [$respondent['full_name'], $respondent['student_no'], $respondent['college'], $respondent['course_year']]);
     }
 
@@ -162,6 +162,6 @@ class StudentProfileComplaintTest extends TestCase
         $this->assertSame('Sofia Settings', $case['complainant_name'], 'The request could not rename the complainant.');
         $this->assertSame(20, (int) $case['complainant_age']);
         $this->assertSame('09171234567', $case['complainant_contact']);
-        $this->assertSame('26-55555', (string) $case['complainant_student_no'], 'The student profile was still applied.');
+        $this->assertSame('26-5555', (string) $case['complainant_student_no'], 'The student profile was still applied.');
     }
 }

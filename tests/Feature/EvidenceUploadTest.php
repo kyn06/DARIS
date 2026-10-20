@@ -50,7 +50,7 @@ class EvidenceUploadTest extends TestCase
             $id = DB::table('accounts')->insertGetId([
                 'first_name' => 'Evidence', 'last_name' => ucfirst($key), 'address' => 'Test', 'role' => $role, 'status' => 'active',
                 'email' => 'ev-test-' . $key . '-' . bin2hex(random_bytes(3)) . '@example.test', 'gender' => 'Female', 'phone_number' => '09170000000',
-                'student_number' => $role === 'student' ? '26-' . random_int(10000, 99999) : null, 'birthday' => '2004-01-01',
+                'student_number' => $role === 'student' ? '26-' . random_int(1000, 9999) : null, 'birthday' => '2004-01-01',
                 'college' => $role === 'student' ? $this->college : null, 'course' => $role === 'student' ? $this->course : null, 'section' => $role === 'student' ? '4-2' : null,
             ]);
             $this->accounts[$key] = User::findOrFail($id);
@@ -75,7 +75,7 @@ class EvidenceUploadTest extends TestCase
             'submission_token' => session('complaint_submission_token'),
             'complainant_type' => 'Student', 'complainant_age' => '20', 'complainant_gender' => 'Female',
             'complainant_name' => 'Evidence Student', 'complainant_email' => $this->accounts['student']->email,
-            'complainant_student_no' => '26-11111', 'complainant_college' => $this->college, 'complainant_course' => $this->course,
+            'complainant_student_no' => '26-1111', 'complainant_college' => $this->college, 'complainant_course' => $this->course,
             'complainant_section' => '4-2', 'complainant_contact' => '09181234567',
             'incident_datetime' => date('Y-m-d', strtotime('-1 day')) . 'T10:00', 'incident_location' => 'Library',
             'complaint_details' => 'Evidence upload test.',

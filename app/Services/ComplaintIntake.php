@@ -11,6 +11,7 @@ use App\Helpers\OtherOption;
 use App\Helpers\PersonName;
 use App\Helpers\PhoneNumber;
 use App\Helpers\Sex;
+use App\Helpers\StudentNumber;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -106,6 +107,10 @@ class ComplaintIntake
             }
             $section = trim((string) ($post['complainant_section'] ?? ''));
             if ($section !== '' && !Courses::isValidSection($section)) $fieldErrors['complainant_section'] = Courses::SECTION_ERROR;
+            // Staff type the number; an online complaint copies the account's saved number (checked in Settings).
+            if ($staffAssisted && !isset($fieldErrors['complainant_student_no']) && !StudentNumber::isValid($post['complainant_student_no'] ?? '')) {
+                $fieldErrors['complainant_student_no'] = StudentNumber::ERROR_MESSAGE;
+            }
         } elseif ($complainantType === 'Employee') {
             foreach (['complainant_employee_no' => 'Employee number', 'complainant_department' => 'College, office, or department', 'complainant_position' => 'Position'] as $fieldName => $label) {
                 if (trim((string) ($post[$fieldName] ?? '')) === '') $fieldErrors[$fieldName] = $label . ' is required for employee complainants.';
@@ -542,6 +547,11 @@ class ComplaintIntake
             }
             if ($section !== '' && !Courses::isValidSection($section)) {
                 $errors[] = 'Year & Section for each ' . $label . ': ' . Courses::SECTION_ERROR;
+            }
+            $studentNumber = self::postedValue($post, $prefix . '_student_no', $key);
+            $storedStudentNumber = self::storedColumn($prefix, (int) ($post[$prefix . '_id'][$key] ?? 0), 'student_no');
+            if ($studentNumber !== '' && !StudentNumber::isAcceptable($studentNumber, $storedStudentNumber)) {
+                $errors[] = 'Student number for each ' . $label . ': ' . StudentNumber::ERROR_MESSAGE;
             }
         }
 

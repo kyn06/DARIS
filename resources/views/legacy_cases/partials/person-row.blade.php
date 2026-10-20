@@ -55,7 +55,7 @@
         </div>
         <div class="field" {!! $group('Student') !!}>
             <label>Student No.</label>
-            <input name="{{ $name('student_no') }}" value="{{ $v('student_no') }}" {{ $off('Student') }}>
+            <input name="{{ $name('student_no') }}" value="{{ $v('student_no') }}" {!! \App\Helpers\StudentNumber::inputAttributes($v('student_no')) !!} {{ $off('Student') }}>
         </div>
         <div class="field" {!! $group('Student') !!}>
             <label>College</label>

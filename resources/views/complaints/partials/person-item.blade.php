@@ -119,7 +119,7 @@
         </div>
         <div class="field" {!! $typeAttrs('Student') !!}>
             <label for="{{ $id('student_no') }}">Student Number <span class="optional">(if applicable)</span></label>
-            <input id="{{ $id('student_no') }}" name="{{ $name('student_no') }}" value="{{ $value('student_no') }}" {{ $off('Student') }}>
+            <input id="{{ $id('student_no') }}" name="{{ $name('student_no') }}" value="{{ $value('student_no') }}" {!! \App\Helpers\StudentNumber::inputAttributes($value('student_no')) !!} {{ $off('Student') }}>
         </div>
         <div class="field" {!! $typeAttrs('Student') !!}>
             <label for="{{ $id('college') }}">College <span class="optional">(if applicable)</span></label>

@@ -1848,6 +1848,12 @@ class CaseController extends Controller
                     session()->put('case_errors', ['Respondent employee number: ' . \App\Helpers\EmployeeNumber::ERROR_MESSAGE]);
                     $this->redirectTo($this->caseRedirect($complaintId));
                 }
+                $respondentStudentNumber = trim((string) ($this->post['respondent_student_no'] ?? ''));
+                if ($respondentStudentNumber !== ''
+                    && !\App\Helpers\StudentNumber::isAcceptable($respondentStudentNumber, $existing['student_no'] ?? null)) {
+                    session()->put('case_errors', ['Respondent student number: ' . \App\Helpers\StudentNumber::ERROR_MESSAGE]);
+                    $this->redirectTo($this->caseRedirect($complaintId));
+                }
                 if (isset($this->post['respondent_name'])) {
                     $this->post['respondent_name'] = PersonName::normalize($this->post['respondent_name']);
                     $respondentName = $this->post['respondent_name'];
