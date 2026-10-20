@@ -118,6 +118,19 @@ class Mailer
         return 'Sign in with Google';
     }
 
+    public static function emailVerificationCodeEmailBody(string $fullName, string $code, int $validMinutes = 10): string
+    {
+        $name = trim($fullName);
+        $greeting = $name !== '' ? 'Hello ' . e($name) . ',' : 'Hello,';
+
+        return '<p>' . $greeting . '</p>'
+            . '<p>Thanks for creating a DARIS account. Enter this code on the email verification screen to verify your address:</p>'
+            . '<p style="font-size:28px;font-weight:bold;letter-spacing:8px;text-align:center;color:#123c1b;background:#eaf7e8;padding:16px;border-radius:8px">' . e($code) . '</p>'
+            . '<p>This one-time code expires in ' . (int) $validMinutes . ' minutes.</p>'
+            . '<p>If you did not create a DARIS account, you can ignore this email.</p>'
+            . '<p>DARIS staff will never ask you to share this code.</p>';
+    }
+
     public static function passwordResetEmailBody($fullName, $resetUrl, $validMinutes = 60): string
     {
         $name = trim((string) $fullName);

@@ -49,6 +49,10 @@ $redirectKeepingQuery = fn (string $path) => fn () => redirect()->to(url($path) 
 Route::get('/login', [LoginController::class, 'show'])->name('auth.login');
 Route::post('/login', [LoginController::class, 'login'])->name('auth.login.submit');
 Route::post('/register', [LoginController::class, 'register'])->name('auth.register');
+Route::get('/auth/verify-email', [LoginController::class, 'verificationPage'])->name('auth.email_verify');
+Route::post('/auth/verify-email', [LoginController::class, 'verifyEmailCode'])->name('auth.email_verify.submit');
+Route::get('/auth/verify-email/{legacyToken}', fn () => redirect()->route('auth.login')->with('error', 'Email verification now uses a six-digit code. Sign in to request a new code.'));
+Route::post('/auth/resend-verification', [LoginController::class, 'resendVerification'])->name('auth.resend_verification');
 Route::get('/login.php', [LoginController::class, 'show']);
 Route::post('/login.php', [LoginController::class, 'login']);
 Route::get('/auth/login.php', fn () => redirect()->route('auth.login'));

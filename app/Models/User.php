@@ -43,6 +43,8 @@ class User extends Authenticatable
     const PASSWORD_RESET_MAX_PER_WINDOW = 3;
     const PASSWORD_RESET_WINDOW_MINUTES = 60;
 
+    const EMAIL_VERIFICATION_CODE_TTL_MINUTES = 10;
+
     /** Fewer than this many seconds between two requests for one account. */
     const PASSWORD_RESET_COOLDOWN_SECONDS = 60;
 
@@ -572,6 +574,50 @@ class User extends Authenticatable
     {
         $account = static::findRow((int) $accountId);
         return $account !== null && trim((string) ($account['password_hash'] ?? '')) !== '';
+    }
+
+    /** Issues a six-digit, one-time verification code and stores only a keyed hash. */
+    public function issueEmailVerificationCode(): string
+    {
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        DB::table('accounts')->where('account_id', $this->account_id)->update([
+            'email_verification_token_hash' => self::emailVerificationCodeHash($code),
+            'email_verification_expires_at' => now()->addMinutes(self::EMAIL_VERIFICATION_CODE_TTL_MINUTES)->format('Y-m-d H:i:s'),
+            'email_verification_attempts' => 0,
+            'updated_at' => now()->format('Y-m-d H:i:s'),
+        ]);
+
+        return $code;
+    }
+
+    /** Confirms a valid code, limiting each issued code to five attempts. */
+    public static function verifyEmailCode(int $accountId, string $code): bool
+    {
+        if ($accountId <= 0 || !preg_match('/^\d{6}$/', $code)) return false;
+
+        $account = static::selectRow('SELECT account_id, email_verification_token_hash FROM accounts
+            WHERE account_id = ? AND email_verified_at IS NULL
+              AND email_verification_token_hash IS NOT NULL
+              AND email_verification_expires_at >= NOW()
+              AND email_verification_attempts < 5 LIMIT 1', [$accountId]);
+        if (!$account) return false;
+
+        $hash = self::emailVerificationCodeHash($code);
+        if (!hash_equals((string) $account['email_verification_token_hash'], $hash)) {
+            DB::update('UPDATE accounts SET email_verification_attempts = email_verification_attempts + 1, updated_at = NOW()
+                WHERE account_id = ? AND email_verification_attempts < 5', [$accountId]);
+            return false;
+        }
+
+        return DB::update('UPDATE accounts SET email_verified_at = NOW(), email_verification_token_hash = NULL,
+                email_verification_expires_at = NULL, email_verification_attempts = 0, updated_at = NOW()
+              WHERE account_id = ? AND email_verification_token_hash = ? AND email_verification_expires_at >= NOW()
+                AND email_verification_attempts < 5', [$accountId, $hash]) > 0;
+    }
+
+    private static function emailVerificationCodeHash(string $code): string
+    {
+        return hash_hmac('sha256', $code, (string) config('app.key'));
     }
 
     // ---- Account management -----------------------------------------------
