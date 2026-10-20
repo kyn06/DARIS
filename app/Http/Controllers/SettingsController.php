@@ -492,7 +492,8 @@ class SettingsController extends Controller
         }
         if ($isEmployee) {
             if ($employeeNumber === '') $fieldErrors['employee_number'][] = 'Employee number is required.';
-            elseif (strlen($employeeNumber) > 50) $fieldErrors['employee_number'][] = 'Employee number must be 50 characters or fewer.';
+            // A number saved before the format rule existed is accepted only while it is left unchanged.
+            elseif (!\App\Helpers\EmployeeNumber::isAcceptable($employeeNumber, $user['employee_number'] ?? null)) $fieldErrors['employee_number'][] = \App\Helpers\EmployeeNumber::ERROR_MESSAGE;
             // A value saved before the standard list existed is accepted only while it is left unchanged.
             if ($department === '') $fieldErrors['department'][] = 'College/Office/Department is required.';
             elseif (!Affiliations::isAcceptable($department, $user['department'] ?? null)) $fieldErrors['department'][] = Affiliations::ERROR;

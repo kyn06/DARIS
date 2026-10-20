@@ -288,7 +288,7 @@
                             {!! field_error_html($fieldErrors, 'complainant_relationship_other') !!}
                             <div class="field" data-complainant-types="Employee" {!! type_field_hidden('Employee', $complainantType) !!}>
                                 <label for="complainant_employee_no">Employee Number <span class="required">*</span></label>
-                                <input id="complainant_employee_no" name="complainant_employee_no" value="{!! old_value($old, 'complainant_employee_no') !!}" required {!! type_field_disabled('Employee', $complainantType) !!}>
+                                <input id="complainant_employee_no" name="complainant_employee_no" value="{!! old_value($old, 'complainant_employee_no') !!}" {!! \App\Helpers\EmployeeNumber::inputAttributes() !!} required {!! type_field_disabled('Employee', $complainantType) !!}>
                                 {!! field_error_html($fieldErrors, 'complainant_employee_no') !!}
                             </div>
                             <div class="field" data-complainant-types="Employee" {!! type_field_hidden('Employee', $complainantType) !!}>

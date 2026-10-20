@@ -125,7 +125,7 @@ class LegacyMixedRowsTest extends TestCase
             'has_respondents' => 'yes',
             'respondent_type' => ['s0' => 'Employee', 's1' => 'Student', 's3' => 'Other', 'n1' => 'Employee'],
             'respondent_name' => ['s0' => 'Emma Employee', 's1' => 'Sam Student', 's3' => 'Otto Other', 'n1' => 'Ned New'],
-            'respondent_employee_no' => ['s0' => 'EMP-1', 'n1' => 'EMP-NEW'], 'respondent_department' => ['s0' => 'Office of Admissions'], 'respondent_position' => ['s0' => 'Clerk'],
+            'respondent_employee_no' => ['s0' => 'EMP-1', 'n1' => 'EMP-2026'], 'respondent_department' => ['s0' => 'Office of Admissions'], 'respondent_position' => ['s0' => 'Clerk'],
             'respondent_student_no' => ['s1' => 'STU-2'], 'respondent_college' => ['s1' => $this->college], 'respondent_course' => ['s1' => $this->course],
             'respondent_section' => ['s1' => 'BSIT 4-2'], 'respondent_affiliation' => ['s3' => 'Public market'], 'respondent_type_other' => ['s3' => 'Ambulant vendor'],
             'has_witnesses' => 'yes',
@@ -143,7 +143,7 @@ class LegacyMixedRowsTest extends TestCase
         $names = array_keys($respondents);
         sort($names);
         $this->assertSame(['Emma Employee', 'Ned New', 'Otto Other', 'Sam Student'], $names, 'Pia was removed and Ned added.');
-        $this->assertSame('EMP-NEW', $respondents['Ned New']['employee_no']);
+        $this->assertSame('EMP-2026', $respondents['Ned New']['employee_no']);
         $this->assertSame('STU-2', $respondents['Sam Student']['student_no']);
         $this->assertSame('Ambulant vendor', $respondents['Otto Other']['respondent_type_other']);
         $witnesses = $this->byName(CaseRecord::getWitnesses($case['complaint_id']));

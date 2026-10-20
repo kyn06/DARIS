@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Helpers\EmployeeNumber;
 use App\Helpers\PhoneNumber;
 use App\Helpers\Security;
 use App\Models\CaseApproval;
@@ -257,6 +258,9 @@ class CaseApprovalValidator {
         }
         if ($respType === 'Employee' && trim((string) ($input['respondent_employee_no'] ?? '')) === '') {
             return 'Employee number is required for employee respondents.';
+        }
+        if ($respType === 'Employee' && !EmployeeNumber::isAcceptable($input['respondent_employee_no'] ?? '', $existing['employee_no'] ?? null)) {
+            return 'Respondent employee number: ' . EmployeeNumber::ERROR_MESSAGE;
         }
         if (!empty($input['respondent_contact']) && !PhoneNumber::isValid($input['respondent_contact'])) {
             return PhoneNumber::ERROR_MESSAGE;

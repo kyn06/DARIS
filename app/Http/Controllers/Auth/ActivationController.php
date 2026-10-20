@@ -99,6 +99,7 @@ class ActivationController extends Controller
                 foreach (['employee_number', 'department', 'position'] as $field) {
                     $profileData[$field] = trim((string) $request->input($field, ''));
                     if ($profileData[$field] === '') return $this->retry($token, 'Enter your employee number, College/Office/Department, and position.');
+                    if ($field === 'employee_number' && !\App\Helpers\EmployeeNumber::isValid($profileData[$field])) return $this->retry($token, \App\Helpers\EmployeeNumber::ERROR_MESSAGE);
                 }
                 if (!\App\Helpers\Affiliations::contains($profileData['department'])) return $this->retry($token, \App\Helpers\Affiliations::ERROR);
             } else {

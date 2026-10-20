@@ -29,6 +29,7 @@ class Affiliations
 {
     public const PLACEHOLDER = 'Select College, Institute, or Office';
     public const ERROR = 'Please select a college, office, or department from the list.';
+    public const DEPARTMENT_ERROR = 'Please select your department under the chosen college.';
     public const MAX_LENGTH = 255;
 
     /** Group label => [official name => abbreviation used by CLSU, or null]. */
@@ -165,6 +166,14 @@ class Affiliations
         }
 
         return null;
+    }
+
+    /** True for a college on its own when it has departments to choose from (forms that require the department). */
+    public static function needsDepartment($value): bool
+    {
+        $value = trim((string) $value);
+
+        return Colleges::contains($value) && self::departmentsFor($value) !== [];
     }
 
     /** Readable label for a stored value ("Name (ABBR)" for units with an abbreviation). */

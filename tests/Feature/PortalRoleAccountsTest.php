@@ -241,6 +241,16 @@ class PortalRoleAccountsTest extends TestCase
         $this->assertFalse(GoogleAuth::canAutoProvision('coordinator'), 'Staff are provisioned by a Head, never automatically.');
     }
 
+    public function test_registration_rejects_an_invalid_employee_number(): void
+    {
+        $this->from(route('auth.create_acc'));
+        $payload = $this->registerPayload(['employee_number' => 'dcscsdsc']);
+        $this->post(route('auth.register'), $payload)
+            ->assertRedirect(route('auth.create_acc'))
+            ->assertSessionHas('register_field_errors', fn ($errors) => ($errors['employee_number'] ?? []) === [\App\Helpers\EmployeeNumber::ERROR_MESSAGE]);
+        $this->assertNull(User::findByEmail($payload['email']), 'Nothing is created for an invalid employee number.');
+    }
+
     public function test_registration_accepts_only_a_listed_department(): void
     {
         $this->from(route('auth.create_acc'));
@@ -257,9 +267,16 @@ class PortalRoleAccountsTest extends TestCase
             ->assertSee(Affiliations::ERROR)
             ->assertSee('value="' . $payload['first_name'] . '"', false);
 
+        // A college alone is not enough at registration: its department is required.
         $this->post(route('auth.register'), $this->registerPayload(['email' => $payload['email'], 'department' => 'College of Engineering']))
+            ->assertRedirect(route('auth.create_acc'))
+            ->assertSessionHas('register_field_errors', fn ($errors) => ($errors['department'] ?? []) === [Affiliations::DEPARTMENT_ERROR]);
+        $this->assertNull(User::findByEmail($payload['email']));
+
+        $department = 'Department of Civil Engineering, College of Engineering';
+        $this->post(route('auth.register'), $this->registerPayload(['email' => $payload['email'], 'department' => $department]))
             ->assertRedirect(route('auth.login'));
-        $this->assertSame('College of Engineering', User::findByEmail($payload['email'])['department']);
+        $this->assertSame($department, User::findByEmail($payload['email'])['department']);
     }
 
     public function test_settings_keep_a_historical_department_until_a_listed_one_is_chosen(): void

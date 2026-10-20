@@ -33,6 +33,9 @@
 
         let map = {};
         try { map = JSON.parse(picker.dataset.affiliationMap || '{}'); } catch (error) { map = {}; }
+        // Registration: a college alone is not enough; one of its departments must be chosen.
+        const departmentRequired = picker.hasAttribute('data-require-department');
+        const collegeAloneValue = (key) => (departmentRequired && map[key]?.kind === 'department' ? '' : key);
         const legacyOption = main.querySelector(`option[value="${LEGACY}"]`);
         const legacyValue = legacyOption ? legacyOption.textContent.replace(/\s*\(previously recorded\)\s*$/, '').trim() : '';
 
@@ -63,7 +66,7 @@
             if (!selected) sub.value = '';
             if (subLabel) subLabel.textContent = entry.label;
             sub.setAttribute('aria-label', entry.label);
-            sub.required = entry.kind === 'office';
+            sub.required = entry.kind === 'office' || departmentRequired;
             sub.disabled = real.disabled;
             wrap.hidden = false;
         };
@@ -96,13 +99,13 @@
             renderSub(key, '');
             if (key === LEGACY) writeReal(legacyValue);
             else if (key === '' || key.startsWith(CATEGORY_PREFIX)) writeReal(''); // a category needs its specific office
-            else writeReal(key); // a college; its department is optional
+            else writeReal(collegeAloneValue(key)); // a college; its department is optional unless required
         });
 
         sub.addEventListener('change', () => {
             const key = main.value;
             if (sub.value) writeReal(sub.value);
-            else writeReal(key && !key.startsWith(CATEGORY_PREFIX) && key !== LEGACY ? key : '');
+            else writeReal(key && !key.startsWith(CATEGORY_PREFIX) && key !== LEGACY ? collegeAloneValue(key) : '');
         });
 
         // Values set by scripts (e.g. filling the Update Respondent form).

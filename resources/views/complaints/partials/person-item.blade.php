@@ -145,7 +145,7 @@
         </div>
         <div class="field" {!! $typeAttrs('Employee') !!}>
                 <label for="{{ $id('employee_no') }}">Employee Number <span class="optional">(if applicable)</span></label>
-            <input id="{{ $id('employee_no') }}" name="{{ $name('employee_no') }}" value="{{ $value('employee_no') }}" {{ $off('Employee') }}>
+            <input id="{{ $id('employee_no') }}" name="{{ $name('employee_no') }}" value="{{ $value('employee_no') }}" {!! \App\Helpers\EmployeeNumber::inputAttributes($value('employee_no')) !!} {{ $off('Employee') }}>
         </div>
         <div class="field" {!! $typeAttrs('Employee') !!}>
                 <label for="{{ $id('position') }}">Position <span class="optional">(if applicable)</span></label>

@@ -15,13 +15,20 @@
     recorded" so saving the form unchanged never converts or erases it.
     allowLegacy=false on forms that create a new record (registration, activation,
     a new staff-encoded complaint): an unlisted posted value is shown as no selection.
+    requireDepartment=true (account registration): a college alone is not a
+    complete answer; the field stays empty until one of its departments is chosen.
 --}}
-@props(['name', 'value' => '', 'placeholder' => \App\Helpers\Affiliations::PLACEHOLDER, 'required' => false, 'disabled' => false, 'allowLegacy' => true])
+@props(['name', 'value' => '', 'placeholder' => \App\Helpers\Affiliations::PLACEHOLDER, 'required' => false, 'disabled' => false, 'allowLegacy' => true, 'requireDepartment' => false])
 @php
     $value = trim((string) $value);
     $legacyValue = $allowLegacy && \App\Helpers\Affiliations::isLegacy($value) ? $value : null;
     $picker = \App\Helpers\Affiliations::picker();
     $located = \App\Helpers\Affiliations::locate($value) ?? ['main' => $legacyValue !== null ? '__legacy__' : '', 'sub' => ''];
+    if ($requireDepartment) {
+        foreach ($picker['sub'] as $key => $entry) {
+            if ($entry['kind'] === 'department') $picker['sub'][$key]['placeholder'] = 'Select Department';
+        }
+    }
     $subChoice = $picker['sub'][$located['main']] ?? null;
     $visibleClass = trim((string) $attributes->get('class'));
     $mainGroups = collect($picker['main'])->groupBy('group');
@@ -29,7 +36,7 @@
 @once
     <link rel="stylesheet" href="{{ asset('css/searchable-select.css') }}?v=20261016a">
     <script src="{{ asset('js/searchable-select.js') }}?v=20261016a" defer></script>
-    <script src="{{ asset('js/affiliation-picker.js') }}?v=1" defer></script>
+    <script src="{{ asset('js/affiliation-picker.js') }}?v=2" defer></script>
     <style>
         /* Both dropdowns on one row; they wrap onto two rows only when the field is narrow. */
         .affiliation-picker { align-items: flex-start; display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; position: relative; }
@@ -50,7 +57,7 @@
         .affiliation-picker select[aria-invalid="true"] { border-color: var(--sicms-danger, #c62828) !important; }
     </style>
 @endonce
-<div class="affiliation-picker" data-affiliation-picker data-affiliation-map="{{ json_encode($picker['sub']) }}">
+<div class="affiliation-picker" data-affiliation-picker data-affiliation-map="{{ json_encode($picker['sub']) }}" @if ($requireDepartment) data-require-department @endif>
     <select name="{{ $name }}" {{ $attributes->class(['affiliation-value']) }} data-affiliation-value tabindex="-1" aria-hidden="true" @required($required) @disabled($disabled)>
         <option value="">{{ $placeholder }}</option>
         @if ($legacyValue !== null)
@@ -81,8 +88,9 @@
     <div class="affiliation-sub" data-affiliation-sub-wrap @if (!$subChoice) hidden @endif>
         <span class="affiliation-sub-label" data-affiliation-sub-label>{{ $subChoice['label'] ?? 'Department' }}</span>
         <select class="{{ $visibleClass }}" data-affiliation-sub data-searchable aria-label="{{ $subChoice['label'] ?? 'Department' }}"
-            data-search-placeholder="Search" data-search-empty="Nothing matches your search." @disabled($disabled || !$subChoice)>
-            <option value="">{{ $subChoice['placeholder'] ?? 'Select Department (optional)' }}</option>
+            data-search-placeholder="Search" data-search-empty="Nothing matches your search." @disabled($disabled || !$subChoice)
+            @required($subChoice && ($subChoice['kind'] === 'office' || $requireDepartment))>
+            <option value="">{{ $subChoice['placeholder'] ?? ($requireDepartment ? 'Select Department' : 'Select Department (optional)') }}</option>
             @foreach ($subChoice['options'] ?? [] as $option)
                 <option value="{{ $option['value'] }}" data-keywords="{{ $option['keywords'] }}" @selected($located['sub'] === $option['value'])>{{ $option['label'] }}</option>
             @endforeach

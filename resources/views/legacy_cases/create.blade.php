@@ -181,7 +181,7 @@
                         </div>
                         <div class="field complainant-employee">
                             <label>Employee Number</label>
-                            <input name="complainant_employee_no" value="{{ ov($old, 'complainant_employee_no') }}">
+                            <input name="complainant_employee_no" value="{{ ov($old, 'complainant_employee_no') }}" {!! \App\Helpers\EmployeeNumber::inputAttributes() !!}>
                         </div>
                         <div class="field complainant-employee">
                             <label for="complainant_department">College/Office/Department</label>

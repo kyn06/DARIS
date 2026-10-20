@@ -130,7 +130,7 @@ class ProductionCopyEncryptionTest extends TestCase
             $type = DB::table('complaint_respondents')->where('respondent_id', $respondent->respondent_id)->value('respondent_type');
             $role = ['Employee' => 'employee', 'Private Individual' => 'private-individual'][$type] ?? 'student';
             $profile = $role === 'student' ? [] : ['phone_number' => '09171234567', 'gender' => 'Male', 'address' => 'Test', 'birthday' => '2000-01-01',
-                'employee_number' => 'E-1', 'department' => 'Dept', 'position' => 'Pos', 'relationship_to_clsu' => 'Visitor'];
+                'employee_number' => 'EMP-1001', 'department' => 'Dept', 'position' => 'Pos', 'relationship_to_clsu' => 'Visitor'];
             $this->post(route('respondent.activate'), ['invitation_token' => $token, 'email' => strtolower(trim($respondent->email)), 'first_name' => 'Invited',
                 'last_name' => 'Respondent', 'role' => $role, 'password' => 'Invite-Check-Pass-2026!', 'confirm_password' => 'Invite-Check-Pass-2026!'] + $profile)
                 ->assertRedirect(route('dashboard'));

@@ -181,7 +181,7 @@
                             <x-forms.year-section-input name="complainant_section" :value="$case['complainant_section'] ?? ''" />
                             <input type="hidden" name="complainant_course_year" value="{!! val($case, $old, 'complainant_course_year') !!}">
                         </div>
-                        <div class="field complainant-employee"><label>Employee Number</label><input name="complainant_employee_no" value="{!! val($case, $old, 'complainant_employee_no') !!}"></div>
+                        <div class="field complainant-employee"><label>Employee Number</label><input name="complainant_employee_no" value="{!! val($case, $old, 'complainant_employee_no') !!}" {!! \App\Helpers\EmployeeNumber::inputAttributes($case['complainant_employee_no'] ?? '') !!}></div>
                         <div class="field complainant-employee"><label for="complainant_department">College/Office/Department</label><x-forms.affiliation-select id="complainant_department" name="complainant_department" :value="$old['complainant_department'] ?? ($case['complainant_department'] ?? '')" /></div>
                         <div class="field complainant-employee"><label>Position</label><input name="complainant_position" value="{!! val($case, $old, 'complainant_position') !!}"></div>
                         <div class="field complainant-others"><label>Affiliation</label><input name="complainant_affiliation" value="{!! val($case, $old, 'complainant_affiliation') !!}"></div>

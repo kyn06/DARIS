@@ -227,7 +227,7 @@
                                     <div class="settings-fields">
                                         <div class="settings-field">
                                             <label for="employee_number">Employee Number <span class="required">*</span></label>
-                                            <input id="employee_number" name="employee_number" value="{{ $old['employee_number'] ?? '' }}" maxlength="50" required>
+                                            <input id="employee_number" name="employee_number" value="{{ $old['employee_number'] ?? '' }}" {!! \App\Helpers\EmployeeNumber::inputAttributes($old['employee_number'] ?? '') !!} required>
                                             {!! field_error_html($fieldErrors, 'employee_number') !!}
                                         </div>
                                         <div class="settings-field">

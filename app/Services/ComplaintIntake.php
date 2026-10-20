@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Helpers\Affiliations;
 use App\Helpers\Colleges;
 use App\Helpers\Courses;
+use App\Helpers\EmployeeNumber;
 use App\Helpers\EvidenceLinks;
 use App\Helpers\OtherOption;
 use App\Helpers\PersonName;
@@ -112,6 +113,9 @@ class ComplaintIntake
             // Staff choose from the standard list; an online complaint copies the account's saved value (checked in Settings).
             if ($staffAssisted && !isset($fieldErrors['complainant_department']) && !Affiliations::contains($post['complainant_department'] ?? '')) {
                 $fieldErrors['complainant_department'] = Affiliations::ERROR;
+            }
+            if ($staffAssisted && !isset($fieldErrors['complainant_employee_no']) && !EmployeeNumber::isValid($post['complainant_employee_no'] ?? '')) {
+                $fieldErrors['complainant_employee_no'] = EmployeeNumber::ERROR_MESSAGE;
             }
         } elseif ($complainantType === 'Private Individual' && strlen(trim((string) ($post['complainant_relationship'] ?? ''))) > 255) {
             $fieldErrors['complainant_relationship'] = 'Relationship to CLSU must be 255 characters or fewer.';
@@ -546,6 +550,11 @@ class ComplaintIntake
             $storedDepartment = self::storedColumn($prefix, (int) ($post[$prefix . '_id'][$key] ?? 0), 'office_department');
             if ($department !== '' && !Affiliations::isAcceptable($department, $storedDepartment)) {
                 $errors[] = 'Please select a college, office, or department from the list for each ' . $label . '.';
+            }
+            $employeeNumber = self::postedValue($post, $prefix . '_employee_no', $key);
+            $storedEmployeeNumber = self::storedColumn($prefix, (int) ($post[$prefix . '_id'][$key] ?? 0), 'employee_no');
+            if ($employeeNumber !== '' && !EmployeeNumber::isAcceptable($employeeNumber, $storedEmployeeNumber)) {
+                $errors[] = 'Employee number for each ' . $label . ': ' . EmployeeNumber::ERROR_MESSAGE;
             }
         }
 

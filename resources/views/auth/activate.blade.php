@@ -126,7 +126,7 @@
                     <label for="activation_gender">Sex</label><x-forms.sex-select id="activation_gender" name="gender" :value="old('gender', '')" data-required-for-role />
                     <label for="activation_address">Address</label><textarea id="activation_address" name="address" data-required-for-role>{{ old('address') }}</textarea>
                     <label for="activation_birthday">Birthday / Date of Birth</label><input id="activation_birthday" type="date" name="birthday" max="{{ date('Y-m-d') }}" value="{{ old('birthday') }}" data-required-for-role>
-                    <label for="activation_employee_number">Employee Number</label><input id="activation_employee_number" name="employee_number" value="{{ old('employee_number') }}" data-required-for-role>
+                    <label for="activation_employee_number">Employee Number</label><input id="activation_employee_number" name="employee_number" value="{{ old('employee_number') }}" {!! \App\Helpers\EmployeeNumber::inputAttributes() !!} data-required-for-role>
                     <label for="activation_department">College/Office/Department</label><x-forms.affiliation-select id="activation_department" name="department" :value="old('department', '')" :allow-legacy="false" data-required-for-role />
                     <label for="activation_position">Position</label><input id="activation_position" name="position" value="{{ old('position') }}" data-required-for-role>
                 </div>

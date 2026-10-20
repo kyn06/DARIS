@@ -161,8 +161,10 @@ class LoginController extends Controller
         if ($address === '' || strlen($address) > 1000) $fieldErrors['address'][] = 'Enter your address (up to 1000 characters).';
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $birthday) || $birthday > now()->format('Y-m-d')) $fieldErrors['birthday'][] = 'Enter a valid date of birth that is not in the future.';
         if ($role === 'employee') {
-            if ($employeeNumber === '' || strlen($employeeNumber) > 50) $fieldErrors['employee_number'][] = 'Enter your employee number (up to 50 characters).';
+            if ($employeeNumber === '') $fieldErrors['employee_number'][] = 'Enter your employee number (up to 50 characters).';
+            elseif (!\App\Helpers\EmployeeNumber::isValid($employeeNumber)) $fieldErrors['employee_number'][] = \App\Helpers\EmployeeNumber::ERROR_MESSAGE;
             if (!\App\Helpers\Affiliations::contains($department)) $fieldErrors['department'][] = \App\Helpers\Affiliations::ERROR;
+            elseif (\App\Helpers\Affiliations::needsDepartment($department)) $fieldErrors['department'][] = \App\Helpers\Affiliations::DEPARTMENT_ERROR;
             if ($position === '' || strlen($position) > 255) $fieldErrors['position'][] = 'Enter your position (up to 255 characters).';
         }
         if ($role === 'private-individual' && ($relationship === '' || strlen($relationship) > 255)) $fieldErrors['relationship_to_clsu'][] = 'Enter your relationship to CLSU (up to 255 characters).';

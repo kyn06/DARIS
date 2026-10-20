@@ -85,7 +85,7 @@
         </div>
         <div class="field" {!! $group('Employee') !!}>
             <label>Employee No.</label>
-            <input name="{{ $name('employee_no') }}" value="{{ $v('employee_no') }}" {{ $off('Employee') }}>
+            <input name="{{ $name('employee_no') }}" value="{{ $v('employee_no') }}" {!! \App\Helpers\EmployeeNumber::inputAttributes($v('employee_no')) !!} {{ $off('Employee') }}>
         </div>
         <div class="field" {!! $group('Employee') !!}>
             <label>Department</label>

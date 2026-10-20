@@ -26,6 +26,11 @@
         .register-grid .full{grid-column:1/-1}
         .register-grid .name-field{grid-column:span 3}
         .register-grid .contact-field{grid-column:span 2}
+        /* Compact rows: short fields share a row (6-column grid). */
+        .register-grid .third{grid-column:span 2}
+        .register-grid .two-thirds{grid-column:span 4}
+        .register-grid .half{grid-column:span 3}
+        .register-grid textarea.auth-input.single-line{min-height:46px;height:46px;line-height:1.4;resize:vertical}
         .register-section{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:6px 0 -4px;color:#167a22;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
         .register-section::after{content:"";flex:1;height:1px;background:rgba(23,32,23,.12)}
         .register-actions{display:flex;gap:16px;align-items:center;margin-top:24px}
@@ -64,7 +69,9 @@
             .register-wrap h1{font-size:1.3rem}
             .register-grid{grid-template-columns:1fr;gap:12px}
             .register-grid .full{grid-column:auto}
-            .register-field,.register-grid .name-field,.register-grid .contact-field{grid-column:auto}
+            .register-field,.register-grid .name-field,.register-grid .contact-field,
+            .register-grid .third,.register-grid .two-thirds,.register-grid .half{grid-column:auto}
+            .register-grid textarea.auth-input.single-line{height:auto;min-height:70px}
             .register-actions{align-items:stretch;flex-direction:column;gap:12px}
             .register-actions .btn-login{width:100%}
             .register-back{text-align:center}
@@ -82,7 +89,7 @@
     @include('auth.partials.brand')
     <main class="register-wrap">
         <h1>Create Account</h1>
-        <p class="lead">Select your account type. Student accounts continue to use the existing student registration process.</p>
+        <p class="lead">Choose <strong>Employee</strong> if you are CLSU faculty or staff, or <strong>Private Individual</strong> if you are not a CLSU student or employee. Students use the student registration process.</p>
         <p class="auth-required-note">Fields marked <span class="req" aria-hidden="true">*</span> are required.</p>
         @if ($invitationPending)<p class="alert-success">You opened a case invitation. Register with the invited email address to verify it.</p>@endif
         @if (session('register_errors'))
@@ -94,23 +101,22 @@
         <form method="POST" action="{{ route('auth.register') }}" data-inline-validate data-password-form>
             @darisCsrf
             <div class="register-grid">
-                <div class="auth-field register-field full" data-field>
+                <div class="register-section">Account and personal information</div>
+                <div class="auth-field register-field third" data-field>
                     <label class="auth-label" for="role">Account type <span class="req" aria-hidden="true">*</span></label>
                     <select class="auth-input" id="role" name="role" required data-error-required="Select Employee or Private Individual." {{ $invalid('role') }}>
                         <option value="">Select your account type</option>
-                        <option value="employee" @selected($role === 'employee')>Employee (CLSU faculty or staff)</option>
-                        <option value="private-individual" @selected($role === 'private-individual')>Private Individual (not a CLSU student or employee)</option>
+                        <option value="employee" @selected($role === 'employee')>Employee</option>
+                        <option value="private-individual" @selected($role === 'private-individual')>Private Individual</option>
                     </select>
                     @include('auth.partials.field-error', ['field' => 'role'])
                 </div>
-
-                <div class="register-section">Personal information</div>
-                <div class="auth-field register-field name-field" data-field>
+                <div class="auth-field register-field third" data-field>
                     <label class="auth-label" for="first_name">First name <span class="req" aria-hidden="true">*</span></label>
                     <input class="auth-input" id="first_name" name="first_name" value="{{ $old['first_name'] ?? '' }}" maxlength="100" autocomplete="given-name" placeholder="e.g. Juan" required data-error-required="Enter your first name." {{ $invalid('first_name') }}>
                     @include('auth.partials.field-error', ['field' => 'first_name'])
                 </div>
-                <div class="auth-field register-field name-field" data-field>
+                <div class="auth-field register-field third" data-field>
                     <label class="auth-label" for="last_name">Last name <span class="req" aria-hidden="true">*</span></label>
                     <input class="auth-input" id="last_name" name="last_name" value="{{ $old['last_name'] ?? '' }}" maxlength="100" autocomplete="family-name" placeholder="e.g. Dela Cruz" required data-error-required="Enter your last name." {{ $invalid('last_name') }}>
                     @include('auth.partials.field-error', ['field' => 'last_name'])
@@ -140,14 +146,14 @@
                     <x-forms.sex-select class="auth-input" id="gender" name="gender" :value="$old['gender'] ?? ''" :required="true" data-error-required="Select Male or Female." />
                     @include('auth.partials.field-error', ['field' => 'gender'])
                 </div>
-                <div class="auth-field register-field" data-field>
+                <div class="auth-field register-field third" data-field>
                     <label class="auth-label" for="birthday">Date of birth <span class="req" aria-hidden="true">*</span></label>
                     <input class="auth-input" type="date" id="birthday" name="birthday" value="{{ $old['birthday'] ?? '' }}" max="{{ date('Y-m-d') }}" autocomplete="bday" required data-error-required="Enter your date of birth." {{ $invalid('birthday') }}>
                     @include('auth.partials.field-error', ['field' => 'birthday'])
                 </div>
-                <div class="auth-field register-field full" data-field>
+                <div class="auth-field register-field two-thirds" data-field>
                     <label class="auth-label" for="address">Home address <span class="req" aria-hidden="true">*</span></label>
-                    <textarea class="auth-input" id="address" name="address" rows="2" maxlength="1000" autocomplete="street-address" placeholder="House no., street, barangay, city/municipality, province" required data-error-required="Enter your address." {{ $invalid('address') }}>{{ $old['address'] ?? '' }}</textarea>
+                    <textarea class="auth-input single-line" id="address" name="address" rows="1" maxlength="1000" autocomplete="street-address" placeholder="Street, barangay, city/municipality, province" required data-error-required="Enter your address." {{ $invalid('address') }}>{{ $old['address'] ?? '' }}</textarea>
                     @include('auth.partials.field-error', ['field' => 'address'])
                 </div>
 
@@ -156,7 +162,7 @@
                     <label class="auth-label" for="employee_number">Employee number <span class="req" aria-hidden="true">*</span></label>
                     <div class="auth-control">
                         <i class="bi bi-person-badge auth-icon" aria-hidden="true"></i>
-                        <input class="auth-input" id="employee_number" name="employee_number" value="{{ $old['employee_number'] ?? '' }}" maxlength="50" placeholder="As shown on your CLSU ID" data-error-required="Enter your employee number." {{ $invalid('employee_number') }}>
+                        <input class="auth-input" id="employee_number" name="employee_number" value="{{ $old['employee_number'] ?? '' }}" {!! \App\Helpers\EmployeeNumber::inputAttributes() !!} placeholder="e.g. 2019-0123 (as on your CLSU ID)" data-error-required="Enter your employee number." {{ $invalid('employee_number') }}>
                     </div>
                     @include('auth.partials.field-error', ['field' => 'employee_number'])
                 </div>
@@ -167,9 +173,9 @@
                 </div>
                 <div class="auth-field register-field full" data-role-fields="employee" data-field hidden>
                     <label class="auth-label" for="department">College, office, or department <span class="req" aria-hidden="true">*</span></label>
-                    <x-forms.affiliation-select class="auth-input" id="department" name="department" :value="$old['department'] ?? ''" :allow-legacy="false" aria-describedby="departmentHint"
-                        data-error-required="Select your college, office, or department." :aria-invalid="!empty($fieldErrors['department']) ? 'true' : null" />
-                    <small class="auth-hint" id="departmentHint">Type to search. If your unit is not listed, choose the college or office it belongs to.</small>
+                    <x-forms.affiliation-select class="auth-input" id="department" name="department" :value="$old['department'] ?? ''" :allow-legacy="false" :require-department="true" aria-describedby="departmentHint"
+                        data-error-required="Select your college and department, or your office." :aria-invalid="!empty($fieldErrors['department']) ? 'true' : null" />
+                    <small class="auth-hint" id="departmentHint">Type to search. Choose your college and department, or your office.</small>
                     @include('auth.partials.field-error', ['field' => 'department'])
                 </div>
 
@@ -181,7 +187,7 @@
                 </div>
 
                 <div class="register-section">Password</div>
-                <div class="auth-field register-field full" data-field>
+                <div class="auth-field register-field half" data-field>
                     <label class="auth-label" for="password">Password <span class="req" aria-hidden="true">*</span></label>
                     <div class="auth-control password-wrapper">
                         <i class="bi bi-lock auth-icon" aria-hidden="true"></i>
@@ -195,7 +201,7 @@
                     <span class="sr-only" id="passwordStatus" data-password-status aria-live="polite"></span>
                     @include('auth.partials.field-error', ['field' => 'password'])
                 </div>
-                <div class="auth-field register-field full" data-field>
+                <div class="auth-field register-field half" data-field>
                     <label class="auth-label" for="confirm_password">Confirm password <span class="req" aria-hidden="true">*</span></label>
                     <div class="auth-control password-wrapper">
                         <i class="bi bi-lock auth-icon" aria-hidden="true"></i>
@@ -212,13 +218,14 @@
     </main>
     <script>
         // Show only the selected account type's fields; hidden ones are disabled so they are neither required nor posted.
+        // Only named (posted) fields: the College/Department dropdowns follow their own hidden field.
         (function () {
             const roleSelect = document.getElementById('role');
             const syncRoleFields = () => {
                 document.querySelectorAll('[data-role-fields]').forEach((group) => {
                     const shown = group.dataset.roleFields === roleSelect.value;
                     group.hidden = !shown;
-                    group.querySelectorAll('input, select, textarea').forEach((control) => {
+                    group.querySelectorAll('input[name], select[name], textarea[name]').forEach((control) => {
                         control.disabled = !shown;
                         control.required = shown;
                     });
