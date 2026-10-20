@@ -11,8 +11,14 @@ namespace App\Helpers;
  *   academic-affairs/colleges, academic-affairs/schools, about-us/offices,
  *   academic-affairs/offices, administrative-services/offices, business-affairs/divisions.
  * Colleges come from App\Helpers\Colleges so students and employees share one list.
- * Units inside a college or office (e.g. an academic department or a research
- * center) are recorded under the college or office they belong to.
+ * A college's academic departments (academic-affairs/colleges and each college
+ * page, checked 2026-10-20) are stored as "Department of X, College of Y"; a
+ * college may also be recorded without a department. Other units inside a
+ * college or office (e.g. a research center) are recorded under it.
+ *
+ * Forms pick a value in two steps (components/forms/affiliation-select):
+ * a college or office category first, then that college's department or the
+ * specific office. picker() and locate() describe those two steps.
  *
  * Values recorded before this list existed are never converted or removed:
  * forms show them as "previously recorded" and accept them unchanged
@@ -21,7 +27,7 @@ namespace App\Helpers;
  */
 class Affiliations
 {
-    public const PLACEHOLDER = 'Select College, Office, or Department';
+    public const PLACEHOLDER = 'Select College, Institute, or Office';
     public const ERROR = 'Please select a college, office, or department from the list.';
     public const MAX_LENGTH = 255;
 
@@ -69,6 +75,109 @@ class Affiliations
         ],
     ];
 
+    /** College => its academic departments, as named on the CLSU website. */
+    private const DEPARTMENTS = [
+        'College of Agriculture' => ['Soil Science', 'Agricultural Extension Education', 'Animal Science', 'Agri-Management', 'Crop Science', 'Crop Protection'],
+        'College of Arts and Social Sciences' => ['Psychology', 'English and Humanities', 'Communication and Development Studies', 'Filipino', 'Social Sciences'],
+        'College of Business and Accountancy' => ['Accountancy', 'Business'],
+        'College of Education' => ['Elementary Education', 'Secondary Education', 'Advanced Studies in Education'],
+        'College of Engineering' => ['Agricultural and Biosystems Engineering', 'Civil Engineering', 'Information Technology', 'Engineering Science'],
+        'College of Fisheries' => ['Aquaculture', 'Aquatic Post Harvest', 'Aquatic Resources, Ecology and Management'],
+        'College of Home Science and Industry' => ['Fashion and Textile Technology', 'Food Technology', 'Hospitality and Tourism'],
+        'College of Science' => ['Biological Sciences', 'Chemistry', 'Environmental Science and Meteorology', 'Mathematics and Physics', 'Statistics'],
+        'College of Veterinary Science and Medicine' => ['Basic Veterinary Sciences', 'Veterinary Paraclinical Sciences', 'Veterinary Clinical Sciences'],
+    ];
+
+    /** First-step key of an office category (keeps it apart from unit names). */
+    public const CATEGORY_PREFIX = 'group:';
+
+    /** The stored value for a department of a college. */
+    public static function departmentValue(string $college, string $department): string
+    {
+        return 'Department of ' . $department . ', ' . $college;
+    }
+
+    /** Stored department value => label, for one college (empty when it has none). */
+    public static function departmentsFor(string $college): array
+    {
+        $options = [];
+        foreach (self::DEPARTMENTS[$college] ?? [] as $department) {
+            $options[self::departmentValue($college, $department)] = 'Department of ' . $department;
+        }
+
+        return $options;
+    }
+
+    /**
+     * The two-step choice: 'main' lists the first dropdown (each college, then
+     * each office category); 'sub' maps a first-step value to its second
+     * dropdown (kind 'department' = optional, 'office' = required).
+     */
+    public static function picker(): array
+    {
+        $main = [];
+        $sub = [];
+        foreach (Colleges::all() as $college) {
+            $main[] = ['value' => $college, 'label' => $college, 'group' => 'Colleges', 'keywords' => preg_replace('/^College of /', '', $college)];
+            $departments = self::departmentsFor($college);
+            if ($departments) {
+                $sub[$college] = [
+                    'kind' => 'department',
+                    'label' => 'Department',
+                    'placeholder' => 'Select Department (optional)',
+                    'options' => array_map(fn ($value, $label) => ['value' => $value, 'label' => $label, 'keywords' => ''], array_keys($departments), $departments),
+                ];
+            }
+        }
+        foreach (self::UNITS as $group => $units) {
+            $key = self::CATEGORY_PREFIX . $group;
+            $isInstitutes = $group === 'Institute and Schools';
+            $main[] = ['value' => $key, 'label' => $group, 'group' => 'Institutes and Offices', 'keywords' => ''];
+            $sub[$key] = [
+                'kind' => 'office',
+                'label' => $isInstitutes ? 'Institute / School' : 'Specific Office',
+                'placeholder' => $isInstitutes ? 'Select Institute or School' : 'Select Office',
+                'options' => array_map(fn ($name, $abbreviation) => [
+                    'value' => $name,
+                    'label' => $abbreviation ? $name . ' (' . $abbreviation . ')' : $name,
+                    'keywords' => (string) $abbreviation,
+                ], array_keys($units), $units),
+            ];
+        }
+
+        return ['main' => $main, 'sub' => $sub];
+    }
+
+    /**
+     * Where a stored value sits in the two-step choice: ['main' => first-step
+     * value, 'sub' => second-step value or ''], or null when blank or legacy.
+     */
+    public static function locate($value): ?array
+    {
+        $value = trim((string) $value);
+        if ($value === '') return null;
+        if (Colleges::contains($value)) return ['main' => $value, 'sub' => ''];
+        foreach (self::DEPARTMENTS as $college => $departments) {
+            if (isset(self::departmentsFor($college)[$value])) return ['main' => $college, 'sub' => $value];
+        }
+        foreach (self::UNITS as $group => $units) {
+            if (array_key_exists($value, $units)) return ['main' => self::CATEGORY_PREFIX . $group, 'sub' => $value];
+        }
+
+        return null;
+    }
+
+    /** Readable label for a stored value ("Name (ABBR)" for units with an abbreviation). */
+    public static function label($value): string
+    {
+        $value = trim((string) $value);
+        foreach (self::UNITS as $units) {
+            if (!empty($units[$value])) return $value . ' (' . $units[$value] . ')';
+        }
+
+        return $value;
+    }
+
     /**
      * Grouped choices for a select: group label => list of
      * ['value' => official name, 'label' => shown text, 'keywords' => extra search terms].
@@ -92,10 +201,15 @@ class Affiliations
         return $groups;
     }
 
-    /** Every official name, in display order. */
+    /** Every storable value, in display order: colleges, their departments, then units. */
     public static function all(): array
     {
-        return array_merge(Colleges::all(), ...array_map('array_keys', array_values(self::UNITS)));
+        $departments = [];
+        foreach (Colleges::all() as $college) {
+            $departments = array_merge($departments, array_keys(self::departmentsFor($college)));
+        }
+
+        return array_merge(Colleges::all(), $departments, ...array_map('array_keys', array_values(self::UNITS)));
     }
 
     public static function contains($value): bool

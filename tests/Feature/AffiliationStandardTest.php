@@ -56,7 +56,8 @@ class AffiliationStandardTest extends TestCase
         $this->assertStringContainsString('data-searchable', $html);
         $this->assertStringContainsString('<option value="">' . Affiliations::PLACEHOLDER . '</option>', $html);
         $this->assertStringContainsString('<optgroup label="Colleges">', $html);
-        $this->assertStringContainsString('<optgroup label="Administrative Services Offices">', $html);
+        $this->assertStringContainsString('<optgroup label="Institutes and Offices">', $html);
+        $this->assertStringContainsString('<option value="group:Administrative Services Offices"', $html, 'Office categories are first-step choices.');
         $this->assertMatchesRegularExpression('/<option value="College of Science"[^>]*\bselected\b/', $html);
         $this->assertMatchesRegularExpression('/<select[^>]*\brequired\b/', $html);
         $this->assertStringNotContainsString('previously recorded', $html);
@@ -64,12 +65,64 @@ class AffiliationStandardTest extends TestCase
         $legacy = Blade::render('<x-forms.affiliation-select name="department" value="Registrar Office" :disabled="true" />');
         $this->assertMatchesRegularExpression('/<option value="Registrar Office" selected>Registrar Office \(previously recorded\)<\/option>/', $legacy);
         $this->assertMatchesRegularExpression('/<select[^>]*\bdisabled\b/', $legacy);
-        $this->assertSame(1, substr_count($legacy, ' selected'), 'Only the historical value is selected.');
+        preg_match_all('/<option value="([^"]*)"[^>]*\bselected\b/', $legacy, $selectedValues);
+        $this->assertSame(['Registrar Office', '__legacy__'], $selectedValues[1], 'Only the historical value is selected (saved field and first dropdown).');
 
         // New records (registration, activation): an unlisted posted value is not offered back.
         $new = Blade::render('<x-forms.affiliation-select name="department" value="Registrar Office" :allow-legacy="false" />');
         $this->assertStringNotContainsString('Registrar Office', $new);
         $this->assertStringNotContainsString(' selected', $new);
+    }
+
+    public function test_each_college_lists_only_its_own_departments(): void
+    {
+        $engineering = Affiliations::departmentsFor('College of Engineering');
+        $this->assertSame('Department of Civil Engineering', $engineering['Department of Civil Engineering, College of Engineering']);
+        $this->assertArrayNotHasKey('Department of Chemistry, College of Science', $engineering);
+        $this->assertSame([], Affiliations::departmentsFor('Office of Admissions'));
+
+        foreach (Colleges::all() as $college) {
+            $this->assertNotEmpty(Affiliations::departmentsFor($college), "$college has departments.");
+            foreach (array_keys(Affiliations::departmentsFor($college)) as $value) {
+                $this->assertStringEndsWith(', ' . $college, $value);
+                $this->assertTrue(Affiliations::contains($value), 'A department value is a valid stored value.');
+            }
+        }
+    }
+
+    public function test_the_two_step_picker_and_locating_stored_values(): void
+    {
+        $picker = Affiliations::picker();
+        $mainValues = array_column($picker['main'], 'value');
+        $this->assertSame(Colleges::all(), array_slice($mainValues, 0, 9), 'The 9 colleges come first.');
+        $this->assertSame(
+            ['group:Institute and Schools', 'group:Office of the President and Vice Presidents', 'group:Academic Affairs Offices', 'group:Administrative Services Offices', 'group:Business Affairs Offices'],
+            array_slice($mainValues, 9)
+        );
+        $this->assertSame('department', $picker['sub']['College of Fisheries']['kind']);
+        $this->assertSame('office', $picker['sub']['group:Institute and Schools']['kind']);
+        $this->assertSame(
+            ['Institute of Graduate Studies', 'University Science High School', 'Agricultural Science and Technology School'],
+            array_column($picker['sub']['group:Institute and Schools']['options'], 'value')
+        );
+        $this->assertNotContains('Office of Admissions', array_column($picker['sub']['group:Administrative Services Offices']['options'], 'value'), 'Only offices of the chosen category.');
+
+        $this->assertSame(['main' => 'College of Science', 'sub' => ''], Affiliations::locate('College of Science'));
+        $this->assertSame(['main' => 'College of Science', 'sub' => 'Department of Statistics, College of Science'], Affiliations::locate('Department of Statistics, College of Science'));
+        $this->assertSame(['main' => 'group:Academic Affairs Offices', 'sub' => 'Office of Admissions'], Affiliations::locate('Office of Admissions'));
+        $this->assertNull(Affiliations::locate('Registrar Office'));
+        $this->assertNull(Affiliations::locate(''));
+        $this->assertFalse(Affiliations::contains('group:Academic Affairs Offices'), 'A category alone is not a storable value.');
+    }
+
+    public function test_an_edit_form_opens_on_the_stored_department(): void
+    {
+        $html = Blade::render('<x-forms.affiliation-select name="department" :value="$value" />', ['value' => 'Department of Accountancy, College of Business and Accountancy']);
+        $this->assertMatchesRegularExpression('/<option value="Department of Accountancy, College of Business and Accountancy"[^>]*\bselected\b/', $html);
+        $this->assertMatchesRegularExpression('/<option value="College of Business and Accountancy"[^>]*\bselected\b/', $html, 'The first dropdown shows the college.');
+        $this->assertStringContainsString('Department of Business<', $html, 'The second dropdown lists that college\'s departments.');
+        $this->assertStringNotContainsString('Department of Civil Engineering<', $html, 'Not other colleges\' departments.');
+        $this->assertSame(1, substr_count($html, 'name="department"'), 'Only the real field is submitted.');
     }
 
     public function test_employee_respondents_need_a_listed_department_when_one_is_given(): void
