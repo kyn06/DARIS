@@ -31,15 +31,22 @@
     <script src="{{ asset('js/searchable-select.js') }}?v=20261016a" defer></script>
     <script src="{{ asset('js/affiliation-picker.js') }}?v=1" defer></script>
     <style>
-        .affiliation-picker { display: grid; gap: 8px; min-width: 0; position: relative; }
+        /* Both dropdowns on one row; they wrap onto two rows only when the field is narrow. */
+        .affiliation-picker { align-items: flex-start; display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; position: relative; }
+        .affiliation-picker > [data-affiliation-main],
+        .affiliation-picker > .affiliation-sub { flex: 1 1 200px; min-width: 0; }
         .affiliation-picker > select.affiliation-value {
             border: 0 !important; clip-path: inset(50%); height: 1px !important; left: 0; margin: 0 !important;
             min-height: 0 !important; opacity: 0; overflow: hidden; padding: 0 !important; pointer-events: none;
             position: absolute; top: 0; white-space: nowrap; width: 1px !important;
         }
-        .affiliation-picker .affiliation-sub { display: grid; gap: 4px; min-width: 0; }
+        .affiliation-picker .affiliation-sub { display: block; min-width: 0; }
+        .affiliation-picker .affiliation-sub > select { width: 100%; }
         .affiliation-picker .affiliation-sub[hidden] { display: none !important; }
-        .affiliation-picker .affiliation-sub-label { color: var(--text-muted, #5f6f5c); font-size: 12px; font-weight: 700; }
+        /* Kept for screen readers; the placeholder ("Select Department (optional)") names it on screen. */
+        .affiliation-picker .affiliation-sub-label {
+            clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px;
+        }
         .affiliation-picker select[aria-invalid="true"] { border-color: var(--sicms-danger, #c62828) !important; }
     </style>
 @endonce
