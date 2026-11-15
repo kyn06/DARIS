@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Case Management | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261115a">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
     <link rel="stylesheet" href="{{ asset('css/cases.css') }}?v=20261019b">
@@ -544,7 +544,7 @@
             @endif
 
             @if ($canEditMigrated)
-            <div class="migrated-empty-actions" id="migratedEmptyActions" {!! !empty($migratedCases) ? 'hidden' : '' !!}>
+            <div class="migrated-empty-actions" id="migratedEmptyActions" {!! (!$migratedView || !empty($migratedCases)) ? 'hidden' : '' !!}>
                 @if ($migratedDraft)
                     <a class="btn btn-primary" href="{{ route('legacy_cases.create') }}"><i class="bi bi-pencil-square"></i> Continue Migrated Draft</a>
                 @else
@@ -552,7 +552,7 @@
                 @endif
             </div>
             @endif
-            <section class="table-panel case-list-section" id="migrated-cases" {!! empty($migratedCases) ? 'hidden' : '' !!}><div class="table-heading table-heading-row">
+            <section class="table-panel case-list-section" id="migrated-cases" {!! (!$migratedView || empty($migratedCases)) ? 'hidden' : '' !!}><div class="table-heading table-heading-row">
                     <h2><i class="bi bi-archive"></i> Migrated Cases</h2>
                     @if ($canEditMigrated)
                         <a class="btn btn-primary" href="{{ route('legacy_cases.create') }}"><i class="bi bi-plus-lg"></i> Digitize Migrated Case</a>
@@ -1005,6 +1005,15 @@
 
             const migratedViewActive = () => String(form.elements.case_source?.value || '') === 'migrated';
 
+            /* The sidebar (Online Cases / Migrated Cases) picks the case source through
+             * ?case_source=. Remember it from the server-rendered form so loading, resetting
+             * and status clicks keep that view instead of falling back to "all sources". */
+            const pageCaseSource = String(form.elements.case_source?.value || '');
+            const currentViewUrl = () => {
+                const source = String(form.elements.case_source?.value || '');
+                return source ? `${form.action}?case_source=${encodeURIComponent(source)}` : form.action;
+            };
+
             /* Migrated Cases is a view of this page: it keeps only the migrated
              * table on screen and steps the other sections aside. */
             const updateSectionVisibility = () => {
@@ -1012,8 +1021,8 @@
                 if (onlineSection) onlineSection.hidden = migratedView;
                 if (assignedSection) assignedSection.hidden = migratedView;
                 const hasMigratedCases = Boolean(migratedBody && migratedBody.children.length);
-                if (migratedSection) migratedSection.hidden = !hasMigratedCases;
-                if (migratedEmptyActions) migratedEmptyActions.hidden = hasMigratedCases;
+                if (migratedSection) migratedSection.hidden = !migratedView || !hasMigratedCases;
+                if (migratedEmptyActions) migratedEmptyActions.hidden = !migratedView || hasMigratedCases;
                 document.querySelectorAll('[data-migrated-filter]').forEach((button) => {
                     button.hidden = !hasMigratedCases;
                 });
@@ -1257,7 +1266,7 @@
                     document.dispatchEvent(new CustomEvent('daris:ajax-success'));
                     updateTableHeadings();
                     updateSectionVisibility();
-                    history.replaceState(null, '', form.action);
+                    history.replaceState(null, '', currentViewUrl());
                     filterStatus.textContent = data.filterError ? String(data.filterError) : 'Cases updated.';
                 } catch (error) {
                     if (error.name !== 'AbortError') {
@@ -1363,7 +1372,7 @@
                 statusCheckboxes.forEach((checkbox) => {
                     checkbox.checked = checkbox.value === statusFilter.dataset.status;
                 });
-                form.elements.case_source.value = '';
+                form.elements.case_source.value = pageCaseSource;
                 clearTimeout(debounceTimer);
                 syncStatusControls();
                 updateCases();
@@ -1407,6 +1416,7 @@
                     if (control instanceof HTMLInputElement && control.type === 'checkbox') control.checked = false;
                     else control.value = '';
                 });
+                form.elements.case_source.value = pageCaseSource;
                 syncStatusControls();
                 updateCases();
             });
@@ -1417,8 +1427,9 @@
                     if (control instanceof HTMLInputElement && control.type === 'checkbox') control.checked = false;
                     else control.value = '';
                 });
+                form.elements.case_source.value = pageCaseSource;
                 if (allCaseStatuses) allCaseStatuses.checked = true;
-                history.replaceState(null, '', form.action);
+                history.replaceState(null, '', currentViewUrl());
                 syncStatusControls();
             };
             restoreDefaultCaseFilters();

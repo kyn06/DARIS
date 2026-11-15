@@ -7,7 +7,7 @@
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css">
         <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
-        <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
+        <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261115a">
         <link rel="stylesheet" href="{{ asset('css/system.css') }}?v=20261019a">
         <link rel="stylesheet" href="{{ asset('css/accounts.css') }}?v=restore-20260930f">
         <link rel="stylesheet" href="{{ asset('css/settings.css') }}?v=20261020a">

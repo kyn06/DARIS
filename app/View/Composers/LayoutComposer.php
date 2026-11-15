@@ -39,6 +39,24 @@ class LayoutComposer
         $view->with($this->data());
     }
 
+    /** Which Case Management sub-item the current page belongs to (null = not a case page). */
+    private function activeCaseChild(?string $routeName): ?string
+    {
+        if ($routeName === 'archived_cases.index') {
+            return 'archived';
+        }
+        if (str_starts_with((string) $routeName, 'legacy_cases.')) {
+            return 'migrated';
+        }
+        if (!str_starts_with((string) $routeName, 'cases.')) {
+            return null;
+        }
+
+        $source = strtolower((string) request()->query('case_source', ''));
+
+        return in_array($source, ['migrated', 'legacy'], true) ? 'migrated' : 'online';
+    }
+
     private function data(): array
     {
         $attributes = request()->attributes;
@@ -60,8 +78,11 @@ class LayoutComposer
         $navGroups = [
             'MAIN' => [
                 ['route' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'bi-speedometer2', 'roles' => ['*']],
-                ['route' => 'cases.index', 'label' => 'Case Management', 'icon' => 'bi-folder2-open', 'roles' => $staff],
-                ['route' => 'archived_cases.index', 'label' => 'Archived Cases', 'icon' => 'bi-archive', 'roles' => $staff],
+                ['route' => null, 'label' => 'Case Management', 'icon' => 'bi-folder2-open', 'roles' => $staff, 'children' => [
+                    ['key' => 'online', 'route' => 'cases.index', 'params' => ['case_source' => 'online'], 'label' => 'Online Cases', 'icon' => 'bi-globe2'],
+                    ['key' => 'migrated', 'route' => 'cases.index', 'params' => ['case_source' => 'migrated'], 'label' => 'Migrated Cases', 'icon' => 'bi-arrow-left-right'],
+                    ['key' => 'archived', 'route' => 'archived_cases.index', 'params' => [], 'label' => 'Archived Cases', 'icon' => 'bi-archive'],
+                ]],
                 ['route' => 'reports.index', 'label' => 'Reports', 'icon' => 'bi-bar-chart-line', 'roles' => $staff],
                 ['route' => 'complaints.create', 'label' => 'Submit Complaint', 'icon' => 'bi-send-plus', 'roles' => ['student', 'employee', 'private-individual']],
                 ['route' => 'complaints.my_cases', 'label' => 'Track My Cases', 'icon' => 'bi-folder-check', 'roles' => ['student', 'employee', 'private-individual']],
@@ -97,6 +118,17 @@ class LayoutComposer
 
         foreach ($navGroups as &$items) {
             foreach ($items as &$item) {
+                if (!empty($item['children'])) {
+                    $activeChild = $this->activeCaseChild($current);
+                    foreach ($item['children'] as &$child) {
+                        $child['href'] = route($child['route'], $child['params']);
+                        $child['active'] = $child['key'] === $activeChild;
+                    }
+                    unset($child);
+                    $item['href'] = null;
+                    $item['open'] = $activeChild !== null;
+                    continue;
+                }
                 $item['href'] = $item['href'] ?? ($item['route'] !== null ? route($item['route']) : null);
             }
         }

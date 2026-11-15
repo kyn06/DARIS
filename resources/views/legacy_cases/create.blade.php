@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Digitize Migrated Case | DARIS</title>
     <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261006b">
-    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261016d">
+    <link rel="stylesheet" href="{{ asset('css/sidebar.css') }}?v=20261115a">
     <link rel="stylesheet" href="{{ asset('css/cases.css') }}">
     <link rel="stylesheet" href="{{ asset('css/complaint-form.css') }}?v=20261016e">
     <link rel="stylesheet" href="{{ asset('css/legacy_cases.css') }}?v=20261016e">

@@ -20,7 +20,24 @@
                 <nav class="nav-list" aria-label="{{ $groupLabel }} navigation">
                     @foreach ($visibleItems as $item)
                         @php $isActive = $item['route'] !== null && $item['route'] === $currentRoute; @endphp
-                        @if ($item['href'])
+                        @if (!empty($item['children']))
+                        @php $submenuId = 'submenu-' . \Illuminate\Support\Str::slug($item['label']); @endphp
+                        <div class="nav-submenu-group{{ !empty($item['open']) ? ' open' : '' }}">
+                            <button type="button" class="nav-link nav-toggle{{ !empty($item['open']) ? ' active' : '' }}" data-nav-toggle aria-expanded="{{ !empty($item['open']) ? 'true' : 'false' }}" aria-controls="{{ $submenuId }}">
+                                <i class="bi {{ $item['icon'] }}" aria-hidden="true"></i>
+                                <span class="nav-link-copy"><span>{{ $item['label'] }}</span></span>
+                                <i class="bi bi-chevron-down nav-chevron" aria-hidden="true"></i>
+                            </button>
+                            <div class="nav-submenu" id="{{ $submenuId }}" @if (empty($item['open'])) hidden @endif>
+                                @foreach ($item['children'] as $child)
+                                    <a class="nav-sublink {{ $child['active'] ? 'active' : '' }}" @if ($child['active']) aria-current="page" @endif href="{{ $child['href'] }}">
+                                        <i class="bi {{ $child['icon'] }}" aria-hidden="true"></i>
+                                        <span>{{ $child['label'] }}</span>
+                                    </a>
+                                @endforeach
+                            </div>
+                        </div>
+                        @elseif ($item['href'])
                         <a class="nav-link {{ $isActive ? 'active' : '' }}" @if ($isActive) aria-current="page" @endif href="{{ $item['href'] }}">
                             <i class="bi {{ $item['icon'] }}" aria-hidden="true"></i>
                             <span class="nav-link-copy">
@@ -74,6 +91,20 @@
     </div>
 </div>
 
+<script>
+(function() {
+    document.querySelectorAll('[data-nav-toggle]').forEach(function(toggle) {
+        toggle.addEventListener('click', function() {
+            var menu = document.getElementById(toggle.getAttribute('aria-controls'));
+            if (!menu) return;
+            var open = toggle.getAttribute('aria-expanded') !== 'true';
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            menu.hidden = !open;
+            toggle.parentElement.classList.toggle('open', open);
+        });
+    });
+})();
+</script>
 <script>
 (function() {
     var banner = document.getElementById('cookieConsent');

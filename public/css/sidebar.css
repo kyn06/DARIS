@@ -156,6 +156,79 @@
     width: 26px;
 }
 
+.nav-toggle {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
+    width: 100%;
+}
+
+.nav-toggle:not(.active):hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+}
+
+/* Parent stays subtle while one of its children is the active page. */
+.nav-toggle.active {
+    background: rgba(255, 255, 255, 0.14);
+    box-shadow: none;
+}
+
+.nav-chevron {
+    background: transparent !important;
+    height: auto !important;
+    margin-left: auto;
+    transition: transform 0.18s ease;
+    width: auto !important;
+}
+
+.nav-submenu-group.open .nav-chevron {
+    transform: rotate(180deg);
+}
+
+.nav-submenu {
+    display: grid;
+    gap: 3px;
+    margin: 4px 0 2px 22px;
+    padding-left: 10px;
+    border-left: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.nav-submenu[hidden] {
+    display: none;
+}
+
+.nav-sublink {
+    align-items: center;
+    border-radius: 8px;
+    color: #d6e9d3;
+    display: flex;
+    font-size: 13.5px;
+    gap: 8px;
+    min-height: 34px;
+    padding: 6px 10px;
+    text-decoration: none;
+    transition: background 0.18s ease, color 0.18s ease;
+}
+
+.nav-sublink i {
+    font-size: 14px;
+    opacity: 0.85;
+}
+
+.nav-sublink:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+}
+
+.nav-sublink.active {
+    background: #1A9D00;
+    color: #fff;
+}
+
 .nav-link-copy {
     display: flex;
     flex-direction: column;
