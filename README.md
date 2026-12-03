@@ -1,59 +1,80 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# DARIS
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+**Discipline and Reformation Information System** (DARIS) is a Laravel application for managing student and staff complaints, case review, respondent actions, hearings, and reformation workflows.
 
-## About Laravel
+## What it does
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Provides role-based portals for students, respondents, SDRU staff, discipline and reformation coordinators, the SDRU Head, and system administrators.
+- Supports complaint submission and staff-assisted intake, evidence uploads, case assignment and decisions, respondent responses, hearings, messages, and notifications.
+- Tracks reformation plans and reports, and provides administrative account management, audit logs, and encrypted backups.
+- Preserves selected legacy URLs and workflows for migrated cases.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Requirements
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- PHP 8.2 or later with `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `curl`, and `zip` enabled.
+- Composer 2 and MySQL or MariaDB.
+- Git.
 
-## Learning Laravel
+Node.js is not required. The app serves its CSS and JavaScript directly from `public/`.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## Local setup
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+1. Clone the repository and enter the project directory.
+2. Install PHP dependencies:
 
-## Laravel Sponsors
+   ```bash
+   composer install
+   ```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+3. Create your local environment file and application key:
 
-### Premium Partners
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+   In PowerShell, use `Copy-Item .env.example .env` for the first command.
 
-## Contributing
+4. Create a local MySQL database and user, then set `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` in `.env`. Set `APP_URL` to the URL you will use to open the app.
+5. Import the approved, sanitized DARIS development database export into the empty database. The export is shared separately by the project owner; it is not stored in this repository. See [TEAM_SETUP.md](TEAM_SETUP.md) for database setup and import instructions.
+6. Check and apply any pending migrations, then start the app:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+   ```bash
+   php artisan migrate:status
+   php artisan migrate
+   php artisan config:clear
+   php artisan serve
+   ```
 
-## Code of Conduct
+   Open the URL printed by `artisan serve` (usually `http://localhost:8000`). The current database includes application tables that are not all created by Laravel migrations. Do not run `migrate:fresh`, `migrate:refresh`, `migrate:reset`, or `db:wipe`; use a fresh local database plus the approved export when you need to restore your development data.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+For local development, keep `MAIL_MAILER=log` so password resets and notifications are written to `storage/logs/laravel.log` instead of sent. Do not use production data or commit `.env`, database exports, backups, uploaded files, or credentials.
 
-## Security Vulnerabilities
+## Tests
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Run the automated test suite with:
+
+```bash
+php artisan test
+```
+
+Tests use an in-memory SQLite database as configured in `phpunit.xml`.
+
+## Scheduled tasks
+
+The Laravel scheduler runs hearing reminders and archives completed reformation cases. For local development, run:
+
+```bash
+php artisan schedule:work
+```
+
+The individual commands can also be run with `php artisan daris:hearing-reminders` and `php artisan daris:archive-completed-reformations`.
+
+## Project guides
+
+- [TEAM_SETUP.md](TEAM_SETUP.md) — detailed local setup, database import, and troubleshooting.
+- [SYSTEM_FLOW.md](SYSTEM_FLOW.md) — request flow and pointers to routes, middleware, controllers, models, and views.
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+This project is licensed under the MIT License. See [LICENSE](LICENSE).
